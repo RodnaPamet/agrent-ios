@@ -1855,6 +1855,24 @@ final class A11yShotsTests: XCTestCase {
         return inBar.exists && inBar.isHittable ? inBar : nil
     }
 
+    /// Tap the sheet's «Затвори» — the floating one, lower left, since
+    /// 2026-11-19 (`floatingClose`), and in the bar only where a screen still
+    /// has it there. A scroll down tucks the corner buttons away
+    /// (`ScrollChrome`), so a short drag down brings them back first (#727:
+    /// four tests still asked the bar, and failed on master).
+    private func tapSheetClose(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        if sheetClose(app) == nil {
+            let window = app.windows.firstMatch
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        guard let close = sheetClose(app) else {
+            return XCTFail("no «Затвори» on the sheet\n\(app.debugDescription)", file: file, line: line)
+        }
+        close.tap()
+    }
+
     /// A card a List may not have built yet because it is below the fold:
     /// drags the page up from near the bottom, never on a map, until it is
     /// on screen.
@@ -2718,7 +2736,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Агрент"].waitForExistence(timeout: 10),
                       "«Риск» opened no assistant\n\(app.debugDescription)")
         XCTAssertTrue(app.textFields["Въпрос"].exists, "no composer to ask on")
-        app.navigationBars.buttons["Затвори"].firstMatch.tap()
+        tapSheetClose(app)
     }
 
     // MARK: - «Машини» (#574)
@@ -3378,16 +3396,25 @@ final class A11yShotsTests: XCTestCase {
         // «Риск» above it is taller than half a Pro Max screen (#707).
         reveal(tasksCard, in: app)
         XCTAssertTrue(tasksCard.waitForExistence(timeout: 10), "the parcel's screen has no «Задачи»")
-        XCTAssertTrue(app.descendants(matching: .any)
+        // Under «Задачи», so below the fold too: the List builds no row
+        // there until it is scrolled to (#727).
+        let commentsCard = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Коментари, 2 коментара")).firstMatch
-            .waitForExistence(timeout: 10), "the parcel's screen has no «Коментари»")
+        reveal(commentsCard, in: app)
+        XCTAssertTrue(commentsCard.waitForExistence(timeout: 10), "the parcel's screen has no «Коментари»")
         Thread.sleep(forTimeInterval: 1)
         capture("20c-mechanisator-parcel", app: app)
         goBack(app)
 
         XCTAssertTrue(openMenu(app), "no «Меню» on the mechanisator's screen")
+        XCTAssertTrue(labelled("Админ", in: app.buttons).waitForExistence(timeout: 5), "«Админ» is not in the menu")
+        // The rows sit in dropdowns since 2026-11-16: «Риск», «Карта» and
+        // «Документи» are all «Стопанство»'s, so that group is opened before
+        // any of them is asked for (#727).
+        let farm = labelled("Стопанство", in: app.buttons)
+        XCTAssertTrue(farm.waitForExistence(timeout: 5), "no «Стопанство» in the mechanisator's menu")
+        farm.tap()
         XCTAssertTrue(labelled("Риск", in: app.buttons).waitForExistence(timeout: 5), "«Риск» is not in the menu")
-        XCTAssertTrue(labelled("Админ", in: app.buttons).exists, "«Админ» is not in the menu")
         XCTAssertFalse(labelled("Карта", in: app.buttons).exists, "«Карта» is in the menu")
         XCTAssertFalse(labelled("Известия", in: app.buttons).exists, "a mechanisator has «Известия» (#471: outside the operator allowlist)")
         XCTAssertFalse(labelled("Документи", in: app.buttons).exists, "a mechanisator has «Документи» (#468: no access)")
@@ -3493,7 +3520,7 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         // Out of Админ by its own «Затвори»: a swipe-down dismissal is still
         // animating when the tab is tapped, and that tap is dropped.
-        app.navigationBars.buttons["Затвори"].firstMatch.tap()
+        tapSheetClose(app)
         let tab = labelled("Калкулатор", in: app.tabBars.buttons)
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Калкулатор» tab")
         Thread.sleep(forTimeInterval: 1)
@@ -3915,7 +3942,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Снимай листовката"].waitForExistence(timeout: 5), "no leaflet sheet")
         Thread.sleep(forTimeInterval: 1)
         capture("27c-admin-leaflet", app: app)
-        app.navigationBars.buttons["Затвори"].firstMatch.tap()
+        tapSheetClose(app)
     }
 
     /// A farm's public page on the phone (#536): Борса's search finds
@@ -4066,7 +4093,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.textFields["Въпрос"].waitForExistence(timeout: 5), "no composer to continue it")
         Thread.sleep(forTimeInterval: 1)
         capture("25h-memory-conversation-open", app: app)
-        app.navigationBars.buttons["Затвори"].firstMatch.tap()
+        tapSheetClose(app)
         XCTAssertTrue(conversation.waitForExistence(timeout: 5), "«Затвори» did not come back to the list")
     }
 
