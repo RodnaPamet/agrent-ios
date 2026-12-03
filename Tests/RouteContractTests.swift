@@ -359,6 +359,8 @@ final class RouteContractTests: XCTestCase {
             ]),
             ("LocationsAPI.swift", [
                 LocationsAPI.listPath,
+                // «Нов блок» from the boundary import (#712): `createLocation`.
+                LocationsAPI.createPath,
                 LocationsAPI.parcelsPath(loc),
                 LocationsAPI.itemsPath,
                 LocationsAPI.rateUnitsPath,

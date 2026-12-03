@@ -240,6 +240,44 @@ final class SpatialImportTests: XCTestCase {
         }
     }
 
+    /// The file problems agri-saas #3309 gives codes to — each was a parser
+    /// error with no code, said as the SERVER's fault and «опитайте отново
+    /// по-късно», which can never work for a file. Now each says what to do
+    /// with the file: on the poll, where the parse reports, and the same
+    /// sentence if the upload route refuses one first.
+    func testTheFileProblemsAreSaidInBulgarianOnThePollAndOnTheUpload() throws {
+        let cases: [(String, String)] = [
+            ("SPATIAL_FILE_UNREADABLE",
+             "Файлът не може да се прочете. Може да е повреден или в друг формат. Запазете го отново и го качете."),
+            ("SPATIAL_NO_POLYGONS",
+             "Във файла няма граници на парцели. Изберете файл, в който парцелите са очертани като площи, "
+                + "а не като точки или линии."),
+            ("SPATIAL_COORDINATES_OUT_OF_RANGE",
+             "Координатите във файла са извън България. Вероятно файлът е в друга координатна система. "
+                + "Експортирайте слоя в WGS84 (EPSG:4326) и го качете отново."),
+            ("SPATIAL_KMZ_NO_KML",
+             "Във файла .kmz няма карта с парцели. Запазете парцелите отново като .kml или .kmz и качете новия файл."),
+            ("SPATIAL_SHAPEFILE_INCOMPLETE",
+             "В архива .zip липсват части от shapefile. Нужни са файловете .shp, .dbf и .shx с едно и също име. "
+                + "Сложете ги в един .zip и го качете отново."),
+        ]
+        for (code, expected) in cases {
+            XCTAssertEqual(try failed("\"\(code)\"", reason: "No polygon parcels found").failureText,
+                           expected, code)
+            XCTAssertEqual(said(422, "{\"error\":{\"code\":\"\(code)\",\"message\":\"English.\"}}"),
+                           expected, "\(code) refused by the upload route")
+            XCTAssertNotEqual(expected, SpatialJobFailure.serverFault, "\(code) blames the server")
+            XCTAssertFalse(expected.contains("по-късно"), "\(code) sends the same file back later")
+            XCTAssertTrue(UserMessage.isBulgarianSentence(expected), code)
+            // Plain modern Bulgarian: none of the letters that mark a
+            // Russian word, and no «ь» but in «ьо».
+            XCTAssertNil(expected.range(of: #"[ыэё]|ь(?!о)"#, options: .regularExpression), code)
+        }
+        XCTAssertEqual(Set(cases.map(\.1)).count, cases.count, "two file problems share a sentence")
+        // Positive control: a code that is not a file problem has none here.
+        XCTAssertNil(SpatialJobFailure.fileProblem(code: "SPATIAL_PARSE_TIMEOUT"))
+    }
+
     /// Numbers the phone cannot read cost the numbers, never the poll.
     func testUnreadableParamsStillGiveASentence() throws {
         let noNumbers = try failed(#""SPATIAL_IMPORT_TOO_COMPLEX""#, #"["not","an","object"]"#)

@@ -3204,6 +3204,79 @@ final class A11yShotsTests: XCTestCase {
         capture("20d-mechanisator-menu", app: app)
     }
 
+    /// «Импорт на граници» on «Карта» (owner, 2026-12-03, #712): the bar's
+    /// rightmost button, and the window it opens — the fixture farm's one
+    /// block already chosen, then «Нов блок» with its titled name field,
+    /// empty and then with a name typed.
+    ///
+    /// NOTHING IS SENT. No file is picked and «Импортирай» is never tapped:
+    /// making a block and uploading a file are writes, and the first real
+    /// ones are the owner's. A name typed into the field is not one. The test
+    /// checks the button is not even available with no file, and leaves
+    /// through «Отказ». Under the seam either write would be a 501
+    /// regardless, which this suite does not rely on (see the header).
+    func testImportWindowFromTheMap() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+
+        // On the default bar; from the menu for a bar arranged without it.
+        let tab = labelled("Карта", in: app.tabBars.buttons)
+        if tab.waitForExistence(timeout: 5) {
+            tab.tap()
+        } else {
+            XCTAssertTrue(openMenu(app), "no «Меню»")
+            XCTAssertTrue(tapMenuRow("Карта", in: app), "«Карта» is neither on the bar nor in the menu")
+        }
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20),
+                      "«Карта» showed no block — locations-list.json did not load")
+        assertRightmostInBar("Импорт на граници", app: app)
+        capture("import-1-map-button", app: app)
+
+        app.navigationBars.buttons["Импорт на граници"].tap()
+        let window = app.navigationBars["Импорт на граници"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "the button opened no import window")
+        let block = app.buttons["Блок"]
+        XCTAssertTrue(block.waitForExistence(timeout: 5), "the window asks for no block\n\(app.debugDescription)")
+        XCTAssertEqual(block.value as? String, "Synthetic Land", "the farm's only block is not chosen")
+        let send = window.buttons["Импортирай"]
+        XCTAssertTrue(send.exists, "positive control: «Импортирай» is in the window's bar")
+        XCTAssertFalse(send.isEnabled, "«Импортирай» is available with no file chosen")
+        Thread.sleep(forTimeInterval: 1)
+        capture("import-2-window", app: app)
+
+        // «Нов блок»: the name field under a title of its own, empty until a
+        // file names it, its prompt whole at every text size (#164). Below
+        // the fold at AX5, so revealed first.
+        block.tap()
+        let newBlock = app.buttons["Нов блок"]
+        XCTAssertTrue(newBlock.waitForExistence(timeout: 5), "«Нов блок» is not among the choices")
+        newBlock.tap()
+        XCTAssertEqual(block.value as? String, "Нов блок")
+        let name = app.textFields["Име на блока"]
+        if reveal(name, in: app, what: "«Нов блок»'s name field «Име на блока»") {
+            XCTAssertTrue(app.staticTexts["Име на блока"].exists, "the name field has no title of its own")
+            XCTAssertFalse(send.isEnabled, "«Импортирай» is available with no file and no name")
+            Thread.sleep(forTimeInterval: 1)
+            capture("import-3-new-block", app: app)
+
+            // A name, typed and never sent. One line: Return closes the
+            // keyboard and leaves no line break behind.
+            name.tap()
+            name.typeText("Синтетичен север\n")
+            XCTAssertEqual(name.value as? String, "Синтетичен север", "Return left a line break in the name")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "Return did not close the keyboard")
+            XCTAssertFalse(send.isEnabled, "«Импортирай» is available with no file")
+            Thread.sleep(forTimeInterval: 1)
+            capture("import-3b-new-block-named", app: app)
+        }
+
+        window.buttons["Отказ"].tap()
+        XCTAssertTrue(window.waitForNonExistence(timeout: 10), "«Отказ» did not close the window")
+        XCTAssertTrue(app.navigationBars.buttons["Импорт на граници"].exists, "the window did not go back to «Карта»")
+    }
+
     /// «Тема» in Админ, light then dark then back (owner, 2026-10-29), and the
     /// section titles in gold, «Разходи» on Калкулатор with the cost names
     /// under it in the row's own colour. Ends on «Автоматично», as the

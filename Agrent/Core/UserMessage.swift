@@ -493,6 +493,12 @@ enum UserMessage {
             return allowed.isEmpty
                 ? "Този тип файл не се приема."
                 : "Този тип файл не се приема. Приемат се: \(allowed)."
+        case "SPATIAL_FILE_UNREADABLE", "SPATIAL_NO_POLYGONS", "SPATIAL_COORDINATES_OUT_OF_RANGE",
+             "SPATIAL_KMZ_NO_KML", "SPATIAL_SHAPEFILE_INCOMPLETE":
+            // A file the server cannot use (agri-saas #3309). Expected on the
+            // job's poll, and said there by `SpatialJobFailure`; here too in
+            // case the upload route refuses one first — see `fileProblem`.
+            return SpatialJobFailure.fileProblem(code: code)
 
         default:
             return nil

@@ -103,32 +103,23 @@ struct ParcelMapView: View {
         // large-title defect does not touch.
         .toolbarBackground(Palette.Surface.page, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        // IN THE MENU — and the menu button IS the second trailing glyph this
-        // file warns about. Owner accepted it staying (2026-09-26).
+        // IN THE ☰ MENU, top left, and kept there (owner, 2026-12-03, #712)
+        // when the import also went onto «Карта»'s bar. This bar's trailing
+        // side already holds «Времето» and the map mode, and each glyph there
+        // takes width from the block's name. From here the import goes into
+        // THIS block, with no question asked; «Карта»'s window asks which.
         //
-        // The first version of this comment cited the note below as the REASON
-        // for using the menu, as though routing through it avoided the cost.
-        // It does not: `ParcelMapView` had no `appMenu` before the import, so
-        // adding one puts a ⋯ beside the mode toggle in `.primaryAction`, and
-        // the note's objection — that a second glyph eats what is left of the
-        // Bulgarian title's width — applies to this glyph exactly as it would
-        // have applied to a direct import button. The menu changes how many
-        // taps the action takes, not how much width the bar spends.
-        //
-        // So the cost is paid and named rather than argued away. What is
-        // bought with it: the action names ONE location, which the Локации
-        // list cannot do until a location is chosen, and it is monthly work
-        // that does not deserve permanent screen space.
-        //
-        // WHAT TO WATCH, since nothing here can measure it: a long location
-        // name truncating on this screen and not on others. `BulgarianLayout`
-        // fixes the measurement defect, not genuine width pressure, and this
-        // screen now has one glyph more of it than any other.
+        // Only for a person who may write, never a mechanisator
+        // (`SpatialImportAccess`): it was offered to everyone, and a reader
+        // who tried it met the server's 403 after choosing a file.
         .appMenu {
-            Button {
-                importing = true
-            } label: {
-                Label("Импорт на граници", systemImage: "square.and.arrow.down")
+            if SpatialImportAccess.offered(to: people.user) {
+                Button {
+                    importing = true
+                } label: {
+                    Label("Импорт на граници", systemImage: "square.and.arrow.down")
+                }
+                .accessibilityInputLabels(A11y.Spoken.importBoundaries)
             }
         }
         .sheet(isPresented: $importing) {

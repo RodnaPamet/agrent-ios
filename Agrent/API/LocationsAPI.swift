@@ -57,6 +57,33 @@ enum LocationsAPI {
 
     // MARK: - Writes
 
+    /// Where a block is made: the list's own path, without its query.
+    ///
+    /// `createLocation` (agri-saas `locations/route.ts`), `{name}` in and the
+    /// new row out, 201 and bare — the list's `LocationListItem` shape, with
+    /// `kind` FIELD by the column's default, so the new block is one this
+    /// app's FIELD-only list shows.
+    static var createPath: String { base }
+
+    /// A new block, for the boundary import's «Нов блок» (owner, 2026-12-03,
+    /// #712) — the phone's FIRST write that creates a block.
+    ///
+    /// NO IDEMPOTENCY KEY, and that is a statement: `createLocation` reads no
+    /// header, and the server allows two blocks of one name. A retry would
+    /// make a second block, so an import window makes at most one
+    /// (`SpatialImportRun`): only a refused create, which made nothing, can
+    /// be sent again. A create whose reply was lost may still have made one.
+    /// The window then says so and the list behind re-reads, so the next
+    /// window finds that block. The plan caps how many a farm may have
+    /// (`PLAN_LIMIT_EXCEEDED`, counting silos and warehouses too), and a role
+    /// that may not write is refused (`WRITE_FORBIDDEN_FOR_ROLE`);
+    /// `SpatialImportRun.NotMade` says both.
+    static func create(name: String) async throws -> Location {
+        let data = try await APIClient.shared.postReturningData(
+            createPath, body: ["name": name], idempotencyKey: nil)
+        return try await APIClient.shared.decode(data, as: Location.self)
+    }
+
     /// A field operation on one or more parcels.
     ///
     /// SAFE TO RETRY — `field-operation` is one of the four usecases that
