@@ -85,14 +85,35 @@ jobs:
           say('vendored snapshot: agri-saas %s' % old_sha)
           say('agri-saas now:     %s' % new_sha)
 
+          # Paths the app builds AHEAD of the server, each with the agri-saas
+          # issue that will serve it: `RouteContractTests.pendingServerRoutes`.
+          # The unit test tolerates them while they are absent; this job did
+          # not know the list, so every pending path read as "no longer
+          # served" and the job failed every week for a route that was never
+          # served yet (#574's tracker register, 2026-11-23 and -30). Read from
+          # the Swift source so there is one list. If it cannot be found the
+          # set is empty and pending paths are errors again: fail closed.
+          src = open('Tests/RouteContractTests.swift', encoding='utf-8').read()
+          block = re.search(r'pendingServerRoutes:\s*\[String:\s*String\]\s*=\s*\[(.*?)\n\s*\]', src, re.S)
+          pending = dict(re.findall(r'"(/api[^"]+)":\s*"([^"]*)"', block.group(1))) if block else {}
+          if not block:
+              print('::warning::pendingServerRoutes not found in Tests/RouteContractTests.swift; every absent path is an error')
+
           # The urgent part first: what the APP calls that is no longer served.
           broken = []
           for p in app:
               hit = by_shape.get(shape(p))
               if hit is None:
-                  broken.append('ABSENT  %s — the app builds it; agri-saas serves no route of this shape' % p)
+                  if p in pending:
+                      print('::notice::Pending, not yet served: %s — %s' % (p, pending[p]))
+                      out.append('- pending: %s — %s' % (p, pending[p]))
+                  else:
+                      broken.append('ABSENT  %s — the app builds it; agri-saas serves no route of this shape' % p)
               elif hit[1][0] != 'live':
                   broken.append('RETIRED %s (server: %s) — %s' % (p, hit[0], hit[1][2] or 'no reason given'))
+              elif p in pending:
+                  print('::warning::%s is live now: take it off pendingServerRoutes (testPendingRoutesAreStillPending fails until then)' % p)
+                  out.append('- now live, still listed as pending: %s' % p)
           for b in broken:
               print('::error::App path no longer served: %s' % b)
               out.append('- **%s**' % b)
