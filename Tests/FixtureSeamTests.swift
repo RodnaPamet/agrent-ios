@@ -167,6 +167,8 @@ final class FixtureSeamTests: XCTestCase {
             (DashboardAPI.taskTrendPath(days: DashboardAPI.DefaultWindow.tasks),
              "dashboard-task-trend"),
             (DashboardAPI.fieldBriefingPath, "dashboard-field-briefing"),
+            // #715: «Ново от МЗХ», answered whatever `limit` the path carries.
+            (MzhDocumentsAPI.path, "mzh-documents"),
             (TrendsAPI.pricesPath(.wheat, range: .month3), "trends-prices"),
             (TrendsAPI.pricesPath(.wheat, range: .year1), "trends-prices"),
             (ExchangeAPI.listingsPath(ExchangeQuery(regions: ["BG-15"])), "exchange-listings-pleven"),
@@ -607,6 +609,15 @@ final class FixtureSeamTests: XCTestCase {
         ("dashboard-ag", { _ = try await DashboardAPI.decodeAg(from: $0) }),
         ("dashboard-task-trend", { _ = try await DashboardAPI.decodeTaskTrend(from: $0) }),
         ("dashboard-field-briefing", { _ = try await DashboardAPI.decodeFieldBriefing(from: $0) }),
+        // Strict: four rows, one titled by its series alone and two with no
+        // summary, so the screenshot shows each shape a row can take.
+        ("mzh-documents", {
+            let rows = try await MzhDocumentsAPI.decode($0).documents
+            if rows.count != 4 || rows.filter({ $0.title == nil }).count != 1
+                || rows.filter({ $0.summary == nil }).count != 2 || rows.contains(where: { $0.link == nil }) {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "mzh-documents: \(rows)"))
+            }
+        }),
         // No named decode function on these two routes: `DashboardStore` and
         // `TrendsStore` call `APIClient.shared.decode(_:as:)` inline, so that
         // is what runs here.

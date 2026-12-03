@@ -1,5 +1,5 @@
 {
-  "enabledModules": ["JOURNAL", "TASKS", "INVENTORY"],
+  "enabledModules": ["JOURNAL", "TASKS", "INVENTORY", "GRAIN"],
   "recentJournal": [
     {
       "id": "jrn_synthetic_dash_1",

@@ -79,6 +79,18 @@ final class CostsStore {
         heldSummary = nil
     }
 
+    /// The totals alone, for «Начало»'s «Разходи» (#715), which draws
+    /// figures and graphs and no rows. The same request as `load`'s, so the
+    /// same cache entry: a summary «Разходи» read offline is there for
+    /// «Начало», and the other way round. Not paired with a list, because
+    /// nothing on that screen could disagree with one.
+    func loadSummary(showCachedFirst: Bool = true) async {
+        if summary.value == nil { summary = .loading }
+        await CachedResource.loadShowingCacheFirst(CostsAPI.summaryPath, showCachedFirst: showCachedFirst) { data in
+            try await CostsAPI.decodeSummary(from: data)
+        } publish: { [weak self] in self?.summary = $0 }
+    }
+
     private func hold(list: LoadState<CostPage>? = nil, summary: LoadState<CostSummary>? = nil) {
         if let list { heldList = list }
         if let summary { heldSummary = summary }

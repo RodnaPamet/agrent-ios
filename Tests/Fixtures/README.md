@@ -549,3 +549,13 @@ use case, which lands under «Други». Never a real book's text: those are 
 returns it: seven topics, each with its sources. It is Agrent's own wording
 summarising public documents, not a source's text, and it holds no personal
 data. Regenerate it from the server module when the topics change.
+
+## «Ново от МЗХ» on «Начало» (#715)
+
+`mzh-documents.json` is in the shape of agri-saas #3308's `MzhDocumentsResponse`
+(`src/app-layer/schemas/mzh-documents.schemas.ts`). All four documents are
+invented: one titled only by its series (`title: null`), two with no summary
+(`summary: null`, as a document the daily analysis has not read), and one from
+last year, so the row shows its year. Series keys and names are the server's
+own; titles, summaries and ids are made up, and every link is on
+`example.invalid`, so nothing a screenshot could tap reaches МЗХ.

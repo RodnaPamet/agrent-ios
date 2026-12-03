@@ -279,6 +279,10 @@ enum FixtureCatalogue {
         (DashboardAPI.agPath, "dashboard-ag"),
         (DashboardAPI.taskTrendPath(days: DashboardAPI.DefaultWindow.tasks), "dashboard-task-trend"),
         (DashboardAPI.fieldBriefingPath, "dashboard-field-briefing"),
+        // #715: «Ново от МЗХ», four invented documents — one with no title,
+        // two with no summary, one from last year. The path alone: `limit`
+        // asks for at most that many, which one recorded list answers.
+        (MzhDocumentsAPI.path, "mzh-documents"),
         // agrent-ios#138: one field-operation task, its detail and its lines.
         (WorkItemAPI.detailPath(fixtureFieldOperationTaskID), "task-detail-fieldop"),
         (FieldOperationAPI.detailPath(fixtureFieldOperationTaskID), "field-operation-detail"),

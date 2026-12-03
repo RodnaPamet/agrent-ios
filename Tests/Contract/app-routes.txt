@@ -159,6 +159,7 @@
 /api/t/{tenantSlug}/machines/trackers/{id}
 /api/t/{tenantSlug}/machines/{assetId}/track
 /api/t/{tenantSlug}/machines/{assetId}/worked
+/api/t/{tenantSlug}/mzh/documents
 /api/t/{tenantSlug}/notifications
 /api/t/{tenantSlug}/notifications/{id}
 /api/t/{tenantSlug}/offers

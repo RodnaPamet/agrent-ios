@@ -20,6 +20,9 @@ struct DashboardView: View {
     @State private var editing = false
     /// The notifications card's one state, shared with «Задачи» (#714).
     @State private var permission = PushPermission.shared
+    /// What this person may open, which decides the blocks they may see
+    /// (`DashboardBlock.isPermitted`) — read on every draw, as the bar is.
+    @State private var tabs = BottomTabsStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -79,7 +82,7 @@ struct DashboardView: View {
                 }
             }
             .sheet(isPresented: $editing) {
-                DashboardBlockPicker(preferences: preferences) {
+                DashboardBlockPicker(preferences: preferences, permitted: tabs.permitted) {
                     // A block turned on needs its data, and the store fetches
                     // only what is on screen — so a change of selection is a
                     // reason to load, not only to re-render.
@@ -109,7 +112,7 @@ struct DashboardView: View {
     /// predicates the blocks use, so the empty-state note cannot disagree with
     /// the screen.
     private var visibleBlockCount: Int {
-        preferences.blocks.count { hasContent($0) }
+        preferences.shown(in: tabs.permitted).count { hasContent($0) }
     }
 
     /// A block that is empty BECAUSE THE FARM DOES NOT HAVE THE MODULE.
@@ -144,6 +147,15 @@ struct DashboardView: View {
 
     private func hasData(_ block: DashboardBlock) -> Bool {
         switch block {
+        // A strip with nothing to turn through is no strip: no feed, or a
+        // feed that failed, leaves the top of the screen to the next block.
+        case .news: !store.headlines.isEmpty
+        // Said when it failed (a farm without the module hears why, as on
+        // «Калкулатор»), and when the campaign has nothing yet.
+        case .costs: store.costs.summary.value != nil || store.costs.summary.isFailed
+        // Always says something once read: the documents, that there are
+        // none, or that they did not load.
+        case .mzhDocuments: store.mzh.value != nil || store.mzh.isFailed
         case .briefing: store.briefing.value != nil || store.briefing.isFailed
         case .weather: store.weather.value != nil || store.weather.isFailed
         case .rainfall: store.rainfall.value != nil || store.rainfall.isFailed
@@ -161,10 +173,15 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func content(for block: DashboardBlock) -> some View {
-        // THE EXPLANATION WINS over the block's own body. A gated module has no
-        // data by definition, so every section below would render nothing and
-        // the reason would never be seen.
-        if let note = disabledNote(for: block) {
+        if !block.isPermitted(in: tabs.permitted) {
+            // A block this person may not see is skipped, never drawn empty
+            // (owner, 2026-12-03): «Разходи» for someone «Калкулатор» is not
+            // offered to.
+            EmptyView()
+        } else if let note = disabledNote(for: block) {
+            // THE EXPLANATION WINS over the block's own body. A gated module
+            // has no data by definition, so every section below would render
+            // nothing and the reason would never be seen.
             Section(titled: block.label) {
                 Text(note)
                     .font(.footnote)
@@ -180,6 +197,9 @@ struct DashboardView: View {
     @ViewBuilder
     private func body(for block: DashboardBlock) -> some View {
         switch block {
+        case .news: newsSection
+        case .costs: costsSection
+        case .mzhDocuments: mzhSection
         case .briefing: briefingSection
         case .weather: weatherSection
         case .rainfall: rainfallSection
@@ -190,6 +210,73 @@ struct DashboardView: View {
         case .tasks: tasksSection
         case .lowStock: lowStockSection
         case .achievements: achievementsSection
+        }
+    }
+
+    // MARK: - «Новини», «Разходи», «Ново от МЗХ» (#715)
+
+    /// One headline at a time, in a strip of its own: no section title, as
+    /// the strip names itself with its glyph and is meant to sit at the top.
+    @ViewBuilder
+    private var newsSection: some View {
+        let headlines = store.headlines
+        if !headlines.isEmpty {
+            Section {
+                NewsStrip(headlines: headlines)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .pageRow()
+            }
+        }
+    }
+
+    /// This campaign's costs, from «Разходи»'s summary and «Калкулатор»'s
+    /// land (`CampaignCosts`). The campaign is today's, by the farm's day.
+    @ViewBuilder
+    private var costsSection: some View {
+        if let summary = store.costs.summary.value {
+            Section(titled: DashboardBlock.costs.label) {
+                CampaignCostsCard(costs: CampaignCosts(
+                    summary: summary, areaDca: store.calculatorAreaDca,
+                    campaign: .containing(.now)))
+                    .pageRow()
+            }
+        } else if let failure = store.costs.summary.failureText {
+            Section(titled: DashboardBlock.costs.label) {
+                Text(failure)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .pageRow()
+            }
+        }
+    }
+
+    /// What МЗХ has newly published, newest first; that there is nothing
+    /// new, or that the list did not load, in a sentence.
+    @ViewBuilder
+    private var mzhSection: some View {
+        if let documents = store.mzh.value?.documents {
+            Section(titled: MzhWords.title) {
+                if documents.isEmpty {
+                    Text(MzhWords.empty)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .pageRow()
+                } else {
+                    ForEach(documents) { document in
+                        MzhDocumentRow(document: document).pageRow()
+                    }
+                }
+            }
+        } else if let failure = store.mzh.failureText {
+            Section(titled: MzhWords.title) {
+                Text(MzhWords.failed(failure))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .pageRow()
+            }
         }
     }
 
@@ -542,9 +629,18 @@ struct DashboardView: View {
     }
 }
 
-/// Which blocks appear, and in what order.
+/// Which blocks appear, and in what order (#715: each can be taken off, put
+/// back and moved, as «Долна лента» arranges the bar).
+///
+/// Two sections: the blocks on «Начало», in their order, each with a handle
+/// to drag and a minus to take it off; then the others, each with a plus that
+/// puts it at the end. A change is kept at once, as it always was here —
+/// there is no «Запази» to forget.
 struct DashboardBlockPicker: View {
     let preferences: DashboardPreferences
+    /// What this person may open: a block they may not see is not offered
+    /// (`DashboardBlock.isPermitted`).
+    let permitted: Set<AppSurface>
     let onChange: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -553,35 +649,51 @@ struct DashboardBlockPicker: View {
         NavigationStack {
             List {
                 Section {
-                    // Shown in the STORED order, with the off ones after, so
-                    // dragging arranges what you actually see.
-                    ForEach(ordered) { block in
-                        Button {
-                            preferences.toggle(block)
-                            onChange()
-                        } label: {
-                            HStack {
-                                Label(block.label, systemImage: block.icon)
-                                Spacer()
-                                if preferences.isOn(block) {
-                                    Image(systemName: "checkmark")
-                                        .foregroundStyle(Palette.accent)
+                    ForEach(Array(shown.enumerated()), id: \.element) { index, block in
+                        row(block, isOn: true)
+                            // NAMED ACTIONS beside the drag, as «Долна лента»
+                            // has them: a drag is the one gesture Switch
+                            // Control and Full Keyboard Access cannot make,
+                            // and order is half of what this sheet is for.
+                            .accessibilityActions {
+                                if index > 0 {
+                                    Button(PickerWords.moveUp) {
+                                        preferences.move(from: [index], to: index - 1, among: shown)
+                                    }
+                                }
+                                if index < shown.count - 1 {
+                                    Button(PickerWords.moveDown) {
+                                        preferences.move(from: [index], to: index + 2, among: shown)
+                                    }
                                 }
                             }
-                        }
-                        .buttonStyle(.plain)
-                        .pageRow()
                     }
+                    .onMove { from, to in preferences.move(from: from, to: to, among: shown) }
                 } header: {
-                    SectionHeader("Блокове")
+                    SectionHeader(PickerWords.shownTitle)
                 } footer: {
-                    SectionFooter("Блок без данни не се показва, дори когато е включен.")
+                    SectionFooter(PickerWords.footer)
+                }
+                // On the SECTION, so it reaches the rows of the `ForEach`
+                // inside (#164).
+                .pageRow()
+
+                if !offered.isEmpty {
+                    Section(titled: PickerWords.offeredTitle) {
+                        ForEach(offered) { block in
+                            row(block, isOn: false)
+                        }
+                    }
+                    .pageRow()
                 }
             }
             .listStyle(.insetGrouped)
             // The page, under rows of the page colour — the tab customiser's
             // arrangement, and every other list's (#164).
             .pageBackground()
+            // Always arranging: the handles are the sheet's purpose, not a
+            // mode to find first.
+            .environment(\.editMode, .constant(.active))
             .inlineTitle("Начало")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -592,9 +704,45 @@ struct DashboardBlockPicker: View {
         }
     }
 
-    /// Chosen blocks first in their own order, then the rest — so the list
-    /// reads as "what you have, then what you could add".
-    private var ordered: [DashboardBlock] {
-        preferences.blocks + DashboardBlock.allCases.filter { !preferences.blocks.contains($0) }
+    /// The blocks on «Начало», in their order.
+    private var shown: [DashboardBlock] { preferences.shown(in: permitted) }
+
+    /// The blocks this person could add, in the enum's order.
+    private var offered: [DashboardBlock] {
+        DashboardBlock.allCases.filter { $0.isPermitted(in: permitted) && !preferences.isOn($0) }
+    }
+
+    /// A block, and the one button that takes it off or puts it on. The
+    /// GLYPH is the second channel, minus against plus, as on «Долна лента»:
+    /// red against green alone is the pair colour blindness collapses.
+    private func row(_ block: DashboardBlock, isOn: Bool) -> some View {
+        HStack {
+            Label(block.label, systemImage: block.icon)
+            Spacer()
+            Button {
+                preferences.toggle(block)
+                // A block put on needs its data; the store reads only what
+                // is on screen.
+                if !isOn { onChange() }
+            } label: {
+                Image(systemName: isOn ? "minus.circle.fill" : "plus.circle.fill")
+                    .foregroundStyle(isOn ? Palette.error : Palette.success)
+                    // 44pt, at the trailing edge where a thumb is least sure.
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isOn ? PickerWords.remove(block.label) : PickerWords.add(block.label))
+        }
+    }
+
+    private enum PickerWords {
+        static let shownTitle = "Показани"
+        static let offeredTitle = "Още блокове"
+        static let footer = "Плъзнете блок, за да го преместите. Блок без данни не се показва."
+        static let moveUp = "Премести нагоре"
+        static let moveDown = "Премести надолу"
+        static func remove(_ label: String) -> String { "Премахни \(label) от Начало" }
+        static func add(_ label: String) -> String { "Добави \(label) към Начало" }
     }
 }

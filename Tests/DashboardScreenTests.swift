@@ -7,11 +7,13 @@ final class DashboardScreenTests: XCTestCase {
 
     // MARK: - The owner's arrangement
 
-    /// The revamp (#671, owner 2026-11-17): weather, rainfall and the farm's
-    /// crop prices; every other block is off by default and still offered.
-    func testTheDefaultBlocksAreWeatherRainfallAndPrices() {
-        XCTAssertEqual(DashboardBlock.defaultOrder, [.weather, .rainfall, .grainPrice])
-        XCTAssertEqual(DashboardBlock.allCases.count, 10)
+    /// «Начало»'s set (#715, owner 2026-12-03), which replaced the revamp's
+    /// three (#671); the rest are off by default and still offered. The
+    /// order and the one-time reset are `NachaloBlocksTests`'.
+    func testTheDefaultBlocksAreNachalosSet() {
+        XCTAssertEqual(DashboardBlock.defaultOrder,
+                       [.news, .weather, .rainfall, .grainPrice, .costs, .mzhDocuments, .campaign, .tasks])
+        XCTAssertEqual(DashboardBlock.allCases.count, 13)
     }
 
     /// Turning a block on puts it at the END, where somebody expects a new

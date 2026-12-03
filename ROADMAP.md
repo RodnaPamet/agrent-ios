@@ -586,6 +586,11 @@ and «Начало» (the dashboard, «Табло» on the web) is pinned first 
 the app. The web keeps its bar; a save from the phone keeps the web's ids.
 PARITY.md, «Начало» and the bar.
 
+**2026-12-03 (#715, owner):** «Начало»'s blocks. The news strip, «Разходи»
+(this campaign's costs) and «Ново от МЗХ» are new; «В страната» and «Моите
+задачи» are on; every phone is moved onto the set once. PARITY.md, «Начало»'s
+blocks.
+
 **2026-10-07 (#138):** a FIELD_OPERATION task's detail shows its parcel
 lines and lets whoever may mark them do so — online, or queued with the
 version seen and replayed under the optimistic lock. PARITY.md, Gap 8; the
