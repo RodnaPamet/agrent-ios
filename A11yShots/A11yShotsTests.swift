@@ -2350,6 +2350,17 @@ final class A11yShotsTests: XCTestCase {
     /// Карта → the first block → «Времето»: the wind and its gusts, the
     /// pressure and where it is heading, an alert, the 48-hour charts and ten
     /// days, from the seam's synthetic low. Nothing asks Apple.
+    ///
+    /// Three charts since #713, temperature first with the fixture's frost
+    /// night, so the page is longer: a second swipe and 29c bring the
+    /// pressure chart and «10 дни» into view. Where each chart lands in 29a
+    /// and 29b depends on the screen's height (on a Pro Max the temperature
+    /// chart is already in 29a).
+    ///
+    /// The way out is NOT in the navigation bar any more. Since #692 the
+    /// sheet's «Затвори» is the floating button lower left, and since #704
+    /// it steps aside while the page scrolls down, which is what the swipes
+    /// did. A short drag back up brings it back, as a person's thumb does.
     func testWeatherSheet() {
         let app = XCUIApplication()
         app.launchArguments.append(Self.seamArgument)
@@ -2370,8 +2381,34 @@ final class A11yShotsTests: XCTestCase {
         capture("29a-weather-now", app: app)
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
+        // One swipe reaches the temperature chart at the default size. At an
+        // accessibility size the text above it is several screens tall, and
+        // SwiftUI's List builds no row that far below the fold, so there a
+        // miss is printed and skipped, as `reveal` does: a failure here would
+        // cost the AX5 variant 29b and 29c. Not `reveal` itself: it only
+        // swipes up, and on a Pro Max the chart is past the top by now.
+        let temperature = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 48 часа'")).firstMatch
+        if temperature.waitForExistence(timeout: 10) {
+            XCTAssertTrue(temperature.label.hasSuffix("най-ниско \u{2212}2°."),
+                          "the fixture's frost night is not said: «\(temperature.label)»")
+        } else if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
+            print("SKIPPED the temperature sentence: its chart is not built after one swipe at this text size.")
+        } else {
+            XCTFail("no temperature chart\n\(app.debugDescription)")
+        }
         capture("29b-weather-charts", app: app)
-        app.navigationBars["Времето"].buttons["Затвори"].tap()
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        capture("29c-weather-pressure", app: app)
+
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+        let close = app.buttons["Затвори"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "no «Затвори» lower left\n\(app.debugDescription)")
+        close.tap()
+        XCTAssertTrue(app.navigationBars["Времето"].waitForNonExistence(timeout: 10), "«Затвори» left «Времето» open")
     }
 
     // MARK: - The wind and clouds on a block's own map (owner, 2026-11-07)
