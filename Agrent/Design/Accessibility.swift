@@ -156,6 +156,16 @@ enum A11y {
         /// A generated document's way out of the server (#246).
         static let download = spokenNames("Изтегли", "Download")
         static let importing = spokenNames("Импортирай", "Import")
+        /// The way into a boundary import: «Карта»'s top-right button and a
+        /// block map's ☰ row (#712). Not `importing`, which is the window's
+        /// own «Импортирай» that sends the file.
+        static let importBoundaries = spokenNames("Импорт на граници", "Импорт", "Import boundaries")
+        /// The import window's name for a new block (#712).
+        static let blockName = spokenNames("Име на блока", "Block name")
+        /// The import window's file picker, before and after a file is chosen
+        /// — two words on screen, so two sets of names (#712).
+        static let chooseFile = spokenNames("Избери файл", "Choose file")
+        static let chooseAnotherFile = spokenNames("Избери друг файл", "Choose another file")
         /// The farm profile's way into its editor.
         static let edit = spokenNames("Редактирай", "Edit")
         /// «Ново мероприятие»'s check step (#362): «Добави» records it, and

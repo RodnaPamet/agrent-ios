@@ -2,6 +2,12 @@ import SwiftUI
 
 struct LocationsView: View {
     @State private var store = LocationsStore()
+    /// Who is offered the import (`SpatialImportAccess`).
+    @State private var people = CurrentUserStore.shared
+    /// «Импорт на граници» is open (#712).
+    @State private var importing = false
+
+    private var offersImport: Bool { SpatialImportAccess.offered(to: people.user) }
 
     var body: some View {
         RoutedStack {
@@ -25,10 +31,45 @@ struct LocationsView: View {
                 .background(Palette.Surface.page)
             .navigationTitle(AppSurface.locations.label)
             .appMenu()
+            // «Импорт на граници», top right (owner, 2026-12-03, #712): the
+            // rightmost item, as every screen's main action is
+            // (`ScreenAction`), and the bar's only trailing one here. Here
+            // rather than on a block's map, whose bar already carries
+            // «Времето» and the map mode and cuts long block names short; the
+            // window asks which block, or makes one.
+            //
+            // Only for a writer, never a mechanisator (`SpatialImportAccess`),
+            // and only once the blocks are known: the window's first choice
+            // is made from them, and an unknown list would read as a farm
+            // with none.
+            .toolbar {
+                if offersImport, store.state.value != nil {
+                    ScreenAction(title: "Импорт на граници", systemImage: "square.and.arrow.down",
+                                 spoken: A11y.Spoken.importBoundaries) {
+                        importing = true
+                    }
+                }
+            }
+            // Re-read when the window says the server's blocks moved (a new
+            // block, the parcel counts once the job is done, a create whose
+            // reply was lost) and again as it closes. That second read is
+            // for the lost reply: the first one was made on the connection
+            // that just lost it, and the next window must open on a list
+            // that shows the block if it was made (`SpatialImportRun`).
+            // Cheap the rest of the time: an unchanged list is a 304
+            // (#329), and a failed read leaves the list on screen.
+            .sheet(isPresented: $importing, onDismiss: refreshBlocks) {
+                SpatialImportView(blocks: store.state.value ?? [], onFinished: refreshBlocks)
+            }
             .task {
                 if store.state.value == nil { await store.load() }
             }
+            .task { _ = await people.load() }
         }
+    }
+
+    private func refreshBlocks() {
+        Task { await store.refresh() }
     }
 
     @ViewBuilder
@@ -41,10 +82,15 @@ struct LocationsView: View {
             ErrorState(message: message) { await store.load() }
 
         case .loaded(let locations, _) where locations.isEmpty:
+            // Where a farm's first block comes from, for whoever may make
+            // one: the import's «Нов блок» (#712).
             EmptyState(
                 "Няма блокове",
                 icon: "map",
-                message: "Това стопанство още няма въведени блокове."
+                message: offersImport
+                    ? "Това стопанство още няма въведени блокове. Можете да импортирате "
+                      + "файл с границите на парцелите от бутона горе вдясно."
+                    : "Това стопанство още няма въведени блокове."
             )
 
         case .loaded(let locations, _):

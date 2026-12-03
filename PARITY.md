@@ -670,6 +670,81 @@ rectangles have no web counterpart either. Traffic runs the other way
 too — the target button that walks the parcels is the web's «Намери моето
 поле», adopted here.
 
+### «Импорт на граници» from «Карта», and «Нов блок» (owner, 2026-12-03, #712)
+
+- **The button:** top right on «Карта» (the list of blocks), the bar's
+  rightmost item (`ScreenAction`, square.and.arrow.down), named «Импорт на
+  граници», the phone's existing name for the flow. Not on a block's map,
+  whose bar already holds «Времето» and the map mode and shortens long block
+  names. Shown once the list of blocks is known, and only to a person who
+  may write; never to a mechanisator, whatever their tier says
+  (`SpatialImportAccess`; `mayWrite` fails open while the farm has not
+  said, as every create action does). A farm with no blocks is told on its
+  empty state where the button is.
+- **The block map's ☰ item stays** and imports into that block, as before.
+  It is now offered by the same rule. Before, a reader was offered it and met
+  the server's 403 after choosing a file.
+- **The window:** the file first (.zip shapefile, .kml/.kmz, .geojson/.json;
+  the same checks, upload, poll and result screens), then «Блок», where the
+  parcels go:
+  - the farm's one block is chosen already;
+  - with several blocks none is chosen, and «Импортирай» waits. The server
+    matches fields only inside the chosen block, so the wrong one duplicates
+    fields and marks that block's own «извън последния импорт»
+    (`SpatialImportDestination`);
+  - «Нов блок», chosen already when the farm has none, has a name filled in
+    from the file's name: extension and a zipped «.shp» dropped, underscores
+    made spaces, at most 255 characters. The farmer can edit it, and the next
+    file never overwrites a name they typed; a field they cleared is filled
+    again (`SpatialImportDestination.name(afterPicking:…)`). A name the farm
+    already uses is pointed out but not refused (the server allows it).
+  - The name field has its own title, «Име на блока», and wraps, as a task's
+    «Заглавие» does, so its prompt and a long name are never cut at the
+    largest text sizes (#164). A block's name is one line: Return closes the
+    keyboard, and a line break or a doubled space is sent as one space.
+- **«Нов блок» is two writes, in order** (`SpatialImportRun`): `POST
+  /locations {name}` once, then the import into the new block, polled under
+  its id. A block made before a failed upload is kept and named («Изберете го
+  при следващия импорт»), and the list behind shows it. No idempotency key:
+  `createLocation` reads none, and the server allows two blocks of one name.
+  - A block that was certainly NOT made stops before the upload and gives the
+    window back, the file still chosen, with the reason under «Блок»: a
+    refusal (any 4xx), or a request that never left the phone (#265's
+    `WriteOutcome.neverSent`, such as no signal).
+  - Every other failure may have made the block: a timeout, a dropped
+    connection, a failed TLS handshake, a 5xx (a 502 or 504 can come after
+    the row was written), a 201 the app could not read. The window ends
+    there and says so («Блокът «…» може вече да е създаден.»). The list
+    behind re-reads at once, and again when the window closes, in case the
+    first read met the same bad connection. The next window then chooses
+    that block (a farm's only one) or points out its name. A second block is still
+    possible if that re-read fails too, or if iOS ever reports a never-sent
+    code after the request left.
+- **Refusals in Bulgarian:** the plan's block limit, with no upgrade, under
+  3.1.1: «…не позволява повече блокове. Изберете съществуващ блок.» when the
+  farm has blocks, and «…Силозите и складовете също се броят.» when it has
+  none, since the plan counts every location. A role that may not write
+  reads «С роля «…» в това стопанство не можете да създавате блокове.» Both
+  are worded for this window. Everything else goes through `UserMessage`.
+- **agri-saas #3309's file codes**, written before they shipped:
+  `SPATIAL_FILE_UNREADABLE`, `SPATIAL_NO_POLYGONS`,
+  `SPATIAL_COORDINATES_OUT_OF_RANGE`, `SPATIAL_KMZ_NO_KML`,
+  `SPATIAL_SHAPEFILE_INCOMPLETE`. Each says what to do with the file. They
+  are said on the poll (`SpatialJobFailure.fileProblem`) and, if the upload
+  route refuses one first, on the upload (`UserMessage.interpolated`). Until
+  #3309 is live these failures still arrive with no code and read as a
+  server error.
+- **The web** imports only from a block's page («Управление на парцели» →
+  «Импортирай парцели»), and makes blocks with «Нов блок» on its «Карта».
+  The phone joins the two in one window.
+- **Unverified:** no block has been made and no file imported from the phone
+  against production. Tests drive the run with recorded closures, and
+  A11yShots opens the window without submitting it. The owner makes the
+  first real one. The params #3309 sends with its codes are unknown, so no
+  sentence reads any. A KML or GeoJSON within a few hundred bytes of the
+  10 MB cap passes the phone's check and is cut off by the server's
+  middleware (#3309).
+
 ### Divergence — a spray refused with a 426 is kept for the updated app (#169, owner 2026-10-07)
 
 **The web.** `ParcelDetailSheet` saves through `useOfflineSync.submit`,

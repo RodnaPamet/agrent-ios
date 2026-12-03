@@ -562,6 +562,18 @@ missing buttons as unfinished work and add them.
 Explicitly **out** for now: cadastre import, lease register, parcel merge,
 clusters, basemap tile download. Those are desk workflows.
 
+**Updated 2026-12-03 (#712, owner): two writes, and still no boundary drawn
+by hand.** The boundary import from a FILE shipped in #85 (a block's ☰
+«Импорт на граници»), and since #712 it is also «Карта»'s top-right button.
+That window can make a block: «Нов блок», named from the file, is
+`POST /locations {name}` and then the import into it — the phone's FIRST
+write that creates a block, and the only way a farm with no blocks gets one
+from the phone. Both are offered only to a person who may write, never to a
+mechanisator. What the decision above protects is unchanged: no boundary is
+drawn, moved or edited on the phone. The geometry comes from a file made at
+a desk, and the server reconciles it (PARITY.md, «Импорт на граници» from
+«Карта»).
+
 ## Phase 5 — Tasks and cost input (2026-09-22)
 
 Задачи took Админ's tab slot (owner): five slots exist before iOS

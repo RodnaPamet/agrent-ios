@@ -32,9 +32,9 @@ import Foundation
 /// ── Nothing has happened when the POST returns ──
 ///
 /// The parse NEVER runs on the request thread. The handler validates the
-/// extension, enforces the byte cap on the DECLARED size before buffering,
-/// stages the bytes and queues a job — so the 202 means "accepted", not
-/// "imported", and the map must not be refreshed on it.
+/// extension, enforces the byte cap, stages the bytes and queues a job — so
+/// the 202 means "accepted", not "imported", and the map must not be
+/// refreshed on it.
 enum SpatialImportFormat: String, CaseIterable, Sendable {
     case shapefile
     case kml
@@ -56,11 +56,22 @@ enum SpatialImportFormat: String, CaseIterable, Sendable {
 
     /// FIVE MEGABYTES for a shapefile, TEN for the others.
     ///
-    /// Enforced server-side on `file.size` BEFORE the body is buffered, so an
-    /// oversized upload is refused without being transferred. Checked here for
-    /// the farmer's sake rather than the server's: on a field connection,
-    /// discovering a 40 MB file is too big AFTER uploading it is the
-    /// difference between a moment and a quarter of an hour.
+    /// Enforced server-side on `file.size` — but only AFTER the whole body has
+    /// been read (`req.formData()` comes first in the route, whatever its
+    /// comments said; agri-saas #3309). So an oversized file is transferred
+    /// before it is refused, and the check here is the only thing that spares
+    /// a farmer the upload: on a field connection, discovering a 40 MB file
+    /// is too big AFTER uploading it is the difference between a moment and a
+    /// quarter of an hour.
+    ///
+    /// ── Ten is not quite ten (agri-saas #3309, open) ──
+    ///
+    /// The server's middleware cuts any body off at 10 MB
+    /// (`proxyClientMaxBodySize`), and a multipart body is the file plus a few
+    /// hundred bytes of framing. A KML or GeoJSON within those bytes of the
+    /// cap passes this check and fails on the server with no code. The fix is
+    /// the server's — raise its limit above the cap, or lower the caps, which
+    /// this number then follows.
     var byteCap: Int {
         switch self {
         case .shapefile: 5 * 1024 * 1024
@@ -390,7 +401,52 @@ enum SpatialJobFailure {
         case "SPATIAL_IMPORT_INTERNAL":
             return serverFault
         default:
-            return nil
+            return fileProblem(code: code)
+        }
+    }
+
+    /// The file itself is not a boundary file the server can use (agri-saas
+    /// #3309), or nil for any other code.
+    ///
+    /// ── Why these five have their own sentences ──
+    ///
+    /// They are what a farmer's own file gets wrong, and until #3309 the
+    /// parser threw them with no code: invalid JSON, no polygons, coordinates
+    /// outside the WGS84 range, a .kmz read as text. A failure with no code
+    /// is the server crashing as far as this app can tell, so the farmer was
+    /// told «грешка на сървъра… опитайте отново по-късно» — the same file
+    /// again, later, which can never work. Each sentence now says what to do
+    /// with the FILE.
+    ///
+    /// ── Written before the server shipped them ──
+    ///
+    /// The codes are #3309's, named in the owner's issue (2026-12-03), and
+    /// were not on agri-saas main when this was written; their `params` are
+    /// not known, so no sentence reads any. Here as well as in
+    /// `UserMessage.interpolated`: the parse runs in the worker, so they
+    /// should arrive as the poll's `failedCode`, but a check moved up into
+    /// the upload route (an incomplete .zip is visible without parsing it)
+    /// would make them an HTTP refusal instead — and that one must not fall
+    /// to the status sentence either.
+    static func fileProblem(code: String) -> String? {
+        switch code {
+        case "SPATIAL_FILE_UNREADABLE":
+            "Файлът не може да се прочете. Може да е повреден или в друг формат. "
+                + "Запазете го отново и го качете."
+        case "SPATIAL_NO_POLYGONS":
+            "Във файла няма граници на парцели. Изберете файл, в който парцелите са "
+                + "очертани като площи, а не като точки или линии."
+        case "SPATIAL_COORDINATES_OUT_OF_RANGE":
+            "Координатите във файла са извън България. Вероятно файлът е в друга "
+                + "координатна система. Експортирайте слоя в WGS84 (EPSG:4326) и го качете отново."
+        case "SPATIAL_KMZ_NO_KML":
+            "Във файла .kmz няма карта с парцели. Запазете парцелите отново като .kml "
+                + "или .kmz и качете новия файл."
+        case "SPATIAL_SHAPEFILE_INCOMPLETE":
+            "В архива .zip липсват части от shapefile. Нужни са файловете .shp, .dbf и .shx "
+                + "с едно и също име. Сложете ги в един .zip и го качете отново."
+        default:
+            nil
         }
     }
 }
