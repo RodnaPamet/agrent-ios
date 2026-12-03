@@ -10,9 +10,14 @@ import SwiftUI
 /// attribution, which must not be covered, and because that is where a thumb
 /// is.
 struct ParcelTargetButton: View {
+    /// What a press steps through: the map's parcels, or a search's results
+    /// while one is on (#711), which it says in its name.
+    enum Walk { case parcels, results }
+
     /// How many parcels a press cycles through: one says «Центрирай
     /// парцела» rather than promising a next field that doesn't exist.
     let parcelCount: Int
+    var walk: Walk = .parcels
     let action: () -> Void
 
     var body: some View {
@@ -40,12 +45,26 @@ struct ParcelTargetButton: View {
         }
         .buttonStyle(.plain)
         .padding(16)
-        .accessibilityLabel(parcelCount == 1 ? "Центрирай парцела" : "Следващ парцел")
-        .accessibilityHint(parcelCount == 1
-            ? "Центрира картата върху парцела"
-            : "Центрира картата върху следващия парцел")
-        .accessibilityInputLabels(parcelCount == 1
-            ? A11y.spokenNames("Центрирай парцела", "Center parcel")
-            : A11y.spokenNames("Следващ парцел", "Next parcel"))
+        .accessibilityLabel(words.label)
+        .accessibilityHint(words.hint)
+        .accessibilityInputLabels(words.spoken)
+    }
+
+    private var words: (label: String, hint: String, spoken: [String]) {
+        let one = parcelCount == 1
+        switch walk {
+        case .parcels:
+            return one
+                ? ("Центрирай парцела", "Центрира картата върху парцела",
+                   A11y.spokenNames("Центрирай парцела", "Center parcel"))
+                : ("Следващ парцел", "Центрира картата върху следващия парцел",
+                   A11y.spokenNames("Следващ парцел", "Next parcel"))
+        case .results:
+            return one
+                ? ("Центрирай резултата", "Центрира картата върху намерения парцел",
+                   A11y.spokenNames("Центрирай резултата", "Center result"))
+                : ("Следващ резултат", "Центрира картата върху следващия намерен парцел",
+                   A11y.spokenNames("Следващ резултат", "Next result"))
+        }
     }
 }

@@ -180,6 +180,12 @@ enum FixtureCatalogue {
         // #574: the synthetic tractor's day, as «Машини» opens it: today.
         (MachinesAPI.trackPath(fixtureTractorID, day: BgDate.isoDay(Date())), "machine-track"),
         (MachinesAPI.workedPath(fixtureTractorID, day: BgDate.isoDay(Date())), "machine-worked"),
+        // #711: the national cadastre, for the two numbers the A11yShots
+        // search types that the fixture farm does not have (SYNTH-1 is
+        // 00000.1.1). One found, one not. Another set of numbers is another
+        // question, and `NO_FIXTURE` is its true answer: the screen then says
+        // the cadastre was not heard on, never that a number does not exist.
+        (CadastreAPI.lookupPath(ids: ["00000.2.5", "00000.9.9"]), "cadastre-lookup"),
     ]) { $0 }
 
     /// Routes matched on the path alone.

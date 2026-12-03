@@ -344,6 +344,13 @@ enum UserMessage {
             // quoted: anything else is not a length.
             guard let max = params?["max"], Int(max) != nil else { return nil }
             return "Името на стопанството е твърде дълго — до \(max) знака."
+        case "CADASTRE_TOO_MANY_IDS":
+            // The parcel map's search (#711, agri-saas #3307) asks at most
+            // `CadastreAPI.maxNumbers` at a time, so meeting this means the
+            // two limits drifted. The server's `params.limit` is the one
+            // that refused, so it is the one said; with none, the table's.
+            guard let limit = params?["limit"], Int(limit) != nil else { return nil }
+            return "Твърде много номера наведнъж — до \(limit)."
         case "NOTES_TOO_LONG", "WEED_NAME_TOO_LONG", "WEED_ENTRIES_TOO_MANY":
             // A parcel's history, with the bound in the sentence (agri-saas
             // #1973, #1976), read from `params.max` as `FARM_NAME_TOO_LONG`
@@ -614,6 +621,14 @@ enum UserMessage {
         // existed and one belonging to another farm, so job ids cannot be
         // probed across farms. There is no reason to give, only what to do.
         "IMPORT_JOB_NOT_FOUND": "Сървърът не намира това импортиране. Качете файла отново.",
+
+        // ── The parcel map's search by number (#711, agri-saas #3307) ──
+        //
+        // Backstops: the phone never asks with no number, and asks at most
+        // the server's limit at a time (`CadastreAPI.maxNumbers`). With
+        // `params.limit` the second is built in `interpolated`.
+        "CADASTRE_IDS_REQUIRED": "Въведете поне един кадастрален номер.",
+        "CADASTRE_TOO_MANY_IDS": "Твърде много номера наведнъж.",
 
         // Calculator refusals, from `grain.calculator.refusal.*`, VERBATIM.
         //

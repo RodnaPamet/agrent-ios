@@ -107,6 +107,10 @@ What is NOT invented is the STRUCTURE. It was measured off the live wire on
   for this fixture had a single hole; production disagreed.
 - Parcel `SYNTH-3` has `geometry: null`, exercising the server's fail-soft
   path, which production does **not** currently exercise on this tenant.
+- Parcel `SYNTH-1` carries the cadastral number `00000.1.1` (ЕКАТТЕ `00000`),
+  for the block map's search by number (#711). INVENTED: no settlement has
+  the ЕКАТТЕ 00000, so the number names no real parcel. The other two have
+  none, as an import without the columns leaves a parcel.
 
 Coordinates are in central Bulgaria (~42.5°N 25.1°E) rather than the real farm
 (~43.1°N 24.2°E, Pleven): inside the country so latitude/longitude bounds
@@ -559,3 +563,14 @@ invented: one titled only by its series (`title: null`), two with no summary
 last year, so the row shows its year. Series keys and names are the server's
 own; titles, summaries and ids are made up, and every link is on
 `example.invalid`, so nothing a screenshot could tap reaches МЗХ.
+
+## The search by number: the national cadastre (#711)
+
+`cadastre-lookup.json`: `GET …/cadastre/parcels/lookup?ids=00000.2.5,00000.9.9`,
+in the shape agreed for agri-saas #3307 (`configured`, `unavailable`,
+`features`, `notFound`, `invalid`). SYNTHETIC: `00000.2.5` is found, as an
+invented rectangle inside the fixture farm's bounds and outside its parcels,
+and `00000.9.9` is not. Answered for exactly those two numbers, the ones the
+A11yShots search types besides SYNTH-1's own `00000.1.1`: any other set is
+`NO_FIXTURE`, which the screen says as the cadastre not being reached, never
+as a number that does not exist. ЕКАТТЕ 00000 names no settlement.

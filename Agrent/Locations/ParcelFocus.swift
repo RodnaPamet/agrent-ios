@@ -1,11 +1,12 @@
 import Foundation
 
-/// Which field the target button jumps to next.
+/// Which field the target button jumps to next — or, while a search is on
+/// (#711), which result.
 ///
 /// Split out of the view because it is the only part of that button a test
 /// can reach: the rest is a camera move inside `MKMapView`.
 enum ParcelFocus {
-    /// The next parcel after `id`, wrapping at the end.
+    /// The next item after `id`, wrapping at the end.
     ///
     /// KEYED ON ID, NOT ON AN INDEX. The obvious implementation stores "we
     /// are on parcel 2" — and the list this walks is rebuilt on every load,
@@ -24,22 +25,37 @@ enum ParcelFocus {
     /// deliberate: the press recentres, which is a real thing to want after
     /// panning away, and a button that refuses is a promise this screen
     /// cannot keep.
-    static func next(after id: String?, in parcels: [Parcel]) -> Parcel? {
-        guard !parcels.isEmpty else { return nil }
-        guard let id, let current = parcels.firstIndex(where: { $0.id == id }) else {
-            return parcels.first
+    ///
+    /// AN ITEM LISTED TWICE COUNTS ONCE, at its first place. Found by id, a
+    /// repeat would send the walk back to the first copy: [A, B, A, C] went
+    /// A, B, A, B and never reached C. A search's results are made unique
+    /// before they get here (`CadastreOutcome`); this keeps the button from
+    /// being trapped if a list ever is not.
+    static func next<Item: Identifiable>(after id: Item.ID?, in items: [Item]) -> Item? {
+        let items = unique(items)
+        guard !items.isEmpty else { return nil }
+        guard let id, let current = items.firstIndex(where: { $0.id == id }) else {
+            return items.first
         }
-        return parcels[(current + 1) % parcels.count]
+        return items[(current + 1) % items.count]
     }
 
     /// "парцел 2 от 5" — said aloud, because the camera move is the entire
     /// effect of the press and `SatelliteParcelMap` builds no accessibility
-    /// tree at all. Counted over the parcels being cycled, which are the
+    /// tree at all. Counted over the items being cycled, which are the
     /// DRAWABLE ones: a farm with ten parcels and three outlines cycles
     /// through three, and claiming "2 от 10" would describe a list the
-    /// button does not walk.
-    static func position(of parcel: Parcel, in parcels: [Parcel]) -> String? {
-        guard let index = parcels.firstIndex(where: { $0.id == parcel.id }) else { return nil }
-        return "парцел \(index + 1) от \(parcels.count)"
+    /// button does not walk. «резултат 2 от 3» while a search is on.
+    static func position<Item: Identifiable>(of item: Item, in items: [Item],
+                                             noun: String = "парцел") -> String? {
+        let items = unique(items)
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return nil }
+        return "\(noun) \(index + 1) от \(items.count)"
+    }
+
+    /// Each item once, at its first place.
+    static func unique<Item: Identifiable>(_ items: [Item]) -> [Item] {
+        var seen = Set<Item.ID>()
+        return items.filter { seen.insert($0.id).inserted }
     }
 }

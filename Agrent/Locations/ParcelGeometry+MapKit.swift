@@ -64,22 +64,40 @@ extension ParcelGeometry {
     /// MapKit — degenerate geometry should cost one shape, not the map.
     var mapPolygons: [MKPolygon] {
         coordinates.compactMap { polygon -> MKPolygon? in
-            guard let outerRing = polygon.first else { return nil }
-            let outer = outerRing.compactMap(Self.coordinate(from:))
-            guard outer.count >= 3 else { return nil }
-
-            let holes = polygon.dropFirst().compactMap { ring -> MKPolygon? in
-                let points = ring.compactMap(Self.coordinate(from:))
-                guard points.count >= 3 else { return nil }
-                return MKPolygon(coordinates: points, count: points.count)
-            }
-
+            guard let rings = Self.rings(of: polygon) else { return nil }
             return MKPolygon(
-                coordinates: outer,
-                count: outer.count,
-                interiorPolygons: holes.isEmpty ? nil : holes
+                coordinates: rings.outer,
+                count: rings.outer.count,
+                interiorPolygons: rings.holes
             )
         }
+    }
+
+    /// The same shapes as a search's results (#711): `FoundPolygon`s, a
+    /// class of their own, so the map never takes one for the block's parcel.
+    func foundPolygons(farms: Bool) -> [FoundPolygon] {
+        coordinates.compactMap { polygon -> FoundPolygon? in
+            guard let rings = Self.rings(of: polygon) else { return nil }
+            let found = FoundPolygon(coordinates: rings.outer, count: rings.outer.count,
+                                     interiorPolygons: rings.holes)
+            found.isFarms = farms
+            return found
+        }
+    }
+
+    /// One GeoJSON polygon's outline and holes, or nil when the outline has
+    /// fewer than three usable points.
+    private static func rings(of polygon: [[[Double]]]) -> (outer: [CLLocationCoordinate2D], holes: [MKPolygon]?)? {
+        guard let outerRing = polygon.first else { return nil }
+        let outer = outerRing.compactMap(coordinate(from:))
+        guard outer.count >= 3 else { return nil }
+
+        let holes = polygon.dropFirst().compactMap { ring -> MKPolygon? in
+            let points = ring.compactMap(coordinate(from:))
+            guard points.count >= 3 else { return nil }
+            return MKPolygon(coordinates: points, count: points.count)
+        }
+        return (outer, holes.isEmpty ? nil : holes)
     }
 
     /// Whether a point falls on the parcel: inside an outline and outside
@@ -214,9 +232,15 @@ extension MKCoordinateRegion {
     /// two fallbacks answer different failures — stale or missing bounds
     /// over real fields, and no spatial data at all.
     init?(fitting parcels: [Parcel]) {
+        self.init(fittingOutlines: parcels.compactMap(\.geometry))
+    }
+
+    /// The same camera for outlines that are not the block's parcels: a
+    /// search's results (#711), from another block or the national cadastre.
+    init?(fittingOutlines geometries: [ParcelGeometry]) {
         var lats: [Double] = [], lons: [Double] = []
-        for parcel in parcels {
-            for polygon in parcel.geometry?.coordinates ?? [] {
+        for geometry in geometries {
+            for polygon in geometry.coordinates {
                 for ring in polygon {
                     for point in ring where point.count >= 2 {
                         lons.append(point[0])
