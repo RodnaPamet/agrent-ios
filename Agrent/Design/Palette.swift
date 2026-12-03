@@ -554,6 +554,12 @@ enum Palette {
         /// and thin, the colour a ДФЗ map draws them in, so it reads over a
         /// photo of fields and stays below the parcels' green outline.
         static let blockStroke = Color(hex: 0xF2E8A0)
+        /// A search's result on a block's map (#711): the amber the task maps
+        /// mark "the parcel this is about" with (`TaskParcels.marked`), named
+        /// for what it means here. Over Apple's imagery and the orthophoto
+        /// alike, and apart from the parcels' green and the ФБ's pale yellow
+        /// by its weight as well as its hue.
+        static let found = Color(hex: 0xFFC83D)
         static let fillOpacity: Double = 0.55
         static let strokeWidth: CGFloat = 2.5
         static let dash: [CGFloat] = [7, 5]

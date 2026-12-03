@@ -80,6 +80,30 @@ struct ParcelMapView: View {
     /// Whether the phone's dot is drawn (#492).
     @State private var deviceLocation = DeviceLocation.shared
 
+    /// The search by number (#711, owner 2026-12-03): whether its bar is
+    /// open, what is typed, the search last asked for, and the result the
+    /// target button last jumped to. The typed numbers live HERE, in the
+    /// view's state, and go with it — never in `@AppStorage`, which a
+    /// sign-out keeps.
+    @State private var search = CadastreSearchStore()
+    @State private var searchOpen = false
+    @State private var searchText = ""
+    @State private var searchAsked: SearchAsked?
+    /// The press the results on screen answer, set once the farm's part is
+    /// shown. `.task` runs again whenever the map comes back on screen —
+    /// from a parcel's history, say — and must not search again and throw
+    /// the farmer back to the first result. What it does instead is ask the
+    /// cadastre again, if leaving cut that call short.
+    @State private var searchAnswered: SearchAsked?
+    @State private var focusedResultID: String?
+
+    /// One press of Search: the text, and a count so the same text pressed
+    /// again searches again — after the signal comes back, say.
+    private struct SearchAsked: Equatable {
+        let text: String
+        let press: Int
+    }
+
     init(location: Location) {
         self.location = location
         _store = State(initialValue: ParcelsStore(locationID: location.id))
@@ -181,6 +205,14 @@ struct ParcelMapView: View {
             if store.state.value == nil { await store.load() }
         }
         .task { _ = await people.load() }
+        // A press of Search: the farm, shown at once with the jump to its
+        // first result; then the national cadastre for what the farm does
+        // not have, added when it answers. A newer press, a clear or leaving
+        // the screen cancels a search still under way; coming back asks the
+        // cadastre again for the numbers it had not answered.
+        .task(id: searchAsked) {
+            if let asked = searchAsked { await answer(asked) }
+        }
     }
 
     @ViewBuilder
@@ -195,6 +227,13 @@ struct ParcelMapView: View {
         case .loaded(let response, _):
             let drawable = response.parcels.filter(\.isDrawable)
             VStack(spacing: 0) {
+                // Above the map, not over it: the map keeps its corners for
+                // its buttons and its footer, and the results and what the
+                // search has to say go in the list below (owner, 2026-11-07,
+                // on the wind: below the map, not inside it).
+                if searchOpen && !drawable.isEmpty {
+                    CadastreSearchBar(text: $searchText, search: runSearch, close: closeSearch)
+                }
                 map(response, drawable: drawable)
                     .frame(maxHeight: .infinity)
                 if mode.showsSownFallow && !drawable.isEmpty { legend }
@@ -296,7 +335,8 @@ struct ParcelMapView: View {
                 contrast: contrast,
                 camera: camera,
                 onTap: { tapped($0) },
-                showsDeviceLocation: deviceLocation.access == .allowed
+                showsDeviceLocation: deviceLocation.access == .allowed,
+                found: search.results.compactMap(\.found)
             )
             .overlay {
                 if windOnMap, let field = windField {
@@ -320,11 +360,18 @@ struct ParcelMapView: View {
                 }
             }
             // At the TOP: the bottom corners are the buttons' and Apple's
-            // legal link's, which must stay visible.
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if mode == .orthophoto { orthophotoFooter }
-                    StandingInLabel(parcels: drawable)
+            // legal link's, which must stay visible. The search's magnifier
+            // takes the empty top-right corner (owner, 2026-12-03: on the
+            // map, not in the bar, which is full and would cut a long block
+            // name), in one row with the footer so the two never overlap.
+            .overlay(alignment: .top) {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if mode == .orthophoto { orthophotoFooter }
+                        StandingInLabel(parcels: drawable)
+                    }
+                    Spacer(minLength: 0)
+                    if !searchOpen { searchToggle }
                 }
             }
             .showsDeviceLocation()
@@ -382,10 +429,14 @@ struct ParcelMapView: View {
     /// A method rather than a closure in the toolbar so that the action can
     /// be invoked from somewhere other than the button — which is the only
     /// way this path gets exercised outside a human thumb.
+    ///
+    /// While a search is on, the camera STAYS on the result it is at: the
+    /// farmer switched to the photo to look at that parcel, not to be sent
+    /// back to the whole block (#711).
     private func cycleMode() {
         storedMode = mode.next(in: modes)
         cameraTick += 1
-        camera = .init(tick: cameraTick, region: mapRegion(for: mode))
+        camera = .init(tick: cameraTick, region: focusedResult?.region ?? mapRegion(for: mode))
     }
 
     // MARK: - The wind on the map (owner, 2026-11-07)
@@ -605,8 +656,16 @@ struct ParcelMapView: View {
         camera = .init(tick: cameraTick, region: .around(coordinate))
     }
 
+    /// The block's parcels — or, while a search has found something to show,
+    /// its results in the typed order (#711). Clearing the search gives the
+    /// button back to the parcels.
+    @ViewBuilder
     private func targetButton(_ drawable: [Parcel]) -> some View {
-        ParcelTargetButton(parcelCount: drawable.count) { focusNext(drawable) }
+        if search.isActive {
+            ParcelTargetButton(parcelCount: search.drawable.count, walk: .results) { focusNextResult() }
+        } else {
+            ParcelTargetButton(parcelCount: drawable.count) { focusNext(drawable) }
+        }
     }
 
     /// Camera only — no selection, no sheet — matching the web.
@@ -635,6 +694,121 @@ struct ParcelMapView: View {
             CommodityName.freeText(next.cropType),
             next.areaHa.map { Area(hectares: $0).spoken },
         ])).post()
+    }
+
+    // MARK: - Search by number (#711, owner 2026-12-03)
+
+    /// The magnifier in the map's top-right corner, the one way in.
+    private var searchToggle: some View {
+        Button { searchOpen = true } label: {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Palette.Field.text)
+                .mapDisc()
+        }
+        .buttonStyle(.plain)
+        .padding(10)
+        .accessibilityLabel(CadastreSearchWords.open)
+        .accessibilityHint(CadastreSearchWords.openHint)
+        .accessibilityInputLabels(A11y.spokenNames(CadastreSearchWords.open, "Търсене", "Search"))
+    }
+
+    /// Search — or, with nothing typed, as the field's own clear button
+    /// leaves it, end the search and keep the bar open to type again.
+    private func runSearch() {
+        guard searchText.recorded != nil else {
+            endSearch()
+            return
+        }
+        searchAsked = SearchAsked(text: searchText, press: (searchAsked?.press ?? 0) + 1)
+    }
+
+    /// «Затвори»: the bar goes, and the button walks the parcels again.
+    private func closeSearch() {
+        searchOpen = false
+        searchText = ""
+        endSearch()
+    }
+
+    private func endSearch() {
+        searchAsked = nil
+        searchAnswered = nil
+        search.clear()
+        focusedResultID = nil
+    }
+
+    /// One press of Search, in its two parts: the farm's, shown at once,
+    /// then the cadastre's. Run again each time the map comes back on
+    /// screen, where it searches only for a press not yet answered, and asks
+    /// the cadastre only for what it has not answered yet.
+    private func answer(_ asked: SearchAsked) async {
+        if asked != searchAnswered {
+            focusedResultID = nil
+            await search.search(asked.text, in: location, parcels: store.state.value?.parcels ?? [],
+                                national: !(people.user?.isOperator ?? false))
+            guard !Task.isCancelled, search.phase == .done, let outcome = search.outcome else { return }
+            searchAnswered = asked
+            showFound(outcome)
+        }
+        guard search.isChecking else { return }
+        await search.checkCadastre()
+        guard !Task.isCancelled, !search.isChecking, let outcome = search.outcome else { return }
+        showFound(outcome)
+    }
+
+    /// After each part of a search, the farm's and then the cadastre's: the
+    /// camera to the first result while it is on none of them, and what was
+    /// found said as well as shown, so VoiceOver is never left with silence.
+    ///
+    /// A LATER PART NEVER MOVES THE CAMERA OFF A RESULT. The farm's answer
+    /// came first and the farmer may be looking at it; the cadastre's
+    /// parcels join the list in the typed order, and the button reaches them.
+    /// Then — or with nothing to jump to — the notes are said instead.
+    private func showFound(_ outcome: CadastreOutcome) {
+        let checking = outcome.isChecking ? CadastreSearchWords.checking(outcome.checking) : nil
+        if search.isActive, focusedResult == nil {
+            focusNextResult(leading: [CadastreSearchWords.summary(outcome), checking]
+                .compactMap { $0 }.joined(separator: " "))
+        } else {
+            let parts = [CadastreSearchWords.summary(outcome)] + CadastreSearchWords.notes(outcome).map(Optional.some)
+                + [checking]
+            // QUEUED behind what is being said, not over it: when the
+            // cadastre answers, the farm's jump — the first result, said in
+            // full — may still be speaking, and is the part worth hearing.
+            var said = AttributedString(parts.compactMap { $0 }.joined(separator: " "))
+            said.accessibilitySpeechAnnouncementPriority = .low
+            AccessibilityNotification.Announcement(said).post()
+        }
+    }
+
+    /// The result after the one the button last jumped to, in the typed
+    /// order: the first, straight after a search.
+    private func focusNextResult(leading: String? = nil) {
+        let results = search.drawable
+        guard let next = ParcelFocus.next(after: focusedResultID, in: results) else { return }
+        focus(on: next, in: results, leading: leading)
+    }
+
+    /// The camera to one result, said aloud as the parcels are: its place in
+    /// the list, its number and where it is, and the farm's own crop and
+    /// area — after `leading`, the search's summary, on the jump a search
+    /// ends with.
+    private func focus(on result: CadastreResult, in results: [CadastreResult], leading: String? = nil) {
+        guard let region = result.region, result.isDrawable else { return }
+        focusedResultID = result.id
+        cameraTick += 1
+        camera = .init(tick: cameraTick, region: region)
+        var said: [String?] = [ParcelFocus.position(of: result, in: results, noun: "резултат")]
+        said += result.parts.map(Optional.some)
+        said += [CommodityName.freeText(result.farmParcel?.cropType),
+                 result.farmParcel?.areaHa.map { Area(hectares: $0).spoken }]
+        let sentence = A11y.sentence(said)
+        AccessibilityNotification.Announcement(leading.map { "\($0) \(sentence)" } ?? sentence).post()
+    }
+
+    /// The result the camera is on, while the search steers the button.
+    private var focusedResult: CadastreResult? {
+        guard search.isActive, let id = focusedResultID else { return nil }
+        return search.drawable.first { $0.id == id }
     }
 
     // MARK: - Vegetation indices
@@ -979,6 +1153,14 @@ struct ParcelMapView: View {
         // because the system's header grey is not a token and was never
         // measured against a page that is not the system's.
         List {
+            // The search's answer first: it is what the farmer is doing.
+            if search.phase != .idle {
+                Section {
+                    CadastreSearchRows(store: search, focusedID: focusedResultID) { focus(on: $0, in: search.drawable) }
+                } header: {
+                    SectionHeader(CadastreSearchWords.header)
+                }
+            }
             // The wind's words and controls, BELOW the map and not on it
             // (owner, 2026-11-07: "the map becomes too small. The additional
             // info below should appear below the map, not inside of it"):

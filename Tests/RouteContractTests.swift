@@ -202,6 +202,8 @@ final class RouteContractTests: XCTestCase {
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
+        // The parcel map's lookup by number (#711) came off with agri-saas
+        // main 4c6800a, once #3310 was live (2026-12-03).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -352,6 +354,8 @@ final class RouteContractTests: XCTestCase {
             ("AccountDeletionAPI.swift", [AccountDeletionAPI.path]),
             // «Ново мероприятие»'s crops and a crop's parcels (#293, agri-saas #1746).
             ("ParcelsByCropAPI.swift", [ParcelsByCropAPI.path, ParcelsByCropAPI.path(crop: "Wheat")]),
+            // #711: the national cadastre by number, agri-saas #3307.
+            ("CadastreAPI.swift", [CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"])]),
             ("OrthophotoAPI.swift", [
                 OrthophotoAPI.tilePath("{z}", "{x}", "{y}"),
                 OrthophotoAPI.coveragePath(.init(minLon: 0, minLat: 0, maxLon: 1, maxLat: 1)),

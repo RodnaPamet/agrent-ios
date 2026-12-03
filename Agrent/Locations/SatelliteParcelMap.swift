@@ -119,6 +119,18 @@ struct SatelliteParcelMap: UIViewRepresentable {
     /// reads `DeviceLocation.access`, so a change of mind redraws this.
     var showsDeviceLocation = false
 
+    /// A search's results (#711): every mode, over the block's own parcels,
+    /// each outlined in amber and labelled with its number. Empty when
+    /// nothing is searched.
+    var found: [FoundOutline] = []
+
+    /// The block's own parcel, as opposed to a physical block or a search
+    /// result drawn over it. The one test for the three places that remount,
+    /// restyle and render the parcels.
+    static func isParcel(_ overlay: any MKOverlay) -> Bool {
+        overlay is MKPolygon && !(overlay is OrthoBlockPolygon) && !(overlay is FoundPolygon)
+    }
+
     /// Metres from the ground: all of Bulgaria and its neighbours in view,
     /// well short of the globe.
     static let layerZoomOutLimit: CLLocationDistance = 2_500_000
@@ -160,6 +172,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.syncBlocks(base == .orthophoto ? blocks : [], in: view)
         context.coordinator.syncLabels(base == .orthophoto ? parcels : [], in: view)
         context.coordinator.syncBadges(badges, on: parcels, in: view)
+        context.coordinator.syncFound(found, in: view)
 
         let tap = UITapGestureRecognizer(
             target: context.coordinator,
@@ -209,6 +222,9 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.syncBlocks(base == .orthophoto ? blocks : [], in: view)
         context.coordinator.syncLabels(base == .orthophoto ? parcels : [], in: view)
         context.coordinator.syncBadges(badges, on: parcels, in: view)
+        // After the parcels: a remount puts them back on top, and a result
+        // must stay above the parcel it outlines (`syncParcels` asks for it).
+        context.coordinator.syncFound(found, in: view)
         context.coordinator.apply(camera, in: view)
         if view.showsUserLocation != showsDeviceLocation { view.showsUserLocation = showsDeviceLocation }
 
@@ -217,11 +233,13 @@ struct SatelliteParcelMap: UIViewRepresentable {
         // style from `rendererFor` when they are first drawn. Both routes go
         // through the same `style` call so they cannot drift apart.
         for overlay in view.overlays where overlay is MKPolygon && !(overlay is OrthoBlockPolygon) {
-            if let polygon = overlay as? MKPolygon,
-               let renderer = view.renderer(for: overlay) as? MKPolygonRenderer {
+            guard let renderer = view.renderer(for: overlay) as? MKPolygonRenderer else { continue }
+            if let found = overlay as? FoundPolygon {
+                context.coordinator.styleFound(renderer, for: found)
+            } else if Self.isParcel(overlay), let polygon = overlay as? MKPolygon {
                 context.coordinator.style(renderer, for: polygon)
-                renderer.setNeedsDisplay()
             }
+            renderer.setNeedsDisplay()
         }
     }
 
@@ -273,6 +291,9 @@ struct SatelliteParcelMap: UIViewRepresentable {
         private var mountedBlocks: [OrthoBlock] = []
         private var mountedLabels: [Parcel] = []
         private var mountedBadges: [String: Int] = [:]
+        /// Nil until the first sync, and again after the parcels remount, so
+        /// the results go back on top of them.
+        private var mountedFound: [FoundOutline]?
 
         /// Whether the overlays on screen still describe the data.
         ///
@@ -332,9 +353,10 @@ struct SatelliteParcelMap: UIViewRepresentable {
             mountedParcels = parcels
             mountedShape = shape
 
-            // A parcel's polygons only: the blocks are their own class and
-            // their own remount (`syncBlocks`).
-            for overlay in view.overlays where overlay is MKPolygon && !(overlay is OrthoBlockPolygon) {
+            // A parcel's polygons only: the blocks and a search's results are
+            // their own classes and their own remounts (`syncBlocks`,
+            // `syncFound`).
+            for overlay in view.overlays where SatelliteParcelMap.isParcel(overlay) {
                 view.removeOverlay(overlay)
             }
             owners.removeAll()
@@ -344,6 +366,9 @@ struct SatelliteParcelMap: UIViewRepresentable {
                     view.addOverlay(polygon, level: .aboveLabels)
                 }
             }
+            // The parcels went on top of any result; the next `syncFound`
+            // puts the results back over them.
+            mountedFound = nil
         }
 
         /// One parcel's overlays. A box is ONE rectangle for the parcel, not
@@ -396,6 +421,22 @@ struct SatelliteParcelMap: UIViewRepresentable {
                     ? nil
                     : Palette.Map.dash.map { NSNumber(value: Double($0)) }
             }
+        }
+
+        /// A search's result (#711): an amber outline a little heavier than
+        /// the simplified map's, over every mode. Colour is not the only channel:
+        /// the width sets it apart from the block's green outline, and a
+        /// parcel from the national cadastre is DASHED where the farm's own
+        /// is solid. A light fill helps find it on the photo, and is left off
+        /// over the index tiles, which are the data there.
+        func styleFound(_ renderer: MKPolygonRenderer, for polygon: FoundPolygon) {
+            let amber = UIColor(Palette.Map.found)
+            renderer.strokeColor = amber
+            renderer.lineWidth = Palette.Map.strokeWidth(contrast) + 0.5
+            renderer.fillColor = hasOverlay ? .clear : amber.withAlphaComponent(contrast == .increased ? 0.3 : 0.18)
+            renderer.lineDashPattern = polygon.isFarms
+                ? nil
+                : Palette.Map.dash.map { NSNumber(value: Double($0)) }
         }
 
         /// Tap a field, open its operation sheet.
@@ -512,6 +553,26 @@ struct SatelliteParcelMap: UIViewRepresentable {
             }
         }
 
+        /// A search's results (#711): their outlines over the parcels, and
+        /// their numbers, in every mode. A result's label outranks every
+        /// other label, so where two would collide it is the one MapKit keeps.
+        func syncFound(_ found: [FoundOutline], in view: MKMapView) {
+            guard found != mountedFound else { return }
+            mountedFound = found
+            view.removeOverlays(view.overlays.filter { $0 is FoundPolygon })
+            view.removeAnnotations(view.annotations.filter { ($0 as? OrthoMapLabel)?.kind == .found })
+            for result in found {
+                // Added last in the parcels' level, so drawn over them.
+                for polygon in result.geometry.foundPolygons(farms: result.isFarms) {
+                    view.addOverlay(polygon, level: .aboveLabels)
+                }
+                if let point = result.geometry.boundingMapPolygon?.coordinate {
+                    view.addAnnotation(OrthoMapLabel(kind: .found, text: result.label, coordinate: point,
+                                                     spoken: result.spoken))
+                }
+            }
+        }
+
         /// A task count on each parcel that has one, where its name would be.
         func syncBadges(_ badges: [String: Int], on parcels: [Parcel], in view: MKMapView) {
             guard badges != mountedBadges else { return }
@@ -542,7 +603,11 @@ struct SatelliteParcelMap: UIViewRepresentable {
                 return shown
             }
             guard let label = annotation as? OrthoMapLabel else { return nil }
-            let reuse = label.kind == .parcel ? "orthoParcel" : "orthoBlock"
+            let reuse = switch label.kind {
+            case .parcel: "orthoParcel"
+            case .block: "orthoBlock"
+            case .found: "orthoFound"
+            }
             let shown = view.dequeueReusableAnnotationView(withIdentifier: reuse) as? OrthoMapLabelView
                 ?? OrthoMapLabelView(annotation: label, reuseIdentifier: reuse)
             shown.annotation = label
@@ -609,7 +674,13 @@ struct SatelliteParcelMap: UIViewRepresentable {
                 renderer.alpha = 0.7
                 return renderer
             }
-            if let polygon = overlay as? MKPolygon {
+            // A result before the parcels' branch, which would paint it green.
+            if let found = overlay as? FoundPolygon {
+                let renderer = MKPolygonRenderer(polygon: found)
+                styleFound(renderer, for: found)
+                return renderer
+            }
+            if SatelliteParcelMap.isParcel(overlay), let polygon = overlay as? MKPolygon {
                 let renderer = MKPolygonRenderer(polygon: polygon)
                 style(renderer, for: polygon)
                 return renderer
@@ -617,4 +688,31 @@ struct SatelliteParcelMap: UIViewRepresentable {
             return MKOverlayRenderer(overlay: overlay)
         }
     }
+}
+
+/// One parcel a search found (#711): one of the farm's, from any block, or
+/// one from the national cadastre, as `SatelliteParcelMap` draws it.
+///
+/// ITS OWN OVERLAY CLASS (`FoundPolygon`), because three places in the map
+/// take every polygon that is not a physical block for the block's parcel —
+/// the remount, the restyle and the renderer. A result drawn as a plain
+/// `MKPolygon` would be removed with the parcels, painted green, and from
+/// another block it would look like this block's. See `isParcel`.
+struct FoundOutline: Equatable, Sendable {
+    let id: String
+    /// On the map: the cadastral number where there is one.
+    let label: String
+    /// What VoiceOver says for the label.
+    let spoken: String
+    let geometry: ParcelGeometry
+    /// The farm's own parcel, drawn solid; the cadastre's, dashed, so the two
+    /// differ in a monochrome screenshot too.
+    let isFarms: Bool
+}
+
+/// A search result's outline (#711): its own class, so the parcels' code
+/// never takes one for the block's parcel — see `SatelliteParcelMap.isParcel`.
+final class FoundPolygon: MKPolygon {
+    /// The farm's own parcel (solid), or the national cadastre's (dashed).
+    var isFarms = true
 }

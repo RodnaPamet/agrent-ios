@@ -1,0 +1,10 @@
+{
+  "configured": true,
+  "unavailable": false,
+  "features": [
+    { "type": "Feature", "properties": { "upi": "00000.2.5", "ekatte": "00000", "nusetype": "Нива" },
+      "geometry": { "type": "Polygon", "coordinates": [[[25.104, 42.504], [25.124, 42.504], [25.124, 42.518], [25.104, 42.518], [25.104, 42.504]]] } }
+  ],
+  "notFound": ["00000.9.9"],
+  "invalid": []
+}

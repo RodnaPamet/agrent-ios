@@ -46,8 +46,8 @@ final class ParcelFocusTests: XCTestCase {
     }
 
     func testNoParcelsReturnsNil() throws {
-        XCTAssertNil(ParcelFocus.next(after: nil, in: []))
-        XCTAssertNil(ParcelFocus.next(after: "a", in: []))
+        XCTAssertNil(ParcelFocus.next(after: nil, in: [Parcel]()))
+        XCTAssertNil(ParcelFocus.next(after: "a", in: [Parcel]()))
     }
 
     /// THE REGRESSION THIS TYPE EXISTS FOR. The list is rebuilt after every
@@ -70,6 +70,25 @@ final class ParcelFocusTests: XCTestCase {
 
     func testPositionIsNilForAParcelNotInTheList() throws {
         XCTAssertNil(ParcelFocus.position(of: try parcel("x"), in: try parcels(["a"])))
+    }
+
+    /// A REPEAT MUST NOT TRAP THE BUTTON (#711). Found by id, the second «a»
+    /// sent the walk back to the first: a, b, a, b, and «c» was never
+    /// reached, while «парцел N от M» counted the repeat. Each counts once,
+    /// at its first place.
+    func testARepeatCountsOnceAndDoesNotTrapTheButton() throws {
+        let list = try parcels(["a", "b", "a", "c"])
+        XCTAssertEqual(ParcelFocus.next(after: nil, in: list)?.id, "a")
+        XCTAssertEqual(ParcelFocus.next(after: "a", in: list)?.id, "b")
+        XCTAssertEqual(ParcelFocus.next(after: "b", in: list)?.id, "c")
+        XCTAssertEqual(ParcelFocus.next(after: "c", in: list)?.id, "a")
+        XCTAssertEqual(ParcelFocus.position(of: list[3], in: list), "парцел 3 от 3")
+    }
+
+    /// While a search is on, the same walk says what it steps through.
+    func testASearchCountsResults() throws {
+        let list = try parcels(["a", "b"])
+        XCTAssertEqual(ParcelFocus.position(of: list[1], in: list, noun: "резултат"), "резултат 2 от 2")
     }
 }
 

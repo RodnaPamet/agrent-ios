@@ -2568,6 +2568,83 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertFalse(app.buttons["Пусни"].exists, "the hour bar stayed under the map")
     }
 
+    // MARK: - Search by number on a block's map (#711, owner 2026-12-03)
+
+    /// Карта → the block → the magnifier: four synthetic numbers — SYNTH-1's
+    /// own (00000.1.1), one the cadastre fixture has (00000.2.5), one it has
+    /// not (00000.9.9), and a field number the farm does not have (1234).
+    /// The map jumps to the first result, the target button steps to the
+    /// next, a trip to another tab and back leaves the keyboard down, and
+    /// «Затвори» gives the button back to the parcels. Nothing is written:
+    /// the cadastre's lookup is a GET, answered from `cadastre-lookup.json`.
+    func testParcelMapSearchByNumber() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        app.tabBars.buttons["Карта"].tap()
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
+        app.cells.firstMatch.tap()
+        let open = app.buttons["Търсене по номер"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "no magnifier on the block's map\n\(app.debugDescription)")
+        open.tap()
+        // By its label: a vertical-axis TextField reaches the tree as a text
+        // view with the search-field trait (see `captureFarmSearch`).
+        let fields = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ AND elementType != %d", "Номер на парцел",
+                                  XCUIElement.ElementType.image.rawValue))
+        _ = fields.firstMatch.waitForExistence(timeout: 5)
+        guard let field = fields.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            XCTFail("no search field above the map\n\(app.debugDescription)")
+            return
+        }
+        // Focused as it opens: a tap on a field that already has the keyboard
+        // brings up the system's edit menu over the map.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
+        Thread.sleep(forTimeInterval: 1)
+        capture("32a-parcel-map-search-open", app: app)
+        field.typeText("00000.1.1; 00000.2.5; 00000.9.9; 1234\n")
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Намерени са 2 парцела"))
+        XCTAssertTrue(summary.firstMatch.waitForExistence(timeout: 15),
+                      "the search did not find SYNTH-1 and the cadastre's parcel\n\(app.debugDescription)")
+        let next = app.buttons["Следващ резултат"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "the target button does not walk the results")
+        // The camera's flight to the first result.
+        Thread.sleep(forTimeInterval: 3)
+        capture("32b-parcel-map-search-first", app: app)
+        next.tap()
+        Thread.sleep(forTimeInterval: 3)
+        capture("32c-parcel-map-search-next", app: app)
+        // The notes below the results: the number the cadastre does not
+        // have, and the one the farm does not. The list under the map is a
+        // short window, so it is dragged up from the summary's own row,
+        // slowly and held at the end: a swipe on the screen's first
+        // collection view landed on the tab bar and opened Борса, and a fast
+        // drag flung the list past the whole search section.
+        let from = summary.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        let missing = app.staticTexts["Не е намерен: 00000.9.9."]
+        XCTAssertTrue(missing.waitForExistence(timeout: 5),
+                      "«Не е намерен» is not said for the number the cadastre lacks\n\(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts["Не е намерен в стопанството: 1234."].exists,
+                      "the number the farm does not have is not said\n\(app.debugDescription)")
+        capture("32d-parcel-map-search-notes", app: app)
+        let close = app.buttons["Затвори търсенето"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "no «Затвори» on the search bar")
+        // Another tab and back, the search still open: the field focused
+        // once, as it opened, and must not pull the keyboard up again.
+        app.tabBars.buttons["Борса"].tap()
+        app.tabBars.buttons["Карта"].tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "the search did not stay open on the way back")
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2),
+                       "the keyboard came up over the map again")
+        close.tap()
+        XCTAssertTrue(app.buttons["Следващ парцел"].waitForExistence(timeout: 5),
+                      "closing the search did not give the target button back to the parcels")
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "the magnifier did not come back")
+    }
+
     // MARK: - The assistant's analysis of a parcel's risk (owner, 2026-11-07)
 
     /// Карта → a block → SYNTH-1's history → its «Риск»: the assistant's

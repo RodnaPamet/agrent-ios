@@ -196,6 +196,8 @@ final class FixtureSeamTests: XCTestCase {
             (AdminPricesAPI.path, "admin-price-overrides"),
             // agrent-ios#323 — «Публичен профил».
             (FarmBrandAPI.draftPath, "farm-brand"),
+            // #711 — the search's national lookup, by the numbers it asks.
+            (CadastreAPI.lookupPath(ids: ["00000.2.5", "00000.9.9"]), "cadastre-lookup"),
         ]
         for (pathAndQuery, fixture) in expected {
             let (path, query) = FixtureCatalogue.split(pathAndQuery)
@@ -271,6 +273,11 @@ final class FixtureSeamTests: XCTestCase {
             ParcelHistoryAPI.historyPath(parcelID: "par_nogeom"),
             FieldOperationAPI.linePath(taskID: FixtureCatalogue.fixtureFieldOperationTaskID,
                                        lineID: "opl_synthetic_1"),
+            // #711: THE QUERY DECIDES. Other numbers are another question:
+            // answered with the capture's parcel, a screenshot would show a
+            // number the farmer never typed.
+            CadastreAPI.lookupPath(ids: ["00000.2.5"]),
+            CadastreAPI.lookupPath(ids: ["00000.9.9", "00000.2.5"]),
         ] {
             let (path, query) = FixtureCatalogue.split(pathAndQuery)
             XCTAssertNil(
@@ -484,6 +491,14 @@ final class FixtureSeamTests: XCTestCase {
         // #458: «Ортофотокарта».
         ("ortho-coverage", { _ = try await APIClient.shared.decode($0, as: OrthoCoverage.self) }),
         ("ortho-blocks", { _ = try await APIClient.shared.decode($0, as: OrthoBlocks.self) }),
+        // #711: strict, so the capture cannot lose its one national parcel
+        // or its one number the cadastre does not have unnoticed.
+        ("cadastre-lookup", {
+            let answer = try await APIClient.shared.decode($0, as: CadastreLookup.self)
+            if answer.parcels.map(\.upi) != ["00000.2.5"] || answer.notFound != ["00000.9.9"] || !answer.answered {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "cadastre-lookup: \(answer)"))
+            }
+        }),
         ("tasks-list", { _ = try await WorkItemAPI.decodeList(from: $0) }),
         ("notifications-list", { _ = try await NotificationsAPI.decodeList(from: $0) }),
         // Strict here, though the app reads it lossily: a fixture point that

@@ -574,6 +574,11 @@ drawn, moved or edited on the phone. The geometry comes from a file made at
 a desk, and the server reconciles it (PARITY.md, «Импорт на граници» from
 «Карта»).
 
+**2026-12-03 (#711, owner):** a block's map searches by cadastral number:
+every block of the farm, cache first, and any parcel in Bulgaria through
+agri-saas #3307. It is a READ. A national result is drawn and labelled,
+never added to a block, so cadastre import stays out. PARITY.md, Blocks.
+
 ## Phase 5 — Tasks and cost input (2026-09-22)
 
 Задачи took Админ's tab slot (owner): five slots exist before iOS
