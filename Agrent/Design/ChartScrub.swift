@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UIKit
 
 /// What a held finger reads at one point of a chart: the day or hour, and
 /// each line's value there. `y` places that line's dot on the chart; nil
@@ -94,10 +95,9 @@ private struct ChartScrubModifier: ViewModifier {
             .chartOverlay { proxy in
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) {
-                        Rectangle()
-                            .fill(.clear)
-                            .contentShape(Rectangle())
-                            .gesture(gesture(proxy: proxy, geometry: geometry))
+                        ChartTouches(onTap: onTap) { point in
+                            hold(at: point, proxy: proxy, geometry: geometry)
+                        }
                         if let held, let shown = reading(held), let plot = proxy.plotFrame {
                             marker(shown, proxy: proxy, plot: geometry[plot])
                                 .allowsHitTesting(false)
@@ -118,25 +118,17 @@ private struct ChartScrubModifier: ViewModifier {
             .modifier(TapAction(onTap: onTap))
     }
 
-    /// HELD, not a plain drag: the chart sits in a scrolling page, and a drag
-    /// that read at once would take every scroll begun on a chart. The drag
-    /// after the hold has no minimum distance, so the next movement — a held
-    /// finger always moves a little — shows the first point.
-    private func gesture(proxy: ChartProxy, geometry: GeometryProxy) -> some Gesture {
-        let scrub = LongPressGesture(minimumDuration: ChartScrub.hold)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .onChanged { value in
-                guard case .second(true, let drag?) = value,
-                      let plot = proxy.plotFrame,
-                      let date = proxy.value(atX: drag.location.x - geometry[plot].origin.x, as: Date.self),
-                      let nearest = ChartScrub.nearest(to: date, in: dates)
-                else { return }
-                if nearest != held { held = nearest }
-            }
-            .onEnded { _ in held = nil }
-        // A tap is tried only once the hold has failed, so the hold always
-        // wins and a quick tap still reaches `onTap`.
-        return scrub.exclusively(before: TapGesture().onEnded { onTap?() })
+    /// The finger, held: the point under it, or nothing once it lifts.
+    private func hold(at point: CGPoint?, proxy: ChartProxy, geometry: GeometryProxy) {
+        guard let point else {
+            held = nil
+            return
+        }
+        guard let plot = proxy.plotFrame,
+              let date = proxy.value(atX: point.x - geometry[plot].origin.x, as: Date.self),
+              let nearest = ChartScrub.nearest(to: date, in: dates)
+        else { return }
+        if nearest != held { held = nearest }
     }
 
     /// The held point: a dashed line down the plot, a dot on each line, and
@@ -186,6 +178,66 @@ private struct ChartScrubModifier: ViewModifier {
         .padding(.vertical, 4)
         .background(Palette.Surface.bar, in: RoundedRectangle(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.Surface.edge, lineWidth: 1) }
+    }
+}
+
+/// The chart's touches, in UIKit's hands.
+///
+/// HELD, not a plain drag: the chart sits in a scrolling page. And UIKIT,
+/// not a SwiftUI gesture: SwiftUI's long press sequenced before a drag kept
+/// a drag that STARTED on a chart from scrolling a `List` at all (measured
+/// on the weather sheet, 2026-12-03: A11yShots' drag down from the wind
+/// chart moved nothing, on master it scrolled). `UILongPressGestureRecognizer`
+/// fails the moment the finger travels more than a few points, so the
+/// list's own pan takes it; held still for `ChartScrub.hold` it begins, and
+/// then follows the finger wherever it slides — the scrub — until it lifts.
+/// A tap waits for the hold to fail, so the two never both fire.
+private struct ChartTouches: UIViewRepresentable {
+    let onTap: (() -> Void)?
+    let onHold: (CGPoint?) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.press(_:)))
+        press.minimumPressDuration = ChartScrub.hold
+        press.allowableMovement = 10
+        view.addGestureRecognizer(press)
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:)))
+        tap.require(toFail: press)
+        view.addGestureRecognizer(tap)
+        context.coordinator.tap = tap
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.parent = self
+        // No action, no recognizer: a tap then reaches whatever is around
+        // the chart (a «Начало» card takes its own).
+        context.coordinator.tap?.isEnabled = onTap != nil
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var parent: ChartTouches
+        weak var tap: UITapGestureRecognizer?
+
+        init(parent: ChartTouches) {
+            self.parent = parent
+        }
+
+        @objc func press(_ recognizer: UILongPressGestureRecognizer) {
+            switch recognizer.state {
+            case .began, .changed: parent.onHold(recognizer.location(in: recognizer.view))
+            default: parent.onHold(nil)
+            }
+        }
+
+        @objc func tap(_ recognizer: UITapGestureRecognizer) {
+            if recognizer.state == .ended { parent.onTap?() }
+        }
     }
 }
 
