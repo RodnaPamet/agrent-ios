@@ -4,13 +4,19 @@ import Foundation
 /// 2026-11-06): the app's own values, not WeatherKit's types, so the sheet
 /// can be drawn from a fixture and tested without asking Apple.
 ///
-/// ── Why wind and pressure lead ──
+/// ── Why wind and pressure lead «Сега» ──
 ///
 /// The owner asked for "the winds and the cyclones dynamics". WeatherKit has
 /// no map and no storm tracks, so a passing low shows the way a barometer
 /// shows it: pressure falling over the coming hours, and the wind backing
-/// and rising with it. So the sheet puts the wind (m/s, the unit a sprayer's
+/// and rising with it. So «Сега» puts the wind (m/s, the unit a sprayer's
 /// label uses), the pressure and where it is heading first.
+///
+/// ── Why temperature opens the 48-hour charts ──
+///
+/// The owner asked for an hourly temperature chart ABOVE the wind and
+/// pressure ones (2026-12-03, #713). That order is his, not an oversight:
+/// do not move wind back to the top of the charts. «Сега» keeps its order.
 struct WeatherReport: Equatable, Sendable {
     struct Now: Equatable, Sendable {
         let temperatureC: Double
@@ -30,6 +36,10 @@ struct WeatherReport: Equatable, Sendable {
 
     struct Hour: Equatable, Sendable, Identifiable {
         let date: Date
+        /// °C, from WeatherKit's `HourWeather.temperature` (#713). Required,
+        /// not a defaulted `var` like `symbolName`: a value nobody filled in
+        /// would read 0°, the very line the chart marks as frost.
+        let temperatureC: Double
         let windMS: Double
         let gustMS: Double?
         let windFromDegrees: Double
@@ -101,8 +111,14 @@ enum WeatherWords {
     /// «1013 hPa».
     static func pressure(_ hPa: Double) -> String { "\(number(hPa, places: 0)) hPa" }
 
-    /// «12°».
-    static func temperature(_ c: Double) -> String { "\(number(c, places: 0))°" }
+    /// «12°», «-3°». Never «-0°»: a reading just under freezing rounds to
+    /// 0, and the formatter keeps the sign of what it rounded, so -0,4 came
+    /// out «-0°». The rounding is the formatter's own (half to even), done
+    /// first only to see the zero.
+    static func temperature(_ c: Double) -> String {
+        let whole = c.rounded(.toNearestOrEven)
+        return "\(number(whole == 0 ? 0 : whole, places: 0))°"
+    }
 
     /// «40 %».
     static func percent(_ fraction: Double) -> String { "\(number(fraction * 100, places: 0)) %" }
@@ -134,6 +150,58 @@ enum WeatherWords {
     /// hours is the meteorologists' «rapid», and 6 in 24 already brings a
     /// windy change.
     static func isSharpFall(_ change: Double) -> Bool { change <= -6 }
+
+    // MARK: - The temperature chart (#713)
+
+    /// How near 0° the 48 hours must come for the chart to draw its frost
+    /// line: within about 2° (owner's default, 2026-12-03).
+    static let frostMargin: Double = 2
+
+    /// Whether the hours come within `frostMargin` of 0°, from above or from
+    /// below, or cross it. Only then does the chart draw the dashed 0° line.
+    /// A warm spell, or a hard freeze that stays far under 0°, keeps a scale
+    /// fitted to itself and no line, the way the pressure chart is fitted.
+    static func nearsFrost(_ temperatures: [Double]) -> Bool {
+        guard let low = temperatures.min(), let high = temperatures.max() else { return false }
+        return low <= frostMargin && high >= -frostMargin
+    }
+
+    /// The chart's Y scale, fitted with 2° of room either side, as the
+    /// pressure chart is: from zero, a summer day of 18–32° would use only
+    /// the top half of the chart. When the frost line is drawn the scale
+    /// takes 0° in as well, with the same room, so the line never lies on
+    /// the chart's edge.
+    static func temperatureDomain(_ temperatures: [Double]) -> ClosedRange<Double> {
+        guard var low = temperatures.min(), var high = temperatures.max() else { return -2...2 }
+        if nearsFrost(temperatures) {
+            low = min(low, 0)
+            high = max(high, 0)
+        }
+        return (low - 2)...(high + 2)
+    }
+
+    /// «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»
+    /// The chart for VoiceOver, in the pressure chart's words: the first
+    /// hour, the last, then the lowest. The degrees are written as the
+    /// parcel's «Риск» sentence writes them (`DailyWeatherWords.degrees`): a
+    /// real minus, and never «−0°». They are rounded as `temperature` rounds
+    /// «Сега» and «10 дни» on the same sheet (`spokenDegrees`).
+    static func temperatureSummary(_ hours: [WeatherReport.Hour]) -> String {
+        guard let first = hours.first, let last = hours.last,
+              let lowest = hours.map(\.temperatureC).min() else { return "Температура" }
+        return A11y.sentence([
+            "Температура през следващите 48 часа: от \(spokenDegrees(first.temperatureC)) до \(spokenDegrees(last.temperatureC))",
+            "най-ниско \(spokenDegrees(lowest))",
+        ])
+    }
+
+    /// `DailyWeatherWords.degrees` after `temperature`'s rounding, half to
+    /// even. `degrees` alone rounds a half away from zero, so a 48-hour low
+    /// of exactly −0,5° was «0°» in «10 дни» and «−1°» in this sentence: one
+    /// above freezing and one below, at the line this chart is for.
+    private static func spokenDegrees(_ c: Double) -> String {
+        DailyWeatherWords.degrees(c.rounded(.toNearestOrEven))
+    }
 
     /// An alert's own words when they are Bulgarian, the owner's rule for
     /// any prose from elsewhere (2026-10-13); a plain title when they are

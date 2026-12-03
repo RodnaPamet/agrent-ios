@@ -1942,8 +1942,16 @@ be read outdoors fails before any parity gap matters.
   - pressure, with what its trend usually means and the 24 h change, marked when it falls 6 hPa or more;
   - temperature and humidity;
   - Apple's alerts, in Bulgarian or with a Bulgarian title;
+  - 48 h temperature chart (owner, 2026-12-03, #713), above the other two by his choice;
   - 48 h wind and gust chart, and 48 h pressure chart;
   - ten days.
+- **The temperature chart (#713), the owner's defaults of 2026-12-03:**
+  - hourly over the same 48 hours and on the same axis («14 ч», every 12 hours) as wind and pressure;
+  - one line in the pressure chart's colour, and no feels-like line;
+  - a scale fitted to the hours, like the pressure chart's. The dashed 0° line, with 0° in the scale, appears only when the hours come within about 2° of 0° (`WeatherWords.nearsFrost`). A warm spell, or a hard freeze far under 0°, keeps its own scale and no line;
+  - VoiceOver says «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
+  - on this sheet only: the weather card on Табло stays «now and 7 days»;
+  - no new request: the hourly temperature comes in the same single WeatherKit call as before, so no extra quota.
 - **Required attribution:** Apple Weather's mark and its sources' link.
 - **What leaves the phone:** the block's coordinates go to Apple's weather service. The device's position never does.
 - **Owner step:** WeatherKit ticked under both Capabilities and App Services for `bg.agrent.app`. Until then, a TestFlight archive with the entitlement cannot be signed.

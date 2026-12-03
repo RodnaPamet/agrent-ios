@@ -49,12 +49,9 @@ struct AppleWeatherSource: WeatherSource {
                 humidity: current.humidity,
                 symbolName: current.symbolName),
             hours: hourly.forecast.map {
-                .init(date: $0.date,
-                      windMS: $0.wind.speed.converted(to: .metersPerSecond).value,
-                      gustMS: $0.wind.gust?.converted(to: .metersPerSecond).value,
-                      windFromDegrees: $0.wind.direction.converted(to: .degrees).value,
-                      pressureHPa: $0.pressure.converted(to: .hectopascals).value,
-                      precipitationChance: $0.precipitationChance)
+                Self.hour(date: $0.date, temperature: $0.temperature,
+                          wind: $0.wind.speed, gust: $0.wind.gust, windFrom: $0.wind.direction,
+                          pressure: $0.pressure, precipitationChance: $0.precipitationChance)
             },
             days: daily.forecast.map {
                 .init(date: $0.date,
@@ -73,6 +70,27 @@ struct AppleWeatherSource: WeatherSource {
                 .init(markLightURL: $0.combinedMarkLightURL, markDarkURL: $0.combinedMarkDarkURL,
                       legalPageURL: $0.legalPageURL, serviceName: $0.serviceName)
             })
+    }
+
+    /// One hour of the forecast in the app's units: °C, m/s, degrees, hPa.
+    ///
+    /// Apart from `report` so a test can check it without asking Apple.
+    /// WeatherKit gives `Measurement`s, and their unit is WeatherKit's choice,
+    /// so each one is converted here. `WeatherTests` feeds in °F, km/h,
+    /// radians and inHg: a temperature left in °F would draw a 28 °F frost
+    /// as a mild 28°. Not a decoded `HourWeather`: WeatherKit's Codable form
+    /// carries Apple's private fields, which can change with any iOS.
+    static func hour(date: Date, temperature: Measurement<UnitTemperature>,
+                     wind: Measurement<UnitSpeed>, gust: Measurement<UnitSpeed>?,
+                     windFrom: Measurement<UnitAngle>, pressure: Measurement<UnitPressure>,
+                     precipitationChance: Double) -> WeatherReport.Hour {
+        .init(date: date,
+              temperatureC: temperature.converted(to: .celsius).value,
+              windMS: wind.converted(to: .metersPerSecond).value,
+              gustMS: gust?.converted(to: .metersPerSecond).value,
+              windFromDegrees: windFrom.converted(to: .degrees).value,
+              pressureHPa: pressure.converted(to: .hectopascals).value,
+              precipitationChance: precipitationChance)
     }
 
     /// The level in Bulgarian; WeatherKit's own `description` is English.
@@ -98,7 +116,9 @@ struct AppleWeatherSource: WeatherSource {
 
 #if DEBUG
 /// A synthetic report for A11yShots: a low coming in, pressure falling
-/// 9 hPa over the day and the wind rising from the south-west. Invented.
+/// 9 hPa over the day and the wind rising from the south-west, and a clear
+/// night behind it that goes down to −2°, so the temperature chart shows its
+/// frost line (#713). Invented.
 struct FixtureWeatherSource: WeatherSource {
     func report(latitude: Double, longitude: Double) async throws -> WeatherReport {
         let start = Calendar.current.date(bySetting: .minute, value: 0, of: Date()) ?? Date()
@@ -110,15 +130,37 @@ struct FixtureWeatherSource: WeatherSource {
             let gust: Double = 6 + rising * 0.5
             let pressure: Double = 1016 - min(t, 30) * 0.375
             let rain: Double = min(t / 30, 0.9)
-            hours.append(.init(date: start.addingTimeInterval(t * 3600), windMS: wind, gustMS: gust,
-                               windFromDegrees: 200 + t, pressureHPa: pressure, precipitationChance: rain))
+            // From «Сега»'s 12° down to 3° as the low passes, then the clear
+            // night behind it, up to 5° colder around hour 36: −2° at its
+            // coldest. By the hour's number, not the clock, like the rest.
+            let cooling: Double = 12 - min(t, 30) * 0.3
+            let night: Double = 5 * exp(-pow((t - 36) / 4, 2))
+            hours.append(.init(date: start.addingTimeInterval(t * 3600), temperatureC: cooling - night,
+                               windMS: wind, gustMS: gust, windFromDegrees: 200 + t,
+                               pressureHPa: pressure, precipitationChance: rain))
         }
         var days: [WeatherReport.Day] = []
         for i in 0..<10 {
-            let high: Double = 14 - Double(i % 3)
-            let low: Double = 4 + Double(i % 2)
+            let date = start.addingTimeInterval(Double(i) * 86_400)
+            var high: Double = 14 - Double(i % 3)
+            var low: Double = 4 + Double(i % 2)
+            // A day the 48 hours reach agrees with them. Which day the frost
+            // night lands on depends on the hour the run starts, so fixed
+            // lows would put −2° on the chart beside a 4° low in «10 дни».
+            // A day the chart holds from 0 ч to 23 ч takes its high and low
+            // from those hours; part of a day only stretches its own, since
+            // the rest of that day is not on the chart (and Табло's strip,
+            // which the App Store shots show, keeps a day's afternoon high).
+            let reached = hours.filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+            let values = reached.map(\.temperatureC)
+            if let first = reached.first, let last = reached.last, let top = values.max(), let bottom = values.min() {
+                let whole = Calendar.current.component(.hour, from: first.date) == 0
+                    && Calendar.current.component(.hour, from: last.date) == 23
+                high = whole ? top : max(high, top)
+                low = whole ? bottom : min(low, bottom)
+            }
             let wind: Double = 4 + Double(i % 4)
-            days.append(.init(date: start.addingTimeInterval(Double(i) * 86_400), highC: high, lowC: low,
+            days.append(.init(date: date, highC: high, lowC: low,
                               windMS: wind, windFromDegrees: 225, precipitationChance: i == 1 ? 0.8 : 0.2,
                               symbolName: i == 1 ? "cloud.rain" : (i % 3 == 0 ? "sun.max" : "cloud.sun")))
         }

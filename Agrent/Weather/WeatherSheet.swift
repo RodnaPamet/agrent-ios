@@ -11,9 +11,11 @@ import SwiftUI
 ///    pressure and where it is heading, in words: falling usually means a
 ///    low (a cyclone) is coming in, rising a high.
 /// 2. Apple's alerts for the place, where it has any.
-/// 3. 48 hours of wind and gusts, then of pressure: a dip in the pressure
-///    line IS the low passing, which is the "dynamics" a point forecast can
-///    show without a map.
+/// 3. 48 hours of temperature, with a dashed 0° line when the hours come
+///    near frost: first of the charts, the owner's order (2026-12-03, #713).
+///    Then 48 hours of wind and gusts, then of pressure: a dip in the
+///    pressure line IS the low passing, which is the "dynamics" a point
+///    forecast can show without a map.
 /// 4. Ten days.
 /// 5. Apple Weather's mark and its sources' link, which the service
 ///    requires beside its data.
@@ -64,6 +66,7 @@ struct WeatherSheet: View {
                     nowSection(report)
                     if !report.alerts.isEmpty { alertsSection(report.alerts) }
                     if !report.hours.isEmpty {
+                        temperatureChart(report.hours)
                         windChart(report.hours)
                         pressureChart(report.hours)
                     }
@@ -159,6 +162,45 @@ struct WeatherSheet: View {
 
     // MARK: - 48 hours
 
+    /// One line in the pressure chart's colour; no feels-like line (owner's
+    /// defaults, 2026-12-03, #713). The dashed 0° line, the parcel «Риск»
+    /// chart's frost line, is drawn only when the hours come near 0°
+    /// (`WeatherWords.nearsFrost`), and FIRST, so the temperature line
+    /// crosses over it rather than under it.
+    @ViewBuilder
+    private func temperatureChart(_ hours: [WeatherReport.Hour]) -> some View {
+        SectionTitle("Температура, 48 часа")
+        let values = hours.map(\.temperatureC)
+        Chart {
+            if WeatherWords.nearsFrost(values) {
+                RuleMark(y: .value("°C", 0))
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            ForEach(hours) { hour in
+                LineMark(x: .value("Дата", hour.date), y: .value("°C", hour.temperatureC))
+                    .foregroundStyle(Palette.accent)
+                    .interpolationMethod(.monotone)
+            }
+        }
+        // Fitted, as the pressure chart is; 0° is in the scale only when its
+        // line is drawn.
+        .chartYScale(domain: WeatherWords.temperatureDomain(values))
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
+                AxisGridLine()
+                if let date = value.as(Date.self) {
+                    AxisValueLabel {
+                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
+                    }
+                }
+            }
+        }
+        .chartYAxis { numberAxis }
+        .frame(height: 160)
+        .accessibilityLabel(WeatherWords.temperatureSummary(hours))
+    }
+
     @ViewBuilder
     private func windChart(_ hours: [WeatherReport.Hour]) -> some View {
         SectionTitle("Вятър, 48 часа")
@@ -226,7 +268,10 @@ struct WeatherSheet: View {
             AxisGridLine()
             if let number = value.as(Double.self) {
                 AxisValueLabel {
-                    Text(Num.text(number)).font(.caption2).axisLabelScaling()
+                    // A tick at zero can come as −0.0 (the first step above a
+                    // negative start), which formats «-0». On the temperature
+                    // chart that tick is the frost line, so it reads plain 0.
+                    Text(Num.text(number == 0 ? 0 : number)).font(.caption2).axisLabelScaling()
                 }
             }
         }
