@@ -51,31 +51,32 @@ final class CampaignProgressTests: XCTestCase {
         XCTAssertNil(response.progress)
     }
 
-    /// The revamp (#671) resets a saved arrangement once to the new default;
-    /// «В страната» is then off by default and a farmer's own later choice is
-    /// kept across launches.
+    /// «В страната» is on «Начало» by default since #715 (owner,
+    /// 2026-12-03), after МЗХ's documents and before the person's tasks; a
+    /// saved arrangement is moved onto that set once, and a farmer's own
+    /// later choice is kept across launches.
     @MainActor
-    func testASavedTabloIsResetOnceToTheRevampedDefault() throws {
+    func testASavedArrangementIsMovedOntoTheSetWithTheCampaignOnce() throws {
         let suite = "campaign-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["briefing", "grainPrice", "journal"], forKey: "dashboard.blocks")
 
         let first = DashboardPreferences(defaults: defaults)
-        XCTAssertEqual(first.blocks, [.weather, .rainfall, .grainPrice])
+        XCTAssertEqual(first.blocks, DashboardBlock.defaultOrder)
+        XCTAssertTrue(first.isOn(.campaign))
 
         first.toggle(.campaign)
-        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.weather, .rainfall, .grainPrice, .campaign])
+        XCTAssertFalse(DashboardPreferences(defaults: defaults).isOn(.campaign), "switched back on at the next launch")
     }
 
     @MainActor
-    func testANewTabloStartsFromTheRevampedDefault() throws {
+    func testANewStartScreenHasTheCampaignOn() throws {
         let suite = "campaign-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, DashboardBlock.defaultOrder)
-        // Off by default since the revamp, still in the picker.
-        XCTAssertFalse(DashboardBlock.defaultOrder.contains(.campaign))
-        XCTAssertTrue(DashboardBlock.allCases.contains(.campaign))
+        let order = DashboardBlock.defaultOrder
+        XCTAssertEqual(order.firstIndex(of: .campaign), order.firstIndex(of: .mzhDocuments).map { $0 + 1 })
     }
 }

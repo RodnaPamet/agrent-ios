@@ -196,6 +196,9 @@ enum A11y {
         static let newsPreferences = spokenNames("Предпочитания", "Preferences")
         static let myTopics = spokenNames("Моите теми", "My topics")
         static let allNews = spokenNames("Всички", "All")
+        /// «Начало»'s news strip (#715): the next headline. Not `next`,
+        /// «Напред», which is a form's way on.
+        static let nextNews = spokenNames("Следваща новина", "Следваща", "Next news")
         /// A task's comment (#225) — a different send from a message, so a
         /// different name: one screen could one day hold both.
         static let sendComment = spokenNames("Изпрати коментара", "Send comment")

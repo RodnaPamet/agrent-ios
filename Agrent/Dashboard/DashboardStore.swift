@@ -40,7 +40,32 @@ final class DashboardStore {
     private(set) var cropTiles: [CropPriceTile] = []
     private var blocks: [Location] = []
 
+    // ── «Начало»'s blocks (#715, owner 2026-12-03) ──
+
+    /// The news strip's feed: «Новини»'s own store, so the strip reads the
+    /// person's topics and their feed exactly as that screen does.
+    let news = NewsStore()
+    /// «Разходи»: the calculator's crops, for the land per дка is divided by,
+    /// and the costs' summary — those screens' own stores, so their cache
+    /// entries too.
+    let calculator = CalculatorStore()
+    let costs = CostsStore()
+    /// «Ново от МЗХ»: МЗХ's newly published documents.
+    private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
+
+    /// The strip's headlines: the feed's newest, newest first.
+    var headlines: [NewsItem] { NewsStripRules.headlines(news.items) }
+
+    /// The calculator's land in дка, as «Общо за стопанството» counts it:
+    /// nil until the calculator has answered.
+    var calculatorAreaDca: Double? {
+        calculator.state.value.map { FarmFigures(rows: $0.rows).areaDca }
+    }
+
     private let preferences: DashboardPreferences
+    /// What this person may open (`BottomTabsStore.permitted`): a block
+    /// whose screen is not theirs is never fetched (`DashboardBlock.surface`).
+    private let permitted: @MainActor () -> Set<AppSurface>
 
     /// NIL DEFAULT, resolved inside the initialiser — not `= .shared`.
     ///
@@ -54,8 +79,13 @@ final class DashboardStore {
     /// than this machine, which the workflow prints a notice about for exactly
     /// this reason. It failed the warnings gate rather than the tests, which is
     /// the gate earning its keep: three source warnings against two known.
-    init(preferences: DashboardPreferences? = nil) {
+    ///
+    /// `permitted` is nil-defaulted for the same reason: `BottomTabsStore
+    /// .shared` is the main actor's.
+    init(preferences: DashboardPreferences? = nil,
+         permitted: (@MainActor () -> Set<AppSurface>)? = nil) {
         self.preferences = preferences ?? .shared
+        self.permitted = permitted ?? { BottomTabsStore.shared.permitted }
     }
 
     /// Everything the current block selection needs, concurrently.
@@ -71,7 +101,9 @@ final class DashboardStore {
     func refresh() async { await load(showCachedFirst: false) }
 
     private func load(showCachedFirst: Bool) async {
-        let wanted = Set(preferences.blocks)
+        // What is on the screen AND this person's to see: a block they may
+        // not see is skipped, so its data is never asked for.
+        let wanted = Set(preferences.shown(in: permitted()))
 
         async let agTask: Void = loadAg(if: wanted, showCachedFirst: showCachedFirst)
         async let trendTask: Void = loadTaskTrend(if: wanted, showCachedFirst: showCachedFirst)
@@ -82,13 +114,48 @@ final class DashboardStore {
         async let weatherTask: Void = loadWeather(if: wanted)
         async let tilesTask: Void = loadCropTiles(if: wanted)
 
-        _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask)
+        async let newsTask: Void = loadNews(if: wanted)
+        async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
+        async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
+
+        _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
+                   newsTask, costsTask, mzhTask)
+    }
+
+    /// The catalogue, the person's topics, then their feed — `NewsStore
+    /// .start`, as «Новини» opens. The topics are read every time: they are
+    /// chosen on «Новини», and the strip must follow a change made there.
+    private func loadNews(if wanted: Set<DashboardBlock>) async {
+        guard wanted.contains(.news) else { return }
+        await news.start()
+    }
+
+    /// The summary and the calculator side by side: the figures need only
+    /// the first, and the figure per дка waits for the second.
+    private func loadCosts(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
+        guard wanted.contains(.costs) else { return }
+        async let totals: Void = costs.loadSummary(showCachedFirst: showCachedFirst)
+        async let land: Void = calculator.load()
+        _ = await (totals, land)
+    }
+
+    /// The same for every farm (national reference data), cached like any
+    /// other read: the list changes at most once a day.
+    private func loadMzh(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
+        guard wanted.contains(.mzhDocuments) else { return }
+        if mzh.value == nil { mzh = .loading }
+        await CachedResource.loadShowingCacheFirst(
+            MzhDocumentsAPI.path, showCachedFirst: showCachedFirst
+        ) { data in
+            try await MzhDocumentsAPI.decode(data)
+        } publish: { [weak self] in self?.mzh = $0 }
     }
 
     /// The ag payload feeds FOUR blocks, so it is fetched when any of them is
-    /// on — and not four times.
+    /// on — and not four times. «Разходи» reads only its `enabledModules`,
+    /// to say «Не е включено за това стопанство.» on a farm without GRAIN.
     private func loadAg(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
-        guard !wanted.isDisjoint(with: [.journal, .tasks, .lowStock, .achievements]) else { return }
+        guard !wanted.isDisjoint(with: [.journal, .tasks, .lowStock, .achievements, .costs]) else { return }
         if ag.value == nil { ag = .loading }
         await CachedResource.loadShowingCacheFirst(
             DashboardAPI.agPath, showCachedFirst: showCachedFirst
@@ -173,7 +240,7 @@ final class DashboardStore {
     /// The phone's fix arrived (or moved a grid square) after the farm's
     /// weather was shown: show the phone's.
     func placeMayHaveChanged() async {
-        let wanted = Set(preferences.blocks)
+        let wanted = Set(preferences.shown(in: permitted()))
         guard !wanted.isDisjoint(with: [.weather, .rainfall]),
               let point = WeatherPlace.current(blocks: blocks), point != place else { return }
         await loadWeather(at: point, wanted: wanted)

@@ -89,6 +89,11 @@ struct CostMonthsChart: View {
     /// Every shown type, biggest first: the colours' order, so a type is the
     /// same colour here as in the other graphs, opened alone or not.
     let order: [CostCategory]
+    /// The months to span, first day to the day after the last, when the
+    /// axis should show months with no costs too: «Начало»'s campaign, from
+    /// October to September (#715). nil spans the months that have costs,
+    /// as «Разходи» does.
+    var span: ClosedRange<Date>? = nil
 
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 180
 
@@ -119,10 +124,16 @@ struct CostMonthsChart: View {
         }
         .chartForegroundStyleScale(domain: colourDomain(single), range: colourRange(single))
         .chartLegend(single ? .hidden : .visible)
+        .spanning(span)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .month)) { value in
+            // Every other month across a whole campaign: twelve names on a
+            // phone's width ran together («мартапр»).
+            AxisMarks(values: .stride(by: .month, count: span == nil ? 1 : 2)) { value in
                 AxisGridLine()
-                if let date = value.as(Date.self) {
+                // Not at the span's far edge: that mark is the first day
+                // AFTER the last month, and a label there names a month the
+                // graph does not hold.
+                if let date = value.as(Date.self), span.map({ date < $0.upperBound }) ?? true {
                     AxisValueLabel {
                         Text(BgDate.monthShort(date)).font(.caption2).axisLabelScaling()
                     }
@@ -160,5 +171,14 @@ struct CostMonthsChart: View {
         var range = coloured.filter(present.contains).map { CostChartColours.colour($0, in: order) }
         if present.contains(where: { !coloured.contains($0) }) { range.append(Palette.ChartSeries.rest) }
         return range
+    }
+}
+
+private extension View {
+    /// The months a `CostMonthsChart` spans, or Swift Charts' own span when
+    /// it is given none.
+    @ViewBuilder
+    func spanning(_ span: ClosedRange<Date>?) -> some View {
+        if let span { chartXScale(domain: span) } else { self }
     }
 }

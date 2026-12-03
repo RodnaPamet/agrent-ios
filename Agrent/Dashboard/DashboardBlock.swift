@@ -22,11 +22,19 @@ import SwiftUI
 /// so the picker says how many are available rather than only listing what is
 /// on.
 enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
+    /// «Новини» as a strip (#715): one headline of the person's feed at a
+    /// time, the next every few seconds.
+    case news
     /// The revamped Табло (#671): weather now and ahead, and rainfall.
     case weather
     case rainfall
     case briefing
     case grainPrice
+    /// «Разходи» (#715): this campaign's costs, with a graph by month and
+    /// one by type, from what «Калкулатор» reads.
+    case costs
+    /// «Ново от МЗХ» (#715): what МЗХ has newly published (agri-saas #3308).
+    case mzhDocuments
     /// «В страната» (#635): the field campaign's progress from МЗХ.
     case campaign
     case journal
@@ -39,10 +47,13 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
+        case .news: "Новини"
         case .weather: "Времето"
         case .rainfall: "Валежи"
         case .briefing: "Сателитно обобщение"
         case .grainPrice: "Цени на моите култури"
+        case .costs: "Разходи"
+        case .mzhDocuments: MzhWords.title
         case .campaign: CampaignWords.title
         case .journal: "Последни записи"
         case .taskTrend: "Създадени и завършени задачи"
@@ -54,10 +65,13 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
 
     var icon: String {
         switch self {
+        case .news: "newspaper"
         case .weather: "cloud.sun"
         case .rainfall: "cloud.rain"
         case .briefing: "sparkles"
         case .grainPrice: "chart.line.uptrend.xyaxis"
+        case .costs: "eurosign.circle"
+        case .mzhDocuments: "building.columns"
         case .campaign: "leaf"
         case .journal: "book.closed"
         case .taskTrend: "chart.bar"
@@ -65,6 +79,41 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .lowStock: "shippingbox"
         case .achievements: "rosette"
         }
+    }
+
+    /// The screen whose data the block shows, when only someone who may open
+    /// that screen may see the block; nil for the rest.
+    ///
+    /// ── «Разходи» is «Калкулатор»'s rule, mirrored (owner, 2026-12-03) ──
+    ///
+    /// The calculator shows costs to everyone it is offered to, and it is
+    /// offered to everyone `BottomTabsStore.permitted` lets reach it: every
+    /// role but a MECHANISATOR (`AppSurface.isOperatorAllowed`). It has no
+    /// rule of its own beyond that — a farm without the GRAIN module gets the
+    /// server's refusal, said in Bulgarian, on the calculator and here alike.
+    /// So the block asks the same question of the same set, rather than
+    /// inventing a second answer that could drift from the first.
+    ///
+    /// «Новини» is under the same rule for the same reason: the strip is
+    /// that screen's feed. A mechanisator never meets «Начало» at all — their
+    /// one screen is all they have — so for them the rule is defence, not
+    /// behaviour.
+    var surface: AppSurface? {
+        switch self {
+        case .costs: .calculator
+        case .news: .news
+        case .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
+             .taskTrend, .tasks, .lowStock, .achievements: nil
+        }
+    }
+
+    /// Whether this person may see the block. A block they may not is
+    /// SKIPPED — never drawn empty, never offered in the picker — and stays
+    /// in the stored order, so a role that changes back finds it where it
+    /// was: an arrangement is a preference, never a grant, the rule
+    /// `BottomTabsStore.permitted` keeps for the bar.
+    func isPermitted(in permitted: Set<AppSurface>) -> Bool {
+        surface.map(permitted.contains) ?? true
     }
 
     /// WHICH MODULE GATES THIS BLOCK, or nil when nothing here knows.
@@ -95,11 +144,23 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// is worse than saying nothing — so an unmapped block keeps the old
     /// behaviour and hides when empty. Asked of the server session; each answer
     /// is one line here.
+    ///
+    /// «Разходи» IS mapped, to GRAIN: its routes (`/grain/costs…`) check
+    /// exactly that module, so this is the tautological kind too. Without the
+    /// map a farm without GRAIN would meet the server's refusal at the top of
+    /// the screen the app opens on, as a block of its own. «Калкулатор»
+    /// shows that refusal as its whole screen, which is right for a screen
+    /// the person chose to open and wrong for one block among eight. The ag
+    /// payload is read whenever «Разходи» is on (`DashboardStore.loadAg`),
+    /// so the note does not depend on another block being on; until it
+    /// arrives, a refusal still reads in Bulgarian under the block's title.
     var gatingModule: String? {
         switch self {
         case .journal: "JOURNAL"
         case .lowStock: "INVENTORY"
-        case .weather, .rainfall, .briefing, .grainPrice, .campaign, .taskTrend, .tasks, .achievements: nil
+        case .costs: "GRAIN"
+        case .news, .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign,
+             .taskTrend, .tasks, .achievements: nil
         }
     }
 
@@ -113,10 +174,17 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// «В страната» joined them on 2026-11-17 (#635), after the price.
     ///
     /// REPLACED on 2026-11-17 (#671): the owner asked for Табло "entirely"
-    /// revamped — minimum text, more graphs, weather and rainfall. Weather,
-    /// rainfall and the farm's crop prices are on; every other block is off by
-    /// default and still offered in the picker.
-    static let defaultOrder: [DashboardBlock] = [.weather, .rainfall, .grainPrice]
+    /// revamped — minimum text, more graphs, weather and rainfall.
+    ///
+    /// REPLACED again on 2026-12-03 (#715), for «Начало», the screen the app
+    /// now opens on: the news strip on top, the weather, the rainfall, the
+    /// farm's crop prices, this campaign's costs, МЗХ's new documents, «В
+    /// страната» and the person's tasks, in that order. Everyone is moved
+    /// onto it once (`DashboardPreferences`); the briefing, the journal, the
+    /// task trend, low stock and achievements stay off and in the picker.
+    static let defaultOrder: [DashboardBlock] = [
+        .news, .weather, .rainfall, .grainPrice, .costs, .mzhDocuments, .campaign, .tasks,
+    ]
 }
 
 /// Which blocks are on, and which crop the price block follows.
@@ -146,8 +214,9 @@ final class DashboardPreferences {
 
     private static let blocksKey = "dashboard.blocks"
     private static let priceCommodityKey = "dashboard.priceCommodity"
-    private static let campaignOfferedKey = "dashboard.campaignOffered"
-    private static let revampedKey = "dashboard.revamped2026"
+    /// «Начало»'s set (#715), applied once per phone. `internal` for the
+    /// tests, which play a device that has and has not met it.
+    static let nachaloSetKey = "dashboard.nachaloSet2026"
 
     private(set) var blocks: [DashboardBlock]
     private(set) var priceCommodity: ChartableCommodity
@@ -167,31 +236,31 @@ final class DashboardPreferences {
         let restored = stored?.compactMap(DashboardBlock.init(rawValue:))
         var arranged = restored ?? DashboardBlock.defaultOrder
 
-        // «В страната» (#635) is new, and a saved arrangement predates it: the
-        // owner wants it on Табло, so it is added ONCE, after the price. The
-        // flag is what stops a farmer who later switches it off from having
-        // it switched back on at the next launch.
-        // THE REVAMP (#671) resets a saved arrangement ONCE to the new
-        // default: the owner replaced the screen, and an arrangement of the
-        // old blocks would hide the weather and the rainfall from everyone who
-        // ever customised Табло. The other blocks stay in the picker.
-        if !defaults.bool(forKey: Self.revampedKey) {
+        // «НАЧАЛО»'S SET (#715) replaces a saved arrangement ONCE, on every
+        // phone that has one: the owner chose a reset for everyone over adding
+        // the new blocks to what people had (2026-12-03), because «Начало» is
+        // now the screen the app opens on and an arrangement of the old
+        // Табло would keep the news, the costs and МЗХ's documents from
+        // everyone who ever touched the picker. The flag is what makes it
+        // once: whatever the person arranges afterwards is theirs, and the
+        // next launch leaves it alone.
+        //
+        // It is the third such step and supersedes both before it. The
+        // revamp's reset (#671, `dashboard.revamped2026`) and the one-time
+        // «В страната» insertion (#635, `dashboard.campaignOffered`) could
+        // only act before this step, which overwrites whatever they did, so
+        // they are gone; their flags stay on old phones and are read by
+        // nothing.
+        //
+        // A phone with nothing saved needs no reset — it already starts from
+        // the default — but is flagged too, so that an arrangement made
+        // after today is never taken for one made before it.
+        if !defaults.bool(forKey: Self.nachaloSetKey) {
             if restored != nil {
                 arranged = DashboardBlock.defaultOrder
                 defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey)
             }
-            defaults.set(true, forKey: Self.revampedKey)
-            // The «В страната» insertion below belongs to the old screen.
-            defaults.set(true, forKey: Self.campaignOfferedKey)
-        }
-
-        if !defaults.bool(forKey: Self.campaignOfferedKey) {
-            if restored != nil, !arranged.contains(.campaign) {
-                let at = arranged.firstIndex(of: .grainPrice).map { $0 + 1 } ?? arranged.endIndex
-                arranged.insert(.campaign, at: at)
-                defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey)
-            }
-            defaults.set(true, forKey: Self.campaignOfferedKey)
+            defaults.set(true, forKey: Self.nachaloSetKey)
         }
         blocks = arranged
 
@@ -217,6 +286,12 @@ final class DashboardPreferences {
 
     func isOn(_ block: DashboardBlock) -> Bool { blocks.contains(block) }
 
+    /// The blocks this person sees, in their order: the stored ones they may
+    /// see (`DashboardBlock.isPermitted`).
+    func shown(in permitted: Set<AppSurface>) -> [DashboardBlock] {
+        blocks.filter { $0.isPermitted(in: permitted) }
+    }
+
     /// Toggling APPENDS rather than re-sorting, so turning a block on puts it
     /// at the end where the farmer expects a new thing, instead of teleporting
     /// it into the middle by enum order.
@@ -230,7 +305,16 @@ final class DashboardPreferences {
     }
 
     func move(from source: IndexSet, to destination: Int) {
-        blocks.move(fromOffsets: source, toOffset: destination)
+        move(from: source, to: destination, among: blocks)
+    }
+
+    /// A drag in the picker, whose offsets are into the blocks it SHOWS
+    /// (`shown(in:)`). Those take the new order; a stored block this person
+    /// may not see goes after them, out of the way, rather than being lost.
+    func move(from source: IndexSet, to destination: Int, among visible: [DashboardBlock]) {
+        var reordered = visible
+        reordered.move(fromOffsets: source, toOffset: destination)
+        blocks = reordered + blocks.filter { !visible.contains($0) }
         defaults.set(blocks.map(\.rawValue), forKey: Self.blocksKey)
     }
 

@@ -81,6 +81,25 @@ final class A11yShotsTests: XCTestCase {
     /// notification names it (`PushLink`).
     private static let fixtureTaskLink = "/t/agrent/farm-tasks/tsk_fixture_2"
 
+    /// «НАЧАЛО»'S BLOCKS, PINNED — in the argument domain, which is volatile.
+    ///
+    /// `DashboardPreferences` reads `dashboard.blocks` from UserDefaults, and
+    /// the simulator keeps whatever somebody last chose in the picker. The
+    /// first seam run photographed «Последни записи» and «Моите задачи» only,
+    /// so the items #97 settles from this capture were not on it. `-key
+    /// value` puts the blocks in NSArgumentDomain for THIS process only.
+    ///
+    /// The set is «Начало»'s (#715), spelled as `DashboardBlock.defaultOrder`'s
+    /// raw values and copied for the same can-not-link reason as
+    /// `seamArgument`. The one-time reset's flag rides along, so the app
+    /// takes the pinned arrangement as one made after the reset and writes
+    /// nothing to its defaults either way: the next manual launch sees the
+    /// simulator's own choice.
+    private static let nachaloBlocks = [
+        "-dashboard.blocks", "(news, weather, rainfall, grainPrice, costs, mzhDocuments, campaign, tasks)",
+        "-dashboard.nachaloSet2026", "YES",
+    ]
+
     /// A failed step leaves the app on an unknown screen, and the screenshots
     /// taken after it would be of that screen under the previous one's name.
     override func setUp() {
@@ -149,7 +168,7 @@ final class A11yShotsTests: XCTestCase {
         for screen in screens {
             let app = XCUIApplication()
             app.launchArguments.append(Self.seamArgument)
-            app.launchArguments += ["-dashboard.blocks", "(weather, rainfall, grainPrice)"]
+            app.launchArguments += Self.nachaloBlocks
             // A listing shows the app, not iOS's one-time invitation to turn
             // on notifications, which «Начало» carries until it is answered
             // (#714). Argument domain only: nothing is written to defaults.
@@ -186,19 +205,8 @@ final class A11yShotsTests: XCTestCase {
     func testCaptureTheScreensThatCarryTheChecklist() {
         let app = XCUIApplication()
         app.launchArguments.append(Self.seamArgument)
-        // TABLO'S BLOCKS, PINNED — in the argument domain, which is volatile.
-        //
-        // `DashboardPreferences` reads `dashboard.blocks` from UserDefaults,
-        // and the simulator keeps whatever somebody last chose in the picker.
-        // The first seam run photographed «Последни записи» and «Моите задачи»
-        // only — no briefing, no price chart, no task-trend chart — so the
-        // chart-legend and Bulgarian-axis items #97 settles from this capture
-        // were not on it. `-key value` puts the four default blocks in
-        // NSArgumentDomain for THIS process only: nothing is written to the
-        // app's defaults, and the next manual launch sees the owner's choice.
-        // Spelled as `DashboardBlock.defaultOrder`'s raw values, copied for
-        // the same can-not-link reason as `seamArgument`.
-        app.launchArguments += ["-dashboard.blocks", "(weather, rainfall, grainPrice)"]
+        // «Начало»'s set, pinned (`nachaloBlocks`).
+        app.launchArguments += Self.nachaloBlocks
         app.launch()
 
         assertSeamActive(app)
@@ -219,9 +227,8 @@ final class A11yShotsTests: XCTestCase {
             switch only {
             // In the menu on the phone, never on the bar (#714).
             case "08-tasks": captureFromMenu("08-tasks", label: "Задачи", app: app)
-            // «Начало» (#714; the revamped Табло, #671): weather, rainfall
-            // and price tiles, from its tab.
-            case "07-dashboard": captureTabOrMenu("07-dashboard", label: "Начало", app: app)
+            // «Начало» (#714), its set of blocks (#715), from its tab.
+            case "07-dashboard": captureStart(app)
             case "09-overhead-costs": captureOverheadCosts(app)
             case "09a-crop-costs": captureCropCosts(app)
             case "01b-farm-record": captureFarmRecordSheet(app)
@@ -262,7 +269,7 @@ final class A11yShotsTests: XCTestCase {
         // «Начало», the launch screen since #714 (owner, 2026-12-03): the
         // first tab, selected, and «Задачи» nowhere on the bar.
         assertOpensOnStart(app)
-        captureTabOrMenu("07-dashboard", label: "Начало", app: app)
+        captureStart(app)
 
         // Дневник, where `captureTabOrMenu` left the walk. #97 asks whether a
         // list row stacks at AX sizes and whether the `·` between the values
@@ -1217,6 +1224,59 @@ final class A11yShotsTests: XCTestCase {
             return
         }
         captureFromMenu(name, label: label, app: app)
+    }
+
+    /// «Начало» from its tab, down its whole set of blocks (#715): the top —
+    /// the notifications card, the news strip, the weather — then a capture
+    /// per screenful, so all eight are photographed: «Разходи»'s figures and
+    /// graphs, «Ново от МЗХ»'s rows with and without a summary, «В страната»
+    /// and «Моите задачи». Ends on Дневник, where the walk continues.
+    ///
+    /// Scrolled by a slow drag held at its end, not a swipe: a swipe's
+    /// momentum could carry a block past the screen between two captures.
+    /// The drag runs down the strip of margin at the right, away from the
+    /// rows a touch could open: a МЗХ document opens МЗХ's site in Safari.
+    private func captureStart(_ app: XCUIApplication) {
+        let tab = labelled("Начало", in: app.tabBars.buttons)
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Начало» in the tab bar")
+        tab.tap()
+        XCTAssertTrue(app.navigationBars["Начало"].waitForExistence(timeout: 20), "the «Начало» tab showed nothing")
+        // The set's first block, and the one read last (topics, then the feed).
+        // At the accessibility sizes the notifications card above it can fill
+        // the first screen, and the lazy list makes no strip below it until
+        // a drag brings it near: so the wait may run out there, and the strip
+        // is then looked for on the way down instead.
+        let strip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Новини")).firstMatch
+        var sawStrip = strip.waitForExistence(timeout: 15)
+        Thread.sleep(forTimeInterval: 3)
+        capture("07-dashboard", app: app)
+
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.exists, "«Начало» is not a list")
+        // As many screenfuls as the text size needs: three at the default
+        // size, many more at AX5, where one МЗХ row with its summary can fill
+        // a screen. Bounded, so a list that never ends fails rather than
+        // hangs; the bound leaves AX5 room to spare. The lazy list makes the
+        // last section only once it nears the screen, so «Моите задачи»
+        // existing means the walk got there; one more screenful then shows
+        // its rows.
+        let lastBlock = { app.staticTexts["Моите задачи"].exists || app.otherElements["Моите задачи"].exists }
+        var reached = false
+        for letter in "bcdefghijklmnopqrstuvwxy" {
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.85))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.2))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
+            Thread.sleep(forTimeInterval: 1.5)
+            capture("07\(letter)-dashboard", app: app)
+            if reached { break }
+            sawStrip = sawStrip || strip.exists
+            reached = lastBlock()
+        }
+        XCTAssertTrue(sawStrip, "no news strip on «Начало»")
+        // The set's last block: the positive control that the walk reached
+        // the end of it.
+        XCTAssertTrue(reached, "the walk did not reach «Моите задачи»\n\(app.debugDescription)")
+        app.tabBars.buttons["Дневник"].tap()
     }
 
     /// «Задачи», from the menu: on the phone it is never on the bar (owner,

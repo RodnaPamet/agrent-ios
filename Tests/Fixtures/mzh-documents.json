@@ -1,0 +1,40 @@
+{
+  "documents": [
+    {
+      "id": "mzhd_synthetic_1",
+      "series": "operativen-analiz",
+      "seriesLabel": "Оперативен анализ",
+      "title": null,
+      "url": "https://example.invalid/mzh/operativen-analiz-primer.pdf",
+      "firstSeenAt": "2026-12-02T05:10:03.000Z",
+      "summary": "Примерно обобщение: седмичен преглед на сеитбата и прибирането на основните култури."
+    },
+    {
+      "id": "mzhd_synthetic_2",
+      "series": "technology-card",
+      "seriesLabel": "Технологична карта",
+      "title": "Примерна технологична карта — зеленчуци",
+      "url": "https://example.invalid/mzh/tehnologichna-karta-primer.pdf",
+      "firstSeenAt": "2026-11-18T05:10:03.000Z",
+      "summary": "Примерно обобщение: операциите и разходите за отглеждане на домати и пипер."
+    },
+    {
+      "id": "mzhd_synthetic_3",
+      "series": "technology-card",
+      "seriesLabel": "Технологична карта",
+      "title": "Примерна технологична карта — овощни",
+      "url": "https://example.invalid/mzh/tehnologichna-karta-primer-2.pdf",
+      "firstSeenAt": "2026-11-18T05:10:03.000Z",
+      "summary": null
+    },
+    {
+      "id": "mzhd_synthetic_4",
+      "series": "agraren-doklad",
+      "seriesLabel": "Аграрен доклад",
+      "title": "Примерен аграрен доклад",
+      "url": "https://example.invalid/mzh/agraren-doklad-primer.pdf",
+      "firstSeenAt": "2025-12-10T05:10:03.000Z",
+      "summary": null
+    }
+  ]
+}
