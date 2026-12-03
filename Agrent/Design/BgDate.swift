@@ -106,6 +106,12 @@ enum BgDate {
         "\(Calendar.current.component(.hour, from: date)) ч"
     }
 
+    /// «чт, 14 ч» — the held hour on a 48-hour chart: two days of hours, so
+    /// the hour alone would not say which day.
+    static func weekdayHour(_ date: Date) -> String {
+        "\(weekdayShort(date)), \(hourMark(date))"
+    }
+
     /// 21 септември — for rows, where the year is usually noise.
     static func dayMonth(_ date: Date) -> String {
         date.formatted(.dateTime.day().month(.wide).locale(locale))

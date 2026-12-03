@@ -9,6 +9,9 @@ enum DashboardWords {
     static let noPlace = "Няма място за времето: разрешете местоположението или очертайте блок."
     static let rainSource = "Open-Meteo"
     static let ahead = "прогноза"
+    /// The weather sheet's place line, opened from «Начало».
+    static let nearYou = "Около вас"
+    static let onTheFarm = "В стопанството"
 
     /// «12°».
     static func degrees(_ c: Double) -> String { "\(Int(c.rounded()))°" }
@@ -18,11 +21,15 @@ enum DashboardWords {
     static func millimetres(_ mm: Double) -> String { "\(Num.text((mm * 10).rounded() / 10)) мм" }
 }
 
-/// Now, and seven days: temperature, conditions and wind, then the days as a
-/// strip of icons with highs and lows.
+/// Now, the next 48 hours' temperature (owner, 2026-12-03), and seven days:
+/// temperature, conditions and wind, the curve, then the days as a strip of
+/// icons with highs and lows.
 struct WeatherCard: View {
     let report: WeatherReport
     let place: WeatherPlace.Point?
+    /// What a tap on the curve does: the card's own tap is the caller's, and
+    /// the chart takes its taps first.
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -43,6 +50,12 @@ struct WeatherCard: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(nowSpoken)
+
+            // The weather sheet's own chart (`TemperatureChart`), shorter:
+            // the same hours, read with a finger the same way.
+            if !report.hours.isEmpty {
+                TemperatureChart(hours: report.hours, height: 110, onTap: onTap)
+            }
 
             HStack(spacing: 0) {
                 ForEach(report.days.prefix(7)) { day in
@@ -87,6 +100,8 @@ struct WeatherCard: View {
 /// 30 days measured, 7 ahead lighter, and the 30-day total.
 struct RainfallCard: View {
     let rainfall: Rainfall
+    /// What a tap on the bars does: «Начало» opens the weather sheet.
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -106,8 +121,14 @@ struct RainfallCard: View {
                 }
             }
             .frame(height: 120)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
+            .chartScrub(dates: rainfall.days.map(\.date), label: spoken, onTap: onTap) { date in
+                guard let day = rainfall.days.first(where: { $0.date == date }) else { return nil }
+                return ChartReading(date: date, title: BgDate.dayMonth(date), values: [
+                    .init(text: day.isForecast
+                          ? "\(DashboardWords.millimetres(day.millimetres)), \(DashboardWords.ahead)"
+                          : DashboardWords.millimetres(day.millimetres)),
+                ])
+            }
             Text(DashboardWords.rainSource)
                 .font(.caption2)
                 .foregroundStyle(Palette.secondaryText)
@@ -124,13 +145,15 @@ struct RainfallCard: View {
 /// The farm's crops, two to a row: a 3-month line and the latest price.
 struct CropPriceTiles: View {
     let tiles: [CropPriceTile]
+    /// A tile opens «Тенденции» on its crop (owner, 2026-12-03).
+    var onOpen: ((ChartableCommodity) -> Void)? = nil
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(tiles) { tile in
-                CropPriceTileView(tile: tile)
+                CropPriceTileView(tile: tile, onOpen: onOpen.map { open in { open(tile.commodity) } })
             }
         }
     }
@@ -138,6 +161,7 @@ struct CropPriceTiles: View {
 
 private struct CropPriceTileView: View {
     let tile: CropPriceTile
+    let onOpen: (() -> Void)?
 
     private var lead: PriceSeries? { tile.state.value?.lead }
     /// «Пшеница», never `wheat`: the app's one crop vocabulary.
@@ -154,8 +178,10 @@ private struct CropPriceTileView: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Chart(lead.points.compactMap { p in BgDate.parseISODay(p.date).map { (date: $0, price: p.price) } },
-                      id: \.date) { point in
+                let points = lead.points.compactMap { p in
+                    BgDate.parseISODay(p.date).map { (date: $0, price: p.price) }
+                }
+                Chart(points, id: \.date) { point in
                     LineMark(x: .value("Ден", point.date), y: .value("Цена", point.price))
                         .foregroundStyle(Palette.accent)
                         .interpolationMethod(.monotone)
@@ -164,6 +190,14 @@ private struct CropPriceTileView: View {
                 .chartYAxis(.hidden)
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 44)
+                // Read with a finger like the full chart; the tile as a
+                // whole is the VoiceOver element, and «Тенденции» is where
+                // VoiceOver steps through the days.
+                .chartScrub(dates: points.map(\.date), label: spoken, onTap: onOpen) { date in
+                    guard let point = points.first(where: { $0.date == date }) else { return nil }
+                    return ChartReading(date: date, title: BgDate.dayMonthShort(date),
+                                        values: [.init(text: Num.text(point.price), y: point.price)])
+                }
             } else if tile.state.isFailed {
                 Text("—").foregroundStyle(Palette.secondaryText)
             } else {
@@ -173,12 +207,32 @@ private struct CropPriceTileView: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.Surface.card, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onTapGesture { onOpen?() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+        .modifier(OpensTrends(onOpen: onOpen))
     }
 
     private var spoken: String {
         guard let lead, let latest = lead.points.last else { return name }
         return A11y.sentence([name, lead.headline(latest.price), SeriesSource.name(of: lead)])
+    }
+}
+
+/// A tile that opens «Тенденции» is a button to VoiceOver, Voice Control and
+/// Switch Control too, with the screen it opens as its hint.
+private struct OpensTrends: ViewModifier {
+    let onOpen: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onOpen {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Отваря Тенденции")
+                .accessibilityAction { onOpen() }
+        } else {
+            content
+        }
     }
 }

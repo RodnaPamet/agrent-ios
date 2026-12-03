@@ -164,43 +164,11 @@ struct WeatherSheet: View {
 
     // MARK: - 48 hours
 
-    /// One line in the pressure chart's colour; no feels-like line (owner's
-    /// defaults, 2026-12-03, #713). The dashed 0° line, the parcel «Риск»
-    /// chart's frost line, is drawn only when the hours come near 0°
-    /// (`WeatherWords.nearsFrost`), and FIRST, so the temperature line
-    /// crosses over it rather than under it.
+    /// The shared chart (`TemperatureChart`), which «Начало» draws too.
     @ViewBuilder
     private func temperatureChart(_ hours: [WeatherReport.Hour]) -> some View {
         SectionTitle("Температура, 48 часа")
-        let values = hours.map(\.temperatureC)
-        Chart {
-            if WeatherWords.nearsFrost(values) {
-                RuleMark(y: .value("°C", 0))
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
-            ForEach(hours) { hour in
-                LineMark(x: .value("Дата", hour.date), y: .value("°C", hour.temperatureC))
-                    .foregroundStyle(Palette.accent)
-                    .interpolationMethod(.monotone)
-            }
-        }
-        // Fitted, as the pressure chart is; 0° is in the scale only when its
-        // line is drawn.
-        .chartYScale(domain: WeatherWords.temperatureDomain(values))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
-                AxisGridLine()
-                if let date = value.as(Date.self) {
-                    AxisValueLabel {
-                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
-                    }
-                }
-            }
-        }
-        .chartYAxis { numberAxis }
-        .frame(height: 160)
-        .accessibilityLabel(WeatherWords.temperatureSummary(hours))
+        TemperatureChart(hours: hours)
     }
 
     @ViewBuilder
@@ -234,7 +202,15 @@ struct WeatherSheet: View {
         }
         .chartYAxis { numberAxis }
         .frame(height: 180)
-        .accessibilityLabel(windSummary(hours))
+        .chartScrub(dates: hours.map(\.date), label: windSummary(hours)) { date in
+            guard let hour = hours.first(where: { $0.date == date }) else { return nil }
+            return ChartReading(date: date, title: BgDate.weekdayHour(date), values: [
+                .init(text: "Вятър \(WeatherWords.speed(hour.windMS))", y: hour.windMS,
+                      color: Palette.ChartSeries.colors[0]),
+                hour.gustMS.map { .init(text: "Пориви \(WeatherWords.speed($0))", y: $0,
+                                        color: Palette.ChartSeries.colors[1]) },
+            ].compactMap { $0 })
+        }
     }
 
     @ViewBuilder
@@ -262,7 +238,11 @@ struct WeatherSheet: View {
         }
         .chartYAxis { numberAxis }
         .frame(height: 160)
-        .accessibilityLabel(pressureSummary(hours))
+        .chartScrub(dates: hours.map(\.date), label: pressureSummary(hours)) { date in
+            guard let hour = hours.first(where: { $0.date == date }) else { return nil }
+            return ChartReading(date: date, title: BgDate.weekdayHour(date),
+                                values: [.init(text: WeatherWords.pressure(hour.pressureHPa), y: hour.pressureHPa)])
+        }
     }
 
     private var numberAxis: some AxisContent {

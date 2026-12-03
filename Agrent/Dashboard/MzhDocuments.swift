@@ -5,7 +5,7 @@ import Foundation
 /// «Аграрен доклад» and the rest the server watches — each with the one-line
 /// summary its daily analysis wrote.
 ///
-/// `GET /api/t/{tenantSlug}/mzh/documents?limit=5`, agri-saas #3308
+/// `GET /api/t/{tenantSlug}/mzh/documents?limit=3`, agri-saas #3308
 /// (`listMzhDocuments`, live since 85bea10): `{ documents: [...] }`, newest
 /// first. National reference data: the farm in the path authenticates and
 /// scopes nothing. A MECHANISATOR is refused (`operator_scope`), and never
@@ -68,9 +68,10 @@ struct MzhDocumentsResponse: Decodable, Equatable, Sendable {
 }
 
 enum MzhDocumentsAPI {
-    /// Five, as the owner asked for «Начало». The server takes 1 to 30 and
-    /// refuses anything else with 400 `INVALID_LIMIT` rather than clamping it.
-    static let limit = 5
+    /// The latest three (owner, 2026-12-03; five until then). The server
+    /// takes 1 to 30 and refuses anything else with 400 `INVALID_LIMIT`
+    /// rather than clamping it.
+    static let limit = 3
 
     static var path: String { "\(FarmPath.root)/mzh/documents?limit=\(limit)" }
 

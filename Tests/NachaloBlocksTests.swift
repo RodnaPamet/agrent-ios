@@ -153,13 +153,15 @@ final class NachaloBlocksTests: XCTestCase {
 
     // MARK: - The news strip
 
-    /// The owner's rule: it turns by itself only with neither Reduce Motion
+    /// The owner's rule: it moves by itself only with neither Reduce Motion
     /// nor VoiceOver on.
     func testTheStripTurnsOnlyWithoutReduceMotionOrVoiceOver() {
         XCTAssertTrue(NewsStripRules.rotates(reduceMotion: false, voiceOver: false))
         XCTAssertFalse(NewsStripRules.rotates(reduceMotion: true, voiceOver: false))
         XCTAssertFalse(NewsStripRules.rotates(reduceMotion: false, voiceOver: true))
         XCTAssertFalse(NewsStripRules.rotates(reduceMotion: true, voiceOver: true))
+        XCTAssertFalse(NewsStripRules.rotates(reduceMotion: false, voiceOver: false, switchControl: true),
+                       "Switch Control cannot choose a button that moves")
     }
 
     /// And the strip asks the rule with the two settings, every time it
@@ -172,14 +174,15 @@ final class NachaloBlocksTests: XCTestCase {
         let source = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(source.contains("@Environment(\\.accessibilityReduceMotion) private var reduceMotion"))
         XCTAssertTrue(source.contains("@Environment(\\.accessibilityVoiceOverEnabled) private var voiceOver"))
-        XCTAssertTrue(source.contains("NewsStripRules.rotates(reduceMotion: reduceMotion, voiceOver: voiceOver)"))
-        let count = try XCTUnwrap(source.range(of: ".task(id: Turn(index: index, rotates: rotates"),
-                                  "positive control: the strip counts")
-        XCTAssertTrue(source[count.upperBound...].prefix(120).contains("await turnAfterAWhile()"))
-        let clock = try XCTUnwrap(source.range(of: "private func turnAfterAWhile() async {"), "positive control: the clock")
-        let body = String(source[clock.upperBound...].prefix(200))
-        XCTAssertTrue(body.contains("guard rotates, headlines.count > 1 else { return }"), body)
-        XCTAssertTrue(body.contains("Task.sleep(for: NewsStripRules.interval)"), body)
+        XCTAssertTrue(source.contains("@Environment(\\.accessibilitySwitchControlEnabled) private var switchControl"))
+        XCTAssertTrue(source.contains(
+            "NewsStripRules.rotates(reduceMotion: reduceMotion, voiceOver: voiceOver, switchControl: switchControl)"))
+        // The tape runs only when the rule says it may; otherwise the strip
+        // stands still on one headline.
+        let moving = try XCTUnwrap(source.range(of: "if rotates {"), "positive control: the strip decides")
+        XCTAssertTrue(source[moving.upperBound...].prefix(80).contains("NewsTape(headlines: headlines, open: open)"))
+        XCTAssertFalse(source.contains("NewsStripRules.interval"), "nothing turns the standing strip by the clock")
+        XCTAssertFalse(source.contains("TimelineView"), "the tape is one animation, not redrawn every frame")
         // Standing still is on the NEWEST: back to the first when a setting
         // comes on mid-session, and when a refresh brings a newer one.
         let still = try XCTUnwrap(source.range(of: ".onChange(of: rotates) { _, now in"),
@@ -188,6 +191,23 @@ final class NachaloBlocksTests: XCTestCase {
         let newer = try XCTUnwrap(source.range(of: ".onChange(of: headlines.first?.id) {"),
                                   "a newer headline does not replace the one standing still")
         XCTAssertTrue(source[newer.upperBound...].prefix(60).contains("if !rotates { index = 0 }"))
+    }
+
+    /// The tape (owner, 2026-12-03): right to left at a steady speed, one
+    /// turn of headlines after another with « * » between them, and enough
+    /// turns side by side that it never shows a gap.
+    func testTheTapeRunsAndRepeats() {
+        XCTAssertEqual(NewsStripRules.separator, " * ")
+        XCTAssertEqual(NewsStripRules.offset(elapsed: 0, turn: 500), 0)
+        XCTAssertEqual(NewsStripRules.offset(elapsed: 2, turn: 500), CGFloat(2 * NewsStripRules.speed), accuracy: 0.001)
+        // One whole turn later it shows the same picture again.
+        let oneTurn = 500 / NewsStripRules.speed
+        XCTAssertEqual(NewsStripRules.offset(elapsed: oneTurn + 1, turn: 500),
+                       NewsStripRules.offset(elapsed: 1, turn: 500), accuracy: 0.001)
+        XCTAssertEqual(NewsStripRules.offset(elapsed: 5, turn: 0), 0, "nothing measured yet: no run")
+        XCTAssertEqual(NewsStripRules.copies(turn: 500, strip: 350), 2)
+        XCTAssertEqual(NewsStripRules.copies(turn: 100, strip: 350), 5, "short headlines are repeated across the strip")
+        XCTAssertEqual(NewsStripRules.copies(turn: 0, strip: 350), 1)
     }
 
     private func item(_ id: String, _ published: TimeInterval) -> NewsItem {
@@ -273,10 +293,10 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertNil(bare)
     }
 
-    func testTheRouteAsksForFive() {
-        XCTAssertEqual(MzhDocumentsAPI.limit, 5)
+    func testTheRouteAsksForThree() {
+        XCTAssertEqual(MzhDocumentsAPI.limit, 3, "the latest three (owner, 2026-12-03)")
         XCTAssertTrue((1...30).contains(MzhDocumentsAPI.limit), "the server refuses a limit outside 1…30")
-        XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=5"), MzhDocumentsAPI.path)
+        XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=3"), MzhDocumentsAPI.path)
         XCTAssertTrue(MzhDocumentsAPI.path.hasPrefix(FarmPath.root), "a farm path")
     }
 

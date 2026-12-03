@@ -71,6 +71,42 @@ extension Section where Parent == Text, Content: View, Footer == EmptyView {
     }
 }
 
+extension Section where Parent == SectionLinkHeader, Content: View, Footer == EmptyView {
+    /// A section whose title opens the screen it summarises: «Разходи ›» on
+    /// «Начало» opens «Калкулатор» (owner, 2026-12-03: everything on «Начало»
+    /// opens something). The title is a real button, so VoiceOver, Voice
+    /// Control and Switch Control reach the screen through it; a tap on the
+    /// block's body does the same for a finger (`NachaloTap`).
+    @MainActor
+    init(titled title: String, opens: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(content: content) { SectionLinkHeader(title: title, action: opens) }
+    }
+}
+
+/// `Section(titled:opens:)`'s header: the title in the header's gold and a
+/// chevron that says it leads somewhere.
+struct SectionLinkHeader: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: "chevron.forward")
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Palette.ListChrome.header)
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint("Отваря екрана")
+    }
+}
+
 /// A heading a screen draws itself, over content that is not a List
 /// section: the cards on a parcel's «История» («Риск», «Задачи»,
 /// «РЕКОЛТИ»), «Коментари» and «Парцели» on a task. In the header's gold,

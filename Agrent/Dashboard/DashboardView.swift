@@ -23,7 +23,11 @@ struct DashboardView: View {
     /// What this person may open, which decides the blocks they may see
     /// (`DashboardBlock.isPermitted`) — read on every draw, as the bar is.
     @State private var tabs = BottomTabsStore.shared
+    /// The farm's or the phone's weather, opened from the weather and
+    /// rainfall blocks.
+    @State private var weatherOpen = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppRouter.self) private var router: AppRouter?
 
     var body: some View {
         RoutedStack {
@@ -89,6 +93,12 @@ struct DashboardView: View {
                     Task { await store.load() }
                 }
             }
+            .sheet(isPresented: $weatherOpen) {
+                if let place = store.place {
+                    WeatherSheet(place: place.isPhone ? DashboardWords.nearYou : DashboardWords.onTheFarm,
+                                 latitude: place.latitude, longitude: place.longitude)
+                }
+            }
             .refreshable { await PullToRefresh.bounded { await store.refresh() } }
             .task { await store.load() }
             // Where iOS stands on notifications, for the card — again on a
@@ -113,6 +123,47 @@ struct DashboardView: View {
     /// the screen.
     private var visibleBlockCount: Int {
         preferences.shown(in: tabs.permitted).count { hasContent($0) }
+    }
+
+    // MARK: - Where a block leads (owner, 2026-12-03: everything opens something)
+
+    /// A screen this person may open, as a block's action; nil when they may
+    /// not, so the block stays plain rather than offering a dead link.
+    private func opening(_ surface: AppSurface) -> (() -> Void)? {
+        guard tabs.permitted.contains(surface), let router else { return nil }
+        return { router.open(surface: surface) }
+    }
+
+    /// The weather sheet, when there is a place to show it for.
+    private var openWeather: (() -> Void)? {
+        store.place == nil ? nil : { weatherOpen = true }
+    }
+
+    /// «Тенденции» on a tile's crop (`TrendsFocus`), when this person may
+    /// open «Тенденции».
+    private var openTrends: ((ChartableCommodity) -> Void)? {
+        guard let open = opening(.trends) else { return nil }
+        return { commodity in
+            TrendsFocus.shared.request(commodity)
+            open()
+        }
+    }
+
+    /// A route on top of its screen, as a link or a notification opens it.
+    private func open(_ route: AppRoute) {
+        router?.open(route)
+    }
+
+    /// A block's section: its title opens `action` when there is one.
+    @ViewBuilder
+    private func blockSection<Body: View>(
+        _ title: String, opens action: (() -> Void)?, @ViewBuilder content: () -> Body
+    ) -> some View {
+        if let action {
+            Section(titled: title, opens: action, content: content)
+        } else {
+            Section(titled: title, content: content)
+        }
     }
 
     /// A block that is empty BECAUSE THE FARM DOES NOT HAVE THE MODULE.
@@ -235,14 +286,15 @@ struct DashboardView: View {
     @ViewBuilder
     private var costsSection: some View {
         if let summary = store.costs.summary.value {
-            Section(titled: DashboardBlock.costs.label) {
+            blockSection(DashboardBlock.costs.label, opens: opening(.calculator)) {
                 CampaignCostsCard(costs: CampaignCosts(
                     summary: summary, areaDca: store.calculatorAreaDca,
-                    campaign: .containing(.now)))
+                    campaign: .containing(.now)), onTap: opening(.calculator))
+                    .opens(opening(.calculator), asButton: false)
                     .pageRow()
             }
         } else if let failure = store.costs.summary.failureText {
-            Section(titled: DashboardBlock.costs.label) {
+            blockSection(DashboardBlock.costs.label, opens: opening(.calculator)) {
                 Text(failure)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -264,7 +316,9 @@ struct DashboardView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .pageRow()
                 } else {
-                    ForEach(documents) { document in
+                    // The latest three (owner, 2026-12-03), trimmed here too:
+                    // an answer cached under the earlier limit holds five.
+                    ForEach(documents.prefix(MzhDocumentsAPI.limit)) { document in
                         MzhDocumentRow(document: document).pageRow()
                     }
                 }
@@ -287,7 +341,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var briefingSection: some View {
         if let payload = store.briefing.value {
-            Section(titled: "Сателитно обобщение") {
+            blockSection("Сателитно обобщение", opens: opening(.farmRisk)) {
                 if let briefing = payload.briefing {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(briefing.headline).font(.headline)
@@ -298,13 +352,14 @@ struct DashboardView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(A11y.sentence([briefing.headline, briefing.summary]))
+                    .opens(opening(.farmRisk))
                     .pageRow()
 
                     // Highest priority first, and `unknown` last — an
                     // unrecognised value is not evidence of urgency.
                     ForEach(briefing.actions.sorted { $0.priority.rank < $1.priority.rank }) {
                         action in
-                        actionRow(action).pageRow()
+                        actionRow(action).opens(opening(.farmRisk)).pageRow()
                     }
                 } else if let absence = payload.absence {
                     Text(Self.text(for: absence))
@@ -315,7 +370,7 @@ struct DashboardView: View {
                 }
             }
         } else if store.briefing.isFailed {
-            Section(titled: "Сателитно обобщение") {
+            blockSection("Сателитно обобщение", opens: opening(.farmRisk)) {
                 Text(store.briefing.failureText ?? "Грешка.")
                     .font(.footnote)
                     .foregroundStyle(Palette.error)
@@ -367,8 +422,10 @@ struct DashboardView: View {
     @ViewBuilder
     private var weatherSection: some View {
         if let report = store.weather.value {
-            Section(titled: DashboardBlock.weather.label) {
-                WeatherCard(report: report, place: store.place).pageRow()
+            blockSection(DashboardBlock.weather.label, opens: openWeather) {
+                WeatherCard(report: report, place: store.place, onTap: openWeather)
+                    .opens(openWeather, asButton: false)
+                    .pageRow()
             }
         } else if store.weather.isFailed {
             Section(titled: DashboardBlock.weather.label) {
@@ -381,8 +438,10 @@ struct DashboardView: View {
     @ViewBuilder
     private var rainfallSection: some View {
         if let rainfall = store.rainfall.value {
-            Section(titled: DashboardBlock.rainfall.label) {
-                RainfallCard(rainfall: rainfall).pageRow()
+            blockSection(DashboardBlock.rainfall.label, opens: openWeather) {
+                RainfallCard(rainfall: rainfall, onTap: openWeather)
+                    .opens(openWeather, asButton: false)
+                    .pageRow()
             }
         } else if store.rainfall.isFailed {
             Section(titled: DashboardBlock.rainfall.label) {
@@ -397,8 +456,9 @@ struct DashboardView: View {
     @ViewBuilder
     private var priceSection: some View {
         if !store.cropTiles.isEmpty {
-            Section(titled: "Цени") {
-                CropPriceTiles(tiles: store.cropTiles).pageRow()
+            blockSection("Цени", opens: opening(.trends)) {
+                CropPriceTiles(tiles: store.cropTiles, onOpen: openTrends)
+                    .pageRow()
             }
         }
     }
@@ -411,7 +471,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var campaignSection: some View {
         if let progress = store.campaign.value?.progress, !progress.isEmpty {
-            Section(titled: CampaignWords.title) {
+            blockSection(CampaignWords.title, opens: opening(.trends)) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let harvest = CampaignWords.harvest(progress) {
                         Text(harvest)
@@ -429,6 +489,7 @@ struct DashboardView: View {
                         .foregroundStyle(Palette.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
+                .opens(opening(.trends))
                 .pageRow()
             }
         }
@@ -439,7 +500,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var journalSection: some View {
         if let entries = store.ag.value?.recentJournal, !entries.isEmpty {
-            Section(titled: "Последни записи") {
+            blockSection("Последни записи", opens: opening(.journal)) {
                 ForEach(entries) { entry in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.title).font(.subheadline)
@@ -456,6 +517,7 @@ struct DashboardView: View {
                         entry.type == .unknown ? nil : entry.type.label,
                         entry.occurredAt.map(BgDate.dayMonth),
                     ]))
+                    .opens(opening(.journal))
                     .pageRow()
                 }
             }
@@ -467,7 +529,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var taskTrendSection: some View {
         if let trend = store.taskTrend.value?.trend, !trend.isEmpty {
-            Section(titled: "Създадени и завършени задачи") {
+            blockSection("Създадени и завършени задачи", opens: opening(.tasks)) {
                 Chart {
                     ForEach(trend) { point in
                         if let day = point.date {
@@ -552,13 +614,24 @@ struct DashboardView: View {
                 // movement into a straight line. A day with no tasks completed
                 // is a fact about that day.
                 .chartYScale(domain: .automatic(includesZero: true))
-                // The chart itself is not a VoiceOver surface; the numbers are.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(A11y.sentence([
-                    "Задачи за последните \(Plural.bg(trend.count, "ден", "дни"))",
-                    "създадени \(trend.reduce(0) { $0 + $1.created })",
-                    "завършени \(trend.reduce(0) { $0 + $1.completed })",
-                ]))
+                // The totals at rest; a held finger, or VoiceOver's swipe,
+                // reads one day. A tap opens «Задачи».
+                .chartScrub(
+                    dates: trend.compactMap(\.date),
+                    label: A11y.sentence([
+                        "Задачи за последните \(Plural.bg(trend.count, "ден", "дни"))",
+                        "създадени \(trend.reduce(0) { $0 + $1.created })",
+                        "завършени \(trend.reduce(0) { $0 + $1.completed })",
+                    ]),
+                    onTap: opening(.tasks)
+                ) { day in
+                    guard let point = trend.first(where: { $0.date == day }) else { return nil }
+                    return ChartReading(date: day, title: BgDate.dayMonth(day), values: [
+                        .init(text: "създадени \(point.created)", y: Double(point.created), color: Palette.accent),
+                        .init(text: "завършени \(point.completed)", y: Double(point.completed),
+                              color: Palette.accentDeep),
+                    ])
+                }
                 .pageRow()
             }
         }
@@ -569,7 +642,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var tasksSection: some View {
         if let tasks = store.ag.value?.myTasks, !tasks.isEmpty {
-            Section(titled: "Моите задачи") {
+            blockSection("Моите задачи", opens: opening(.tasks)) {
                 ForEach(tasks) { task in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(task.title).font(.subheadline)
@@ -579,6 +652,9 @@ struct DashboardView: View {
                         ]))
                         .font(.caption).foregroundStyle(Palette.secondaryText)
                     }
+                    .accessibilityElement(children: .combine)
+                    // The task itself, on «Задачи», as a link opens it.
+                    .opens(router == nil ? nil : { open(.taskID(task.id)) })
                     .pageRow()
                 }
             }
@@ -744,5 +820,31 @@ struct DashboardBlockPicker: View {
         static let moveDown = "Премести надолу"
         static func remove(_ label: String) -> String { "Премахни \(label) от Начало" }
         static func add(_ label: String) -> String { "Добави \(label) към Начало" }
+    }
+}
+
+private extension View {
+    /// The block's body opens what its title opens, for a finger (owner,
+    /// 2026-12-03: everything on «Начало» opens something). The title is the
+    /// control VoiceOver, Voice Control and Switch Control reach
+    /// (`Section(titled:opens:)`). nil leaves the body as it was.
+    ///
+    /// A row is a real `Button`, so every way of pressing one reaches it. A
+    /// card cannot be: a button around it would swallow its chart's hold and
+    /// merge its words into one label, so a card takes the tap as a gesture
+    /// and leaves the button to its title.
+    @ViewBuilder
+    func opens(_ action: (() -> Void)?, asButton: Bool = true) -> some View {
+        if let action, asButton {
+            Button(action: action) {
+                self.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else if let action {
+            contentShape(Rectangle())
+                .onTapGesture(perform: action)
+        } else {
+            self
+        }
     }
 }

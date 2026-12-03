@@ -540,8 +540,9 @@ final class SparseTrendsChartTests: XCTestCase {
 }
 
 /// Holding a finger on the price chart reads the price of the day under it
-/// (owner, 2026-11-19). The gesture needs a device; what it shows is decided
-/// here, and is tested here.
+/// (owner, 2026-11-19) — the rules every chart now shares (`ChartScrub`,
+/// 2026-12-03). The gesture needs a device; what it shows is decided here,
+/// and is tested here, on the price chart's own shape of data.
 @MainActor
 final class TrendsChartReadoutTests: XCTestCase {
     private let day: TimeInterval = 86_400
@@ -550,28 +551,31 @@ final class TrendsChartReadoutTests: XCTestCase {
         (Date(timeIntervalSince1970: 1_763_078_400 + 2 * day), 189.4),
         (Date(timeIntervalSince1970: 1_763_078_400 + 4 * day), 190.1),
     ]
+    private var days: [Date] { points.map(\.day) }
+
+    private func price(near date: Date) -> Double? {
+        ChartScrub.nearest(to: date, in: days).flatMap { held in points.first { $0.day == held }?.price }
+    }
 
     /// The finger lands between prices far more often than on one: the card
     /// shows the nearest real price, never an interpolated one.
     func testTheNearestDayIsShown() {
         let start = points[0].day
-        XCTAssertEqual(TrendsView.nearest(to: start, in: points)?.price, 188.7, "on a point")
-        XCTAssertEqual(TrendsView.nearest(to: start.addingTimeInterval(0.9 * day), in: points)?.price, 188.7)
-        XCTAssertEqual(TrendsView.nearest(to: start.addingTimeInterval(1.1 * day), in: points)?.price, 189.4)
-        XCTAssertEqual(TrendsView.nearest(to: start.addingTimeInterval(-10 * day), in: points)?.price, 188.7,
-                       "left of the line: the first day")
-        XCTAssertEqual(TrendsView.nearest(to: start.addingTimeInterval(10 * day), in: points)?.price, 190.1,
-                       "right of the line: the last day")
-        XCTAssertNil(TrendsView.nearest(to: start, in: []), "no prices, no card")
+        XCTAssertEqual(price(near: start), 188.7, "on a point")
+        XCTAssertEqual(price(near: start.addingTimeInterval(0.9 * day)), 188.7)
+        XCTAssertEqual(price(near: start.addingTimeInterval(1.1 * day)), 189.4)
+        XCTAssertEqual(price(near: start.addingTimeInterval(-10 * day)), 188.7, "left of the line: the first day")
+        XCTAssertEqual(price(near: start.addingTimeInterval(10 * day)), 190.1, "right of the line: the last day")
+        XCTAssertNil(ChartScrub.nearest(to: start, in: []), "no prices, no card")
     }
 
     /// VoiceOver's swipe through the days: it starts on the latest, and holds
     /// at the ends rather than wrapping.
     func testVoiceOverStepsThroughTheDays() {
-        XCTAssertEqual(TrendsView.step(from: nil, by: -1, in: points), points[2].day, "first swipe: the latest day")
-        XCTAssertEqual(TrendsView.step(from: points[2].day, by: -1, in: points), points[1].day)
-        XCTAssertEqual(TrendsView.step(from: points[0].day, by: -1, in: points), points[0].day, "holds at the start")
-        XCTAssertEqual(TrendsView.step(from: points[2].day, by: 1, in: points), points[2].day, "holds at the end")
-        XCTAssertNil(TrendsView.step(from: nil, by: 1, in: []))
+        XCTAssertEqual(ChartScrub.step(from: nil, by: -1, in: days), days[2], "first swipe: the latest day")
+        XCTAssertEqual(ChartScrub.step(from: days[2], by: -1, in: days), days[1])
+        XCTAssertEqual(ChartScrub.step(from: days[0], by: -1, in: days), days[0], "holds at the start")
+        XCTAssertEqual(ChartScrub.step(from: days[2], by: 1, in: days), days[2], "holds at the end")
+        XCTAssertNil(ChartScrub.step(from: nil, by: 1, in: []))
     }
 }

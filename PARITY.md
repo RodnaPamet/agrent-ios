@@ -1828,6 +1828,15 @@ The owner's rule (2026-12-03): open it in the open sheet, or close the open shee
 - **The web has none of this.** The web's «Табло» (agri-saas `dashboard/DashboardClient.tsx`) is fixed: the market price widget, the created and completed task chart, and the farm strip (the field briefing, recent journal entries, the person's tasks). It has no news strip, «Разходи», «Ново от МЗХ», «В страната», weather or rainfall, and nobody can arrange it. No server work here.
 - **Checked on a simulator** (A11yShots `07-dashboard` to `07d-dashboard`, and `AS-1-nachalo`): all eight blocks on synthetic fixtures, top to bottom.
 
+### Every block opens something; charts read with a finger (#724, owner 2026-12-03)
+
+- **Every chart in the app** is read the way Тенденции's price curve is: hold, then slide, and the point under the finger shows its value in a card; VoiceOver steps through the points by swiping up or down (`chartScrub`). `ChartScrubRatchetTests` fails on any `Chart` without it; the one exemption is «Калкулатор»'s bars by type, which carry their amounts already.
+- **Temperature:** «Времето» on «Начало» shows the weather sheet's 48-hour curve (`TemperatureChart`), between «Сега» and the seven days.
+- **News:** a tape running right to left, headline after headline with « * » between them; a tap opens the headline under the finger. With Reduce Motion, VoiceOver or Switch Control on it stands still on the newest headline with «Следваща новина», as before. It is one Core Animation run, not a redraw per frame, and stands still under the UI-test seam (XCUITest waits for an idle app).
+- **Where each block leads:** its title is «Title ›», a button; a tap on the block does the same. Разходи → «Калкулатор»; Времето and Валежи → the weather sheet; Цени → «Тенденции» on the tile's crop; В страната → «Тенденции»; Сателитно обобщение → «Риск»; Последни записи → «Дневник»; the task chart → «Задачи»; a task row → that task. Ниски наличности and Постижения have no screen and stay plain. A screen this person may not open leaves its block plain.
+- **Ново от МЗХ:** the latest three, not five.
+- **Web:** unchanged; «Табло» there keeps its own behaviour.
+
 ## «Намирате се в …»: the phone's place on the farm's maps (#492)
 
 Owner, 2026-11-01: help mechanisators know where they stand on a field. **Phone only.** The position is drawn and compared on the phone and never sent, stored or logged (`DeviceLocation`). So App Privacy and `PrivacyInfo.xcprivacy` have no Location entry, because Apple counts data as collected only once it leaves the device. `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` keeps the readers to the map files and checks that none of them has a way out.

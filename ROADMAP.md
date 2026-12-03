@@ -591,6 +591,11 @@ and «Начало» (the dashboard, «Табло» on the web) is pinned first 
 the app. The web keeps its bar; a save from the phone keeps the web's ids.
 PARITY.md, «Начало» and the bar.
 
+**2026-12-03 (#724, owner):** every chart in the app is read with a finger,
+held by a ratchet; «Начало» gains the temperature curve, a news tape, a
+destination for every block and the latest three МЗХ documents. PARITY.md,
+«Начало»'s blocks.
+
 **2026-12-03 (#715, owner):** «Начало»'s blocks. The news strip, «Разходи»
 (this campaign's costs) and «Ново от МЗХ» are new; «В страната» and «Моите
 задачи» are on; every phone is moved onto the set once. PARITY.md, «Начало»'s

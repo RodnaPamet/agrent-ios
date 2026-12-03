@@ -6,6 +6,9 @@ import SwiftUI
 /// a figure is missing or something was left out.
 struct CampaignCostsCard: View {
     let costs: CampaignCosts
+    /// What a tap on the month chart does: the card's own tap is the
+    /// caller's, and the chart takes its taps first.
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -18,7 +21,7 @@ struct CampaignCostsCard: View {
             } else {
                 if !costs.breakdown.months.isEmpty {
                     CostMonthsChart(months: costs.breakdown.months, order: costs.order,
-                                    span: costs.months())
+                                    span: costs.months(), onTap: onTap)
                         .padding(.vertical, 4)
                 }
                 if !costs.typeBars.isEmpty {

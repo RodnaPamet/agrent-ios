@@ -131,10 +131,32 @@ final class WeatherTests: XCTestCase {
         let chart = sheet[start.upperBound..<end.lowerBound]
         XCTAssertTrue(chart.contains("SectionTitle(\"Температура, 48 часа\")"),
                       "positive control: this is the temperature chart's body")
+        XCTAssertTrue(chart.contains("TemperatureChart(hours: hours)"),
+                      "the sheet no longer draws the shared temperature chart")
+
+        // The shared chart (`TemperatureChart`, 2026-12-03), which «Начало»
+        // draws as well.
+        let shared = try source("Agrent/Weather/TemperatureChart.swift")
+        XCTAssertTrue(shared.contains("struct TemperatureChart: View"), "positive control: the chart is read")
         for wiring in ["WeatherWords.nearsFrost(values)", "WeatherWords.temperatureDomain(values)",
-                       ".accessibilityLabel(WeatherWords.temperatureSummary(hours))"] {
-            XCTAssertTrue(chart.contains(wiring), "the temperature chart no longer uses \(wiring)")
+                       "label: WeatherWords.temperatureSummary(hours)"] {
+            XCTAssertTrue(shared.contains(wiring), "the temperature chart no longer uses \(wiring)")
         }
+    }
+
+    /// «Начало»'s weather card shows the same 48 hours (owner, 2026-12-03),
+    /// through the same chart, under «Сега» and above the days.
+    func testNachaloShowsTheTemperatureCurve() throws {
+        let card = try source("Agrent/Dashboard/DashboardGlance.swift")
+        let start = try XCTUnwrap(card.range(of: "struct WeatherCard: View"), "positive control: the card is read")
+        let end = try XCTUnwrap(card.range(of: "struct RainfallCard: View", range: start.upperBound..<card.endIndex))
+        let body = card[start.upperBound..<end.lowerBound]
+        let now = try XCTUnwrap(body.range(of: ".accessibilityLabel(nowSpoken)"))
+        let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours"),
+                                  "«Начало»'s weather card draws no temperature curve")
+        let days = try XCTUnwrap(body.range(of: "ForEach(report.days.prefix(7))"))
+        XCTAssertLessThan(now.lowerBound, curve.lowerBound, "the curve is above «Сега»")
+        XCTAssertLessThan(curve.lowerBound, days.lowerBound, "the curve is below the days")
     }
 
     /// WeatherKit's units are its own to choose; an hour is always °C, m/s,
