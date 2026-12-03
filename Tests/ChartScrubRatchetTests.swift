@@ -93,6 +93,19 @@ final class ChartScrubRatchetTests: XCTestCase {
         }
     }
 
+    /// The hold is UIKit's, never SwiftUI's. SwiftUI's long press sequenced
+    /// before a drag kept a drag that STARTED on a chart from scrolling a
+    /// `List` — measured on the weather sheet, 2026-12-03, by A11yShots'
+    /// `testWeatherSheet`, which is not in CI. So this is.
+    func testAScrollThatStartsOnAChartStillScrolls() throws {
+        let url = Self.root.appendingPathComponent("Agrent/Design/ChartScrub.swift")
+        let source = Self.code(try String(contentsOf: url, encoding: .utf8))
+        XCTAssertTrue(source.contains("UILongPressGestureRecognizer"), "positive control: the hold is UIKit's")
+        XCTAssertTrue(source.contains("tap.require(toFail: press)"), "a tap must wait for the hold to fail")
+        XCTAssertFalse(source.contains("LongPressGesture("), "a SwiftUI long press stops the page scrolling")
+        XCTAssertFalse(source.contains("DragGesture("), "a SwiftUI drag on a chart takes the page's scroll")
+    }
+
     /// The counters, on sources written to fool them.
     func testTheCountersSeeChartsAndOnlyCharts() {
         let source = """
