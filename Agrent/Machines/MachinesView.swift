@@ -43,6 +43,8 @@ struct MachinesView: View {
                     Text("\(tracker.assetName ?? "Машината") спира да се проследява. Маршрутите ѝ остават до 30 дни.")
                 }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 
     @ViewBuilder

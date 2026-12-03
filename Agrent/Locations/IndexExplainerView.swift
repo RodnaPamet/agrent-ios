@@ -35,6 +35,8 @@ struct IndexExplainerView: View {
             .navigationBarTitleDisplayMode(.large)
             .floatingClose { dismiss() }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 
     private var header: some View {

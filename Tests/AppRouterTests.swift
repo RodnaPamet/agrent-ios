@@ -17,6 +17,41 @@ final class AppRouterTests: XCTestCase {
         NavigationPath(routes)
     }
 
+    /// What UIKit has up over the bar, as the router counts it (#714), and
+    /// the router's looks again, run when the test says.
+    @MainActor
+    private final class Window {
+        var up = 0
+        var due: [@MainActor () -> Void] = []
+
+        func lookAgain() {
+            let steps = due
+            due = []
+            steps.forEach { $0() }
+        }
+    }
+
+    /// A router over `window`. Every test that opens a route builds its
+    /// router here: the default counts the test host's own window.
+    private func router(_ bar: [AppSurface], menu: [AppSurface] = [], window: Window = Window()) -> AppRouter {
+        AppRouter(bar: bar, menu: menu, presented: { window.up }, later: { window.due.append($0) })
+    }
+
+    /// A sheet up over the bar, as `closesForRoutes` or a sheet's
+    /// `RoutedStack` reports it: what it was asked to close, and what was
+    /// put on its stack.
+    @MainActor
+    private final class Sheet {
+        let id = UUID()
+        var closed = 0
+        var shown: [AppRoute?] = []
+
+        func up(in router: AppRouter, as surface: AppSurface? = nil, stack: Bool = false) {
+            router.coverAppeared(id, close: { [unowned self] in closed += 1 },
+                                 stack: stack ? CoverStack(surface: surface) { [unowned self] in shown.append($0) } : nil)
+        }
+    }
+
     /// The keys `WorkItemSummaryTests` measured on the list route; invented
     /// values.
     private func task(_ id: String) throws -> AppRoute {
@@ -78,7 +113,12 @@ final class AppRouterTests: XCTestCase {
         router.adoptBar([.journal, .calculator, .locations, .tasks, .dashboard])
         XCTAssertNil(router.paths[.exchange])
         XCTAssertEqual(router.paths[.journal], path(thread("t2")), "a tab still on the bar lost its path")
-        XCTAssertEqual(router.tab, .journal, "the selected tab left the bar and stayed selected")
+        // To «Начало», wherever it sits (#714) — the bar's first tab only
+        // when it has none.
+        XCTAssertEqual(router.tab, .dashboard, "the selected tab left the bar and stayed selected")
+        router.tab = .calculator
+        router.adoptBar([.journal, .locations])
+        XCTAssertEqual(router.tab, .journal, "with no «Начало», the bar's first tab")
     }
 
     func testTheSelectedTabSurvivesABarThatStillHasIt() {
@@ -112,7 +152,7 @@ final class AppRouterTests: XCTestCase {
     // MARK: - open(_:)
 
     func testOpenShowsARouteOnItsOwnTab() throws {
-        let router = AppRouter(bar: bar)
+        let router = router(bar)
         router.paths[.tasks] = path(try task("old"))
         try router.open(task("wi_9"))
         XCTAssertEqual(router.tab, .tasks)
@@ -120,35 +160,348 @@ final class AppRouterTests: XCTestCase {
                        "the route must be the only screen pushed on its tab")
     }
 
-    /// Борса in the menu: its sheets keep their own stacks, so the route
-    /// goes on top of the tab in front of the person.
-    func testOpenWithItsTabOffTheBarPushesOntoTheCurrentTab() {
-        let router = AppRouter(bar: [.journal, .calculator, .locations, .tasks])
+    /// Off the bar and with no menu to open it from — a mechanisator's
+    /// routes: on top of the tab in front of the person, as always.
+    func testOpenWithItsTabOffTheBarAndNoMenuPushesOntoTheCurrentTab() {
+        let router = router([.journal, .calculator, .locations, .tasks])
         router.tab = .locations
         router.paths[.locations] = path(thread("t0"))
         router.open(thread("t1"))
         XCTAssertEqual(router.tab, .locations)
         XCTAssertEqual(router.paths[.locations], path(thread("t0"), thread("t1")))
         XCTAssertNil(router.paths[.exchange])
+        XCTAssertNil(router.menuSheet)
     }
 
     /// «Известия» IS its tab's root: on the bar, the summary push selects the
     /// tab with nothing pushed, never a second list on top of the first.
     func testTheNotificationsLinkSelectsItsTabAtTheRoot() {
-        let router = AppRouter(bar: [.journal, .notifications, .tasks])
+        let router = router([.journal, .notifications, .tasks])
         router.paths[.notifications] = path(thread("t0"))
         router.open(.notifications)
         XCTAssertEqual(router.tab, .notifications)
         XCTAssertNil(router.paths[.notifications], "the list itself, at its root")
     }
 
-    /// In the menu, as by default: pushed onto the tab in front of the person.
-    func testTheNotificationsLinkOffTheBarPushesTheList() {
-        let router = AppRouter(bar: [.journal, .calculator, .locations, .tasks])
+    /// Off the bar with no menu (a mechanisator's): pushed onto the tab in
+    /// front of the person.
+    func testTheNotificationsLinkOffTheBarWithNoMenuPushesTheList() {
+        let router = router([.journal, .calculator, .locations, .tasks])
         router.tab = .locations
         router.open(.notifications)
         XCTAssertEqual(router.tab, .locations)
         XCTAssertEqual(router.paths[.locations], path(.notifications))
+    }
+
+    /// In the menu, as by default: «Известия» opens as the menu opens it, at
+    /// its root — the list itself, not a list pushed on another screen.
+    func testTheNotificationsLinkInTheMenuOpensItsSheetAtTheRoot() {
+        let router = router(AppSurface.fallback, menu: [.tasks, .notifications])
+        router.open(.notifications)
+        XCTAssertEqual(router.menuSheet?.surface, .notifications)
+        XCTAssertNil(router.menuSheet?.route, "the list is the sheet's root")
+        XCTAssertEqual(router.tab, .dashboard)
+        XCTAssertTrue(router.paths.isEmpty)
+    }
+
+    // MARK: - «Начало» (owner, 2026-12-03, #714)
+
+    /// The app opens on «Начало» wherever the bar has it — a cold start and a
+    /// farm switch both build a new router.
+    func testItOpensOnStartWhereverItSits() {
+        XCTAssertEqual(AppRouter(bar: AppSurface.fallback).tab, .dashboard)
+        XCTAssertEqual(AppRouter(bar: [.journal, .exchange, .dashboard]).tab, .dashboard)
+        XCTAssertEqual(AppRouter(bar: [.journal, .exchange]).tab, .journal, "no «Начало»: the first tab")
+    }
+
+    /// `/me` answers after the tabs are built, and the router may have been
+    /// built on another bar — a mechanisator's from the last farm. Until a
+    /// tab is chosen, every bar keeps the app on «Начало».
+    func testABarThatArrivesBeforeAnyChoiceLandsOnStart() {
+        let router = AppRouter(bar: [.locations, .tasks])
+        XCTAssertEqual(router.tab, .locations, "positive control: built on a bar with no «Начало»")
+        router.adoptBar([.dashboard, .journal, .calculator, .exchange, .locations])
+        XCTAssertEqual(router.tab, .dashboard, "the person was left on the tab of a bar they never had")
+    }
+
+    /// Back from the background the router is the same one: the tab the
+    /// person chose stays, through a `/me` that brings the bar again.
+    func testAChosenTabSurvivesTheBarComingBack() {
+        let router = AppRouter(bar: AppSurface.fallback)
+        router.tab = .exchange
+        router.adoptBar(AppSurface.fallback, menu: [.tasks])
+        XCTAssertEqual(router.tab, .exchange)
+    }
+
+    /// A press the app finished (#305) is a choice too.
+    func testAFinishedPressIsAChoice() {
+        let router = AppRouter(bar: AppSurface.fallback)
+        router.finishPress(on: .journal)
+        router.adoptBar(AppSurface.fallback)
+        XCTAssertEqual(router.tab, .journal)
+    }
+
+    /// A link that opened on its tab is not undone by a late `/me`.
+    func testALinksTabSurvivesALateBar() {
+        let router = router(AppSurface.fallback)
+        router.open(thread("t1"))
+        XCTAssertEqual(router.tab, .exchange)
+        router.adoptBar(AppSurface.fallback, menu: [.tasks])
+        XCTAssertEqual(router.tab, .exchange, "the notification's screen went out from under the person")
+        XCTAssertEqual(router.paths[.exchange], path(thread("t1")))
+    }
+
+    /// A mechanisator's one screen is their bar; nothing about «Начало»
+    /// reaches it.
+    func testAMechanisatorStaysOnTheirOneScreen() throws {
+        let router = router([.locations, .tasks])
+        router.adoptBar([MechanisatorHomeView.surface])
+        XCTAssertEqual(router.tab, .tasks)
+        try router.open(task("wi_1"))
+        XCTAssertEqual(router.tab, .tasks)
+        XCTAssertEqual(router.paths[.tasks], path(try task("wi_1")))
+        XCTAssertNil(router.menuSheet)
+    }
+
+    // MARK: - Routes land where they can be seen (#714)
+
+    /// «Задачи» is in the menu on the phone: a task's notification opens it
+    /// there, as the menu would, with the task on top — not on «Начало».
+    func testATaskOpensOnTasksFromTheMenu() {
+        let router = router(AppSurface.fallback, menu: [.tasks, .farmRisk])
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_9"))
+        XCTAssertEqual(router.tab, .dashboard, "the bar under the sheet stays where it was")
+        XCTAssertTrue(router.paths.isEmpty, "nothing pushed out of sight under the sheet")
+    }
+
+    /// A second notification opens a new sheet, not the same one again.
+    func testEachRouteIsANewSheet() {
+        let router = router(AppSurface.fallback, menu: [.tasks])
+        router.open(.taskID("wi_1"))
+        let first = router.menuSheet?.id
+        router.open(.taskID("wi_2"))
+        XCTAssertNotEqual(router.menuSheet?.id, first)
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_2"))
+    }
+
+    /// The reviewer's case: Админ is up — a sheet with «Затвори» and no
+    /// stack of the router's. It is closed first, and the task opens on
+    /// «Задачи» once it has gone: never presented while Админ is still up,
+    /// where it would not appear.
+    func testAdminIsClosedAndTheTaskOpensOnceItHasGone() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let admin = Sheet()
+        admin.up(in: router)
+        window.up = 1
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(admin.closed, 1, "Админ stayed over the notification")
+        XCTAssertNil(router.menuSheet, "presented while Админ was still up")
+        // Its view says goodbye before UIKit has let it go: still waiting.
+        router.coverGone(admin.id)
+        XCTAssertNil(router.menuSheet)
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_9"))
+        XCTAssertEqual(admin.closed, 1, "asked to close twice")
+    }
+
+    /// A route whose tab is on the bar goes the same way: the sheet first,
+    /// then the tab — never set under the sheet, out of sight.
+    func testATabsRouteWaitsForTheSheetsToGo() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let sheet = Sheet()
+        sheet.up(in: router)
+        window.up = 1
+        router.open(thread("t1"))
+        XCTAssertEqual(sheet.closed, 1)
+        XCTAssertEqual(router.tab, .dashboard, "the tab moved under the sheet")
+        XCTAssertTrue(router.paths.isEmpty, "a route went under the sheet")
+        router.coverGone(sheet.id)
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.tab, .exchange)
+        XCTAssertEqual(router.paths[.exchange], path(thread("t1")))
+    }
+
+    /// The route's own screen is the sheet that is up — «Задачи» opened from
+    /// the menu: the task goes on it, as the only screen pushed. Nothing is
+    /// closed, and nothing moves under it.
+    func testATaskOpensOnTheTasksSheetThatIsUp() throws {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let tasks = Sheet()
+        tasks.up(in: router, as: .tasks, stack: true)
+        window.up = 1
+        try router.open(task("wi_9"))
+        XCTAssertEqual(tasks.shown, [try task("wi_9")])
+        XCTAssertEqual(tasks.closed, 0)
+        XCTAssertNil(router.menuSheet)
+        XCTAssertEqual(router.tab, .dashboard)
+        XCTAssertTrue(router.paths.isEmpty, "a route went under the sheet")
+    }
+
+    /// Over its own screen — the assistant, opened on «Задачи»: the sheet
+    /// over it is closed (UIKit takes anything above that with it), and the
+    /// task goes on «Задачи».
+    func testWhatIsOverTheRoutesOwnScreenIsClosed() throws {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let tasks = Sheet()
+        let assistant = Sheet()
+        let above = Sheet()
+        tasks.up(in: router, as: .tasks, stack: true)
+        assistant.up(in: router)
+        above.up(in: router)
+        window.up = 3
+        try router.open(task("wi_9"))
+        XCTAssertEqual(assistant.closed, 1, "the assistant stayed over the task")
+        XCTAssertEqual(above.closed, 0, "only the lowest over it is closed; UIKit takes the rest")
+        XCTAssertEqual(tasks.closed, 0, "the task's own screen was closed")
+        XCTAssertEqual(tasks.shown, [try task("wi_9")])
+        XCTAssertNil(router.menuSheet)
+    }
+
+    /// Another menu screen is up — «Документи»: not the task's, so it is
+    /// closed and «Задачи» opens with the task. The owner's two ways, and
+    /// only those: never a task pushed on «Документи».
+    func testAnotherScreensSheetIsClosedForTheRoute() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks, .documents], window: window)
+        let documents = Sheet()
+        documents.up(in: router, as: .documents, stack: true)
+        window.up = 1
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(documents.closed, 1)
+        XCTAssertEqual(documents.shown, [], "the task went on «Документи»")
+        router.coverGone(documents.id)
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_9"))
+    }
+
+    /// Several up, none the route's: only the lowest is asked to close.
+    /// UIKit takes the others with it, and a sheet asked to close while one
+    /// under it is closing can be left behind.
+    func testOnlyTheLowestSheetIsClosed() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let lower = Sheet()
+        let upper = Sheet()
+        lower.up(in: router)
+        upper.up(in: router, as: .documents, stack: true)
+        window.up = 2
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(lower.closed, 1)
+        XCTAssertEqual(upper.closed, 0)
+    }
+
+    /// A form is up, which tells the router nothing — it may hold what the
+    /// person typed (owner's question, #714). It is never closed: the route
+    /// waits, and opens once the person is done there.
+    func testAFormIsNeverClosedForARoute() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        window.up = 1
+        router.open(.taskID("wi_9"))
+        XCTAssertNil(router.menuSheet, "presented over the form, where it would not appear")
+        window.lookAgain()
+        XCTAssertNil(router.menuSheet, "the form is still up")
+        XCTAssertEqual(window.due.count, 1, "the router stopped looking")
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_9"))
+    }
+
+    /// A form over a sheet that may be closed — one of Админ's: the sheet is
+    /// not closed under the form either, since the form would go with it.
+    func testASheetUnderAFormIsNotClosed() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let admin = Sheet()
+        admin.up(in: router)
+        window.up = 2
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(admin.closed, 0, "Админ was closed with a form on it")
+        window.up = 1
+        window.lookAgain()
+        XCTAssertEqual(admin.closed, 1, "the form went, and Админ stayed over the task")
+        router.coverGone(admin.id)
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_9"))
+    }
+
+    /// A form over the route's own screen — «Нова задача» over «Задачи»: the
+    /// task waits for the form, then goes on «Задачи», in sight.
+    func testARouteWaitsForAFormOverItsOwnScreen() throws {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        let tasks = Sheet()
+        tasks.up(in: router, as: .tasks, stack: true)
+        window.up = 2
+        try router.open(task("wi_9"))
+        XCTAssertEqual(tasks.shown, [], "the task went under the form")
+        window.up = 1
+        window.lookAgain()
+        XCTAssertEqual(tasks.shown, [try task("wi_9")])
+        XCTAssertEqual(tasks.closed, 0)
+    }
+
+    /// The latest wins: a notification tapped while another still waits is
+    /// what the person asked for now.
+    func testTheLatestRouteWins() {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        window.up = 1
+        router.open(.taskID("wi_1"))
+        router.open(.taskID("wi_2"))
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.menuSheet?.route, .taskID("wi_2"))
+    }
+
+    /// A screen itself — an assistant answer's link to a page: at its root,
+    /// by the same rules. In the menu, its sheet; on the bar, its tab with
+    /// nothing pushed; up already, emptied to its root.
+    func testASurfaceOpensAtItsRoot() throws {
+        let window = Window()
+        let router = router(AppSurface.fallback, menu: [.tasks], window: window)
+        router.open(surface: .tasks)
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+        XCTAssertNil(router.menuSheet?.route)
+        router.paths[.journal] = path(thread("t0"))
+        router.open(surface: .journal)
+        XCTAssertEqual(router.tab, .journal)
+        XCTAssertNil(router.paths[.journal], "the screen itself, at its root")
+        let tasks = Sheet()
+        tasks.up(in: router, as: .tasks, stack: true)
+        window.up = 1
+        router.open(surface: .tasks)
+        XCTAssertEqual(tasks.shown, [nil])
+    }
+
+    /// A mechanisator's sheet — Админ from their menu — goes the same way,
+    /// and the task then opens on their one screen.
+    func testAMechanisatorsSheetIsClosedForTheirTask() throws {
+        let window = Window()
+        let router = router([MechanisatorHomeView.surface], window: window)
+        let admin = Sheet()
+        admin.up(in: router)
+        window.up = 1
+        try router.open(task("wi_1"))
+        XCTAssertEqual(admin.closed, 1)
+        router.coverGone(admin.id)
+        window.up = 0
+        window.lookAgain()
+        XCTAssertEqual(router.tab, .tasks)
+        XCTAssertEqual(router.paths[.tasks], path(try task("wi_1")))
+        XCTAssertNil(router.menuSheet)
     }
 
     // MARK: - AppRoute
@@ -328,6 +681,166 @@ final class RoutedStackTests: XCTestCase {
             var body: some View { RoutedStack { Button("x") { pushRoute(.home) } } }
         }
         """), ["struct Screen: View"])
+    }
+
+    /// A sheet covers the bar, so the router closes it, or opens the route
+    /// on it when it is the route's own screen (#714) — which it can only do
+    /// for a sheet whose stack said it is up. Every presenter that takes a
+    /// stack off its tab's path (`routedSurface` nil) must also mark it a
+    /// sheet's root, or a notification tapped while that sheet is up waits
+    /// for the person to close it, as for a form.
+    func testEverySheetWithAStackOfItsOwnIsASheetRoot() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let files = FileManager.default
+            .enumerator(at: root.appendingPathComponent("Agrent"), includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+        var presenters = 0
+        for file in files {
+            let code = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
+            let offPath = code.components(separatedBy: #".environment(\.routedSurface, nil)"#).count - 1
+            let sheetRoots = code.components(separatedBy: #".environment(\.sheetStack, true)"#).count - 1
+            presenters += offPath
+            XCTAssertEqual(offPath, sheetRoots, "\(file.lastPathComponent): a sheet's stack the router cannot see")
+        }
+        // Positive control: the menu's four stacked sheets, its surfaces'
+        // helper and the assistant's soil guide.
+        XCTAssertGreaterThanOrEqual(presenters, 6)
+
+        let stack = SignOutHygieneTests.code(try source("Agrent/Tabs/RoutedStack.swift"))
+        XCTAssertTrue(stack.contains("router.coverAppeared(sheetID, close: { dismiss() }, stack: stack)"),
+                      "a sheet's stack does not tell the router")
+        XCTAssertTrue(stack.contains("router?.coverGone(sheetID)"), "a closed sheet would go on taking routes")
+        // On the stack, not on a page inside it: a pushed screen takes the
+        // first page off screen, and the sheet would seem to have gone.
+        XCTAssertTrue(stack.contains(".onAppear(perform: ownStackAppeared)\n                .onDisappear { router?.coverGone(sheetID) }"))
+        XCTAssertTrue(stack.contains("CoverStack(surface: sheetSurface)"), "the router cannot tell which screen it is")
+
+        // The router's own menu sheet is presented, inside the router's
+        // environment, as the menu presents its screens.
+        let app = SignOutHygieneTests.code(try source("Agrent/AgrentApp.swift"))
+        let sheet = try XCTUnwrap(app.range(of: ".sheet(item: $router.menuSheet)"), "nothing presents the router's menu sheet")
+        let environment = try XCTUnwrap(app.range(of: ".environment(router)"))
+        XCTAssertLessThan(sheet.lowerBound, environment.lowerBound,
+                          "outside `.environment(router)`, the sheet's stack has no router")
+        XCTAssertTrue(app.contains("sheet.surface.menuScreen(opening: sheet.route)"))
+    }
+
+    /// The reviewer's finding (#714): Админ, «Машини» and «Вдъхновение»
+    /// covered a notification that arrived while they were up, as the router
+    /// knew nothing of them. EVERY sheet the menu presents is now one the
+    /// router may close: it says so itself (`closesForRoutes`), or it is a
+    /// sheet's root `RoutedStack`, which does.
+    func testEverySheetOfTheMenuIsOneTheRouterMayClose() throws {
+        let menu = SignOutHygieneTests.code(try source("Agrent/Design/AppMenu.swift"))
+        let body = try XCTUnwrap(menu.range(of: "struct AppMenuButton"), "positive control: the menu is where it was")
+        let end = try XCTUnwrap(menu.range(of: "extension AppSurface {", range: body.upperBound..<menu.endIndex))
+        let button = String(menu[body.upperBound..<end.lowerBound])
+        let sheet = try Regex(#"\.sheet\(isPresented: \$(\w+)\) \{\s*(?://[^\n]*\s*)*(\w+)\(\)([^\n]*)"#)
+        var checked: [String] = []
+        for match in button.matches(of: sheet) {
+            let type = String(match.output[2].substring ?? "")
+            let presented = String(match.output[3].substring ?? "")
+            checked.append(type)
+            if presented.contains(#".environment(\.sheetStack, true)"#) {
+                // A sheet's root: its stack tells the router.
+                let file = try XCTUnwrap(sourceFile(declaring: type), "no file declares \(type)")
+                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains("RoutedStack {"),
+                              "\(type) is marked a sheet's root but has no RoutedStack")
+            } else {
+                let file = try XCTUnwrap(sourceFile(declaring: type), "no file declares \(type)")
+                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains(".closesForRoutes()"),
+                              "\(type) covers a notification the router cannot close")
+            }
+        }
+        // Positive control: the menu's seven sheets were all read.
+        XCTAssertEqual(Set(checked), ["AdminView", "MachinesView", "ChannelsView", "InspirationView",
+                                      "SupportRatesView", "SoilGuideView", "CalendarsView"])
+        // And its screens, through `menuScreen`, which marks the root.
+        XCTAssertTrue(button.contains(".sheet(item: $presented) {\n            $0.menuScreen()"))
+    }
+
+    /// Every sheet whose way out is «Затвори» is one the router may close
+    /// (#714) — the assistant, the weather, a crop's thresholds included,
+    /// wherever they are presented from. A form's way out is «Отказ», and the
+    /// router leaves forms alone.
+    func testEverySheetWithCloseIsOneTheRouterMayClose() throws {
+        var sheets = 0
+        for file in appFiles() where !["FloatingBack.swift", "AppMenu.swift"].contains(file.lastPathComponent) {
+            let code = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
+            guard code.contains(".floatingClose {") else { continue }
+            sheets += 1
+            XCTAssertTrue(code.contains(".closesForRoutes()") || code.contains("RoutedStack {"),
+                          "\(file.lastPathComponent): a sheet with «Затвори» the router cannot close")
+        }
+        XCTAssertGreaterThanOrEqual(sheets, 13, "positive control: the sheets with «Затвори» were found")
+        // The menu's screens reach it through `MenuSheetClose`, inside the
+        // `RoutedStack` every surface roots on (`testEverySurfaceRootIsARoutedStack`).
+        let menu = SignOutHygieneTests.code(try source("Agrent/Design/AppMenu.swift"))
+        XCTAssertTrue(menu.contains("content.floatingClose(shown: presentedFromMenu) { dismiss() }"))
+        // And the modifier itself: up while the sheet is, closed by its own
+        // `dismiss`.
+        let covers = SignOutHygieneTests.code(try source("Agrent/Tabs/RouteCovers.swift"))
+        XCTAssertTrue(covers.contains(".onAppear { router?.coverAppeared(id, close: { dismiss() }) }"))
+        XCTAssertTrue(covers.contains(".onDisappear { router?.coverGone(id) }"))
+    }
+
+    /// The menu screen a sheet is, for the router: set where the menu
+    /// presents one, and not passed on to a sheet presented from inside it.
+    func testAMenuSheetSaysWhichScreenItIs() throws {
+        let menu = SignOutHygieneTests.code(try source("Agrent/Design/AppMenu.swift"))
+        XCTAssertTrue(menu.contains(#".environment(\.sheetSurface, self)"#))
+        let stack = SignOutHygieneTests.code(try source("Agrent/Tabs/RoutedStack.swift"))
+        XCTAssertTrue(stack.contains(#".environment(\.sheetSurface, nil)"#), "a sheet opened inside would claim the screen")
+        XCTAssertNil(EnvironmentValues().sheetSurface)
+    }
+
+    /// The route the router opened a menu screen for is on it as the sheet
+    /// appears (#714) — once, so a second appearance does not push it again.
+    /// Without this line a task's notification opens «Задачи» at its list.
+    func testTheOpeningRouteIsPushedOnce() throws {
+        let stack = SignOutHygieneTests.code(try source("Agrent/Tabs/RoutedStack.swift"))
+        let appeared = try XCTUnwrap(stack.range(of: "private func ownStackAppeared() {"), "positive control: where it was")
+        let body = String(stack[appeared.upperBound...].prefix(400))
+        XCTAssertTrue(body.contains("if let openingRoute, !openedRoute {"), "the opening route is not pushed, or pushed again")
+        XCTAssertTrue(body.contains("openedRoute = true"))
+        XCTAssertTrue(body.contains("ownPath.append(openingRoute)"))
+        XCTAssertEqual(stack.components(separatedBy: "ownPath.append(openingRoute)").count - 1, 1)
+        // Read where the stack is a sheet of its own, and nowhere inside it.
+        XCTAssertTrue(stack.contains("@Environment(\\.openingRoute) private var openingRoute"))
+        XCTAssertTrue(stack.contains(#".environment(\.openingRoute, nil)"#))
+    }
+
+    /// The ask for notifications is on «Начало» (owner, 2026-12-03, #714):
+    /// the screen the app opens on, where most people would meet it now that
+    /// «Задачи» is in the menu. At the top, ahead of the blocks, and only
+    /// while `showsCard` — the one state «Задачи»'s card has too.
+    func testTheNotificationsCardIsAtTheTopOfStart() throws {
+        let start = SignOutHygieneTests.code(try source("Agrent/Dashboard/DashboardView.swift"))
+        let card = try XCTUnwrap(start.range(of: "if permission.showsCard {\n                    PushInviteRow()"),
+                                 "«Начало» has no notifications card")
+        let blocks = try XCTUnwrap(start.range(of: "ForEach(preferences.blocks)"), "positive control: the blocks")
+        XCTAssertLessThan(card.lowerBound, blocks.lowerBound, "the card is not at the top")
+        XCTAssertTrue(start.contains("@State private var permission = PushPermission.shared"),
+                      "a state of its own would leave the card on one screen after it was answered on the other")
+        // Positive control: «Задачи»'s card, by the same rule.
+        let tasks = SignOutHygieneTests.code(try source("Agrent/Tasks/TasksListView.swift"))
+        XCTAssertTrue(tasks.contains("permission.showsCard"))
+        XCTAssertTrue(tasks.contains("PushInviteRow()"))
+    }
+
+    private func appFiles() -> [URL] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        return FileManager.default
+            .enumerator(at: root.appendingPathComponent("Agrent"), includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+    }
+
+    private func sourceFile(declaring type: String) throws -> URL? {
+        try appFiles().first {
+            SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8)).contains("struct \(type): View")
+        }
     }
 
     /// Риск's rows open the history in the block Риск shows, so its «+» can

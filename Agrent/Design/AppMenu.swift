@@ -5,8 +5,9 @@ import SwiftUI
 /// ── Why a menu and not more tabs ──
 ///
 /// iOS gives five tab slots before it collapses the rest behind "More", and
-/// all five are spent: Дневник, Калкулатор, Борса, Локации, Админ. The task
-/// engine and the rest of the admin panel have nowhere to go. A menu is the
+/// all five are spent: «Начало», pinned first since 2026-12-03 (#714), and
+/// four the person chooses. Админ, «Задачи» — which the phone never puts on
+/// the bar — and every other screen have nowhere else to go. A menu is the
 /// surface that does not have to be rationed.
 ///
 /// ── Why it is on every tab, not only the first ──
@@ -240,44 +241,69 @@ struct AppMenuButton<Extra: View>: View {
         // A sheet, not a tab. Админ left the tab bar because it is a monthly
         // action; presenting it modally says the same thing — you came here
         // on purpose and you will go back.
+        //
+        // Every sheet here is one the router may close for a notification
+        // (#714): Админ, «Машини» and «Вдъхновение» say so themselves
+        // (`closesForRoutes`), and each with a stack of its own through that
+        // stack, as a sheet's root (`sheetStack`). `RoutedStackTests` holds
+        // every sheet of this menu to one or the other.
         .sheet(isPresented: $showingAdmin) { AdminView() }
         .sheet(isPresented: $showingMachines) { MachinesView() }
         .sheet(isPresented: $showingChannels) {
             // Its own path (`RoutedStack`), not the tab's this menu sits on.
-            ChannelsView().environment(\.routedSurface, nil)
+            ChannelsView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingLibrary) { InspirationView() }
         .sheet(isPresented: $showingSupport) {
             // Its own path (`RoutedStack`), not the tab's this menu sits on.
-            SupportRatesView().environment(\.routedSurface, nil)
+            SupportRatesView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingSoil) {
             // Its own path (`RoutedStack`), not the tab's this menu sits on.
-            SoilGuideView().environment(\.routedSurface, nil)
+            SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingLunar) {
             // Its own path (`RoutedStack`), not the tab's this menu sits on.
-            CalendarsView().environment(\.routedSurface, nil)
+            CalendarsView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         // Each screen owns its own NavigationStack, the same shape AdminView
-        // uses. The «Затвори» does NOT belong to the screen, though (#119):
-        // every surface can be a tab root or a menu sheet depending on the
-        // farmer's bar, and only this line knows which. The flag says so,
-        // and `closeWhenPresentedFromMenu` — inside each stack, where a
-        // toolbar item can reach the bar — draws the button from it.
-        //
-        // Per-screen buttons were how Борса ended up with none: the five
-        // screens that START as tabs never needed one until the customiser
-        // could move them, and the four that start here had one that did
-        // nothing whenever they were moved onto the bar.
-        //
-        // And no `routedSurface` (#194): this menu sits on a tab, so the
-        // sheet would inherit that tab's surface and push onto ITS path.
+        // uses — see `AppSurface.menuScreen`, which the router's own menu
+        // sheets (#714) go through too.
         .sheet(item: $presented) {
-            $0.screen
-                .environment(\.presentedFromMenu, true)
-                .environment(\.routedSurface, nil)
+            $0.menuScreen()
         }
+    }
+}
+
+extension AppSurface {
+    /// This screen as the menu presents it: by a row's tap, or by the router
+    /// for a route whose tab is not on the bar (`AppRouter.menuSheet`, #714),
+    /// with that route on top.
+    ///
+    /// The «Затвори» does NOT belong to the screen (#119): every surface can
+    /// be a tab root or a menu sheet depending on the farmer's bar, and only
+    /// the presenter knows which. The flag says so, and
+    /// `closeWhenPresentedFromMenu` — inside each stack, where a toolbar item
+    /// can reach the bar — draws the button from it.
+    ///
+    /// Per-screen buttons were how Борса ended up with none: the five
+    /// screens that START as tabs never needed one until the customiser
+    /// could move them, and the four that start here had one that did
+    /// nothing whenever they were moved onto the bar.
+    ///
+    /// And no `routedSurface` (#194): the menu sits on a tab, so the sheet
+    /// would inherit that tab's surface and push onto ITS path. Its own stack
+    /// is a sheet's root to the router instead (`sheetStack`), and says which
+    /// screen it is (`sheetSurface`): a task opens on «Задачи» while that is
+    /// up, and any other menu screen is closed for it first.
+    @MainActor
+    func menuScreen(opening route: AppRoute? = nil) -> some View {
+        screen
+            .environment(\.presentedFromMenu, true)
+            .environment(\.routedSurface, nil)
+            .environment(\.sheetStack, true)
+            .environment(\.sheetSurface, self)
+            .environment(\.openingRoute, route)
     }
 }
 
@@ -383,6 +409,11 @@ struct TabCustomiserRow: View {
             } label: {
                 Label("Долна лента", systemImage: "square.grid.2x2")
             }
+            // The whole row. A `.plain` button takes taps only on what it
+            // draws, and the gap between the words and the chevron took
+            // none: a tap in the middle of the row did nothing (found by
+            // A11yShots tapping the row's centre, #714).
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityHint("Избира кои екрани са в долната лента")

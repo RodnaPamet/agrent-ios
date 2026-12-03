@@ -1182,7 +1182,7 @@ on the same rule as the phone's. **iOS** opens the «Нова задача» for
 **The web** opens a push's `url` when it is clicked (`tag: task-{id}`
 coalesces repeats). **iOS** reads the same path, which agri-saas #2076 sends
 as `link` beside `aps`:
-- **A tap** on `/t/{slug}/farm-tasks/{id}` opens that task on «Задачи».
+- **A tap** on `/t/{slug}/farm-tasks/{id}` opens that task on «Задачи» — a menu screen on the phone since #714, opened with the task on top (see «Начало» below).
   - If the task is in another of the person's farms, that farm opens first.
   - If the farm is no longer theirs, the app says so instead of opening another farm.
 - **Ignored:** any other path, a missing link, or a tap from a session that has since ended. The app then opens as it is.
@@ -1766,6 +1766,45 @@ Built against agri-saas #2495's agreed shapes. The routes sit on `pendingServerR
 - **A parcel** opens its screen as from Блокове: risk, «Задачи», «Коментари» and history.
 - **«Коментари»** (owner: both kinds) is on every parcel's screen, as part of its history: comments on the parcel's tasks and each closed task's closing note, newest first, from `GET /agro/parcels/{parcelId}/comments`. A row opens its task. A closing note names no one, as the server doesn't record who wrote it (2026-10-29).
 - **The parcels list** is the way into a parcel without the map, for VoiceOver, Voice Control and Switch Control, and for a field too small to hit at the farm's zoom.
+
+## «Начало» and the bar (#714)
+
+### Divergence — «Начало» first, «Задачи» in the menu, on the phone only (owner, 2026-12-03)
+
+- **The name.** `/dashboard` is «Начало» on the phone: the tab, the menu, «Долна лента», the screen's title, the block picker, the location question («За времето на «Начало»…») and the App Store texts. The path did not change: saved bars on both clients use it. The web keeps «Табло».
+  - **Not done here:** the web's privacy text still names the phone's «Табло» (`privacy.collectWeatherPlace` in agri-saas `messages/bg/app.json`). It is legal copy, so it is a server follow-up.
+- **The bar.** For everyone but a mechanisator, the phone draws «Начало», then the stored order without `/dashboard` and `/farm-tasks`, filtered as before, up to five (`AppSurface.phoneBar`).
+  - Never chosen: Начало, Дневник, Калкулатор, Борса, Карта.
+  - An order of only `/dashboard` or `/farm-tasks` draws «Начало» alone, as the web draws fewer than five. An order the phone cannot draw at all still gets the default.
+- **«Задачи»** is a menu row under «Стопанство», never on the bar.
+- **«Долна лента»** shows «Начало» fixed first, with «Винаги първо»: no minus, no handle, no «Премести». It does not offer «Задачи». «Запази» stays off while nothing but «Начало» is chosen, so the phone still never writes `[]`.
+  - **It shows the bar a save would draw**, after every change (`BottomTabsStore.arrangement`). A stored order can hold more screens than the phone's five show: a bar arranged on the web, or a five-tab bar saved on the phone before «Начало» took a place. Those keep their places on a save, so removing a tab brings the next of them up into the phone's bar. The list shows it at once, before «Запази», with a line naming what the web's bar still holds.
+  - Example: `[/journal, /grain/calculator, /exchange, /locations, /documents]` shows Начало, Дневник, Калкулатор, Борса, Карта, with Документи «В менюто». Removing Карта brings Документи up in the list, and the save writes `[/journal, /grain/calculator, /exchange, /documents]`. Removing Документи too drops it: the person removed it from a bar they saw.
+  - **«Запази» with nothing changed writes nothing** and just closes. For an account that never arranged its bar, the save would otherwise give the web's bar the phone's default.
+- **Where the app opens.** On «Начало» at every cold start and every farm switch, also when `/me` answers late: until a tab is chosen, every bar the router adopts lands on «Начало» (`AppRouter`). Back from the background it keeps the last tab.
+- **A save from the phone keeps the web's bar** (`BottomTabsStore.savedOrder`). The person's arrangement fills the order. Every stored id the phone did not show goes back at its previous index: `/farm-tasks`, `/dashboard`, ids the phone does not know, and a choice past the phone's five.
+  - Example: `[/dashboard, /farm-tasks, /locations, /journal, /exchange]`, Карта and Дневник swapped on the phone → `[/dashboard, /farm-tasks, /journal, /locations, /exchange]`.
+  - Never chosen: the web draws its default, so the save merges into that (`BottomTabsStore.webDefault`, a copy of the web's `DEFAULT_BOTTOM_TAB_SUFFIXES`). `/farm-tasks` stays second. The phone's four take the next places, so the web, which shows five, may lose its fifth (Карта, by default).
+  - `/dashboard` is never added to a web bar that had none. At most the server's twelve ids.
+- **The notifications card** is also at the top of «Начало» until the person answers or closes it. One state with «Задачи»'s card (`PushPermission`): an answer on either hides both.
+- **The location question** on «Начало» is unchanged: asked when the screen appears, so a new account meets it on its first screen.
+- **Mechanisators:** unchanged. Their one screen, no «Начало», a menu of Риск and Админ.
+- **Server:** nothing to deploy. agri-saas `docs/bottom-tab-order.md` does not yet describe the phone's pin or its save (a note for backend 1).
+- **The assistant's links** to a screen in the menu are offered and followed, as those to the bar are (`AssistantSheet.followable`): «Задачи» opens as the menu opens it. Either opens at its root, as a link to a page means. Before #714 only bar screens were, and «Задачи» was one.
+- **Owner question (open):** an account that never arranged its bar and makes a real first change on the phone. The save merges into the web's default, so the web, which shows five, may lose its fifth (Карта, by default). Is that acceptable, or should the first save keep the web's five and only add the phone's choices after them?
+
+### Matched — a notification lands where it can be seen (#714)
+
+The owner's rule (2026-12-03): open it in the open sheet, or close the open sheet first and then open it. `AppRouter.open`:
+- **Nothing over the bar:** on its tab, as before; or its screen opened as the menu opens it, with the route on top (a task opens «Задачи» with the task; the quiet-hours summary opens «Известия»); or, for a mechanisator, on their one screen, as before.
+- **Its own screen is up as a sheet** («Задачи» opened from the menu, for a task): on it, as the only screen pushed. Whatever is over it (the assistant, Админ) is closed.
+- **Other sheets are up** (Админ, «Машини», «Вдъхновение», the assistant, «Документи», «Канали», a calendar, the weather): closed first, and the route opens once they have gone. A task is never pushed onto another screen's sheet.
+  - A sheet may be closed this way when its way out is «Затвори»: nothing is lost there that a tap cannot open again. Each says so to the router while it is up: through its `RoutedStack` at a menu sheet's root, or `closesForRoutes()`. `RoutedStackTests` holds every sheet of the menu, and every sheet with «Затвори», to one or the other.
+- **A form, a question or a picker is up** («Нова задача», «Нов запис», a confirmation, the photo picker): never closed, since closing a form loses what was typed. The route waits, and opens as soon as the person leaves it. A form over «Задачи» then shows the task on «Задачи»; a form over Админ closes Админ for it once the form is gone. The router knows such a sheet is up because UIKit counts more presentations than have told it they may be closed (`PresentedSheets`), and looks again every quarter of a second while one is.
+  - **Owner question (open):** should a notification close a form and lose what was typed in it, to open at once? Until the owner says, it waits.
+- **The assistant's links** go the same way: the router closes the assistant first, and opens the link once it has gone. Before, the assistant closed itself and the link's sheet was presented while it was still closing, a path nothing checked.
+- **Checked on a simulator** (A11yShots): a task's link delivered while Админ is up closes Админ and opens «Задачи» with the task; delivered while «Нова задача» is up, it waits until «Отказ» and then opens on «Задачи», with what was typed intact. A DEBUG-only seam hands the link to the app each time it comes back from Home (`UITestSeam.linkOnReturnPrefix`), as a person taps a banner.
+- **Known gap, not the router's (#722):** a form inside a sheet the ☰ menu opened loses what was typed when the app goes to the background, with no notification involved. Since #714 that includes «Нова задача». The same form in the router's own menu sheet keeps it, so the loss follows the menu's presentation from its toolbar item.
 
 ## «Намирате се в …»: the phone's place on the farm's maps (#492)
 

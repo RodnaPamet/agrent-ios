@@ -74,6 +74,12 @@ final class A11yShotsTests: XCTestCase {
     /// `UITestSeam.operatorArgument`, copied for the same reason: the
     /// fixture person is a MECHANISATOR (#465).
     private static let operatorArgument = "AGRENT_UITEST_OPERATOR"
+    /// `UITestSeam.linkOnReturnPrefix`, copied for the same reason: a
+    /// notification's link, opened as the app comes back from Home (#714).
+    private static let linkOnReturnPrefix = "AGRENT_UITEST_LINK_ON_RETURN="
+    /// The fixture farm's task `FixtureCatalogue.fixtureTaskID`, as a task's
+    /// notification names it (`PushLink`).
+    private static let fixtureTaskLink = "/t/agrent/farm-tasks/tsk_fixture_2"
 
     /// A failed step leaves the app on an unknown screen, and the screenshots
     /// taken after it would be of that screen under the previous one's name.
@@ -130,7 +136,10 @@ final class A11yShotsTests: XCTestCase {
         // list leading to the thing worth showing (the block's map, the
         // agronomic calendar).
         let screens: [(name: String, label: String, deeper: String?)] = [
-            ("AS-1-tablo", "Табло", nil),
+            // «Начало», the first tab and the screen the app opens on since
+            // #714 (owner, 2026-12-03); «Табло» before. «Задачи» is a menu
+            // screen now, and the loop below finds it there.
+            ("AS-1-nachalo", "Начало", nil),
             ("AS-2-karta", "Карта", "Synthetic Land"),
             ("AS-3-dnevnik", "Дневник", nil),
             ("AS-4-zadachi", "Задачи", nil),
@@ -141,6 +150,10 @@ final class A11yShotsTests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments.append(Self.seamArgument)
             app.launchArguments += ["-dashboard.blocks", "(weather, rainfall, grainPrice)"]
+            // A listing shows the app, not iOS's one-time invitation to turn
+            // on notifications, which «Начало» carries until it is answered
+            // (#714). Argument domain only: nothing is written to defaults.
+            app.launchArguments += ["-push.cardClosed", "YES"]
             app.launch()
             // Not `assertSeamActive`: on iPad the tabs are iPadOS's floating
             // bar at the top, which XCUITest does not report as a tab bar.
@@ -199,11 +212,16 @@ final class A11yShotsTests: XCTestCase {
         // names FAIL rather than fall through to the full walk, so a typo
         // cannot quietly cost a run of every screen.
         if let only = Self.only {
+            // The fixture world is told by Дневник's rows, and the app opens
+            // on «Начало» (#714).
+            openJournal(app)
             assertFixtureWorld(app)
             switch only {
-            case "08-tasks": captureTabOrMenu("08-tasks", label: "Задачи", app: app)
-            // The revamped Табло (#671): weather, rainfall and price tiles.
-            case "07-dashboard": captureFromMenu("07-dashboard", label: "Табло", app: app)
+            // In the menu on the phone, never on the bar (#714).
+            case "08-tasks": captureFromMenu("08-tasks", label: "Задачи", app: app)
+            // «Начало» (#714; the revamped Табло, #671): weather, rainfall
+            // and price tiles, from its tab.
+            case "07-dashboard": captureTabOrMenu("07-dashboard", label: "Начало", app: app)
             case "09-overhead-costs": captureOverheadCosts(app)
             case "09a-crop-costs": captureCropCosts(app)
             case "01b-farm-record": captureFarmRecordSheet(app)
@@ -241,10 +259,15 @@ final class A11yShotsTests: XCTestCase {
             return
         }
 
-        // Дневник, the launch screen. #97 asks whether a list row stacks at
-        // AX sizes and whether the `·` between the values disappears with it;
-        // this row is `JournalRow` → `AdaptiveRow` → `MetaRow`, the exact
-        // shape PR #93 changed.
+        // «Начало», the launch screen since #714 (owner, 2026-12-03): the
+        // first tab, selected, and «Задачи» nowhere on the bar.
+        assertOpensOnStart(app)
+        captureTabOrMenu("07-dashboard", label: "Начало", app: app)
+
+        // Дневник, where `captureTabOrMenu` left the walk. #97 asks whether a
+        // list row stacks at AX sizes and whether the `·` between the values
+        // disappears with it; this row is `JournalRow` → `AdaptiveRow` →
+        // `MetaRow`, the exact shape PR #93 changed.
         capture("01-journal", app: app)
         assertFixtureWorld(app)
         captureFarmRecordSheet(app)
@@ -261,25 +284,21 @@ final class A11yShotsTests: XCTestCase {
         // place — the Дневник root — and a failure in one cannot leave the next
         // somewhere unexpected.
         //
-        // Риск, Новини and Табло are NOT tabs by default: the bottom bar comes
-        // from /api/auth/me and holds five of nine surfaces, so these live in
-        // `tabs.overflow` and open as sheets from the menu. Админ is an
-        // unconditional menu row. That means the menu is the only read-only
-        // route to them — moving a surface into the bar goes through
-        // `BottomTabsStore.save()`, which is a PUT against the live tenant.
+        // Риск and Новини are NOT tabs by default, and Задачи never is on the
+        // phone (#714): the bottom bar comes from /api/auth/me and holds five
+        // of twelve surfaces, so these live in `tabs.overflow` and open as
+        // sheets from the menu. Админ is an unconditional menu row. That means
+        // the menu is the only read-only route to them — moving a surface into
+        // the bar goes through `BottomTabsStore.save()`, which is a PUT.
+        // «Начало» was photographed from its tab above.
         captureFromMenu("05-risk", label: "Риск", app: app)
         captureNews(app)
-        captureFromMenu("07-dashboard", label: "Табло", app: app)
         captureAdmin(app)
         captureProfile(app)
         captureFarmWizard(app)
 
-        // Задачи and Борса ARE in the default bar — but the bar is whatever the
-        // server sent, so this asks the tab bar first and falls back to the
-        // menu rather than assuming. A suite that assumes a tab exists reports
-        // "no Задачи button" for a farm that simply arranged its bar
-        // differently.
-        captureTabOrMenu("08-tasks", label: "Задачи", app: app)
+        // Задачи is a menu screen on the phone (#714), whatever the bar holds.
+        captureFromMenu("08-tasks", label: "Задачи", app: app)
         captureCropCosts(app)
         captureOverheadCosts(app)
         captureFieldOperationTask(app)
@@ -1117,7 +1136,7 @@ final class A11yShotsTests: XCTestCase {
     /// Which group a menu row sits in (`MenuGroup`, `AppSurface.menuGroup`).
     private static let menuGroup: [String: String] = [
         "Дневник": "Стопанство", "Задачи": "Стопанство", "Карта": "Стопанство", "Риск": "Стопанство",
-        "Табло": "Стопанство", "Калкулатор": "Стопанство", "Документи": "Стопанство", "Машини": "Стопанство",
+        "Начало": "Стопанство", "Калкулатор": "Стопанство", "Документи": "Стопанство", "Машини": "Стопанство",
         "Борса": "Пазар", "Тенденции": "Пазар", "Промоции": "Пазар",
         "Новини": "Връзка", "Известия": "Връзка", "Канали": "Връзка",
         "Календари": "Знания", "Вдъхновение": "Знания",
@@ -1200,6 +1219,37 @@ final class A11yShotsTests: XCTestCase {
         captureFromMenu(name, label: label, app: app)
     }
 
+    /// «Задачи», from the menu: on the phone it is never on the bar (owner,
+    /// 2026-12-03, #714). Opens as a sheet; `dismissSheet` puts it back.
+    private func openTasksFromMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(openMenu(app), "no «Меню» button for Задачи", file: file, line: line)
+        XCTAssertTrue(tapMenuRow("Задачи", in: app), "«Задачи» is not in the menu", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Задачи"].waitForExistence(timeout: 15),
+                      "the menu opened no «Задачи»", file: file, line: line)
+    }
+
+    /// Дневник, from its tab: the app opens on «Начало» since #714, and the
+    /// steps that read Дневник's rows start here.
+    private func openJournal(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = app.tabBars.buttons["Дневник"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15), "no «Дневник» in the tab bar", file: file, line: line)
+        tab.tap()
+    }
+
+    /// The owner's rule for the bar (#714), as the person meets it at launch:
+    /// «Начало» is the leftmost tab and the selected one, and «Задачи» is not
+    /// on the bar at all. Read only — nothing is tapped.
+    private func assertOpensOnStart(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let start = app.tabBars.buttons["Начало"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "no «Начало» in the tab bar\n\(app.debugDescription)",
+                      file: file, line: line)
+        XCTAssertTrue(start.isSelected, "the app did not open on «Начало»", file: file, line: line)
+        let leftmost = app.tabBars.buttons.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX }
+        XCTAssertEqual(leftmost?.label, "Начало", "«Начало» is not the first tab", file: file, line: line)
+        XCTAssertFalse(labelled("Задачи", in: app.tabBars.buttons).exists, "«Задачи» is on the bar",
+                       file: file, line: line)
+    }
+
     /// `A11Y_ONLY`, or nil — empty counts as unset, since the script passes
     /// the variable through whether or not `ONLY` was given.
     private static var only: String? {
@@ -1220,14 +1270,7 @@ final class A11yShotsTests: XCTestCase {
     /// process; the suite does not rely on that, as the header says. The row
     /// that opens the task and the back button are the only taps.
     private func captureFieldOperationTask(_ app: XCUIApplication) {
-        let tab = labelled("Задачи", in: app.tabBars.buttons)
-        let isTab = tab.waitForExistence(timeout: 3)
-        if isTab {
-            tab.tap()
-        } else {
-            XCTAssertTrue(openMenu(app), "no «Меню» button on the root for Задачи")
-            XCTAssertTrue(tapMenuRow("Задачи", in: app), "«Задачи» is neither a tab nor a menu row")
-        }
+        openTasksFromMenu(app)
         // By its title: the row speaks one sentence that starts with it.
         let row = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Пръскане срещу плевели"))
@@ -1268,11 +1311,7 @@ final class A11yShotsTests: XCTestCase {
         }
 
         goBack(app, to: "Задачи")
-        if isTab {
-            app.tabBars.buttons["Дневник"].tap()
-        } else {
-            dismissSheet(app, named: "Задачи")
-        }
+        dismissSheet(app, named: "Задачи")
     }
 
     /// A task that is NOT a field operation, with its parcels (agrent-ios#177):
@@ -1280,14 +1319,7 @@ final class A11yShotsTests: XCTestCase {
     /// `task-parcels.json` holds two outlined parcels and one without. The
     /// row that opens the task and the back button are the only taps.
     private func captureTaskParcels(_ app: XCUIApplication) {
-        let tab = labelled("Задачи", in: app.tabBars.buttons)
-        let isTab = tab.waitForExistence(timeout: 3)
-        if isTab {
-            tab.tap()
-        } else {
-            XCTAssertTrue(openMenu(app), "no «Меню» button on the root for Задачи")
-            XCTAssertTrue(tapMenuRow("Задачи", in: app), "«Задачи» is neither a tab nor a menu row")
-        }
+        openTasksFromMenu(app)
         let row = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Заявка за анализ на почвата"))
             .firstMatch
@@ -1348,11 +1380,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "«Отказ» did not put the task back")
 
         goBack(app, to: "Задачи")
-        if isTab {
-            app.tabBars.buttons["Дневник"].tap()
-        } else {
-            dismissSheet(app, named: "Задачи")
-        }
+        dismissSheet(app, named: "Задачи")
     }
 
     /// Scrolls the page until `element`'s WHOLE frame clears the tab bar (or
@@ -1365,8 +1393,11 @@ final class A11yShotsTests: XCTestCase {
     /// never rises and the caller's assertion says so — which is a bug a
     /// farmer would meet.
     private func scrollWhollyIntoView(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let floor = app.tabBars.firstMatch.exists
-            ? app.tabBars.firstMatch.frame.minY
+        // The bar only when it is the page's foot: «Задачи» is a menu sheet
+        // since #714, over a bar that is still there, out of reach.
+        let bar = app.tabBars.firstMatch
+        let floor = bar.exists && bar.isHittable
+            ? bar.frame.minY
             : app.windows.firstMatch.frame.maxY
         // FAR below first — the foot of a long page at the accessibility
         // sizes, where a task's comments are (#225): whole swipes until it is
@@ -1738,13 +1769,30 @@ final class A11yShotsTests: XCTestCase {
     /// first-button taps also reached, so it is the fallback.
     private func goBack(_ app: XCUIApplication) {
         let floating = app.buttons.matching(NSPredicate(format: "label == %@", "Назад")).firstMatch
-        let close = app.buttons["Затвори"].firstMatch
-        if !floating.waitForExistence(timeout: 2), close.exists {
+        if !floating.waitForExistence(timeout: 2), let close = sheetClose(app) {
             close.tap()
             Thread.sleep(forTimeInterval: 1)
             return
         }
         goBack(app, to: "Back")
+    }
+
+    /// The sheet's own «Затвори», lower left (`floatingClose`): the lowest
+    /// one, in the window's lower half; else one in a navigation bar; nil
+    /// when the sheet's has stepped aside for a scroll (#704) or there is
+    /// none. By place as well as name: the notifications card's ✕ was
+    /// «Затвори» too until #714 named it «Скрий поканата», and a tap on it
+    /// hides the card on this simulator for every later run.
+    private func sheetClose(_ app: XCUIApplication) -> XCUIElement? {
+        let window = app.windows.firstMatch.frame
+        let named = NSPredicate(format: "label == %@", "Затвори")
+        if let floating = app.buttons.matching(named).allElementsBoundByIndex
+            .filter({ $0.exists && $0.isHittable && $0.frame.midY > window.midY })
+            .max(by: { $0.frame.maxY < $1.frame.maxY }) {
+            return floating
+        }
+        let inBar = app.navigationBars.buttons.matching(named).firstMatch
+        return inBar.exists && inBar.isHittable ? inBar : nil
     }
 
     /// A card a List may not have built yet because it is below the fold:
@@ -1769,8 +1817,7 @@ final class A11yShotsTests: XCTestCase {
     /// per screen: one path that works for both is less to keep true than a
     /// list of which screens have a button.
     private func dismissSheet(_ app: XCUIApplication, named label: String) {
-        let close = app.buttons["Затвори"]
-        if close.exists {
+        if let close = sheetClose(app) {
             close.tap()
         } else {
             // From just under the sheet's top edge to well down the screen. A
@@ -2256,6 +2303,8 @@ final class A11yShotsTests: XCTestCase {
         online.launchArguments.append(Self.seamArgument)
         online.launch()
         assertSeamActive(online)
+        // The app opens on «Начало» (#714); «Нов запис» is Дневник's.
+        openJournal(online)
         walkToCheck(online, named: "20-treatment-check-online")
         online.terminate()
 
@@ -2264,6 +2313,7 @@ final class A11yShotsTests: XCTestCase {
         offline.launch()
         XCTAssertTrue(offline.tabBars.firstMatch.waitForExistence(timeout: 20),
                       "no tab bar with no signal")
+        openJournal(offline)
         // The seam's limit, not the phone's. Under the seam the identity is
         // memory-only and learned from the fixture `/me` after launch, so
         // Дневник's first read has no cache scope yet and fails. A phone has
@@ -2836,7 +2886,8 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
-        app.tabBars.buttons["Задачи"].tap()
+        // From the menu: «Задачи» is never on the phone's bar (#714).
+        openTasksFromMenu(app)
         let plus = app.buttons["Нова задача"]
         XCTAssertTrue(plus.waitForExistence(timeout: 15), "no + on Задачи")
         plus.tap()
@@ -2871,6 +2922,7 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
+        openJournal(app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Тестов хербицид'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no fixture treatment on Дневник")
         row.tap()
@@ -2900,6 +2952,7 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
+        openJournal(app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Тестов хербицид'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no fixture treatment on Дневник")
         row.swipeLeft()
@@ -2940,6 +2993,7 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
+        openJournal(app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Поява на житна дървеница'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no fixture observation on Дневник\n\(app.debugDescription)")
         row.swipeLeft()
@@ -3316,6 +3370,176 @@ final class A11yShotsTests: XCTestCase {
         capture("09f-calculator-section-titles-gold", app: app)
     }
 
+    /// «Начало» and «Задачи» (owner, 2026-12-03, #714): the app opens on
+    /// «Начало», first on the bar; «Задачи» is in the menu, not on the bar;
+    /// and «Долна лента» shows «Начало» fixed first and offers no «Задачи».
+    /// The editor is opened, photographed and left by «Отказ» — «Запази» is
+    /// a PUT, and the first real one is the owner's.
+    func testStartIsPinnedAndTasksIsInTheMenu() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        // The notifications card as a new phone has it: in the argument
+        // domain, so a ✕ tapped on this simulator before cannot hide it from
+        // this run, and nothing is written to the app's defaults.
+        app.launchArguments += ["-push.cardClosed", "NO"]
+        app.launch()
+        assertSeamActive(app)
+        assertOpensOnStart(app)
+        XCTAssertTrue(app.navigationBars["Начало"].waitForExistence(timeout: 15),
+                      "the first screen is not «Начало»\n\(app.debugDescription)")
+        // The card at the top of «Начало» (#714) — shown while this
+        // simulator has never answered iOS's question for the app.
+        let hide = app.buttons["Скрий поканата"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 10),
+                      "no notifications card on «Начало» — or this simulator answered iOS's question\n\(app.debugDescription)")
+        capture("07b-start-at-launch", app: app)
+
+        // «Задачи» from the menu, under «Стопанство», and back. The card is
+        // there too, and only the sheet's way out answers to «Затвори».
+        openTasksFromMenu(app)
+        XCTAssertTrue(hide.waitForExistence(timeout: 10), "no notifications card on «Задачи»")
+        let closes = app.buttons.matching(NSPredicate(format: "label == %@", "Затвори"))
+        XCTAssertEqual(closes.count, 1, "two buttons answer to «Затвори» on «Задачи»\n\(app.debugDescription)")
+        dismissSheet(app, named: "Задачи")
+        XCTAssertTrue(app.navigationBars["Задачи"].waitForNonExistence(timeout: 10), "«Задачи» did not close")
+
+        XCTAssertTrue(openMenu(app), "no «Меню» button for Админ")
+        XCTAssertTrue(tapMenuRow("Админ", in: app), "«Админ» is not in the menu")
+        // Well above the foot of the screen, not merely on it: at its very
+        // edge the row counts as hittable and the tap goes to the system's
+        // bottom edge instead (measured on an iPhone 17 Pro Max).
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Долна лента")).firstMatch
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<8 where !(row.exists && row.frame.maxY < window.maxY * 0.8) {
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Админ has no «Долна лента»\n\(app.debugDescription)")
+        // Still: a tap while the list coasts only stops it.
+        Thread.sleep(forTimeInterval: 1)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Раздели"].waitForExistence(timeout: 10), "«Долна лента» opened no editor")
+
+        // By the words the row adds: the tab bar under the sheets has a
+        // «Начало» of its own.
+        let pinned = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Винаги първо")).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 5), "no fixed row\n\(app.debugDescription)")
+        XCTAssertTrue(pinned.label.hasPrefix("Начало"), "the fixed row is not «Начало»: \(pinned.label)")
+        XCTAssertFalse(app.buttons["Премахни Начало от долната лента"].exists, "«Начало» can be removed")
+        XCTAssertTrue(app.buttons["Премахни Дневник от долната лента"].exists,
+                      "positive control: a chosen tab can be removed")
+        Thread.sleep(forTimeInterval: 1)
+        capture("10e-admin-bottom-bar", app: app)
+
+        // «Задачи» is offered nowhere: looked for at the top and again at the
+        // foot of «В менюто», whose last row is the positive control that the
+        // list was read to its end.
+        let tasksOffered = app.buttons["Добави Задачи в долната лента"]
+        XCTAssertFalse(tasksOffered.exists, "«Задачи» is offered for the bar")
+        let lastOffered = app.buttons["Добави Промоции в долната лента"]
+        for _ in 0..<6 where !(lastOffered.exists && lastOffered.isHittable) { app.swipeUp() }
+        XCTAssertTrue(lastOffered.exists, "positive control: «В менюто» was read to its last row")
+        XCTAssertFalse(tasksOffered.exists, "«Задачи» is offered for the bar")
+        XCTAssertFalse(app.buttons["Добави Начало в долната лента"].exists, "«Начало» is offered twice")
+        capture("10f-admin-bottom-bar-menu", app: app)
+
+        // NOT «Запази».
+        app.navigationBars["Раздели"].buttons["Отказ"].tap()
+        // Gone, not merely covered: Админ's row is still in the tree under
+        // the editor, so finding it proves nothing.
+        XCTAssertTrue(app.navigationBars["Раздели"].waitForNonExistence(timeout: 10),
+                      "«Отказ» did not close «Долна лента»")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "«Отказ» closed Админ as well")
+    }
+
+    /// A notification tapped while Админ is up (#714, the reviewer's case):
+    /// Админ closes, and «Задачи» opens with the task on top. Before, the
+    /// task was set under Админ, out of sight, and «Задачи» could appear only
+    /// once the person had closed Админ themselves. The link comes in as the
+    /// app comes back from Home (`UITestSeam.linkOnReturnPrefix`), which is
+    /// when a person taps a banner too.
+    func testANotificationOverAdminOpensTheTask() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, Self.linkOnReturnPrefix + Self.fixtureTaskLink]
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» button for Админ")
+        XCTAssertTrue(tapMenuRow("Админ", in: app), "«Админ» is not in the menu")
+        XCTAssertTrue(app.navigationBars["Админ"].waitForExistence(timeout: 10), "Админ did not open")
+
+        tapTheNotification(app)
+        XCTAssertTrue(app.navigationBars["Админ"].waitForNonExistence(timeout: 10),
+                      "Админ stayed over the notification's task\n\(app.debugDescription)")
+        // The task's own screen, «Задача» (it has no key) — not the list,
+        // which names the same task in a row.
+        XCTAssertTrue(app.navigationBars["Задача"].waitForExistence(timeout: 20),
+                      "the task did not open\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("08g-task-from-a-notification-over-admin", app: app)
+        // On «Задачи», as the menu opens it: back from the task is the list.
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["Задачи"].waitForExistence(timeout: 10),
+                      "the task was not on «Задачи»\n\(app.debugDescription)")
+    }
+
+    /// A notification tapped while a form is up — «Нова задача» over
+    /// «Задачи», with a title typed (#714): the form is NOT closed for it,
+    /// which would lose what was typed (the owner has not ruled otherwise).
+    /// The task waits, and opens on «Задачи» as soon as the form is left.
+    /// Nothing is saved: the form is left by «Отказ».
+    ///
+    /// «Задачи» is opened the ROUTER's way — by the first notification, on
+    /// the first return — and not from the menu. A form inside a sheet the
+    /// menu opened loses what was typed in it across Home with no
+    /// notification at all (measured here, 2026-12-03; #722), which would
+    /// make the typed-text check below fail for a reason that is not the
+    /// router's.
+    func testANotificationWaitsForAForm() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, Self.linkOnReturnPrefix + Self.fixtureTaskLink]
+        app.launch()
+        assertSeamActive(app)
+        tapTheNotification(app)
+        XCTAssertTrue(app.navigationBars["Задача"].waitForExistence(timeout: 20),
+                      "the first notification opened no task\n\(app.debugDescription)")
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["Задачи"].waitForExistence(timeout: 10),
+                      "the task was not on «Задачи»\n\(app.debugDescription)")
+        let plus = app.buttons["Нова задача"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 15), "no + on Задачи")
+        plus.tap()
+        let form = app.navigationBars["Нова задача"]
+        XCTAssertTrue(form.waitForExistence(timeout: 10), "«Нова задача» did not open")
+        let title = app.textFields.firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "no «Заглавие»\n\(app.debugDescription)")
+        title.tap()
+        title.typeText("Синтетична задача")
+
+        tapTheNotification(app)
+        // Long enough for several of the router's looks again.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(form.exists, "the form was closed for the notification")
+        XCTAssertEqual(app.textFields.firstMatch.value as? String, "Синтетична задача", "what was typed is gone")
+        XCTAssertFalse(app.navigationBars["Задача"].exists, "the task opened under the form")
+        capture("08h-notification-waits-for-a-form", app: app)
+
+        form.buttons["Отказ"].tap()
+        XCTAssertTrue(app.navigationBars["Задача"].waitForExistence(timeout: 20),
+                      "the task did not open once the form was left\n\(app.debugDescription)")
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["Задачи"].waitForExistence(timeout: 10),
+                      "the task was not on «Задачи»\n\(app.debugDescription)")
+    }
+
+    /// Home and back: the seam hands the app its link as it returns
+    /// (`UITestSeam.cameBack`), as a tapped banner would.
+    private func tapTheNotification(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+    }
+
     /// #454: a task's «Изтрий», the question, and the bar's «Отмени»
     /// (owner, 2026-10-26). The undo comes inside the window, so no delete is
     /// ever built; one that were would meet the seam's refusal of every write.
@@ -3324,9 +3548,8 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
-        let tab = labelled("Задачи", in: app.tabBars.buttons)
-        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Задачи» tab")
-        tab.tap()
+        // From the menu: «Задачи» is never on the phone's bar (#714).
+        openTasksFromMenu(app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Смяна на масло'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no fixture task on Задачи\n\(app.debugDescription)")
         row.swipeLeft()
@@ -3468,8 +3691,8 @@ final class A11yShotsTests: XCTestCase {
     }
 
     /// The assistant (#483): its button lower right, above Калкулатор's
-    /// «Нов разход» and above the bar on Задачи, and its sheet over the
-    /// screen. A question asked under the seam never leaves the device: the
+    /// «Нов разход» and above the bar, and on Задачи — a menu sheet since
+    /// #714 — and its sheet over the screen. A question asked under the seam never leaves the device: the
     /// fixture protocol has no stream to answer with, so the turn ends in its
     /// Bulgarian refusal, which is photographed too.
     func testAssistantButtonAndSheet() {
@@ -3491,13 +3714,18 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("23a-assistant-button", app: app)
 
-        let tasks = labelled("Задачи", in: app.tabBars.buttons)
-        tasks.tap()
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "no assistant button on Задачи")
+        // From the menu (#714). The sheet's stack has a button of its own;
+        // Калкулатор's is under the sheet, and out of reach.
+        openTasksFromMenu(app)
+        let reachable = app.buttons.matching(NSPredicate(format: "label == %@", "Агрент"))
+        _ = reachable.firstMatch.waitForExistence(timeout: 10)
+        guard let onTasks = reachable.allElementsBoundByIndex.first(where: \.isHittable) else {
+            return XCTFail("no assistant button on Задачи\n\(app.debugDescription)")
+        }
         Thread.sleep(forTimeInterval: 1)
         capture("23b-assistant-button-tasks", app: app)
 
-        button.tap()
+        onTasks.tap()
         let field = app.textFields["Въпрос"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the sheet has no question field\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
@@ -3717,11 +3945,12 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
 
-        let tasks = labelled("Задачи", in: app.tabBars.buttons)
-        XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no «Задачи» tab")
-        tasks.tap()
+        // «Задачи» from the menu (#714): its «Нова задача» is the sheet's
+        // rightmost, as on every screen.
+        openTasksFromMenu(app)
         assertRightmostInBar("Нова задача", app: app)
         capture("24a-create-tasks", app: app)
+        dismissSheet(app, named: "Задачи")
 
         app.tabBars.buttons["Дневник"].tap()
         assertRightmostInBar("Нов запис", app: app, besides: ["Филтри", "Дневник (PDF)"])

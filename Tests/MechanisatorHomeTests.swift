@@ -161,7 +161,11 @@ final class MechanisatorHomeTests: XCTestCase {
         let screen = try XCTUnwrap(app.range(of: "MechanisatorHomeView()", range: branch.upperBound..<app.endIndex))
         let tabs = try XCTUnwrap(app.range(of: "tabView", range: screen.upperBound..<app.endIndex))
         XCTAssertLessThan(app.distance(from: branch.upperBound, to: tabs.lowerBound), 600)
-        XCTAssertTrue(app.contains("router.adoptBar(isOperator ? [MechanisatorHomeView.surface] : tabs.bottomTabs)"))
+        // The operator's bar is the one screen, and no menu (#714): every
+        // route opens on it, as it always has.
+        XCTAssertTrue(app.contains("router.adoptBar([MechanisatorHomeView.surface])"))
+        XCTAssertTrue(app.contains("router.adoptBar(tabs.bottomTabs, menu: tabs.overflow)"),
+                      "positive control: everyone else's bar comes with its menu")
         XCTAssertTrue(app.contains("TabView(selection: $router.tab)"), "positive control: the tabs are still there")
     }
 }

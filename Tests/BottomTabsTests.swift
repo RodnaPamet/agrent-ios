@@ -27,6 +27,17 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(AppSurface.locations.rawValue, "/locations")
         XCTAssertEqual(AppSurface.trends.rawValue, "/trends")
         XCTAssertEqual(AppSurface.news.rawValue, "/news")
+        XCTAssertEqual(AppSurface.dashboard.rawValue, "/dashboard")
+    }
+
+    /// «Табло» is «Начало» on the phone (owner, 2026-12-03, #714), under the
+    /// SAME path: the stored order is the web's too, and the web kept both
+    /// the path and its word.
+    func testTheDashboardIsCalledStartUnderTheSamePath() {
+        XCTAssertEqual(AppSurface.start, .dashboard)
+        XCTAssertEqual(AppSurface.dashboard.label, "Начало")
+        XCTAssertEqual(AppSurface(rawValue: "/dashboard"), .start)
+        XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Табло" }, "the old word is still on a tab")
     }
 
     /// Two of the web's suffixes are two segments deep, so nothing may
@@ -35,16 +46,73 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(AppSurface.calculator.rawValue, "/grain/calculator")
     }
 
-    /// nil is "never chosen" and draws today's bar — NOT the web's
-    /// default, which starts with a dashboard this app does not have.
-    func testNeverChosenDrawsTheExistingBar() {
-        XCTAssertEqual(store(nil).bottomTabs, AppSurface.fallback)
-        XCTAssertEqual(AppSurface.fallback.count, 5)
+    /// nil is "never chosen" and draws the phone's default — NOT the web's,
+    /// which has «Задачи» second. «Начало» first, then the four that were
+    /// the default before it (#714).
+    func testNeverChosenDrawsTheDefaultBar() {
+        let never = store(nil)
+        XCTAssertEqual(never.bottomTabs, AppSurface.fallback)
+        XCTAssertEqual(AppSurface.fallback, [.dashboard, .journal, .calculator, .exchange, .locations])
+        XCTAssertEqual(AppSurface.fallback.count, AppSurface.capacity)
+        XCTAssertTrue(never.overflow.contains(.tasks), "«Задачи» must be in the menu")
+        XCTAssertEqual(AppSurface.tasks.menuGroup, .farm, "under «Стопанство», with the farm's screens")
     }
 
     func testASavedOrderIsHonouredInOrder() {
         let tabs = store(["/trends", "/journal", "/news"]).bottomTabs
-        XCTAssertEqual(tabs, [.trends, .journal, .news])
+        XCTAssertEqual(tabs, [.dashboard, .trends, .journal, .news])
+    }
+
+    // MARK: - «Начало» pinned, «Задачи» in the menu (owner, 2026-12-03, #714)
+
+    /// First wherever the order put it, and there when the order left it
+    /// out: the web's bar may have «Табло» anywhere, or not at all.
+    func testStartIsFirstWhateverTheOrderSays() {
+        XCTAssertEqual(store(["/journal", "/exchange", "/dashboard"]).bottomTabs,
+                       [.dashboard, .journal, .exchange])
+        XCTAssertEqual(store(["/journal", "/exchange"]).bottomTabs,
+                       [.dashboard, .journal, .exchange])
+    }
+
+    /// Never on the phone's bar, wherever the order put it — and so in the
+    /// menu, always.
+    func testTasksIsNeverOnThePhonesBar() {
+        for order in [["/farm-tasks", "/journal"], ["/journal", "/farm-tasks"],
+                      ["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"]] {
+            let s = store(order)
+            XCTAssertFalse(s.bottomTabs.contains(.tasks), "\(order)")
+            XCTAssertTrue(s.overflow.contains(.tasks), "\(order)")
+        }
+    }
+
+    /// The web's default order, as an account saved from a laptop holds it.
+    func testTheWebsDefaultOrderDrawsWithoutTasks() {
+        XCTAssertEqual(store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"]).bottomTabs,
+                       [.dashboard, .locations, .journal, .exchange])
+    }
+
+    /// Five in all, «Начало» one of them: the fifth choice goes to the menu.
+    func testStartTakesOneOfTheFive() {
+        let tabs = store(["/journal", "/exchange", "/locations", "/trends", "/news"]).bottomTabs
+        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange, .locations, .trends])
+        XCTAssertTrue(store(["/journal", "/exchange", "/locations", "/trends", "/news"]).overflow.contains(.news))
+    }
+
+    /// An order of only «Табло» and «Задачи» is still a choice this phone
+    /// can read — the web would draw those two — so it draws «Начало»
+    /// alone, rather than the default the person never had.
+    func testAnOrderOfOnlyStartAndTasksDrawsStartAlone() {
+        XCTAssertEqual(store(["/dashboard"]).bottomTabs, [.dashboard])
+        XCTAssertEqual(store(["/farm-tasks"]).bottomTabs, [.dashboard])
+        XCTAssertEqual(store(["/farm-tasks", "/inventory"]).bottomTabs, [.dashboard])
+    }
+
+    /// What the editor offers to arrange: neither «Начало» nor «Задачи».
+    func testOnlyTheRestIsTheirsToArrange() {
+        XCTAssertFalse(AppSurface.start.isChoosable)
+        XCTAssertFalse(AppSurface.tasks.isChoosable)
+        XCTAssertEqual(Set(AppSurface.allCases.filter(\.isChoosable)),
+                       Set(AppSurface.allCases).subtracting([.dashboard, .tasks]))
     }
 
     /// An order saved on the web will contain surfaces this app does not
@@ -57,7 +125,7 @@ final class BottomTabsTests: XCTestCase {
     /// nine, so there is no shortage of genuinely undrawable suffixes.
     func testUnknownSurfacesFromTheWebAreIgnored() {
         let tabs = store(["/inventory", "/journal", "/rent", "/exchange"]).bottomTabs
-        XCTAssertEqual(tabs, [.journal, .exchange])
+        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange])
     }
 
     /// …but an order containing ONLY surfaces this app lacks would leave
@@ -70,10 +138,11 @@ final class BottomTabsTests: XCTestCase {
     /// AND `/dashboard` IS NO LONGER ONE OF THEM.
     ///
     /// It is the first entry in the web's default order, so every order ever
-    /// saved from a laptop carries it. Before «Табло» those orders silently
-    /// dropped their first entry; now they resolve. Pinned because it is the
-    /// visible consequence of adding a surface, and because the previous
-    /// version of these tests treated it as permanently undrawable.
+    /// saved from a laptop carries it. Before «Табло» (now «Начало») those
+    /// orders silently dropped their first entry; now they resolve. Pinned
+    /// because it is the visible consequence of adding a surface, and because
+    /// the previous version of these tests treated it as permanently
+    /// undrawable.
     func testTheWebsDashboardNowResolves() {
         XCTAssertEqual(store(["/dashboard", "/journal"]).bottomTabs,
                        [.dashboard, .journal])
@@ -85,8 +154,9 @@ final class BottomTabsTests: XCTestCase {
     /// client that had a different idea of the limit.
     func testMoreThanFiveIsTruncatedOnRead() {
         let tabs = store(["/journal", "/exchange", "/locations",
-                          "/farm-tasks", "/trends", "/news"]).bottomTabs
+                          "/farm-tasks", "/trends", "/news", "/documents"]).bottomTabs
         XCTAssertEqual(tabs.count, AppSurface.capacity)
+        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange, .locations, .trends])
         XCTAssertFalse(tabs.contains(.news))
     }
 
@@ -112,8 +182,9 @@ final class BottomTabsTests: XCTestCase {
         let s = store(["/journal", "/news"])
         XCTAssertEqual(Set(s.overflow.map(\.id)),
                        Set([AppSurface.calculator, .exchange, .locations, .tasks,
-                            .trends, .farmRisk, .dashboard, .notifications, .documents,
+                            .trends, .farmRisk, .notifications, .documents,
                             .promotions].map(\.id)))
+        XCTAssertFalse(s.overflow.contains(.dashboard), "«Начало» is on the bar, so not in the menu")
     }
 
     /// An empty array is a deliberate clear, and distinct from nil in the
@@ -128,6 +199,188 @@ final class BottomTabsTests: XCTestCase {
 
         let never = store(nil)
         XCTAssertNil(never.storedForTesting)
+    }
+}
+
+/// What a save from the phone writes (owner, 2026-12-03, #714): the order is
+/// the web's bar too, so every id the phone did not show goes back where it
+/// was. `savedOrder` is the whole of it and pure — no test sends the PUT.
+@MainActor
+final class BottomTabsSaveTests: XCTestCase {
+
+    override func tearDown() async throws {
+        BottomTabsStore.shared.adopt(nil, isOperator: false)
+        try await super.tearDown()
+    }
+
+    private func store(_ order: [String]?) -> BottomTabsStore {
+        let store = BottomTabsStore.shared
+        store.adopt(order, isOperator: false)
+        return store
+    }
+
+    /// The owner's case: the web's default order, two tabs swapped on the
+    /// phone. «Задачи» stays second, so the web's bar keeps it.
+    func testASwapOnThePhoneKeepsTasksWhereItWas() {
+        let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
+        XCTAssertEqual(s.bottomTabs, [.dashboard, .locations, .journal, .exchange], "positive control: what the phone shows")
+        let saved = s.savedOrder(for: [.dashboard, .journal, .locations, .exchange])
+        XCTAssertEqual(saved, ["/dashboard", "/farm-tasks", "/journal", "/locations", "/exchange"])
+        XCTAssertEqual(saved.firstIndex(of: "/farm-tasks"), 1)
+    }
+
+    /// The phone draws what the person arranged from what it saved.
+    func testTheSavedOrderDrawsTheArrangement() {
+        let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
+        let arranged: [AppSurface] = [.dashboard, .exchange, .locations, .journal]
+        s.adopt(s.savedOrder(for: arranged))
+        XCTAssertEqual(s.bottomTabs, arranged)
+    }
+
+    /// An id this app does not know is the web's, at its own index.
+    func testAnIDThePhoneDoesNotKnowKeepsItsPlace() {
+        let s = store(["/journal", "/inventory", "/exchange"])
+        XCTAssertEqual(s.savedOrder(for: [.dashboard, .exchange, .journal]),
+                       ["/exchange", "/inventory", "/journal"])
+    }
+
+    /// Never arranged: the web draws its default, so that is what the
+    /// phone's first save merges into — «Задачи» second, as there.
+    func testAFirstSaveMergesIntoTheWebsDefault() {
+        let s = store(nil)
+        XCTAssertEqual(s.savedOrder(for: AppSurface.fallback),
+                       ["/dashboard", "/farm-tasks", "/journal", "/grain/calculator", "/exchange", "/locations"])
+        XCTAssertEqual(BottomTabsStore.webDefault, ["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"],
+                       "the web's DEFAULT_BOTTOM_TAB_SUFFIXES, copied")
+    }
+
+    /// A tab taken off here is gone; one added from «В менюто» is where the
+    /// person put it.
+    func testRemovedIsGoneAndAddedIsTheirs() {
+        let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
+        XCTAssertEqual(s.savedOrder(for: [.dashboard, .locations, .news, .journal]),
+                       ["/dashboard", "/farm-tasks", "/locations", "/news", "/journal"])
+    }
+
+    /// «Начало» cannot be moved or removed here, so the web's «Табло» stays
+    /// where it was — and is not added to a web bar that never had it.
+    func testTheWebsDashboardIsNeitherMovedNorAdded() {
+        XCTAssertEqual(store(["/journal", "/exchange"]).savedOrder(for: [.dashboard, .exchange, .journal]),
+                       ["/exchange", "/journal"])
+        XCTAssertEqual(store(["/journal", "/exchange", "/dashboard"]).savedOrder(for: [.dashboard, .exchange, .journal]),
+                       ["/exchange", "/journal", "/dashboard"])
+    }
+
+    /// A fifth choice is past the phone's five once «Начало» takes one. The
+    /// person never saw it on this bar, so it keeps its place on the web's.
+    func testAChoicePastThePhonesFiveKeepsItsPlace() {
+        let s = store(["/journal", "/exchange", "/locations", "/trends", "/news"])
+        XCTAssertEqual(s.bottomTabs, [.dashboard, .journal, .exchange, .locations, .trends], "positive control")
+        let saved = s.savedOrder(for: [.dashboard, .exchange, .journal, .locations, .trends])
+        XCTAssertEqual(saved, ["/exchange", "/journal", "/locations", "/trends", "/news"])
+        s.adopt(saved)
+        XCTAssertEqual(s.bottomTabs, [.dashboard, .exchange, .journal, .locations, .trends])
+    }
+
+    /// Never `[]`, which is the web's «no bar»: the editor cannot save
+    /// «Начало» alone, and if anything ever did, «Начало» is what is written.
+    func testNeverWritesTheWebsEmptyBar() {
+        XCTAssertEqual(store(["/journal"]).savedOrder(for: [.dashboard]), ["/dashboard"])
+    }
+
+    /// The server takes twelve. Over that only when the web had filled its
+    /// order with ids this phone never showed: the last of those go, never
+    /// the person's own.
+    func testTheServersTwelveAreKeptToAndTheChoicesKept() {
+        let web = (1...12).map { "/web-only-\($0)" }
+        let s = store(web)
+        XCTAssertEqual(s.bottomTabs, AppSurface.fallback, "positive control: nothing here resolves")
+        let saved = s.savedOrder(for: AppSurface.fallback)
+        XCTAssertEqual(saved.count, BottomTabsStore.serverLimit)
+        for surface in AppSurface.fallback where surface.isChoosable {
+            XCTAssertTrue(saved.contains(surface.rawValue), surface.rawValue)
+        }
+        XCTAssertEqual(Array(saved.prefix(4)), Array(web.prefix(4)), "the web's first kept their places")
+    }
+
+    /// The save writes `savedOrder` and nothing else. Read from the source:
+    /// a test may not send the PUT (no write leaves a test).
+    func testTheSaveWritesTheMergedOrder() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Tabs/BottomTabsStore.swift"), encoding: .utf8)
+        let save = try XCTUnwrap(source.range(of: "func save(_ surfaces: [AppSurface], shown: Set<AppSurface>? = nil) async -> Bool {"),
+                                 "positive control: the save is where it was")
+        let body = source[save.upperBound...]
+        XCTAssertTrue(body.hasPrefix("\n        let order = savedOrder(for: surfaces, shown: shown)\n"))
+        XCTAssertTrue(body.contains("body: BottomTabsPayload(order: order)"))
+    }
+
+    // MARK: - What «Долна лента» shows before a save (#714)
+
+    /// The reviewer's case: a five-tab bar saved on the phone before «Начало»
+    /// took a place, «Задачи» swapped for «Документи». The phone shows four
+    /// of them and lists «Документи» under «В менюто»; the web shows all
+    /// five. Removing «Карта» brings «Документи» up — in the editor, before
+    /// «Запази», not on the bar after it — and the web keeps it.
+    func testARemovalBringsUpTheNextOfTheWebsBar() {
+        let s = store(["/journal", "/grain/calculator", "/exchange", "/locations", "/documents"])
+        XCTAssertEqual(s.bottomTabs, [.dashboard, .journal, .calculator, .exchange, .locations], "positive control")
+        XCTAssertEqual(s.pastTheBar, [.documents])
+        let opened = s.bottomTabs.filter(\.isChoosable)
+        let shown = Set(opened)
+        let arranged = s.arrangement(of: [.journal, .calculator, .exchange], shown: shown)
+        XCTAssertEqual(arranged, [.journal, .calculator, .exchange, .documents],
+                       "«Документи» would come onto the bar unseen")
+        let saved = s.savedOrder(for: [.dashboard] + arranged, shown: shown.union(arranged))
+        XCTAssertEqual(saved, ["/journal", "/grain/calculator", "/exchange", "/documents"])
+        s.adopt(saved)
+        XCTAssertEqual(s.bottomTabs, [.dashboard] + arranged, "the bar is not what the editor showed")
+    }
+
+    /// A screen that came up and is then removed is the person's change: it
+    /// is gone from the order, as any other they removed.
+    func testWhatCameUpAndWasRemovedIsGone() {
+        let s = store(["/journal", "/grain/calculator", "/exchange", "/locations", "/documents", "/trends"])
+        var shown = Set(s.bottomTabs.filter(\.isChoosable))
+        var chosen = s.arrangement(of: [.journal, .calculator, .exchange], shown: shown)
+        shown.formUnion(chosen)
+        XCTAssertEqual(chosen, [.journal, .calculator, .exchange, .documents])
+        chosen = s.arrangement(of: [.journal, .calculator, .exchange], shown: shown)
+        shown.formUnion(chosen)
+        XCTAssertEqual(chosen, [.journal, .calculator, .exchange, .trends], "the next one, in the web's order")
+        XCTAssertEqual(s.savedOrder(for: [.dashboard] + chosen, shown: shown),
+                       ["/journal", "/grain/calculator", "/exchange", "/trends"])
+    }
+
+    /// Nothing waiting further along: a removal is a removal, and the list
+    /// is what the person left.
+    func testARemovalWithNothingFurtherIsJustARemoval() {
+        let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
+        XCTAssertEqual(s.pastTheBar, [])
+        let shown = Set(s.bottomTabs)
+        XCTAssertEqual(s.arrangement(of: [.locations, .exchange], shown: shown), [.locations, .exchange])
+        XCTAssertEqual(s.arrangement(of: [.exchange, .locations, .journal], shown: shown), [.exchange, .locations, .journal],
+                       "a reorder is drawn as the person left it")
+    }
+
+    /// «Запази» with nothing changed writes nothing: an account that never
+    /// arranged its bar would otherwise give the web's bar the phone's
+    /// default (`testAFirstSaveMergesIntoTheWebsDefault`). Read from the
+    /// source, as the save's own test is: no test sends the PUT.
+    func testASaveWithNothingChangedWritesNothing() throws {
+        let source = SignOutHygieneTests.code(try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Tabs/TabCustomiserView.swift"), encoding: .utf8))
+        let guardLine = try XCTUnwrap(source.range(of: "guard chosen != opened else { return dismiss() }"),
+                                      "«Запази» writes the bar it opened on")
+        let save = try XCTUnwrap(source.range(of: "await store.save([AppSurface.start] + chosen, shown: shown)"),
+                                 "positive control: the save is where it was")
+        XCTAssertLessThan(guardLine.lowerBound, save.lowerBound)
+        XCTAssertTrue(source.contains("opened = chosen"), "nothing remembers the bar the editor opened on")
+        // Every change goes through the preview.
+        XCTAssertEqual(source.components(separatedBy: "change {").count - 1, 5,
+                       "a change that skips `arrangement` would save a bar the editor never showed")
     }
 }
 
@@ -248,8 +501,9 @@ final class OperatorTabsTests: XCTestCase {
     /// different bars for the two roles with nothing migrated.
     func testTheSameSavedOrderResolvesDifferentlyPerRole() {
         let order = ["/journal", "/locations", "/exchange", "/farm-tasks"]
+        // Everyone else: «Начало» first, «Задачи» in the menu (#714).
         XCTAssertEqual(store(order, isOperator: false).bottomTabs,
-                       [.journal, .locations, .exchange, .tasks])
+                       [.dashboard, .journal, .locations, .exchange])
         XCTAssertEqual(store(order, isOperator: true).bottomTabs,
                        [.locations, .tasks])
     }

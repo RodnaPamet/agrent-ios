@@ -60,5 +60,8 @@ struct PastConversationSheet: View {
                 .floatingClose { dismiss() }
         }
         .presentationDetents([.medium, .large])
+        // A link or a notification closes it to show where it leads (#714);
+        // the conversation, once read, is `AssistantSheet`, which says the same.
+        .closesForRoutes()
     }
 }

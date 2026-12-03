@@ -18,13 +18,13 @@ HOW TO SIGN IN
 Use the Google account above (or Sign in with Apple, see Sign-in information). The demo farm has blocks, parcels, crop-protection records, tasks and costs.
 
 WHAT TO LOOK AT
-• Табло (Dashboard): weather where you are, rainfall for 30 days, prices of the farm's crops.
+• Начало (Home), the screen the app opens on: weather where you are, rainfall for 30 days, prices of the farm's crops.
 • Карта (Map): the farm's blocks and parcels; the map-mode button cycles to the Ministry of Agriculture's orthophoto map.
 • Дневник (Journal): crop-protection records; «Нов запис» records a treatment and produces the legally required diary as a PDF.
-• Задачи (Tasks), Борса (Exchange), Календари (Calendars) and Агрент (the assistant, the round button at the bottom right).
+• Борса (Exchange) on the bottom bar; Задачи (Tasks) and Календари (Calendars) in the menu (top left); Агрент (the assistant, the round button at the bottom right).
 
 LOCATION
-The app asks for location "While Using". It is used to (1) show the user's position on the farm map and the parcel they are standing in, which is never sent anywhere, and (2) show the weather and rainfall on the Dashboard. For (2) the position is rounded to about 5 km (at most two decimal places) before it is sent to Apple Weather (WeatherKit) and Open-Meteo. Without permission, the weather is for the centre of the farm's blocks.
+The app asks for location "While Using". It is used to (1) show the user's position on the farm map and the parcel they are standing in, which is never sent anywhere, and (2) show the weather and rainfall on Начало (Home). For (2) the position is rounded to about 5 km (at most two decimal places) before it is sent to Apple Weather (WeatherKit) and Open-Meteo. Without permission, the weather is for the centre of the farm's blocks.
 
 ACCOUNT DELETION
 Menu (top left) → «Админ» → the account row at the top (Профил) → «Изтриване на профила» → «Изтрий профила». The account is frozen at once and deleted after a 30-day grace period, during which the user can restore it.

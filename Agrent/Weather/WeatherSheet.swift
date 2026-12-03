@@ -36,6 +36,8 @@ struct WeatherSheet: View {
                 .floatingClose { dismiss() }
                 .task { await load() }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 
     private func load() async {

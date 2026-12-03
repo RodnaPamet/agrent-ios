@@ -140,14 +140,13 @@ struct AgrentApp: App {
     }
 }
 
-/// Exactly five tabs, and that is a ceiling rather than a coincidence: iOS
+/// At most five tabs, and that is a ceiling rather than a coincidence: iOS
 /// collapses a sixth and everything after it into a "More" list, which buries
-/// real features behind an extra tap and reads as a bug to an operator. The
-/// roadmap scopes the app to four areas plus the journal, which spends the
-/// budget precisely and leaves nothing for a sixth.
+/// real features behind an extra tap and reads as a bug to an operator.
+/// «Начало» takes the first for everyone but a mechanisator, and the person
+/// chooses the other four (owner, 2026-12-03, #714; `BottomTabsStore`).
 ///
-/// The auth gate stays in `AgrentApp` above and the Изход button stays in
-/// `JournalListView`'s toolbar — this type only routes.
+/// The auth gate stays in `AgrentApp` above — this type only routes.
 struct MainTabView: View {
     @State private var tabs = BottomTabsStore.shared
     @State private var outbox = OutboxStore.shared
@@ -156,8 +155,8 @@ struct MainTabView: View {
     @State private var notifications = NotificationsStore.shared
     @State private var foreground = ForegroundReturn()
     /// Here, not shared: `FarmGate` rebuilds this view per farm, so every
-    /// farm's tabs start at their roots (see `AppRouter`).
-    @State private var router = AppRouter(bar: BottomTabsStore.shared.bottomTabs)
+    /// farm's tabs start at their roots, on «Начало» (see `AppRouter`).
+    @State private var router = AppRouter(tabs: BottomTabsStore.shared)
     /// A tapped notification, opened once these are its farm's tabs (#368).
     @State private var inbox = PushInbox.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -192,7 +191,7 @@ struct MainTabView: View {
                     .tag(surface)
             }
         }
-        .onChange(of: tabs.bottomTabs) { _, bar in router.adoptBar(bar) }
+        .onChange(of: tabs.bottomTabs) { _, bar in router.adoptBar(bar, menu: tabs.overflow) }
         // A press the bar takes and does not act on is finished by the
         // app (#305) — see `TabBarPressObserver`.
         .background {
@@ -223,6 +222,14 @@ struct MainTabView: View {
                 tabView
             }
         }
+        // A route whose tab is not on the bar opens its screen as the menu
+        // would (#714): a task on «Задачи», which the phone keeps in the menu.
+        // Only once nothing else is up — the router closes those first, or
+        // waits for a form (`AppRouter.open`). Inside `.environment(router)`,
+        // which the sheet's stack needs.
+        .sheet(item: $router.menuSheet) { sheet in
+            sheet.surface.menuScreen(opening: sheet.route)
+        }
         .environment(router)
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on
@@ -232,9 +239,14 @@ struct MainTabView: View {
             if let handle = PublicProfileLink.handle(from: url) { router.open(.publicFarm(handle: handle)) }
         }
         // The router keeps one stack for the operator's screen, so a link
-        // opens on it whatever the route's own tab would have been.
+        // opens on it whatever the route's own tab would have been — and no
+        // menu, so no route opens a menu screen over it.
         .onChange(of: tabs.isOperator, initial: true) { _, isOperator in
-            router.adoptBar(isOperator ? [MechanisatorHomeView.surface] : tabs.bottomTabs)
+            if isOperator {
+                router.adoptBar([MechanisatorHomeView.surface])
+            } else {
+                router.adoptBar(tabs.bottomTabs, menu: tabs.overflow)
+            }
         }
         // `FarmGate` has opened the link's farm, or it was open already.
         // Initial too: after a farm switch, these tabs are built for the
@@ -270,6 +282,11 @@ struct MainTabView: View {
                 // And the notifications' count, on the same return.
                 Task { await notifications.refresh() }
             }
+            #if DEBUG
+            // A UI test's notification, tapped on the way back (#714). Read
+            // ahead of the gate below, which spends the return as it answers.
+            if phase == .active, foreground.hasLeft { UITestSeam.cameBack() }
+            #endif
             // Who, and with which flags, on every RETURN (owner decision
             // 2026-10-02): the only way a flag flip reaches an app that is
             // already open, since nothing polls while it is. Not the first

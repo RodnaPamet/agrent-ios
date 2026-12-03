@@ -83,6 +83,13 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(AssistantSheet.followable(links, bar: [.journal, .calculator, .exchange, .locations, .tasks],
                                                  farm: "synthetic-farm")
             .map(\.route), ["/farm-tasks"], "Тенденции is in the menu, not the bar; /reports/x is no screen")
+        // A screen in the menu is followed too (#714): the router opens it as
+        // the menu does. «Задачи» is only there on the phone now.
+        XCTAssertEqual(AssistantSheet.followable(links, bar: AppSurface.fallback, menu: [.tasks, .trends],
+                                                 farm: "synthetic-farm")
+            .map(\.route), ["/farm-tasks", "/trends"], "a menu screen's link was dropped")
+        XCTAssertEqual(AssistantSheet.followable(links, bar: AppSurface.fallback, farm: "synthetic-farm"), [],
+                       "positive control: neither is on the bar")
         // A record, with its real id: opened as a notification's link is.
         // With or without the farm in front: the farm is the one open.
         XCTAssertEqual(AssistantLink(route: "/t/synthetic-farm/farm-tasks", label: "Задачи").surface, .tasks)
@@ -94,6 +101,24 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(AssistantSheet.followable([parcel], bar: [], farm: "synthetic-farm"), [parcel])
         let broken = try event(#"{"type":"answer","text":"Да.","links":[{"route":5}]}"#)
         XCTAssertEqual(broken, .answer(text: "Да.", links: [], proposal: nil), "a broken links field costs the links only")
+    }
+
+    /// A link is followed through the router (#714), which closes the
+    /// assistant's sheet first and shows the link once it has gone. The
+    /// sheet's own `dismiss` followed by a presentation was a sheet presented
+    /// while another was still on its way down, a path nothing checked.
+    func testALinkIsFollowedThroughTheRouter() throws {
+        let source = SignOutHygieneTests.code(try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Assistant/AssistantSheet.swift"), encoding: .utf8))
+        let follow = try XCTUnwrap(source.range(of: "private func follow(_ link: AssistantLink) {"),
+                                   "positive control: `follow` is where it was")
+        let end = try XCTUnwrap(source.range(of: "static func opensSoilGuide", range: follow.upperBound..<source.endIndex))
+        let body = String(source[follow.upperBound..<end.lowerBound])
+        XCTAssertTrue(body.contains("router.open(surface: surface)"))
+        XCTAssertTrue(body.contains("router.open(screen)"))
+        XCTAssertFalse(body.contains("dismiss()"), "the sheet closes itself before the router can")
+        XCTAssertTrue(source.contains(".closesForRoutes()"), "the router cannot close the assistant's sheet")
     }
 
     // MARK: - What the phone sends

@@ -20,6 +20,33 @@ import SwiftUI
 /// `AppRoute`: a parcel's history cards open lists that share the history
 /// screen's own store, which nothing outside that screen should hold. The
 /// type-erased path takes the screen's own value beside the app's routes.
+///
+/// ── The app opens on «Начало» (owner, 2026-12-03, #714) ──
+///
+/// At every cold start and every farm switch — both build a new router —
+/// and back from the background on whatever tab was open, as this router
+/// simply lives on. Until a tab is chosen (by the person, or by a link that
+/// selects one) every bar adopted keeps the app on «Начало», so a `/me` that
+/// answers late cannot move it. A mechanisator's bar has no «Начало», and
+/// their one screen opens as before.
+///
+/// ── A link or a notification lands where it can be seen (#714) ──
+///
+/// A sheet covers the bar, so a route opened under one is out of sight. The
+/// owner's rule (2026-12-03): open it in the open sheet when that sheet is
+/// its own screen — a task on «Задачи» — or close the sheets first and then
+/// open it. So every sheet whose way out is «Затвори» tells the router it is
+/// up (`coverAppeared`): a menu screen, «Канали», the calendars and the soil
+/// guide through the `RoutedStack` at their root, and Админ, «Машини»,
+/// «Вдъхновение», the assistant and the other sheets for reading through
+/// `closesForRoutes()`. Those the router may close: nothing is lost there
+/// that a tap cannot open again.
+///
+/// A sheet that tells the router nothing is a form, a question or a picker,
+/// and may hold what the person typed, so a route NEVER closes it. UIKit
+/// says how many sheets are up (`PresentedSheets`), which is how the router
+/// knows one of those is among them: the route waits, the router looks again
+/// every quarter of a second, and it goes on as soon as that sheet has gone.
 @Observable
 @MainActor
 final class AppRouter {
@@ -42,7 +69,43 @@ final class AppRouter {
     /// The bar as last adopted, in order.
     private(set) var bar: [AppSurface]
 
+    /// The screens the menu opens as sheets, as last adopted: where a route
+    /// whose tab is not on the bar opens (#714). Empty for a mechanisator,
+    /// whose every route opens on their one screen, as it always has.
+    private(set) var menu: [AppSurface]
+
+    /// A menu screen the router opened for a route (#714), which
+    /// `MainTabView` presents as the menu presents its own.
+    var menuSheet: MenuSheet?
+
     private var selected: AppSurface
+
+    /// A tab was chosen since this router was built — a press, or a link
+    /// that opened on its tab. Until then every adopted bar keeps the app on
+    /// «Начало». Not observed: no view draws from it.
+    @ObservationIgnored private var tabChosen = false
+
+    /// The sheets up over the bar that said so, frontmost last (#714). Not
+    /// observed: no view draws from it.
+    @ObservationIgnored private var covers: [Cover] = []
+
+    /// Where the last link or notification asked to go, until it is shown.
+    /// One at a time: the latest is what the person just asked for.
+    @ObservationIgnored private var waiting: Destination?
+
+    /// The covers asked to close for `waiting`, so none is asked twice.
+    @ObservationIgnored private var closing: Set<UUID> = []
+
+    /// A look again is booked (`later`), so no second one is.
+    @ObservationIgnored private var lookAgainBooked = false
+
+    /// How many sheets UIKit has up over the window: `PresentedSheets`, or a
+    /// test's count.
+    @ObservationIgnored private let presented: @MainActor () -> Int
+
+    /// Runs a step a moment later: a quarter of a second, or when a test
+    /// says.
+    @ObservationIgnored private let later: @MainActor (@escaping @MainActor () -> Void) -> Void
 
     /// How many times the bar has written the selection. `TabBarPressObserver`
     /// compares it across a press to learn whether the bar answered (#305).
@@ -57,10 +120,31 @@ final class AppRouter {
     /// still that press, arriving late.
     static let latePress: TimeInterval = 1
 
-    init(bar: [AppSurface], now: @escaping () -> Date = Date.init) {
+    init(
+        bar: [AppSurface],
+        menu: [AppSurface] = [],
+        now: @escaping () -> Date = Date.init,
+        presented: @escaping @MainActor () -> Int = PresentedSheets.count,
+        later: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = AppRouter.inAQuarterSecond
+    ) {
         self.bar = bar
+        self.menu = menu
         self.now = now
-        selected = bar.first ?? AppSurface.fallback[0]
+        self.presented = presented
+        self.later = later
+        selected = Self.landing(on: bar)
+    }
+
+    /// The router for the bar and the menu as `tabs` has them now; a
+    /// mechanisator's menu opens nothing for a route (see `menu`).
+    convenience init(tabs: BottomTabsStore) {
+        self.init(bar: tabs.bottomTabs, menu: tabs.isOperator ? [] : tabs.overflow)
+    }
+
+    /// Where the app is on `bar` before anyone chose: «Начало» wherever it
+    /// sits, else the bar's first tab (a mechanisator's one screen).
+    static func landing(on bar: [AppSurface]) -> AppSurface {
+        bar.contains(AppSurface.start) ? AppSurface.start : bar.first ?? AppSurface.start
     }
 
     /// The selected tab, as `TabView(selection:)` reads and writes it.
@@ -73,6 +157,7 @@ final class AppRouter {
         get { selected }
         set {
             selectionWrites += 1
+            tabChosen = true
             // The bar answering, late, a press the app has already finished
             // for it. One press is one selection: taken as a second, it would
             // be a re-tap, and pop the tab the person has just arrived on.
@@ -90,35 +175,175 @@ final class AppRouter {
     /// what the bar's own write would have done, a re-tap's pop included.
     func finishPress(on surface: AppSurface) {
         guard bar.contains(surface) else { return }
+        tabChosen = true
         finished = (surface, now())
         if surface == selected { paths[surface] = nil }
         selected = surface
     }
 
-    /// The bar changed: the customiser, or `/me` bringing the saved order.
-    func adoptBar(_ newBar: [AppSurface]) {
+    /// The bar changed: the customiser, or `/me` bringing the saved order —
+    /// with the menu that goes with it.
+    func adoptBar(_ newBar: [AppSurface], menu newMenu: [AppSurface] = []) {
         bar = newBar
+        menu = newMenu
         // A tab that left the bar is drawn by the menu from now on, as a
         // sheet with a stack of its own. Its pushes kept here would reappear,
         // out of nowhere, the day it came back to the bar.
         paths = paths.filter { newBar.contains($0.key) }
-        if !newBar.contains(selected), let first = newBar.first {
-            selected = first
+        // Nobody chose yet: «Начало», whenever the bar arrives (#714). A
+        // chosen tab stays chosen while it is on the bar.
+        if !tabChosen || !newBar.contains(selected) {
+            selected = Self.landing(on: newBar)
         }
     }
 
     /// Show `route`: the way in for a link (#206) or a notification (P7.7).
     ///
-    /// On its own tab when that tab is on the bar, as the only screen pushed
-    /// there. Otherwise on top of the tab the person is looking at — the
-    /// menu's sheets keep stacks of their own, and every stack can show
-    /// every route.
+    /// Always where the person can see it (#714):
+    ///   - nothing over the bar: on its tab, as the only screen pushed; or,
+    ///     when its screen is in the menu, that screen opened as the menu
+    ///     opens it, with the route on top (a task on «Задачи», which the
+    ///     phone keeps in the menu); or, for a mechanisator, on top of their
+    ///     one screen.
+    ///   - its own screen is up as a sheet: on it, as the only screen
+    ///     pushed, with whatever is over it closed.
+    ///   - other sheets with «Затвори» are up: closed first, then as above.
+    ///   - a form, a question or a picker is up: after it, never instead of
+    ///     it (see the type's header).
     func open(_ route: AppRoute) {
-        if bar.contains(route.home) {
-            selected = route.home
-            paths[route.home] = route.isSurfaceRoot ? nil : NavigationPath([route])
-        } else {
+        reveal(.route(route))
+    }
+
+    /// Show a screen itself, at its root — an assistant answer's link to a
+    /// page (#714) — by the same rules as `open(_:)`.
+    func open(surface: AppSurface) {
+        reveal(.surface(surface))
+    }
+
+    /// A sheet whose way out is «Затвори» is up (#714): `close` is what that
+    /// «Затвори» does, and `stack` is the `RoutedStack` at its root, if it
+    /// has one. Again on a second appearance, which moves it to the front.
+    func coverAppeared(_ id: UUID, close: @escaping @MainActor () -> Void, stack: CoverStack? = nil) {
+        covers.removeAll { $0.id == id }
+        covers.append(Cover(id: id, close: close, stack: stack))
+    }
+
+    /// That sheet has gone — and a route waiting for it goes on.
+    func coverGone(_ id: UUID) {
+        covers.removeAll { $0.id == id }
+        if waiting != nil { step() }
+    }
+
+    private func reveal(_ destination: Destination) {
+        waiting = destination
+        closing = []
+        step()
+    }
+
+    /// One step towards `waiting`; another a moment later while it cannot
+    /// be shown yet.
+    private func step() {
+        guard let destination = waiting else { return }
+        // UIKit's count is the truth about what is up; the covers say which
+        // of it the router may close.
+        let up = presented()
+        if up == 0 {
+            waiting = nil
+            show(destination)
+            return
+        }
+        // More up than said so: a form, a question, a picker. It may hold
+        // what the person typed, so it is never closed for a route — the
+        // route waits for the person to be done there.
+        guard up <= covers.count else { return lookAgain() }
+        if let own = covers.lastIndex(where: { $0.stack?.surface == destination.home }),
+           let stack = covers[own].stack {
+            // Its own screen is up: open it there, with what is over it
+            // closed — the sheet just above, and UIKit takes the rest.
+            waiting = nil
+            if own + 1 < covers.count { close(covers[own + 1]) }
+            stack.show(destination.pushed)
+            return
+        }
+        // Every sheet goes: the lowest, and UIKit takes the rest with it.
+        // The route is shown once they have gone.
+        close(covers[0])
+        lookAgain()
+    }
+
+    private func close(_ cover: Cover) {
+        guard closing.insert(cover.id).inserted else { return }
+        cover.close()
+    }
+
+    private func lookAgain() {
+        guard !lookAgainBooked else { return }
+        lookAgainBooked = true
+        later { [weak self] in
+            self?.lookAgainBooked = false
+            self?.step()
+        }
+    }
+
+    /// With nothing over the bar: on its tab, its menu screen, or a
+    /// mechanisator's one screen.
+    private func show(_ destination: Destination) {
+        let home = destination.home
+        if bar.contains(home) {
+            tabChosen = true
+            selected = home
+            paths[home] = destination.pushed.map { NavigationPath([$0]) }
+        } else if menu.contains(home) {
+            menuSheet = MenuSheet(surface: home, route: destination.pushed)
+        } else if case .route(let route) = destination {
+            tabChosen = true
             self[path: selected].append(route)
         }
     }
+
+    /// A quarter of a second: about what a sheet takes to close, and short
+    /// enough that a person who leaves a form does not wait for the screen
+    /// they were sent to.
+    static func inAQuarterSecond(_ step: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            step()
+        }
+    }
+
+    /// A sheet over the bar that the router may close (#714).
+    private struct Cover {
+        let id: UUID
+        let close: @MainActor () -> Void
+        let stack: CoverStack?
+    }
+
+    /// What a link or a notification asks to see.
+    private enum Destination {
+        case route(AppRoute)
+        case surface(AppSurface)
+
+        var home: AppSurface {
+            switch self {
+            case .route(let route): route.home
+            case .surface(let surface): surface
+            }
+        }
+
+        /// What goes on the screen's stack: nothing for the screen itself.
+        var pushed: AppRoute? {
+            guard case .route(let route) = self, !route.isSurfaceRoot else { return nil }
+            return route
+        }
+    }
+}
+
+/// A screen of the menu, opened by the router rather than by a tap on its row
+/// (#714): `surface` as the menu presents it, and `route` pushed on it when
+/// there is one. A new identity for each opening, so a second route replaces
+/// the sheet rather than being taken for the same one.
+struct MenuSheet: Identifiable {
+    let id = UUID()
+    let surface: AppSurface
+    let route: AppRoute?
 }
