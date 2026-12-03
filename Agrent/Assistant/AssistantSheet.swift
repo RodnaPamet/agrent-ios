@@ -70,14 +70,26 @@ struct AssistantSheet: View {
         }
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $showingSoilGuide) {
-            SoilGuideView().environment(\.routedSurface, nil)
+            // A sheet's root to the router (#714): a notification tapped while
+            // the guide is up opens on it.
+            SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .environment(ownChrome)
         .onDisappear { store.stop() }
+        // A link or a notification closes it to show where it leads (#714) —
+        // its own links too (`follow`). The conversation stays in the
+        // launcher's store, for the next time it is opened.
+        .closesForRoutes()
     }
 
-    /// A link the person tapped, with the sheet closed: its bar tab, or
-    /// the one record it names, opened as a notification's link opens it.
+    /// A link the person tapped: its screen, or the one record it names,
+    /// opened as a notification's link opens it.
+    ///
+    /// Through the router, which closes this sheet first — and any sheet
+    /// under it that is not the link's own screen — and shows the link once
+    /// they have gone (#714). Closed here instead, the sheet would still be
+    /// on its way down while the link's screen was presented: a second
+    /// presentation in flight, which is what the router's wait avoids.
     private func follow(_ link: AssistantLink) {
         if Self.opensSoilGuide(link) {
             // Over the conversation, like a prepared expense: the person
@@ -86,11 +98,9 @@ struct AssistantSheet: View {
             return
         }
         guard let router else { return }
-        if let surface = link.surface, router.bar.contains(surface) {
-            dismiss()
-            router.tab = surface
+        if let surface = link.surface, router.bar.contains(surface) || router.menu.contains(surface) {
+            router.open(surface: surface)
         } else if let screen = link.screen(inFarm: FarmPath.openSlug) {
-            dismiss()
             router.open(screen)
         }
     }
@@ -101,12 +111,14 @@ struct AssistantSheet: View {
         link.page == SoilGuideAPI.webPage
     }
 
-    /// The links this phone can follow from here: a bar tab, or a record
-    /// it has a screen for, or the soil guide (opened over the sheet). Any
-    /// other menu-only page is not offered yet.
-    static func followable(_ links: [AssistantLink], bar: [AppSurface], farm: String?) -> [AssistantLink] {
+    /// The links this phone can follow from here: a screen on the bar or in
+    /// the menu — «Задачи» is only there since #714, and the router opens a
+    /// menu screen as the menu does — or a record it has a screen for, or
+    /// the soil guide (opened over the sheet).
+    static func followable(_ links: [AssistantLink], bar: [AppSurface], menu: [AppSurface] = [],
+                           farm: String?) -> [AssistantLink] {
         links.filter { link in
-            if let surface = link.surface { return bar.contains(surface) }
+            if let surface = link.surface { return bar.contains(surface) || menu.contains(surface) }
             return link.screen(inFarm: farm) != nil || opensSoilGuide(link)
         }
     }
@@ -188,7 +200,8 @@ private struct AssistantTurnView: View {
                 // tables reached the screen as rows of «|»). VoiceOver hears
                 // the words, never the Markdown marks.
                 AssistantAnswerView(text: text)
-                ForEach(AssistantSheet.followable(links, bar: router?.bar ?? [], farm: FarmPath.openSlug),
+                ForEach(AssistantSheet.followable(links, bar: router?.bar ?? [], menu: router?.menu ?? [],
+                                                  farm: FarmPath.openSlug),
                         id: \.self) { link in
                     Button {
                         follow(link)

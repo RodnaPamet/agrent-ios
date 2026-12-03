@@ -7,7 +7,7 @@ Agrent
 Farm records in your pocket
 
 ## Promotional text (170)
-The new dashboard: the weather where you are, 30 days of rainfall and your crops' prices. The crop-protection diary, from the field, in minutes.
+The new home screen: the weather where you are, 30 days of rainfall and your crops' prices. The crop-protection diary, from the field, in minutes.
 
 ## Description (4000)
 Agrent is a farm-management app for farmers in Bulgaria. It keeps the farm's records in one place and takes them to the field. The app is in Bulgarian.
@@ -23,7 +23,7 @@ MAP OF YOUR BLOCKS
 • Satellite vegetation index and water-stress risk per parcel.
 • Your own name for each parcel — the diary keeps its number.
 
-DASHBOARD
+HOME SCREEN
 • Weather now and for the week, rainfall for the last 30 days and the forecast.
 • Three months of prices for your crops — national average purchase prices from МЗХ / САПИ.
 • Harvest and sowing progress across the country.

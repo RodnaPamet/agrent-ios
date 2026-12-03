@@ -208,6 +208,11 @@ enum A11y {
         static let complete = spokenNames("Завърши", "Complete")
         /// Close THIS conversation — an act the other farm sees.
         static let closeConversation = spokenNames("Затвори разговора", "Close conversation")
+        /// The notifications card's ✕ (#272) — NOT `close`. The card is at
+        /// the top of «Задачи», a menu sheet since #714, whose «Затвори» is
+        /// its way out: "Close" would name both, and the one that hides the
+        /// invitation hides it on this phone for good.
+        static let hideInvite = spokenNames("Скрий поканата", "Скрий", "Dismiss")
         /// The house search field (#164) and its clear button.
         static let search = spokenNames("Търсене", "Search")
         static let clearSearch = spokenNames("Изчисти търсенето", "Clear search")

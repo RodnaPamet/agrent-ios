@@ -22,9 +22,17 @@ import SwiftUI
 /// `/dashboard` USED TO BE ONE OF THOSE and no longer is. It is the first
 /// entry in the web's default order, so every order ever saved from a laptop
 /// already carries it, and adding the case means those orders resolve rather
-/// than silently dropping an entry. A farmer who arranged their bar on the web
-/// gets what they arranged; nobody's existing iOS order changes, because
-/// `fallback` is untouched.
+/// than silently dropping an entry.
+///
+/// ── «Начало» and «Задачи», the phone's own rule (owner, 2026-12-03, #714) ──
+///
+/// `/dashboard` is «Начало» on the phone and stays «Табло» on the web; the
+/// path is shared, so it did not change. On the phone it is PINNED first on
+/// everyone's bar but a mechanisator's, and «Задачи» never sits on the bar:
+/// it is a menu screen. The stored order is still the web's too, so the rule
+/// is applied when the phone READS the order (`BottomTabsStore.bottomTabs`)
+/// and undone when it WRITES one (`BottomTabsStore.savedOrder`), never by
+/// rewriting what is stored.
 enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     case journal = "/journal"
     case calculator = "/grain/calculator"
@@ -60,7 +68,8 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .trends: "Тенденции"
         case .news: "Новини"
         case .farmRisk: "Риск"
-        case .dashboard: "Табло"
+        // «Табло» until 2026-12-03 (owner, #714). The web keeps «Табло».
+        case .dashboard: "Начало"
         case .notifications: "Известия"
         case .documents: "Документи"
         case .promotions: "Промоции"
@@ -77,7 +86,9 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .trends: "chart.line.uptrend.xyaxis"
         case .news: "newspaper"
         case .farmRisk: "exclamationmark.shield"
-        case .dashboard: "square.grid.2x2"
+        // A house for «Начало», as the first tab of most apps has. The grid
+        // it had is also «Долна лента»'s glyph in Админ.
+        case .dashboard: "house"
         case .notifications: "bell"
         case .documents: "doc.on.doc"
         case .promotions: "tag"
@@ -113,7 +124,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         //
         // This flag is consulted ONLY when `isOperator` is true, and
         // `CurrentUser.isOperator` is MECHANISATOR alone — so `false` here
-        // hides «Табло» from MECHANISATOR and from nobody else. READER and
+        // hides «Начало» from MECHANISATOR and from nobody else. READER and
         // AUDITOR have never been affected by it, which is a thing I said
         // wrongly to the owner before reading this function.
         //
@@ -142,18 +153,45 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Today's bottom row, in today's order.
+    /// «Начало» (owner, 2026-12-03, #714): first on the bar of everyone but a
+    /// mechanisator, PINNED there — «Долна лента» can neither move nor remove
+    /// it — and the tab the app opens on at every cold start and every farm
+    /// switch (`AppRouter`).
+    static let start = AppSurface.dashboard
+
+    /// What a person arranges in «Долна лента»: every screen but «Начало»,
+    /// which is pinned first, and «Задачи», which the phone keeps in the menu
+    /// (owner, 2026-12-03, #714). Both stay in the stored order, which is the
+    /// web's bar too (`BottomTabsStore.savedOrder`).
+    var isChoosable: Bool { self != Self.start && self != .tasks }
+
+    /// The bar of a person who never arranged theirs: «Начало», then the
+    /// four that were the default before it (#714), «Задачи» gone to the
+    /// menu.
     ///
     /// NOT the web's default, which is `/dashboard /farm-tasks /locations
-    /// /journal /exchange`. This app now HAS a dashboard, and it still does not
-    /// go in the default row: reordering somebody's bar on the day a screen
-    /// ships would move things under a farmer who never asked for that. The
-    /// default is what is already on their phone; the customiser is how it
-    /// changes, and «Табло» is one of the surfaces it offers.
-    static let fallback: [AppSurface] = [.journal, .calculator, .exchange, .locations, .tasks]
+    /// /journal /exchange`. The two clients have had different defaults
+    /// since the phone's bar was first drawn, and a save from the phone keeps
+    /// the web's own ids where they were (`BottomTabsStore.savedOrder`).
+    static let fallback: [AppSurface] = [.dashboard, .journal, .calculator, .exchange, .locations]
+
+    /// A MECHANISATOR's, written out rather than filtered from `fallback`.
+    /// Their bar is never drawn — their one screen is — but the menu is
+    /// worked out from it, and it is what keeps Карта and Задачи out of their
+    /// menu («The menu keeps Риск and Админ», PARITY.md). Filtering the
+    /// default would leave only Карта, and Задачи would join their menu the
+    /// day it left everyone else's bar.
+    static let operatorFallback: [AppSurface] = [.locations, .tasks]
 
     static func fallback(isOperator: Bool) -> [AppSurface] {
-        isOperator ? fallback.filter(\.isOperatorAllowed) : fallback
+        isOperator ? operatorFallback : fallback
+    }
+
+    /// The bar the phone draws from an order that resolved to `resolved`, for
+    /// everyone but a mechanisator: «Начало», then what the person chose
+    /// that may sit on the bar, up to the bar's five.
+    static func phoneBar(_ resolved: [AppSurface]) -> [AppSurface] {
+        [start] + resolved.filter(\.isChoosable).prefix(capacity - 1)
     }
 
     /// iOS collapses a sixth tab and everything after it into "More",

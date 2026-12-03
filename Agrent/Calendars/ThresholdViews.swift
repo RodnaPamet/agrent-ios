@@ -57,5 +57,7 @@ struct ThresholdsSheet: View {
             .inlineTitle("\(ThresholdWords.title): \(cropName)")
             .floatingClose { dismiss() }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 }

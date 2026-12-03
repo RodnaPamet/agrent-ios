@@ -1,15 +1,35 @@
 import SwiftUI
 
 /// Choose which screens sit in the bottom row, and in what order.
+///
+/// «Начало» is the first row and stays there: no minus, no handle, no
+/// «Премести» (owner, 2026-12-03, #714). «Задачи» is not offered at all —
+/// the phone keeps it in the menu. Both stay in the order the web reads;
+/// `BottomTabsStore.savedOrder` puts them back where they were.
+///
+/// The list is the bar a save would draw, after every change
+/// (`BottomTabsStore.arrangement`): where the person's web bar holds more
+/// screens than the phone's five show, a removal brings the next one up, and
+/// it shows here before «Запази», not on the bar after it.
 struct TabCustomiserView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var store = BottomTabsStore.shared
+    /// The bar after «Начало», which is pinned and not the person's to
+    /// arrange.
     @State private var chosen: [AppSurface] = []
+    /// Every screen this list has shown as on the bar: a save drops the ones
+    /// the person removed from it, and keeps the web's others in place.
+    @State private var shown: Set<AppSurface> = []
+    /// The bar as the editor opened on it: «Запази» with nothing changed
+    /// writes nothing.
+    @State private var opened: [AppSurface] = []
+    @State private var loaded = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    pinnedRow
                     ForEach(Array(chosen.enumerated()), id: \.element.id) { index, surface in
                         row(surface, inBar: true)
                             // NAMED ACTIONS, because `.onMove` is a DRAG.
@@ -29,25 +49,35 @@ struct TabCustomiserView: View {
                             .accessibilityActions {
                                 if index > 0 {
                                     Button("Премести нагоре") {
-                                        chosen.move(fromOffsets: [index], toOffset: index - 1)
+                                        change { chosen.move(fromOffsets: [index], toOffset: index - 1) }
                                     }
                                 }
                                 if index < chosen.count - 1 {
                                     Button("Премести надолу") {
-                                        chosen.move(fromOffsets: [index], toOffset: index + 2)
+                                        change { chosen.move(fromOffsets: [index], toOffset: index + 2) }
                                     }
                                 }
                             }
                     }
-                    .onMove { from, to in chosen.move(fromOffsets: from, toOffset: to) }
+                    .onMove { from, to in change { chosen.move(fromOffsets: from, toOffset: to) } }
                 } header: {
-                    SectionHeader("В долната лента · \(chosen.count) от \(AppSurface.capacity)")
+                    SectionHeader("В долната лента · \(barCount) от \(AppSurface.capacity)")
                 } footer: {
                     SectionFooter {
-                        // Says the constraint rather than letting a farmer
-                        // discover it by having a tap do nothing.
-                        Text("iOS показва най-много \(AppSurface.capacity) раздела. "
-                           + "Всичко останало е в менюто горе вляво и остава достъпно.")
+                        VStack(alignment: .leading, spacing: 6) {
+                            // Says the constraint rather than letting a farmer
+                            // discover it by having a tap do nothing — and where
+                            // «Задачи» went, which this list no longer offers.
+                            Text("iOS показва най-много \(AppSurface.capacity) раздела. «Начало» е винаги първо. "
+                               + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
+                            // And, only where it can happen, why a removal
+                            // brings a screen up: the person's web bar has more.
+                            if !waiting.isEmpty {
+                                Text("В уеб приложението лентата Ви има още: "
+                                   + waiting.map(\.label).joined(separator: ", ")
+                                   + ". Ако махнете раздел тук, на мястото му идва следващият.")
+                            }
+                        }
                     }
                 }
                 // On the page colour, as every list is (#164). On the
@@ -58,9 +88,11 @@ struct TabCustomiserView: View {
                 // tab whose every screen would 403. An operator choosing
                 // Борса would get a bar that errors, and would reasonably
                 // conclude the app is broken rather than that they lack
-                // the role.
+                // the role. And only what may sit on the bar: not «Начало»,
+                // which is already there, nor «Задачи» (#714).
                 let rest = AppSurface.allCases.filter { surface in
                     store.permitted.contains(surface)
+                        && surface.isChoosable
                         && !chosen.contains { $0.id == surface.id }
                 }
                 if !rest.isEmpty {
@@ -96,14 +128,26 @@ struct TabCustomiserView: View {
                             // the window where the failure path was the
                             // ONLY path. A week later it would have been
                             // unreachable code that stays wrong.
-                            if await store.save(chosen) { dismiss() }
+                            //
+                            // Nothing changed, nothing written: a first save
+                            // of an account that never arranged its bar
+                            // would otherwise give the web's bar the phone's
+                            // default (#714).
+                            guard chosen != opened else { return dismiss() }
+                            if await store.save([AppSurface.start] + chosen, shown: shown) { dismiss() }
                         }
                     }
                     .disabled(chosen.isEmpty || store.isSaving)
                     .accessibilityInputLabels(A11y.Spoken.save)
                 }
             }
-            .task { if chosen.isEmpty { chosen = store.bottomTabs } }
+            .task {
+                guard !loaded else { return }
+                loaded = true
+                chosen = store.bottomTabs.filter(\.isChoosable)
+                shown = Set(chosen)
+                opened = chosen
+            }
             .overlay(alignment: .bottom) {
                 if let failure = store.saveFailure {
                     Text(failure)
@@ -121,6 +165,39 @@ struct TabCustomiserView: View {
         }
     }
 
+    /// How many tabs the bar will have: «Начало» and the chosen.
+    private var barCount: Int { 1 + chosen.count }
+
+    /// The screens further along the person's web bar that a removal here
+    /// would bring up, in their order.
+    private var waiting: [AppSurface] {
+        store.pastTheBar.filter { !shown.contains($0) }
+    }
+
+    /// A change to the list, then the bar a save would draw from it: a
+    /// removal can bring up the next screen of the person's web bar, and
+    /// the list shows it now.
+    private func change(_ edit: () -> Void) {
+        edit()
+        chosen = store.arrangement(of: chosen, shown: shown)
+        shown.formUnion(chosen)
+    }
+
+    /// «Начало», first and fixed (#714). Outside the `ForEach`, so it has no
+    /// handle and no «Премести»; no minus either — and the reason is printed
+    /// on the row rather than left for the person to discover by trying.
+    private var pinnedRow: some View {
+        HStack {
+            Label(AppSurface.start.label, systemImage: AppSurface.start.icon)
+            Spacer()
+            Text("Винаги първо")
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
+        }
+        // One element, read as «Начало, Винаги първо».
+        .accessibilityElement(children: .combine)
+    }
+
     private func row(_ surface: AppSurface, inBar: Bool) -> some View {
         // Full at five. The plus must LOOK unavailable, not merely be
         // unavailable: `.disabled` dims a button's own style, and an
@@ -128,7 +205,7 @@ struct TabCustomiserView: View {
         // the first version showed a bright green plus that did nothing,
         // which is the exact failure the footer text was added to prevent.
         // Caught by screenshotting the sheet at 5 of 5.
-        let canAdd = chosen.count < AppSurface.capacity
+        let canAdd = barCount < AppSurface.capacity
         let enabled = inBar || canAdd
         return HStack {
             Label(surface.label, systemImage: surface.icon)
@@ -139,9 +216,9 @@ struct TabCustomiserView: View {
             // position on rows that otherwise look identical.
             Button {
                 if inBar {
-                    chosen.removeAll { $0.id == surface.id }
+                    change { chosen.removeAll { $0.id == surface.id } }
                 } else if canAdd {
-                    chosen.append(surface)
+                    change { chosen.append(surface) }
                 }
             } label: {
                 Image(systemName: inBar ? "minus.circle.fill" : "plus.circle.fill")

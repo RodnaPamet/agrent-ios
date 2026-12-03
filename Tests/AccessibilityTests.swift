@@ -161,6 +161,25 @@ final class SpokenVocabularyTests: XCTestCase {
         }
     }
 
+    /// Only a sheet's way out answers to «Затвори»/"Close" (#714). The
+    /// notifications card sits at the top of «Задачи», a menu sheet whose
+    /// «Затвори» is lower left: one name for both, VoiceOver reaches the
+    /// card's first, and a person leaving the sheet could hide the
+    /// invitation instead, for good on this phone.
+    @MainActor
+    func testTheInvitationsCrossIsNotTheSheetsClose() throws {
+        XCTAssertTrue(Set(A11y.Spoken.hideInvite.map { $0.lowercased() })
+            .isDisjoint(with: A11y.Spoken.close.map { $0.lowercased() }))
+        XCTAssertEqual(A11y.Spoken.hideInvite.first, PushText.hideInvite, "what it says is what it answers to")
+        let card = SignOutHygieneTests.code(try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Tasks/PushInviteRow.swift"), encoding: .utf8))
+        XCTAssertTrue(card.contains(".accessibilityLabel(PushText.hideInvite)"), "positive control: the cross is where it was")
+        XCTAssertTrue(card.contains(".accessibilityInputLabels(A11y.Spoken.hideInvite)"))
+        XCTAssertFalse(card.contains("A11y.Spoken.close"), "the card's cross answers to the sheet's «Затвори»")
+        XCTAssertFalse(card.contains(#""Затвори""#))
+    }
+
     /// «Запази» and «Запиши» are both "Save" — two Bulgarian verbs, one
     /// English one. Deliberate, and recorded so nobody "fixes" it by
     /// inventing a second English word for a control that has no second name.

@@ -118,6 +118,28 @@ enum UITestSeam {
     static let isAssistant: Bool =
         isActive && ProcessInfo.processInfo.arguments.contains(assistantArgument)
 
+    /// Beside `launchArgument`: a notification's link, opened as a tapped
+    /// notification opens it each time the app comes BACK to the foreground
+    /// (#714). So a UI test can tap one over whatever it opened first —
+    /// Админ, a form — by going Home and back, which is when a person taps a
+    /// banner too; and again, on a later return. One token,
+    /// `<prefix><path>`, with no dash: no defaults key (see above).
+    /// `A11yShotsTests.linkOnReturnPrefix` spells it once more.
+    static let linkOnReturnPrefix = "AGRENT_UITEST_LINK_ON_RETURN="
+
+    static let linkOnReturn: String? = isActive
+        ? ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(linkOnReturnPrefix) })
+            .map { String($0.dropFirst(linkOnReturnPrefix.count)) }
+        : nil
+
+    /// The app came back to the foreground: `linkOnReturn` goes to
+    /// `PushInbox`, as a notification's tap does.
+    @MainActor
+    static func cameBack() {
+        guard let linkOnReturn else { return }
+        PushInbox.shared.receive(link: linkOnReturn)
+    }
+
     /// Tokens that never leave the device.
     ///
     /// `FixtureURLProtocol` answers every request before URLSession opens a

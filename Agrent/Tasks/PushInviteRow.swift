@@ -5,7 +5,12 @@ import SwiftUI
 enum PushText {
     static let invite = "Получавайте известие, когато Ви възложат задача или има предупреждение за времето."
     static let turnOn = "Включи"
-    static let closeInvite = "Затвори"
+    /// The card's ✕. NOT «Затвори»: the card sits on «Задачи», a menu sheet
+    /// since #714, whose way out is «Затвори» — one name for two buttons
+    /// on one screen, the card's read first, and a VoiceOver user leaving
+    /// the sheet could hide the invitation instead, for good on this phone
+    /// (`A11y.Spoken.hideInvite`).
+    static let hideInvite = "Скрий поканата"
     static let switchTitle = "Известия"
     static let switchOnNote = "Известие, когато Ви възложат задача или има предупреждение за времето."
     static let refusedNote = "Известията от Agrent са изключени в Настройки на телефона."
@@ -13,7 +18,9 @@ enum PushText {
 }
 
 /// The card at the top of «Задачи» that asks for notifications
-/// (agrent-ios#272).
+/// (agrent-ios#272), and at the top of «Начало» since «Задачи» went into the
+/// menu (owner, 2026-12-03, #714). One `PushPermission` behind both, so an
+/// answer on either takes it off both.
 ///
 /// A LIST ROW, not chrome above the list: a band above the scrollable is
 /// what cost pull-to-refresh on every screen that had one (see
@@ -49,8 +56,8 @@ struct PushInviteRow: View {
                     .contentShape(Rectangle())
             }
             .foregroundStyle(Palette.secondaryText)
-            .accessibilityLabel(PushText.closeInvite)
-            .accessibilityInputLabels(A11y.Spoken.close)
+            .accessibilityLabel(PushText.hideInvite)
+            .accessibilityInputLabels(A11y.Spoken.hideInvite)
         }
         // Each button its own target inside the row, rather than the whole
         // row one tap that fires both.

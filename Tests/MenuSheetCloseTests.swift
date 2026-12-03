@@ -43,15 +43,29 @@ final class MenuSheetCloseTests: XCTestCase {
     ///
     /// And it clears the tab's surface (#194): the menu sits ON a tab, so a
     /// sheet that kept it would push onto that tab's path in the router.
+    ///
+    /// Through `AppSurface.menuScreen`, which the router's own menu sheets
+    /// (#714) use as well, so the two presenters cannot drift apart.
     func testTheMenuSheetSaysItIsTheMenus() throws {
         let menu = try source("Agrent/Design/AppMenu.swift")
         guard let start = menu.range(of: ".sheet(item: $presented) {") else {
             return XCTFail("the menu no longer presents its surfaces by .sheet(item: $presented)")
         }
-        let sheet = String(menu[start.lowerBound...].prefix(240))
+        XCTAssertTrue(String(menu[start.upperBound...].prefix(80)).contains("$0.menuScreen()"),
+                      "the menu presents its surfaces some other way than `menuScreen`")
+        guard let helper = menu.range(of: "func menuScreen(opening route: AppRoute? = nil) -> some View {") else {
+            return XCTFail("positive control: `AppSurface.menuScreen` is where it was")
+        }
+        let sheet = String(menu[helper.upperBound...].prefix(320))
         XCTAssertTrue(sheet.contains(#".environment(\.presentedFromMenu, true)"#))
         XCTAssertTrue(sheet.contains(#".environment(\.routedSurface, nil)"#),
                       "a menu sheet would push onto the router's path for its tab")
+        XCTAssertTrue(sheet.contains(#".environment(\.sheetStack, true)"#),
+                      "a route opened while the sheet is up would land under it")
+
+        let app = try source("Agrent/AgrentApp.swift")
+        XCTAssertTrue(app.contains("sheet.surface.menuScreen(opening: sheet.route)"),
+                      "the router's menu sheet is presented some other way than the menu's")
     }
 
     /// The button itself: the floating «Затвори» lower left (owner

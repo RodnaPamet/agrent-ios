@@ -54,6 +54,8 @@ struct AdminView: View {
                 .floatingClose { dismiss() }
                 .task { await store.load() }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 
     private var content: some View {

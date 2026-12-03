@@ -4,13 +4,14 @@ import UserNotifications
 /// Whether this phone shows Agrent's notifications — the iOS permission, and
 /// the person's own switch in Профил (agrent-ios#272; owner, 2026-10-14).
 ///
-/// ── Asked from «Задачи», never at launch ──
+/// ── Asked from the card, never at launch ──
 ///
 /// iOS shows its permission prompt ONCE; after a «Не разрешавай» only the
 /// Settings app can change it. So the prompt appears only after the person
-/// has read why and pressed «Включи» on the card in «Задачи» — where the
-/// task assignments they would be told about are. The card can be closed,
-/// and Профил's switch does the same thing later.
+/// has read why and pressed «Включи» on the card — in «Задачи», where the
+/// task assignments they would be told about are, and on «Начало», where
+/// the app opens (#714). The card can be closed, and Профил's switch does
+/// the same thing later.
 ///
 /// ── The switch is the PERSON's ──
 ///
@@ -37,7 +38,7 @@ final class PushPermission {
 
     private(set) var standing: Standing = .unknown
 
-    /// The card in «Задачи» was closed on this phone.
+    /// The card was closed on this phone — on «Задачи» or «Начало», as one.
     private(set) var cardClosed: Bool
 
     /// The signed-in person switched notifications off in Профил, here.

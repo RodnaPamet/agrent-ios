@@ -1,7 +1,9 @@
 import Charts
 import SwiftUI
 
-/// «Табло» — the blocks this farmer chose, in the order they chose.
+/// «Начало» — the blocks this farmer chose, in the order they chose. The
+/// app's first tab and the screen it opens on (owner, 2026-12-03, #714);
+/// «Табло» until then, and still on the web.
 ///
 /// ── An empty block is not drawn at all ──
 ///
@@ -16,10 +18,22 @@ struct DashboardView: View {
     @State private var store = DashboardStore()
     @State private var preferences = DashboardPreferences.shared
     @State private var editing = false
+    /// The notifications card's one state, shared with «Задачи» (#714).
+    @State private var permission = PushPermission.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         RoutedStack {
             List {
+                // The ask for notifications, as at the top of «Задачи»
+                // (owner, 2026-12-03, #714): this is the screen the app opens
+                // on, and «Задачи» is in the menu now, where most people would
+                // never meet the card. One state for both: answered or closed
+                // on either, it is gone from both.
+                if permission.showsCard {
+                    PushInviteRow()
+                        .cardRow()
+                }
                 ForEach(preferences.blocks) { block in
                     content(for: block)
                 }
@@ -38,7 +52,7 @@ struct DashboardView: View {
             }
             .listStyle(.plain)
             .pageBackground()
-            .navigationTitle("Табло")
+            .navigationTitle("Начало")
             .appMenu()
             .toolbar {
                 // «ЗАТВОРИ» IS NOT HERE ANY MORE, AND THAT IS NOT #108 AGAIN.
@@ -74,9 +88,15 @@ struct DashboardView: View {
             }
             .refreshable { await PullToRefresh.bounded { await store.refresh() } }
             .task { await store.load() }
+            // Where iOS stands on notifications, for the card — again on a
+            // return, as the person may have been to Settings (#272).
+            .task { await permission.refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await permission.refresh() } }
+            }
             // The weather is for where the phone is, rounded to ~5 km
-            // (#671): locate while Табло is open, and redraw when the first
-            // fix arrives after the farm's weather was shown.
+            // (#671): locate while «Начало» is open, and redraw when the
+            // first fix arrives after the farm's weather was shown.
             .onAppear { WeatherPlace.startLocating() }
             .onDisappear { WeatherPlace.stopLocating() }
             .onChange(of: DeviceLocation.shared.position) {
@@ -562,7 +582,7 @@ struct DashboardBlockPicker: View {
             // The page, under rows of the page colour — the tab customiser's
             // arrangement, and every other list's (#164).
             .pageBackground()
-            .inlineTitle("Табло")
+            .inlineTitle("Начало")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") { dismiss() }

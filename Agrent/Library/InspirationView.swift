@@ -22,6 +22,8 @@ struct InspirationView: View {
                 .floatingClose { dismiss() }
                 .task { if state.value == nil { await load() } }
         }
+        // A link or a notification closes it to show where it leads (#714).
+        .closesForRoutes()
     }
 
     @ViewBuilder
