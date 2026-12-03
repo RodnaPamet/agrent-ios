@@ -94,6 +94,8 @@ struct CostMonthsChart: View {
     /// October to September (#715). nil spans the months that have costs,
     /// as «Разходи» does.
     var span: ClosedRange<Date>? = nil
+    /// What a short tap does: on «Начало», open «Калкулатор».
+    var onTap: (() -> Void)? = nil
 
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 180
 
@@ -152,9 +154,30 @@ struct CostMonthsChart: View {
             }
         }
         .frame(height: min(height, 320))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(A11y.sentence(["Разходи по месеци, в евро"]
-            + monthTotals.map { "\(BgDate.monthYear($0.month)) \(Money.text($0.amount, CostBreakdown.chartCurrency))" }))
+        // The held month's total and its biggest types (#4 of 2026-12-03:
+        // every chart is read with a finger); VoiceOver hears each month by
+        // swiping, and every month's total at rest.
+        .chartScrub(dates: monthTotals.map(\.month),
+                    label: "Разходи по месеци, в евро",
+                    value: A11y.sentence(monthTotals.map {
+                        "\(BgDate.monthYear($0.month)) \(Money.text($0.amount, CostBreakdown.chartCurrency))"
+                    }),
+                    onTap: onTap) { month in
+            reading(month)
+        }
+    }
+
+    /// The month's total, then its types biggest first — four at most, as
+    /// the card sits inside the bars.
+    private func reading(_ month: Date) -> ChartReading? {
+        let items = months.filter { $0.month == month }.sorted { $0.amount > $1.amount }
+        guard !items.isEmpty else { return nil }
+        let total = items.reduce(0) { $0 + $1.amount }
+        let types: [ChartReading.Value] = items.count > 1
+            ? items.prefix(4).map { .init(text: "\($0.category.label) \(Money.text($0.amount, CostBreakdown.chartCurrency))") }
+            : []
+        return ChartReading(date: month, title: BgDate.monthYear(month),
+                            values: [.init(text: "Общо \(Money.text(total, CostBreakdown.chartCurrency))")] + types)
     }
 
     private func colourDomain(_ single: Bool) -> [String] {

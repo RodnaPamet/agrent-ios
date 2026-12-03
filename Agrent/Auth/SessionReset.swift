@@ -172,6 +172,8 @@ enum SessionReset {
         OutboxStore.shared.reset()
         RateLimitPause.messages.reset()
         DashboardPreferences.shared.reset()
+        // The crop a «Начало» price tile asked «Тенденции» for.
+        TrendsFocus.shared.reset()
         FeatureFlags.shared.reset()
         AccountAvatarStore.shared.reset()
         FarmStore.shared.reset()

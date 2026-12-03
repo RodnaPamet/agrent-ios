@@ -150,10 +150,17 @@ struct RiskTrendView: View {
         }
         .chartYAxis { valueAxis(places: 1) }
         .frame(height: 160)
-        // One stop: the sentence under it says what the lines say.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(metric.title) за \(history.days) дни")
-        .accessibilityValue(RiskTrendWords.change(history, only: metric.index) ?? "")
+        // One stop: the sentence under it says what the lines say; the held
+        // finger, or VoiceOver's swipe, reads each pass.
+        .chartScrub(dates: points.map(\.date), label: "\(metric.title) за \(history.days) дни",
+                    value: RiskTrendWords.change(history, only: metric.index)) { date in
+            let here = points.filter { $0.date == date }
+            guard !here.isEmpty else { return nil }
+            return ChartReading(date: date, title: BgDate.dayMonth(date), values: here.map { point in
+                .init(text: "\(point.index.title) \(WeatherWords.number(point.value, places: 2))", y: point.value,
+                      color: Palette.ChartSeries.colors[point.index == .ndvi ? 0 : 1])
+            })
+        }
     }
 
     private func rainChart(_ days: [DailyWeather]) -> some View {
@@ -176,9 +183,13 @@ struct RiskTrendView: View {
         }
         .chartYAxis { valueAxis(places: 0) }
         .frame(height: 160)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Валежи за \(store.days) дни")
-        .accessibilityValue(DailyWeatherWords.rain(days, period: store.days) ?? "")
+        .chartScrub(dates: days.filter { $0.rain != nil }.map(\.date), label: "Валежи за \(store.days) дни",
+                    value: DailyWeatherWords.rain(days, period: store.days)) { date in
+            guard let rain = days.first(where: { $0.date == date })?.rain else { return nil }
+            return ChartReading(date: date, title: BgDate.dayMonth(date),
+                                values: [.init(text: "\(WeatherWords.number(rain, places: 1)) л/м²", y: rain,
+                                               color: Palette.ChartSeries.colors[1])])
+        }
     }
 
     private func temperatureChart(_ days: [DailyWeather]) -> some View {
@@ -217,9 +228,17 @@ struct RiskTrendView: View {
         }
         .chartYAxis { valueAxis(places: 0) }
         .frame(height: 160)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Температура за \(store.days) дни")
-        .accessibilityValue(DailyWeatherWords.temperature(days) ?? "")
+        .chartScrub(dates: days.filter { $0.high != nil || $0.low != nil }.map(\.date),
+                    label: "Температура за \(store.days) дни",
+                    value: DailyWeatherWords.temperature(days)) { date in
+            guard let day = days.first(where: { $0.date == date }) else { return nil }
+            return ChartReading(date: date, title: BgDate.dayMonth(date), values: [
+                day.high.map { .init(text: "Най-висока \(WeatherWords.temperature($0))", y: $0,
+                                     color: Palette.ChartSeries.colors[0]) },
+                day.low.map { .init(text: "Най-ниска \(WeatherWords.temperature($0))", y: $0,
+                                    color: Palette.ChartSeries.colors[1]) },
+            ].compactMap { $0 })
+        }
     }
 
     private func valueAxis(places: Int) -> some AxisContent {
