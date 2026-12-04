@@ -7,8 +7,9 @@ enum NewsStripRules {
     static let count = 10
 
     /// How fast the tape runs, in points a second: slow enough to read a
-    /// headline as it passes and to tap it on the way.
-    static let speed: Double = 38
+    /// headline as it passes and to tap it on the way (owner, 2026-12-04:
+    /// 38 was "a bit too quick").
+    static let speed: Double = 26
 
     /// Between two headlines on the tape (owner, 2026-12-03): a space, a
     /// star, a space.
@@ -44,20 +45,25 @@ enum NewsStripRules {
         count > 0 ? (index + 1) % count : 0
     }
 
-    /// How far the tape has run after `elapsed` seconds, within one turn of
-    /// all the headlines (`turn` points wide): the tape is drawn more than
-    /// once in a row, so starting again at 0 shows the same picture.
-    static func offset(elapsed: TimeInterval, turn: CGFloat) -> CGFloat {
-        guard turn > 0, elapsed > 0 else { return 0 }
-        return CGFloat((elapsed * speed).truncatingRemainder(dividingBy: Double(turn)))
-    }
-
     /// How many turns side by side cover the strip with one to spare, so
     /// the tape never shows a gap however short its headlines are.
     static func copies(turn: CGFloat, strip: CGFloat) -> Int {
-        guard turn > 0 else { return 1 }
-        return max(2, Int((strip / turn).rounded(.up)) + 1)
+        guard turn > 0, strip.isFinite else { return 1 }
+        return min(maxCopies, max(2, Int((strip / turn).rounded(.up)) + 1))
     }
+
+    /// A position on the tape brought back inside one turn, either way: the
+    /// tape is drawn more than once in a row, so `x` and `x ± turn` show the
+    /// same picture, and the position never runs off either end.
+    static func wrapped(_ x: CGFloat, turn: CGFloat) -> CGFloat {
+        guard turn > 0, x.isFinite else { return 0 }
+        let r = x.truncatingRemainder(dividingBy: turn)
+        return r < 0 ? r + turn : r
+    }
+
+    /// Never more turns than this, whatever was measured: a phone's width is
+    /// a few headlines, and a measure gone wrong must not draw without end.
+    static let maxCopies = 8
 }
 
 /// The person's «Новини» feed in one line at the top of «Начало» (#715): a
@@ -176,63 +182,24 @@ struct NewsStrip: View {
     }
 }
 
-/// The tape: every headline in a row with « * » between them, run right to
-/// left at `NewsStripRules.speed`.
-///
-/// ONE LONG ANIMATION, NOT A FRAME CLOCK. The first version redrew the tape
-/// from a frame-by-frame timeline sixty times a second: SwiftUI rebuilt the row each
-/// frame on the home screen for as long as it was open. A linear animation
-/// repeated for ever is drawn by Core Animation and costs SwiftUI one body
-/// per turn.
-///
-/// HENCE ONE TAP FOR THE WHOLE TAPE. SwiftUI hit-tests a view where its
-/// animation ENDS, not where it is drawn, so a button per headline would
-/// take the taps meant for another. The tape's position is a function of the
-/// clock (`NewsStripRules.offset`, the same arithmetic the animation runs),
-/// so a tap works out which headline is under the finger now.
+/// The tape (owner, 2026-12-03/04): every headline in a row with « * »
+/// between them, rolling right to left. A tap on a headline opens it; a finger
+/// held on the tape stops it; dragging scrolls it either way by hand; and once
+/// the finger lifts it rolls on from there. The rolling and the touch are
+/// UIKit's (`TapeScrollView`): a SwiftUI animation is hit-tested where it ENDS,
+/// not where it is drawn, and cannot be held or dragged.
 private struct NewsTape: View {
     let headlines: [NewsItem]
     let open: (NewsItem) -> Void
 
-    /// One turn of the tape: every headline and the separator after each.
-    @State private var turn: CGFloat = 0
-    /// The width the tape runs across.
-    @State private var strip: CGFloat = 0
-    /// How far the tape has run — its animation's target.
-    @State private var shift: CGFloat = 0
-    /// When the current turn started, to find what a tap lands on.
-    @State private var start = Date()
-    /// Where each headline sits on one turn, by id.
-    @State private var spans: [String: ClosedRange<CGFloat>] = [:]
-    @Environment(\.scenePhase) private var scenePhase
-
-    private struct Roll: Equatable {
-        let turn: CGFloat
-        let ids: [String]
-        let active: Bool
-    }
-
     var body: some View {
+        #if DEBUG
+        let _ = NewsTapeRenders.count += 1
+        #endif
         HStack(spacing: 10) {
             NewsGlyph()
-            HStack(spacing: 0) {
-                ForEach(0..<NewsStripRules.copies(turn: turn, strip: strip), id: \.self) { copy in
-                    run(measured: copy == 0)
-                }
-            }
-            .fixedSize()
-            .offset(x: -shift)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { strip = $0 }
-            .clipped()
-            .contentShape(Rectangle())
-            .onTapGesture { location in tapped(at: location.x) }
-        }
-        .frame(minHeight: 44)
-        // A new feed, a new measure, or a return to the app starts the tape
-        // again from its first, newest headline.
-        .task(id: Roll(turn: turn, ids: headlines.map(\.id), active: scenePhase == .active)) {
-            await roll()
+            TapeScroller(headlines: headlines, open: open)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
         // Reached by assistive technology only when none of the three that
         // stop the tape is on (Voice Control, Full Keyboard Access): each
@@ -245,65 +212,7 @@ private struct NewsTape: View {
             }
         }
     }
-
-    /// One turn: the headlines, each measured on the first copy so a tap can
-    /// be placed, and « * » after each.
-    private func run(measured: Bool) -> some View {
-        HStack(spacing: 0) {
-            ForEach(headlines) { item in
-                Text(item.title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(newsTapeTurn)) } action: { frame in
-                        if measured { spans[item.id] = frame.minX...frame.maxX }
-                    }
-                Text(NewsStripRules.separator)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize()
-            }
-        }
-        .frame(minHeight: 44)
-        .coordinateSpace(.named(newsTapeTurn))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-            if measured { turn = width }
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// Start the turn again from 0, then run it for ever. The pause lets the
-    /// tape be drawn at 0 first: set in one go, SwiftUI would animate from
-    /// wherever the last turn's target left it — to the same place.
-    private func roll() async {
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { shift = 0 }
-        guard turn > 0, scenePhase == .active else { return }
-        try? await Task.sleep(for: .milliseconds(50))
-        guard !Task.isCancelled else { return }
-        start = .now
-        withAnimation(.linear(duration: Double(turn) / NewsStripRules.speed).repeatForever(autoreverses: false)) {
-            shift = turn
-        }
-    }
-
-    /// The headline under the finger: where the tape is now, plus where the
-    /// finger is along the strip, on one turn. A tap on « * » opens nothing.
-    private func tapped(at x: CGFloat) {
-        let along = NewsStripRules.offset(elapsed: Date.now.timeIntervalSince(start), turn: turn) + x
-        let onTurn = turn > 0 ? along.truncatingRemainder(dividingBy: turn) : along
-        if let item = headlines.first(where: { spans[$0.id]?.contains(onTurn) == true }) {
-            open(item)
-        }
-    }
 }
-
-/// The coordinate space of one turn of the tape, where headlines are
-/// measured: a constant outside the view, as a geometry reader's transform
-/// runs off the main actor.
-private let newsTapeTurn = "news-tape-turn"
 
 /// «Новини»'s glyph at the strip's start, which names the strip.
 private struct NewsGlyph: View {
@@ -331,3 +240,12 @@ private extension View {
 enum NewsStripWords {
     static let next = "Следваща новина"
 }
+
+#if DEBUG
+/// How many times the tape's body ran: the layout-loop test's measure
+/// (`NewsTapeLayoutTests`). Debug builds only.
+@MainActor
+enum NewsTapeRenders {
+    static var count = 0
+}
+#endif

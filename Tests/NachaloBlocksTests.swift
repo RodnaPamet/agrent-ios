@@ -193,21 +193,21 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertTrue(source[newer.upperBound...].prefix(60).contains("if !rotates { index = 0 }"))
     }
 
-    /// The tape (owner, 2026-12-03): right to left at a steady speed, one
-    /// turn of headlines after another with « * » between them, and enough
-    /// turns side by side that it never shows a gap.
+    /// The tape (owner, 2026-12-03/04): one turn of headlines after another
+    /// with « * » between them, wrapping in both directions, and enough turns
+    /// side by side that it never shows a gap.
     func testTheTapeRunsAndRepeats() {
         XCTAssertEqual(NewsStripRules.separator, " * ")
-        XCTAssertEqual(NewsStripRules.offset(elapsed: 0, turn: 500), 0)
-        XCTAssertEqual(NewsStripRules.offset(elapsed: 2, turn: 500), CGFloat(2 * NewsStripRules.speed), accuracy: 0.001)
-        // One whole turn later it shows the same picture again.
-        let oneTurn = 500 / NewsStripRules.speed
-        XCTAssertEqual(NewsStripRules.offset(elapsed: oneTurn + 1, turn: 500),
-                       NewsStripRules.offset(elapsed: 1, turn: 500), accuracy: 0.001)
-        XCTAssertEqual(NewsStripRules.offset(elapsed: 5, turn: 0), 0, "nothing measured yet: no run")
+        // A position on the tape comes back inside one turn, either way.
+        XCTAssertEqual(NewsStripRules.wrapped(120, turn: 500), 120)
+        XCTAssertEqual(NewsStripRules.wrapped(620, turn: 500), 120, "past the end of a turn")
+        XCTAssertEqual(NewsStripRules.wrapped(-30, turn: 500), 470, "dragged back past the start")
+        XCTAssertEqual(NewsStripRules.wrapped(50, turn: 0), 0, "nothing laid out yet")
         XCTAssertEqual(NewsStripRules.copies(turn: 500, strip: 350), 2)
         XCTAssertEqual(NewsStripRules.copies(turn: 100, strip: 350), 5, "short headlines are repeated across the strip")
         XCTAssertEqual(NewsStripRules.copies(turn: 0, strip: 350), 1)
+        XCTAssertEqual(NewsStripRules.copies(turn: 100, strip: 1_000_000), NewsStripRules.maxCopies,
+                       "a measure gone wrong never draws without end")
     }
 
     private func item(_ id: String, _ published: TimeInterval) -> NewsItem {

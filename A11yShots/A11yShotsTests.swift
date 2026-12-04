@@ -2319,6 +2319,29 @@ final class A11yShotsTests: XCTestCase {
     ///      json` carries a type this build does not know, rendered «Друг вид»,
     ///      which the live tenant's journal does not contain. Seeing it is the
     ///      evidence this is the fixture world.
+    /// Holding a finger on «Начало»'s temperature curve and sliding it froze
+    /// the app until the watchdog killed it (owner's phone, 2026-12-04,
+    /// 0x8BADF00D with the main thread inside SwiftUI's update loop). After a
+    /// slow hold-and-slide across the chart, the app must still answer.
+    func testScrubbingTheTemperatureChartKeepsTheAppResponsive() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        let chart = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 48 часа'")).firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 20), "no temperature chart on «Начало»\n\(app.debugDescription)")
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        start.press(forDuration: 0.6, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1.0)
+        // Responsive: the menu opens within a few seconds. A hung main thread
+        // fails this rather than the run hanging silently.
+        let menu = app.buttons["Меню"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "the app stopped answering after the scrub")
+        menu.tap()
+        XCTAssertTrue(app.buttons["Админ"].waitForExistence(timeout: 10), "the menu did not open: the app is hung")
+    }
+
     private func assertSeamActive(_ app: XCUIApplication) {
         // A short wait ON PURPOSE: the thing being ruled out.
         if app.buttons["Вход с Google"].waitForExistence(timeout: 3) {
