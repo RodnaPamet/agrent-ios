@@ -208,6 +208,8 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertEqual(NewsStripRules.copies(turn: 500, strip: 350), 2)
         XCTAssertEqual(NewsStripRules.copies(turn: 100, strip: 350), 5, "short headlines are repeated across the strip")
         XCTAssertEqual(NewsStripRules.copies(turn: 0, strip: 350), 1)
+        XCTAssertEqual(NewsStripRules.copies(turn: 100, strip: 1_000_000), NewsStripRules.maxCopies,
+                       "a measure gone wrong never draws without end")
     }
 
     private func item(_ id: String, _ published: TimeInterval) -> NewsItem {

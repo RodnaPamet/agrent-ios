@@ -55,9 +55,13 @@ enum NewsStripRules {
     /// How many turns side by side cover the strip with one to spare, so
     /// the tape never shows a gap however short its headlines are.
     static func copies(turn: CGFloat, strip: CGFloat) -> Int {
-        guard turn > 0 else { return 1 }
-        return max(2, Int((strip / turn).rounded(.up)) + 1)
+        guard turn > 0, strip.isFinite else { return 1 }
+        return min(maxCopies, max(2, Int((strip / turn).rounded(.up)) + 1))
     }
+
+    /// Never more turns than this, whatever was measured: a phone's width is
+    /// a few headlines, and a measure gone wrong must not draw without end.
+    static let maxCopies = 8
 }
 
 /// The person's «Новини» feed in one line at the top of «Начало» (#715): a
@@ -213,20 +217,38 @@ private struct NewsTape: View {
     }
 
     var body: some View {
+        #if DEBUG
+        let _ = NewsTapeRenders.count += 1
+        #endif
         HStack(spacing: 10) {
             NewsGlyph()
-            HStack(spacing: 0) {
-                ForEach(0..<NewsStripRules.copies(turn: turn, strip: strip), id: \.self) { copy in
-                    run(measured: copy == 0)
+            // THE WINDOW IS MEASURED ON NOTHING THE TAPE CAN WIDEN (2026-12-04).
+            // It used to be measured on a `.frame(maxWidth: .infinity)` around
+            // the row of turns — and a frame like that takes its CHILD's width
+            // when the child is wider. One more turn widened the "window",
+            // which asked for another turn: an endless layout loop, about 25
+            // renders a second with `strip` growing by one turn each time, that
+            // froze the owner's iPhone (iOS 27, watchdog 0x8BADF00D). The
+            // simulator never ran it — the tape stands still under the UI-test
+            // seam. A clear rectangle takes its width from the row alone, and
+            // the turns ride in an overlay, which cannot size it.
+            Color.clear
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .leading) {
+                    HStack(spacing: 0) {
+                        ForEach(0..<NewsStripRules.copies(turn: turn, strip: strip), id: \.self) { copy in
+                            run(measured: copy == 0)
+                        }
+                    }
+                    .fixedSize()
+                    .offset(x: -shift)
                 }
-            }
-            .fixedSize()
-            .offset(x: -shift)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { strip = $0 }
-            .clipped()
-            .contentShape(Rectangle())
-            .onTapGesture { location in tapped(at: location.x) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    if abs(width - strip) >= 1 { strip = width }
+                }
+                .clipped()
+                .contentShape(Rectangle())
+                .onTapGesture { location in tapped(at: location.x) }
         }
         .frame(minHeight: 44)
         // A new feed, a new measure, or a return to the app starts the tape
@@ -331,3 +353,12 @@ private extension View {
 enum NewsStripWords {
     static let next = "Следваща новина"
 }
+
+#if DEBUG
+/// How many times the tape's body ran: the layout-loop test's measure
+/// (`NewsTapeLayoutTests`). Debug builds only.
+@MainActor
+enum NewsTapeRenders {
+    static var count = 0
+}
+#endif
