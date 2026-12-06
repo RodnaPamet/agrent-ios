@@ -29,6 +29,22 @@ private func national(_ upi: String) -> CadastreParcel {
 
 final class CadastreQueryTests: XCTestCase {
 
+    /// A number written with dashes is the dotted number (owner, 2026-12-06,
+    /// #731): typed «00000-8360-729», the search never reached the cadastre,
+    /// which takes dots only.
+    func testANumberWrittenWithDashesIsTheDottedNumber() {
+        XCTAssertEqual(CadastreQuery.numbers(in: "00000-8360-729"), ["00000.8360.729"])
+        XCTAssertTrue(CadastreQuery.isCadastralNumber(CadastreQuery.numbers(in: "00000-1-1")[0]),
+                      "so it is looked up in the cadastre")
+        XCTAssertEqual(CadastreQuery.numbers(in: "00000-1-1 00000.1.1"), ["00000.1.1"], "one parcel, asked once")
+        XCTAssertEqual(CadastreQuery.dotted("00000-13"), "00000.13", "a field number of two parts too")
+        // Positive controls: a name with a dash in it is not a number.
+        XCTAssertEqual(CadastreQuery.numbers(in: "SYNTH-1"), ["SYNTH-1"])
+        XCTAssertEqual(CadastreQuery.dotted("Север-2"), "Север-2")
+        XCTAssertEqual(CadastreQuery.dotted("12-"), "12-", "a dangling dash is not a part")
+        XCTAssertEqual(CadastreQuery.dotted("1346"), "1346")
+    }
+
     func testNewLinesSpacesSemicolonsAndCommasSeparate() {
         XCTAssertEqual(CadastreQuery.numbers(in: "00000.1.1\n00000.2.2; 00000.3.3 SYNTH-1, 15"),
                        ["00000.1.1", "00000.2.2", "00000.3.3", "SYNTH-1", "15"])
@@ -966,5 +982,49 @@ final class CadastreResultsOnTheMapTests: XCTestCase {
         XCTAssertEqual(ParcelFocus.next(after: "upi:00000.1.1", in: results)?.id, "upi:00000.1.2")
         XCTAssertEqual(ParcelFocus.next(after: "upi:00000.1.2", in: results)?.id, "upi:00000.1.3")
         XCTAssertEqual(ParcelFocus.position(of: results[3], in: results, noun: "резултат"), "резултат 3 от 3")
+    }
+}
+
+// MARK: - One number format (#731)
+
+final class CadastreDashedNumberTests: XCTestCase {
+
+    /// The owner's farm has parcels named «…-…-…» beside parcels named
+    /// «….….…». Either form typed finds either form recorded.
+    func testDashesAndDotsFindTheSameParcel() {
+        let dashed = candidate(parcel("p1", name: "00000-8360-729"))
+        let dotted = candidate(parcel("p2", name: "00000.8360.730"))
+        let byCadastre = candidate(parcel("p3", name: "Нива", cadastral: "00000-1-1"))
+        let farm = [dashed, dotted, byCadastre]
+        XCTAssertEqual(CadastreQuery.farmHits(for: "00000.8360.729", in: farm).map(\.parcel.id), ["p1"])
+        XCTAssertEqual(CadastreQuery.farmHits(for: "00000-8360-730", in: farm).map(\.parcel.id), ["p2"])
+        XCTAssertEqual(CadastreQuery.farmHits(for: "00000.1.1", in: farm).map(\.parcel.id), ["p3"])
+        // Positive control: a different number still finds nothing.
+        XCTAssertEqual(CadastreQuery.farmHits(for: "00000.8360.731", in: farm), [])
+    }
+
+    /// The map prints every number dotted; a nickname and a worded name as
+    /// they were written.
+    func testTheMapPrintsNumbersDotted() {
+        XCTAssertEqual(parcel("p1", name: "00000-8360-729").mapTitle, "00000.8360.729")
+        XCTAssertEqual(parcel("p2", name: "00000.8360.729").mapTitle, "00000.8360.729")
+        XCTAssertEqual(parcel("p3", name: "00000-8360-729", nickname: "Долната").mapTitle, "Долната")
+        XCTAssertEqual(parcel("p4", name: "SYNTH-1").mapTitle, "SYNTH-1")
+        // The record keeps its own spelling: only the map's label changes.
+        XCTAssertEqual(parcel("p1", name: "00000-8360-729").title, "00000-8360-729")
+    }
+
+    /// A farm result's label on the map, dotted as the parcels' are.
+    func testAFarmResultIsLabelledDotted() {
+        let result = CadastreResult(source: .farm(candidate(parcel("p1", name: "00000-8360-729"))), typed: "x")
+        XCTAssertEqual(result.label, "00000.8360.729")
+        let recorded = CadastreResult(source: .farm(candidate(parcel("p2", name: "Нива", cadastral: "00000-1-1"))),
+                                      typed: "x")
+        XCTAssertEqual(recorded.label, "00000.1.1")
+    }
+
+    /// The search's prompt fits one line beside «Затвори» (#731).
+    func testThePromptIsShort() {
+        XCTAssertLessThanOrEqual(CadastreSearchWords.prompt.count, 12)
     }
 }

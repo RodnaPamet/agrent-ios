@@ -549,7 +549,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
             view.removeAnnotations(view.annotations.filter { ($0 as? OrthoMapLabel)?.kind == .parcel })
             for parcel in parcels {
                 guard let point = parcel.geometry?.boundingMapPolygon?.coordinate else { continue }
-                view.addAnnotation(OrthoMapLabel(kind: .parcel, text: parcel.title, coordinate: point))
+                view.addAnnotation(OrthoMapLabel(kind: .parcel, text: parcel.mapTitle, coordinate: point))
             }
         }
 

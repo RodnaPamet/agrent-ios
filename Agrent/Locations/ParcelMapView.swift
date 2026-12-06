@@ -67,6 +67,8 @@ struct ParcelMapView: View {
 
     /// «Ортофотокарта»'s flight date and physical blocks (#458).
     @State private var ortho = OrthophotoStore()
+    /// The orthophoto's source, shown from the «i» (#731).
+    @State private var orthoInfoOpen = false
 
     /// The index whose explainer is open.
     @State private var explaining: VegetationIndex?
@@ -367,7 +369,7 @@ struct ParcelMapView: View {
             .overlay(alignment: .top) {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if mode == .orthophoto { orthophotoFooter }
+                        if mode == .orthophoto { orthophotoInfo }
                         StandingInLabel(parcels: drawable)
                     }
                     Spacer(minLength: 0)
@@ -392,6 +394,34 @@ struct ParcelMapView: View {
         }
     }
 
+    /// The «i» in the corner (owner, 2026-12-06, #731): the source lines
+    /// were printed over the photo, a box of text across the corner of the
+    /// map. They are a tap away now, in a popover over the button.
+    ///
+    /// The photo's source is still one tap from the map, which is what the
+    /// МЗХ permission asks of an attribution (#579); the button says so.
+    private var orthophotoInfo: some View {
+        Button {
+            orthoInfoOpen = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.title3)
+                .foregroundStyle(Palette.Field.text)
+                .padding(6)
+                .background(Palette.Surface.page.opacity(0.9), in: Circle())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        .accessibilityLabel(OrthoInfoWords.label)
+        .accessibilityInputLabels(A11y.spokenNames(OrthoInfoWords.label, "Информация", "Info"))
+        .popover(isPresented: $orthoInfoOpen) {
+            orthophotoFooter
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
     /// Whose photo it is and when it was taken, as a ДФЗ map prints it, and
     /// why no blocks show when the map is out too far for them.
     private var orthophotoFooter: some View {
@@ -407,13 +437,11 @@ struct ParcelMapView: View {
                 Text("Показани са част от блоковете — приближете картата.")
             }
         }
-        .font(.caption2)
+        .font(.footnote)
         .foregroundStyle(.primary)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Palette.Surface.page.opacity(0.9), in: RoundedRectangle(cornerRadius: 6))
-        .padding(10)
+        .frame(maxWidth: 300, alignment: .leading)
+        .padding(14)
         .accessibilityElement(children: .combine)
     }
 
@@ -1206,4 +1234,9 @@ struct ParcelMapView: View {
         // the default four rows at the largest size.
         .frame(maxHeight: min(scaledParcelListHeight, 520))
     }
+}
+
+/// The orthophoto's «i» (#731).
+private enum OrthoInfoWords {
+    static let label = "Източник на картата"
 }

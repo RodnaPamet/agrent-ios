@@ -48,7 +48,21 @@ enum CadastreQuery {
         }
         pieces += separated(text[rest...])
         var seen = Set<String>()
-        return pieces.filter { seen.insert(fold($0)).inserted }
+        return pieces.map(dotted).filter { seen.insert(fold($0)).inserted }
+    }
+
+    /// A number written with dashes, in the dotted form: «68134-8360-729»
+    /// → «68134.8360.729» (owner, 2026-12-06, #731). Imports kept whatever
+    /// their files held, so one farm has parcels named both ways, and a
+    /// dashed number typed into the search never reached the cadastre,
+    /// which takes dots only. Only digits joined by dashes are touched: a
+    /// field's name with a dash in it stays as it was written.
+    static func dotted(_ word: String) -> String {
+        let parts = word.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count >= 2,
+              parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } })
+        else { return word }
+        return parts.joined(separator: ".")
     }
 
     /// Five digits, then two or more dotted parts, or exactly two parts
@@ -184,8 +198,11 @@ struct FarmMatcher: Sendable {
 
     init(_ candidates: [FarmCandidate]) {
         entries = candidates.map {
-            Entry(candidate: $0, cadastral: $0.parcel.cadastralId.map(CadastreQuery.compact),
-                  name: CadastreQuery.fold($0.parcel.name), nickname: $0.foldedNickname)
+            // Dashes and dots alike (#731): «68134-8360-729» names the
+            // parcel recorded as «68134.8360.729», and the other way round.
+            Entry(candidate: $0,
+                  cadastral: $0.parcel.cadastralId.map { CadastreQuery.dotted(CadastreQuery.compact($0)) },
+                  name: CadastreQuery.dotted(CadastreQuery.fold($0.parcel.name)), nickname: $0.foldedNickname)
         }
     }
 
@@ -206,7 +223,7 @@ struct FarmMatcher: Sendable {
     /// cadastre, which has the right one. The assistant, with no cadastre to
     /// ask, does take the part. Both recorded in PARITY.md.
     func hits(for typed: String) -> [FarmCandidate] {
-        let said = CadastreQuery.fold(typed)
+        let said = CadastreQuery.dotted(CadastreQuery.fold(typed))
         guard !said.isEmpty else { return [] }
         let key = CadastreQuery.compact(said)
         var cadastral: [FarmCandidate] = [], named: [FarmCandidate] = [], nicknamed: [FarmCandidate] = []
