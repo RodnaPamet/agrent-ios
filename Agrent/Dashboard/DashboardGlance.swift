@@ -57,8 +57,13 @@ struct WeatherCard: View {
                 TemperatureChart(hours: report.hours, height: 110, onTap: onTap)
             }
 
-            HStack(spacing: 0) {
-                ForEach(report.days.prefix(7)) { day in
+            // EVERY DAY THE FORECAST HAS, SCROLLED SIDEWAYS (owner, 2026-12-06,
+            // #733): seven squeezed into the card's width before, and the row
+            // opened things. It opens nothing now — the curve above opens the
+            // weather — and a finger moves it along to the tenth day.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                ForEach(report.days) { day in
                     VStack(spacing: 4) {
                         Text(BgDate.weekdayShort(day.date))
                             .font(.caption2)
@@ -70,14 +75,19 @@ struct WeatherCard: View {
                         Text(DashboardWords.degrees(day.highC)).font(.caption.weight(.semibold))
                         Text(DashboardWords.degrees(day.lowC)).font(.caption2).foregroundStyle(Palette.secondaryText)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: Self.dayWidth)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(daySpoken(day))
+                }
                 }
             }
             WeatherAttribution(attribution: report.attribution)
         }
     }
+
+    /// One day's column: five and a bit on a phone's width, so the row
+    /// shows it scrolls.
+    static let dayWidth: CGFloat = 60
 
     private var nowSpoken: String {
         A11y.sentence([

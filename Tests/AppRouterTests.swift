@@ -819,7 +819,7 @@ final class RoutedStackTests: XCTestCase {
         let start = SignOutHygieneTests.code(try source("Agrent/Dashboard/DashboardView.swift"))
         let card = try XCTUnwrap(start.range(of: "if permission.showsCard {\n                    PushInviteRow()"),
                                  "«Начало» has no notifications card")
-        let blocks = try XCTUnwrap(start.range(of: "ForEach(preferences.blocks)"), "positive control: the blocks")
+        let blocks = try XCTUnwrap(start.range(of: "ForEach(preferences.blocks"), "positive control: the blocks")
         XCTAssertLessThan(card.lowerBound, blocks.lowerBound, "the card is not at the top")
         XCTAssertTrue(start.contains("@State private var permission = PushPermission.shared"),
                       "a state of its own would leave the card on one screen after it was answered on the other")

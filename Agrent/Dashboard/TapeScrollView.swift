@@ -89,9 +89,11 @@ final class TapeScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecogni
     }
 
 
+    /// The body size, a step up from the strip's subheadline (#732): the
+    /// tape is the band at the top of «Начало», which has the room.
     private static func font() -> UIFont {
-        UIFontMetrics(forTextStyle: .subheadline)
-            .scaledFont(for: .systemFont(ofSize: 15, weight: .medium))
+        UIFontMetrics(forTextStyle: .body)
+            .scaledFont(for: .systemFont(ofSize: 17, weight: .medium))
     }
 
     private func label(_ text: String, color: UIColor) -> UILabel {

@@ -180,7 +180,7 @@ final class NachaloBlocksTests: XCTestCase {
         // The tape runs only when the rule says it may; otherwise the strip
         // stands still on one headline.
         let moving = try XCTUnwrap(source.range(of: "if rotates {"), "positive control: the strip decides")
-        XCTAssertTrue(source[moving.upperBound...].prefix(80).contains("NewsTape(headlines: headlines, open: open)"))
+        XCTAssertTrue(source[moving.upperBound...].prefix(200).contains("NewsTape(headlines: headlines, open: open)"))
         XCTAssertFalse(source.contains("NewsStripRules.interval"), "nothing turns the standing strip by the clock")
         XCTAssertFalse(source.contains("TimelineView"), "the tape is one animation, not redrawn every frame")
         // Standing still is on the NEWEST: back to the first when a setting
@@ -191,6 +191,23 @@ final class NachaloBlocksTests: XCTestCase {
         let newer = try XCTUnwrap(source.range(of: ".onChange(of: headlines.first?.id) {"),
                                   "a newer headline does not replace the one standing still")
         XCTAssertTrue(source[newer.upperBound...].prefix(60).contains("if !rotates { index = 0 }"))
+    }
+
+    /// THE TAPE IS THE BAND (owner, 2026-12-06, #732): pinned over «Начало»,
+    /// never one of its rows, and the blocks' titles are rows that scroll,
+    /// so no header pins under it. Its glyph opens the person's topics.
+    func testTheTapeIsTheBandAndItsGlyphOpensTheTopics() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Dashboard/DashboardView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let screen = try XCTUnwrap(source.components(separatedBy: "struct DashboardBlockPicker").first)
+        XCTAssertTrue(screen.contains(".safeAreaInset(edge: .top, spacing: 0) { newsBand }"), "the tape is not pinned")
+        XCTAssertTrue(screen.contains("preferences.blocks.filter { $0 != .news }"), "the tape is a row again")
+        XCTAssertTrue(screen.contains("NewsStrip(headlines: headlines, openTopics: { newsTopicsOpen = true })"))
+        XCTAssertTrue(screen.contains("NewsPreferencesView(store: store.news)"), "the glyph opens no topics")
+        // A pinned header would stack under the band: no block title is one.
+        XCTAssertTrue(screen.contains("BlockTitleRow(title: title, action: action)"), "positive control")
+        XCTAssertFalse(screen.contains("Section(titled:"), "a block's title is a header again, and pins")
     }
 
     /// The tape (owner, 2026-12-03/04): one turn of headlines after another
@@ -293,11 +310,70 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertNil(bare)
     }
 
-    func testTheRouteAsksForThree() {
-        XCTAssertEqual(MzhDocumentsAPI.limit, 3, "the latest three (owner, 2026-12-03)")
-        XCTAssertTrue((1...30).contains(MzhDocumentsAPI.limit), "the server refuses a limit outside 1…30")
-        XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=3"), MzhDocumentsAPI.path)
+    /// «Начало» asks for the latest one, the page for the last hundred
+    /// (owner, 2026-12-06, #734).
+    func testTheRoutesAskForOneAndAHundred() {
+        XCTAssertEqual(MzhDocumentsAPI.limit, 1, "the latest one on «Начало»")
+        XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=1"), MzhDocumentsAPI.path)
+        XCTAssertEqual(MzhDocumentsAPI.pageLimit, 100, "the page: the last hundred")
+        XCTAssertTrue(MzhDocumentsAPI.pagePath.hasSuffix("/mzh/documents?limit=100"), MzhDocumentsAPI.pagePath)
         XCTAssertTrue(MzhDocumentsAPI.path.hasPrefix(FarmPath.root), "a farm path")
+        XCTAssertTrue(MzhDocumentsAPI.pagePath.hasPrefix(FarmPath.root), "a farm path")
+    }
+
+    /// The topics (agri-saas #3390) decode; an answer without them, or with
+    /// an odd value, costs the topics and never the list.
+    func testTopicsDecodeAndTheirAbsenceCostsNothing() async throws {
+        let data = Data("""
+        {"documents":[{"id":"a","series":"coupled-support","seriesLabel":"Обвързана подкрепа","title":"Т",
+          "url":"https://example.invalid/a","firstSeenAt":"2026-12-01T05:00:00.000Z","summary":null,
+          "topics":["subsidies"]},
+          {"id":"b","series":"s","seriesLabel":"С","title":"Т","url":"https://example.invalid/b",
+          "firstSeenAt":"2026-12-01T05:00:00.000Z","summary":null,"topics":"odd"}],
+         "topics":[{"key":"subsidies","label":"Субсидии и плащания"}]}
+        """.utf8)
+        let read = try await MzhDocumentsAPI.decode(data)
+        XCTAssertEqual(read.documents.map(\.topics), [["subsidies"], []])
+        XCTAssertEqual(read.topics.map(\.label), ["Субсидии и плащания"])
+        let old = try await MzhDocumentsAPI.decode(Data(#"{"documents":[]}"#.utf8))
+        XCTAssertEqual(old.topics, [], "a server that does not tag yet")
+    }
+
+    /// The page narrows by topic and by the search's words, in the server's
+    /// order; nothing chosen and nothing typed is everything.
+    func testThePageNarrowsByTopicAndWords() {
+        func doc(_ id: String, title: String, summary: String? = nil, topics: [String] = []) -> MzhDocument {
+            MzhDocument(id: id, series: "s", seriesLabel: "Технологична карта", title: title,
+                        url: "https://example.invalid/\(id)", firstSeenAtRaw: "2026-12-01", summary: summary,
+                        topics: topics)
+        }
+        let all = [doc("a", title: "Плащания по СЕПП", topics: ["subsidies"]),
+                   doc("b", title: "Пшеница", summary: "Срокове за СЕИТБА", topics: ["technology"]),
+                   doc("c", title: "Наредба 3", topics: ["legislation", "subsidies"])]
+        XCTAssertEqual(MzhPageRules.shown(all, query: "", topic: nil).map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(MzhPageRules.shown(all, query: "", topic: "subsidies").map(\.id), ["a", "c"])
+        XCTAssertEqual(MzhPageRules.shown(all, query: "сеитба", topic: nil).map(\.id), ["b"], "the summary, any case")
+        XCTAssertEqual(MzhPageRules.shown(all, query: "технологична", topic: nil).count, 3, "the series")
+        XCTAssertEqual(MzhPageRules.shown(all, query: "наредба", topic: "technology"), [], "both must hold")
+        XCTAssertEqual(MzhPageRules.shown(all, query: "  ", topic: nil).count, 3, "blank is nothing typed")
+    }
+
+    // MARK: - «В страната» opens МЗХ's bulletin (#733)
+
+    func testTheCampaignOpensItsBulletin() async throws {
+        func read(_ url: String?) async throws -> CampaignProgress? {
+            let field = url.map { #","sourceUrl":"\#($0)""# } ?? ""
+            let json = #"{"progress":{"asOf":"2026-11-05","bulletinDate":"2026-11-05""# + field
+                + #","harvest":[],"sowing":[]}}"#
+            return try await CampaignProgressAPI.decode(Data(json.utf8)).progress
+        }
+        let opened = try await read("https://example.invalid/bulletin.pdf")
+        XCTAssertEqual(opened?.source?.absoluteString, "https://example.invalid/bulletin.pdf")
+        let plain = try await read("http://example.invalid/bulletin.pdf")
+        XCTAssertNil(plain?.source, "only https opens")
+        let none = try await read(nil)
+        XCTAssertNotNil(none, "a payload without the link keeps the block")
+        XCTAssertNil(none?.source)
     }
 
     // MARK: - «Разходи»: the campaign, 1 October to 30 September

@@ -32,10 +32,55 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     /// document. nil until that analysis ran, and a document may keep it nil
     /// for good: the daily run reads only a few.
     let summary: String?
+    /// Our topics for it, as keys of the response's catalogue (owner,
+    /// 2026-12-06, agri-saas #3390): «Субсидии и плащания», «Технологии и
+    /// растениевъдство», «Пазари и анализи», «Законодателство». Empty until
+    /// the server tags, and for a document it has not tagged.
+    let topics: [String]
 
     enum CodingKeys: String, CodingKey {
-        case id, series, seriesLabel, title, url, summary
+        case id, series, seriesLabel, title, url, summary, topics
         case firstSeenAtRaw = "firstSeenAt"
+    }
+
+    init(id: String, series: String, seriesLabel: String, title: String?, url: String,
+         firstSeenAtRaw: String, summary: String?, topics: [String] = []) {
+        self.id = id
+        self.series = series
+        self.seriesLabel = seriesLabel
+        self.title = title
+        self.url = url
+        self.firstSeenAtRaw = firstSeenAtRaw
+        self.summary = summary
+        self.topics = topics
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        series = try c.decode(String.self, forKey: .series)
+        seriesLabel = try c.decode(String.self, forKey: .seriesLabel)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        url = try c.decode(String.self, forKey: .url)
+        firstSeenAtRaw = try c.decode(String.self, forKey: .firstSeenAtRaw)
+        summary = try c.decodeIfPresent(String.self, forKey: .summary)
+        // Leniently: a server that does not tag yet, or an odd value, costs
+        // the topics, never the document.
+        topics = (try? c.decodeIfPresent([String].self, forKey: .topics)) ?? []
+    }
+
+    /// Whether `query` is in its heading, series or summary, case and
+    /// accents of Cyrillic aside: the page's search (#734).
+    func matches(_ query: String) -> Bool {
+        let words = Self.fold(query).split(separator: " ")
+        guard !words.isEmpty else { return true }
+        let text = Self.fold([title, seriesLabel, summary].compactMap { $0 }.joined(separator: " "))
+        return words.allSatisfy { text.contains($0) }
+    }
+
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .widthInsensitive], locale: BgDate.locale)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     var firstSeenAt: Date? { BgDate.parseInstantOrDay(firstSeenAtRaw) }
@@ -65,15 +110,42 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
 /// `MzhDocumentsResponse`.
 struct MzhDocumentsResponse: Decodable, Equatable, Sendable {
     let documents: [MzhDocument]
+    /// The topics a document can carry, in the order to offer them; empty
+    /// until the server tags (agri-saas #3390).
+    let topics: [Topic]
+
+    struct Topic: Decodable, Equatable, Identifiable, Sendable {
+        let key: String
+        let label: String
+        var id: String { key }
+    }
+
+    enum CodingKeys: String, CodingKey { case documents, topics }
+
+    init(documents: [MzhDocument], topics: [Topic] = []) {
+        self.documents = documents
+        self.topics = topics
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        documents = try c.decode([MzhDocument].self, forKey: .documents)
+        topics = (try? c.decodeIfPresent([Topic].self, forKey: .topics)) ?? []
+    }
 }
 
 enum MzhDocumentsAPI {
-    /// The latest three (owner, 2026-12-03; five until then). The server
-    /// takes 1 to 30 and refuses anything else with 400 `INVALID_LIMIT`
-    /// rather than clamping it.
-    static let limit = 3
+    /// «Начало» shows the latest one (owner, 2026-12-06, #734; three until
+    /// then). The server refuses a limit outside its range with 400
+    /// `INVALID_LIMIT` rather than clamping it.
+    static let limit = 1
+
+    /// «Ново от МЗХ»'s own page: the last hundred (#734). The server takes
+    /// up to 100 since agri-saas #3390, which ships before this build.
+    static let pageLimit = 100
 
     static var path: String { "\(FarmPath.root)/mzh/documents?limit=\(limit)" }
+    static var pagePath: String { "\(FarmPath.root)/mzh/documents?limit=\(pageLimit)" }
 
     static func decode(_ data: Data) async throws -> MzhDocumentsResponse {
         try await APIClient.shared.decode(data, as: MzhDocumentsResponse.self)
@@ -83,6 +155,11 @@ enum MzhDocumentsAPI {
 /// The block's words, in plain Bulgarian.
 enum MzhWords {
     static let title = "Ново от МЗХ"
+    static let pageTitle = "МЗХ"
+    static let searchPrompt = "Търсене в документите"
+    static let searchField = "Търсене в документите на МЗХ"
+    static let allTopics = "Всички"
+    static let nothingFound = "Няма документи за това търсене."
     /// Above every summary (owner, 2026-12-03: show the AI summaries, clearly
     /// labelled). A model read an official text: the reader checks a figure
     /// in the document itself, as the contract asks the client to say.
