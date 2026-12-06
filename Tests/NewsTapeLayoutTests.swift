@@ -35,4 +35,21 @@ final class NewsTapeLayoutTests: XCTestCase {
         XCTAssertLessThan(NewsTapeRenders.count, 15,
                           "the tape re-rendered \(NewsTapeRenders.count) times in 1.5 s: a layout loop")
     }
+
+    /// THE TAPE TAKES ONE LINE OF HEIGHT (2026-12-06). Pinned over «Начало»
+    /// in a `safeAreaInset`, the tape filled the whole screen on the owner's
+    /// phone: its scroll view has no height of its own, a List row had been
+    /// what sized it, and the inset gave it everything it was offered. Asked
+    /// for its size with all of a phone's height on offer, the strip must
+    /// take one line, not the offer.
+    func testTheTapeTakesOneLineNotTheScreen() {
+        let host = UIHostingController(rootView: NewsStrip(headlines: (0..<4).map(item), openTopics: {}))
+        let offered = CGSize(width: 390, height: 844)
+        let size = host.sizeThatFits(in: offered)
+        XCTAssertGreaterThan(size.height, 30, "positive control: the strip has a line to show")
+        XCTAssertLessThan(size.height, 120, "the strip took \(size.height) of \(offered.height) points")
+        // And under an unbounded offer, as a stack measuring its ideal.
+        let ideal = host.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude))
+        XCTAssertLessThan(ideal.height, 120, "unbounded, the strip asked for \(ideal.height) points")
+    }
 }
