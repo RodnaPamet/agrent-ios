@@ -148,7 +148,11 @@ struct MzhDocumentRow: View {
     }
 
     /// «18 ноември», with the year when it is not this year's.
-    private var day: String? { document.firstSeenAt.map { BgDate.rowDay($0) } }
+    /// None for a back-catalogue document (#737): its only date is when the
+    /// server first crawled МЗХ's page, which is not when МЗХ published it.
+    private var day: String? {
+        document.baseline ? nil : document.firstSeenAt.map { BgDate.rowDay($0) }
+    }
 
     /// The row as one sentence, the summary under its label read as such.
     private var spoken: String {
