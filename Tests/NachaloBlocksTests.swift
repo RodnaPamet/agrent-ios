@@ -316,7 +316,9 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertEqual(MzhDocumentsAPI.limit, 1, "the latest one on «Начало»")
         XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=1"), MzhDocumentsAPI.path)
         XCTAssertEqual(MzhDocumentsAPI.pageLimit, 100, "the page: the last hundred")
-        XCTAssertTrue(MzhDocumentsAPI.pagePath.hasSuffix("/mzh/documents?limit=100"), MzhDocumentsAPI.pagePath)
+        XCTAssertTrue(MzhDocumentsAPI.pagePath.hasSuffix("/mzh/documents?limit=100&archive=1"),
+                      "the page asks for the back catalogue too (#737): \(MzhDocumentsAPI.pagePath)")
+        XCTAssertFalse(MzhDocumentsAPI.path.contains("archive"), "«Начало» never shows the archive as news")
         XCTAssertTrue(MzhDocumentsAPI.path.hasPrefix(FarmPath.root), "a farm path")
         XCTAssertTrue(MzhDocumentsAPI.pagePath.hasPrefix(FarmPath.root), "a farm path")
     }
@@ -337,6 +339,23 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertEqual(read.topics.map(\.label), ["Субсидии и плащания"])
         let old = try await MzhDocumentsAPI.decode(Data(#"{"documents":[]}"#.utf8))
         XCTAssertEqual(old.topics, [], "a server that does not tag yet")
+    }
+
+    /// A back-catalogue document (agri-saas #3398) decodes as one; a server
+    /// before it sends no flag, which is a new document.
+    func testTheBaselineFlagDecodes() async throws {
+        func read(_ flag: String) async throws -> Bool? {
+            try await MzhDocumentsAPI.decode(Data("""
+            {"documents":[{"id":"a","series":"s","seriesLabel":"С","title":"Т","url":"https://example.invalid/a",
+              "firstSeenAt":"2026-11-18T05:00:00.000Z","summary":null\(flag)}]}
+            """.utf8)).documents.first?.baseline
+        }
+        let archived = try await read(#","baseline":true"#)
+        XCTAssertEqual(archived, true)
+        let fresh = try await read(#","baseline":false"#)
+        XCTAssertEqual(fresh, false, "positive control")
+        let before = try await read("")
+        XCTAssertEqual(before, false, "no flag: a new document")
     }
 
     /// The page narrows by topic and by the search's words, in the server's

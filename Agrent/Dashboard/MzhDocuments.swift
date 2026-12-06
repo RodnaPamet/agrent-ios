@@ -37,14 +37,18 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     /// растениевъдство», «Пазари и анализи», «Законодателство». Empty until
     /// the server tags, and for a document it has not tagged.
     let topics: [String]
+    /// Already on МЗХ's page when the server began watching (agri-saas
+    /// #3398): the «МЗХ» page's archive. Its `firstSeenAt` is the first
+    /// crawl, not a publication date, so no date is shown for it.
+    let baseline: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, series, seriesLabel, title, url, summary, topics
+        case id, series, seriesLabel, title, url, summary, topics, baseline
         case firstSeenAtRaw = "firstSeenAt"
     }
 
     init(id: String, series: String, seriesLabel: String, title: String?, url: String,
-         firstSeenAtRaw: String, summary: String?, topics: [String] = []) {
+         firstSeenAtRaw: String, summary: String?, topics: [String] = [], baseline: Bool = false) {
         self.id = id
         self.series = series
         self.seriesLabel = seriesLabel
@@ -53,6 +57,7 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
         self.firstSeenAtRaw = firstSeenAtRaw
         self.summary = summary
         self.topics = topics
+        self.baseline = baseline
     }
 
     init(from decoder: any Decoder) throws {
@@ -67,6 +72,8 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
         // Leniently: a server that does not tag yet, or an odd value, costs
         // the topics, never the document.
         topics = (try? c.decodeIfPresent([String].self, forKey: .topics)) ?? []
+        // Absent from a server before #3398, which listed new documents only.
+        baseline = (try? c.decodeIfPresent(Bool.self, forKey: .baseline)) ?? false
     }
 
     /// Whether `query` is in its heading, series or summary, case and
@@ -145,7 +152,9 @@ enum MzhDocumentsAPI {
     static let pageLimit = 100
 
     static var path: String { "\(FarmPath.root)/mzh/documents?limit=\(limit)" }
-    static var pagePath: String { "\(FarmPath.root)/mzh/documents?limit=\(pageLimit)" }
+    /// With the back catalogue (owner, 2026-12-06, #737): `archive=1`, after
+    /// the new documents. «Начало» never asks for it.
+    static var pagePath: String { "\(FarmPath.root)/mzh/documents?limit=\(pageLimit)&archive=1" }
 
     static func decode(_ data: Data) async throws -> MzhDocumentsResponse {
         try await APIClient.shared.decode(data, as: MzhDocumentsResponse.self)
