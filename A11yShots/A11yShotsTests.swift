@@ -648,16 +648,25 @@ final class A11yShotsTests: XCTestCase {
             XCTFail("cycled through every map mode without reaching the orthophoto")
             return
         }
+        // THE SOURCE IS BEHIND AN «i» (owner, 2026-12-06, #731), not printed
+        // over the photo: the map first, then the lines the button opens.
+        let info = app.buttons["Източник на картата"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10), "the orthophoto has no «i»\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ортофото: МЗХ")).firstMatch.exists,
+                       "the source is printed over the photo again")
+        capture("04-parcel-map-orthophoto", app: app)
+        info.tap()
         let footer = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Ортофото: МЗХ"))
             .firstMatch
-        XCTAssertTrue(footer.waitForExistence(timeout: 10), "the orthophoto has no footer\n\(app.debugDescription)")
-        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(footer.waitForExistence(timeout: 10), "the «i» does not say the source\n\(app.debugDescription)")
         // The blocks' own year (#569), once they are drawn.
-        let blockYear = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Физически блокове (ФБ): 2025")).firstMatch
-        XCTAssertTrue(blockYear.waitForExistence(timeout: 10), "the footer does not say the ФБ year\n\(footer.label)")
-        capture("04-parcel-map-orthophoto", app: app)
+        XCTAssertTrue(footer.label.contains("Физически блокове (ФБ): 2025"),
+                      "the source does not say the ФБ year\n\(footer.label)")
+        capture("04b-parcel-map-orthophoto-source", app: app)
+        // Away from the popover, on the bar.
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         app.navigationBars.buttons[orthophotoIsOn].tap()
     }

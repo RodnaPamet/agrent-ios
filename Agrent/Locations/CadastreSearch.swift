@@ -211,7 +211,8 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
     /// else the parcel's own name.
     var label: String {
         switch source {
-        case .farm(let found): found.parcel.cadastralId?.recorded ?? found.parcel.title
+        // Dotted, as every number on the map is (#731).
+        case .farm(let found): found.parcel.cadastralId?.recorded.map(CadastreQuery.dotted) ?? found.parcel.mapTitle
         case .national(let found): found.upi
         }
     }
@@ -226,7 +227,7 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
     var place: [String] {
         switch source {
         case .farm(let found):
-            [found.parcel.title == label ? nil : found.parcel.title, found.blockName].compactMap { $0 }
+            [found.parcel.mapTitle == label ? nil : found.parcel.title, found.blockName].compactMap { $0 }
         case .national:
             [CadastreSearchWords.fromCadastre]
         }
@@ -647,7 +648,11 @@ enum CadastreSearchWords {
     static let close = "Затвори"
     static let closeSpoken = "Затвори търсенето"
     static let field = "Номер на парцел"
-    static let prompt = "Кадастрален № или № на поле"
+    /// Short enough for one line beside «Затвори» (owner, 2026-12-06, #731):
+    /// «Кадастрален № или № на поле» wrapped, made the bar two lines tall
+    /// and left its text off-centre. The open button's hint still names
+    /// everything a search takes.
+    static let prompt = "№ на парцел"
     static let header = "Търсене"
     static let searching = "Търсене…"
     static let fromCadastre = "от кадастъра"
