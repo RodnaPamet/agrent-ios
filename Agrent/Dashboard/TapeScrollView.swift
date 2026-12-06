@@ -14,6 +14,22 @@ struct TapeScroller: UIViewRepresentable {
         view.onOpen = open
         view.setHeadlines(headlines)
     }
+
+    /// ONE LINE HIGH, whatever is offered (2026-12-06). A scroll view has no
+    /// height of its own: in a List row the row sized it, but pinned over
+    /// «Начало» in a `safeAreaInset` it was offered the whole screen and
+    /// took it — the tape covered «Начало» on the owner's phone. The width
+    /// is the offer's; the height is a line of the tape's text, 44 points
+    /// at least, so a finger can always hold it.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: TapeScrollView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? uiView.bounds.width, height: Self.height(for: uiView.traitCollection))
+    }
+
+    /// A line of the tape's text with room around it, never under 44.
+    static func height(for traits: UITraitCollection) -> CGFloat {
+        let line = TapeScrollView.font(compatibleWith: traits).lineHeight
+        return max(44, (line + 12).rounded(.up))
+    }
 }
 
 /// The news tape (owner, 2026-12-04): rolls right to left by itself; a
@@ -91,9 +107,9 @@ final class TapeScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecogni
 
     /// The body size, a step up from the strip's subheadline (#732): the
     /// tape is the band at the top of «Начало», which has the room.
-    private static func font() -> UIFont {
+    static func font(compatibleWith traits: UITraitCollection? = nil) -> UIFont {
         UIFontMetrics(forTextStyle: .body)
-            .scaledFont(for: .systemFont(ofSize: 17, weight: .medium))
+            .scaledFont(for: .systemFont(ofSize: 17, weight: .medium), compatibleWith: traits)
     }
 
     private func label(_ text: String, color: UIColor) -> UILabel {
