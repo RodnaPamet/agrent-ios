@@ -154,9 +154,30 @@ final class WeatherTests: XCTestCase {
         let now = try XCTUnwrap(body.range(of: ".accessibilityLabel(nowSpoken)"))
         let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours"),
                                   "«Начало»'s weather card draws no temperature curve")
-        let days = try XCTUnwrap(body.range(of: "ForEach(report.days.prefix(7))"))
+        let days = try XCTUnwrap(body.range(of: "ForEach(report.days)"))
         XCTAssertLessThan(now.lowerBound, curve.lowerBound, "the curve is above «Сега»")
         XCTAssertLessThan(curve.lowerBound, days.lowerBound, "the curve is below the days")
+        // Every day, scrolled sideways (owner, 2026-12-06, #733), not seven
+        // squeezed into the width.
+        let scroll = try XCTUnwrap(body.range(of: "ScrollView(.horizontal"), "the days do not scroll")
+        XCTAssertLessThan(scroll.lowerBound, days.lowerBound)
+        XCTAssertFalse(body.contains("report.days.prefix("), "every day the forecast has")
+    }
+
+    /// Under the curve nothing opens (#733): the card on «Начало» takes no
+    /// tap of its own, and the data sources link answers only on its words.
+    func testNothingUnderTheCurveOpensAPage() throws {
+        let dashboard = try source("Agrent/Dashboard/DashboardView.swift")
+        let start = try XCTUnwrap(dashboard.range(of: "private var weatherSection: some View {"),
+                                  "positive control: the weather block is read")
+        let end = try XCTUnwrap(dashboard.range(of: "private var rainfallSection", range: start.upperBound..<dashboard.endIndex))
+        let block = dashboard[start.upperBound..<end.lowerBound]
+        XCTAssertTrue(block.contains("WeatherCard(report: report"), "positive control: the card")
+        XCTAssertFalse(block.contains(".opens(openWeather"), "the card takes a tap of its own again")
+        let attribution = try source("Agrent/Weather/WeatherAttribution.swift")
+        let link = try XCTUnwrap(attribution.range(of: "Link(\"Източници на данните\""), "positive control: the link")
+        XCTAssertTrue(attribution[link.upperBound...].prefix(600).contains(".buttonStyle(.borderless)"),
+                      "a lone link in a List row answers a tap anywhere in the row")
     }
 
     /// WeatherKit's units are its own to choose; an hour is always °C, m/s,

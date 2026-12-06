@@ -9,6 +9,20 @@ struct CampaignProgress: Decodable, Equatable, Sendable {
     let asOf: String
     let harvest: [Table<HarvestRow>]
     let sowing: [Table<SowingRow>]
+    /// The bulletin itself on МЗХ's site, which the figures are read from:
+    /// what «В страната» opens (owner, 2026-12-06, #733). Required by the
+    /// contract, optional here, so a payload without it costs the link and
+    /// not the block.
+    let sourceUrl: String?
+
+    /// The bulletin, only over `https` with a host, as «Ново от МЗХ» checks
+    /// its links: a tap hands it to Safari.
+    var source: URL? {
+        guard let raw = sourceUrl, let link = URL(string: raw), link.scheme?.lowercased() == "https",
+              let host = link.host(), !host.isEmpty
+        else { return nil }
+        return link
+    }
 
     struct Table<Row: Decodable & Equatable & Sendable>: Decodable, Equatable, Sendable {
         let asOf: String

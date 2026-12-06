@@ -78,6 +78,9 @@ enum NewsStripRules {
 /// a button where they could not reach a swipe.
 struct NewsStrip: View {
     let headlines: [NewsItem]
+    /// What the glyph at the strip's start opens: the person's news topics
+    /// (owner, 2026-12-06, #732). nil leaves the glyph a picture.
+    var openTopics: (() -> Void)? = nil
 
     @State private var index = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -104,15 +107,19 @@ struct NewsStrip: View {
     var body: some View {
         Group {
             if rotates {
-                NewsTape(headlines: headlines, open: open)
+                HStack(spacing: 6) {
+                    NewsGlyph(openTopics: openTopics)
+                    NewsTape(headlines: headlines, open: open)
+                }
             } else if let item = current {
                 HStack(spacing: 4) {
+                    NewsGlyph(openTopics: openTopics)
                     headline(item)
                     if headlines.count > 1 { nextButton }
                 }
             }
         }
-        .padding(.leading, 12)
+        .padding(.leading, openTopics == nil ? 12 : 2)
         .padding(.vertical, 2)
         .background(Palette.Surface.card, in: RoundedRectangle(cornerRadius: 12))
         // The tape runs under the strip's edge, never over the blocks around
@@ -148,9 +155,10 @@ struct NewsStrip: View {
             open(item)
         } label: {
             HStack(spacing: 10) {
-                NewsGlyph()
                 Text(item.title)
-                    .font(.subheadline.weight(.medium))
+                    // A step up from the strip it was (#732): the band at the
+                    // top of «Начало» has the room.
+                    .font(.body.weight(.medium))
                     .foregroundStyle(Color.primary)
                     // One line, as the owner asked; a few at the
                     // accessibility sizes, where one line of large text is a
@@ -196,11 +204,10 @@ private struct NewsTape: View {
         #if DEBUG
         let _ = NewsTapeRenders.count += 1
         #endif
-        HStack(spacing: 10) {
-            NewsGlyph()
-            TapeScroller(headlines: headlines, open: open)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
+        TapeScroller(headlines: headlines, open: open)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        // The glyph is beside the tape, outside this element, so its button
+        // stays a button of its own (#732).
         // Reached by assistive technology only when none of the three that
         // stop the tape is on (Voice Control, Full Keyboard Access): each
         // headline is an action of the strip.
@@ -214,13 +221,32 @@ private struct NewsTape: View {
     }
 }
 
-/// «Новини»'s glyph at the strip's start, which names the strip.
+/// «Новини»'s glyph at the strip's start, which names the strip — and,
+/// given `openTopics`, opens the person's topics (owner, 2026-12-06, #732):
+/// which news the tape shows is chosen where the tape is.
 private struct NewsGlyph: View {
+    var openTopics: (() -> Void)? = nil
+
     var body: some View {
+        if let openTopics {
+            Button(action: openTopics) {
+                glyph
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(NewsStripWords.topics)
+            .accessibilityHint(NewsStripWords.topicsHint)
+            .accessibilityInputLabels(A11y.spokenNames(NewsStripWords.topics, "Предпочитания", "News topics"))
+        } else {
+            glyph.accessibilityHidden(true)
+        }
+    }
+
+    private var glyph: some View {
         Image(systemName: DashboardBlock.news.icon)
-            .font(.subheadline)
+            .font(.body)
             .foregroundStyle(Palette.accent)
-            .accessibilityHidden(true)
     }
 }
 
@@ -239,6 +265,8 @@ private extension View {
 
 enum NewsStripWords {
     static let next = "Следваща новина"
+    static let topics = "Теми на новините"
+    static let topicsHint = "Избор кои новини да се показват"
 }
 
 #if DEBUG

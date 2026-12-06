@@ -26,7 +26,12 @@ struct DashboardView: View {
     /// The farm's or the phone's weather, opened from the weather and
     /// rainfall blocks.
     @State private var weatherOpen = false
+    /// The news topics, from the tape's glyph (#732).
+    @State private var newsTopicsOpen = false
+    /// «Ново от МЗХ»'s own page, from its title (#734).
+    @State private var mzhOpen = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Environment(AppRouter.self) private var router: AppRouter?
 
     var body: some View {
@@ -41,7 +46,9 @@ struct DashboardView: View {
                     PushInviteRow()
                         .cardRow()
                 }
-                ForEach(preferences.blocks) { block in
+                // «Новини» is not a row any more: it is the band pinned over
+                // the list (#732), drawn by `newsBand`.
+                ForEach(preferences.blocks.filter { $0 != .news }) { block in
                     content(for: block)
                 }
 
@@ -59,6 +66,13 @@ struct DashboardView: View {
             }
             .listStyle(.plain)
             .pageBackground()
+            // THE NEWS TAPE IS THE BAND AT THE TOP (owner, 2026-12-06, #732).
+            // The band pinned over «Начало» used to be whichever block's
+            // title the list had scrolled to — «Времето», «Валежи», «Цени»,
+            // a plain List's headers stick. Now the tape is there, always,
+            // and the blocks' titles are rows that scroll away with their
+            // blocks (`blockSection`), so the two never stack.
+            .safeAreaInset(edge: .top, spacing: 0) { newsBand }
             .navigationTitle("Начало")
             .appMenu()
             .toolbar {
@@ -92,6 +106,14 @@ struct DashboardView: View {
                     // reason to load, not only to re-render.
                     Task { await store.load() }
                 }
+            }
+            .sheet(isPresented: $newsTopicsOpen, onDismiss: { Task { await store.news.loadFeed() } }) {
+                // The person's topics, as «Новини» edits them: the tape
+                // shows the same feed, so a change shows on it at once.
+                NewsPreferencesView(store: store.news)
+            }
+            .sheet(isPresented: $mzhOpen) {
+                MzhDocumentsView()
             }
             .sheet(isPresented: $weatherOpen) {
                 if let place = store.place {
@@ -154,15 +176,22 @@ struct DashboardView: View {
         router?.open(route)
     }
 
-    /// A block's section: its title opens `action` when there is one.
+    /// A block's section: its title, as the section's FIRST ROW, opens
+    /// `action` when there is one.
+    ///
+    /// A ROW, NOT A HEADER (#732). A plain List pins its headers, and the
+    /// pinned title was the band at the top of «Начало»; the band is the news
+    /// tape now. A title in the header would pin under the tape, two bands
+    /// where the owner asked for one.
     @ViewBuilder
     private func blockSection<Body: View>(
         _ title: String, opens action: (() -> Void)?, @ViewBuilder content: () -> Body
     ) -> some View {
-        if let action {
-            Section(titled: title, opens: action, content: content)
-        } else {
-            Section(titled: title, content: content)
+        Section {
+            BlockTitleRow(title: title, action: action)
+                .listRowSeparator(.hidden)
+                .pageRow()
+            content()
         }
     }
 
@@ -233,7 +262,7 @@ struct DashboardView: View {
             // THE EXPLANATION WINS over the block's own body. A gated module
             // has no data by definition, so every section below would render
             // nothing and the reason would never be seen.
-            Section(titled: block.label) {
+            blockSection(block.label, opens: nil) {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -248,7 +277,8 @@ struct DashboardView: View {
     @ViewBuilder
     private func body(for block: DashboardBlock) -> some View {
         switch block {
-        case .news: newsSection
+        // Drawn as the band, never as a row (`newsBand`).
+        case .news: EmptyView()
         case .costs: costsSection
         case .mzhDocuments: mzhSection
         case .briefing: briefingSection
@@ -266,18 +296,17 @@ struct DashboardView: View {
 
     // MARK: - «Новини», «Разходи», «Ново от МЗХ» (#715)
 
-    /// One headline at a time, in a strip of its own: no section title, as
-    /// the strip names itself with its glyph and is meant to sit at the top.
+    /// The news tape in the band pinned over «Начало» (#732): shown while
+    /// «Новини» is one of this person's blocks and the feed has something,
+    /// wherever the block stands in their order.
     @ViewBuilder
-    private var newsSection: some View {
+    private var newsBand: some View {
         let headlines = store.headlines
-        if !headlines.isEmpty {
-            Section {
-                NewsStrip(headlines: headlines)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowSeparator(.hidden)
-                    .pageRow()
-            }
+        if preferences.shown(in: tabs.permitted).contains(.news), !headlines.isEmpty {
+            NewsStrip(headlines: headlines, openTopics: { newsTopicsOpen = true })
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Palette.Surface.page)
         }
     }
 
@@ -309,22 +338,23 @@ struct DashboardView: View {
     @ViewBuilder
     private var mzhSection: some View {
         if let documents = store.mzh.value?.documents {
-            Section(titled: MzhWords.title) {
+            // The title opens the page of the last hundred (#734).
+            blockSection(MzhWords.title, opens: { mzhOpen = true }) {
                 if documents.isEmpty {
                     Text(MzhWords.empty)
                         .font(.footnote)
                         .foregroundStyle(Palette.secondaryText)
                         .pageRow()
                 } else {
-                    // The latest three (owner, 2026-12-03), trimmed here too:
-                    // an answer cached under the earlier limit holds five.
+                    // The latest one (owner, 2026-12-06, #734), trimmed here
+                    // too: an answer cached under the earlier limit holds three.
                     ForEach(documents.prefix(MzhDocumentsAPI.limit)) { document in
                         MzhDocumentRow(document: document).pageRow()
                     }
                 }
             }
         } else if let failure = store.mzh.failureText {
-            Section(titled: MzhWords.title) {
+            blockSection(MzhWords.title, opens: nil) {
                 Text(MzhWords.failed(failure))
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -423,12 +453,13 @@ struct DashboardView: View {
     private var weatherSection: some View {
         if let report = store.weather.value {
             blockSection(DashboardBlock.weather.label, opens: openWeather) {
+                // No tap on the card itself (#733): the curve and the title
+                // open the weather; the days under the curve scroll.
                 WeatherCard(report: report, place: store.place, onTap: openWeather)
-                    .opens(openWeather, asButton: false)
                     .pageRow()
             }
         } else if store.weather.isFailed {
-            Section(titled: DashboardBlock.weather.label) {
+            blockSection(DashboardBlock.weather.label, opens: nil) {
                 Text(store.weather.failureText ?? DashboardWords.noPlace)
                     .font(.footnote).foregroundStyle(Palette.secondaryText).pageRow()
             }
@@ -444,7 +475,7 @@ struct DashboardView: View {
                     .pageRow()
             }
         } else if store.rainfall.isFailed {
-            Section(titled: DashboardBlock.rainfall.label) {
+            blockSection(DashboardBlock.rainfall.label, opens: nil) {
                 Text(store.rainfall.failureText ?? DashboardWords.noPlace)
                     .font(.footnote).foregroundStyle(Palette.secondaryText).pageRow()
             }
@@ -471,7 +502,10 @@ struct DashboardView: View {
     @ViewBuilder
     private var campaignSection: some View {
         if let progress = store.campaign.value?.progress, !progress.isEmpty {
-            blockSection(CampaignWords.title, opens: opening(.trends)) {
+            // THE BULLETIN, not «Тенденции» (owner, 2026-12-06, #733): the
+            // block quotes МЗХ's report, and a tap opens what it quotes.
+            let bulletin: (() -> Void)? = progress.source.map { link in { openURL(link) } }
+            blockSection(CampaignWords.title, opens: bulletin) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let harvest = CampaignWords.harvest(progress) {
                         Text(harvest)
@@ -489,7 +523,7 @@ struct DashboardView: View {
                         .foregroundStyle(Palette.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
-                .opens(opening(.trends))
+                .opens(bulletin)
                 .pageRow()
             }
         }
@@ -664,7 +698,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var lowStockSection: some View {
         if let stock = store.ag.value?.lowStock, !stock.isEmpty {
-            Section(titled: "Ниски наличности") {
+            blockSection("Ниски наличности", opens: nil) {
                 ForEach(stock) { item in
                     HStack {
                         Text(item.name).font(.subheadline)
@@ -684,7 +718,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var achievementsSection: some View {
         if let achievements = store.ag.value?.achievements {
-            Section(titled: "Постижения") {
+            blockSection("Постижения", opens: nil) {
                 Text(A11y.sentence([
                     "Серия \(achievements.streak.current)",
                     "най-добра \(achievements.streak.best)",
@@ -846,5 +880,29 @@ private extension View {
         } else {
             self
         }
+    }
+}
+
+/// A block's title, drawn as its section's first row (#732): the header's
+/// gold and weight, with a chevron when it opens a screen. A row scrolls
+/// with its block where a plain List's header would pin.
+private struct BlockTitleRow: View {
+    let title: String
+    let action: (() -> Void)?
+
+    var body: some View {
+        Group {
+            if let action {
+                // The header's own control: the same button, chevron and
+                // hint as `Section(titled:opens:)`.
+                SectionLinkHeader(title: title, action: action)
+            } else {
+                // The house heading, in the header's gold.
+                SectionTitle(title, font: .headline)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+        }
+        .font(.headline)
+        .padding(.top, 8)
     }
 }

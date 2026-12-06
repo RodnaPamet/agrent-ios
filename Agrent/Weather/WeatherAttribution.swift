@@ -22,6 +22,11 @@ struct WeatherAttribution: View {
                 if let legal = attribution.legalPageURL {
                     Link("Източници на данните", destination: legal)
                         .font(.footnote)
+                        // BORDERLESS, so only these words open the page (#733).
+                        // In a List row a lone link answers a tap ANYWHERE in
+                        // the row: the forecast under the weather curve on
+                        // «Начало» opened Apple's legal page.
+                        .buttonStyle(.borderless)
                         .accessibilityInputLabels(A11y.spokenNames("Източници на данните", "Data sources"))
                 }
             }
