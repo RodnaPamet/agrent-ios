@@ -193,6 +193,28 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.locations], path(.notifications))
     }
 
+    /// A menu row opens its screen in the router's sheet (#722): there a
+    /// form keeps what was typed over a trip to the background. One at a
+    /// time — a second row while one is up is the caller's.
+    func testAMenuRowOpensInTheRoutersSheetOnce() {
+        let router = router(AppSurface.fallback, menu: [.tasks, .notifications])
+        XCTAssertTrue(router.openFromMenu(.tasks))
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+        XCTAssertNil(router.menuSheet?.route, "a row opens the screen at its root")
+        XCTAssertFalse(router.openFromMenu(.notifications), "a sheet is up: not replaced under the person")
+        XCTAssertEqual(router.menuSheet?.surface, .tasks)
+    }
+
+    /// The menu button routes its rows through the router from a tab's bar
+    /// (#722), and only stacks its own sheet when it is in one already.
+    func testTheMenuButtonOpensRowsThroughTheRouter() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Design/AppMenu.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains("if !inSheet, let router, router.openFromMenu(surface) { return }"))
+        XCTAssertFalse(source.contains("presented = surface\n            } label:"), "a row sets its own sheet again")
+        XCTAssertTrue(source.contains("open(surface)"), "positive control: the rows call it")
+    }
+
     /// In the menu, as by default: «Известия» opens as the menu opens it, at
     /// its root — the list itself, not a list pushed on another screen.
     func testTheNotificationsLinkInTheMenuOpensItsSheetAtTheRoot() {
