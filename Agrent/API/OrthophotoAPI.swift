@@ -84,6 +84,12 @@ enum OrthophotoAPI {
                       maxLon: region.center.longitude + lon, maxLat: region.center.latitude + lat)
         }
 
+        /// Whether the two boxes share any ground: a camera over any part of
+        /// the farm is over the farm (#719).
+        func intersects(_ other: Box) -> Bool {
+            minLon <= other.maxLon && other.minLon <= maxLon && minLat <= other.maxLat && other.minLat <= maxLat
+        }
+
         /// Five places: about a metre, which is finer than any block, and
         /// short enough that a cached answer is found again on a small pan.
         var query: String {

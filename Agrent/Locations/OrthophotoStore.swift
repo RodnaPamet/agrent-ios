@@ -32,6 +32,7 @@ final class OrthophotoStore {
     @ObservationIgnored private var farm: OrthophotoAPI.Box?
     @ObservationIgnored private var blocksFor: OrthophotoAPI.Box?
     @ObservationIgnored private var blocksTask: Task<Void, Never>?
+    @ObservationIgnored private var coverageTask: Task<Void, Never>?
     @ObservationIgnored private let readCoverage: @MainActor (OrthophotoAPI.Box) async throws -> OrthoCoverage
     @ObservationIgnored private let readBlocks: @MainActor (OrthophotoAPI.Box) async throws -> OrthoBlocks
 
@@ -46,7 +47,32 @@ final class OrthophotoStore {
         farm = box
         guard box != coverageFor else { return }
         coverageFor = box
+        coverageTask?.cancel()
         coverage = try? await readCoverage(box)
+    }
+
+    /// THE FLIGHT DATE FOLLOWS THE CAMERA (#719). A search can jump to a
+    /// parcel from the national cadastre far from the farm, and the source
+    /// line went on naming the farm's flight date over a photo of somewhere
+    /// else, perhaps flown in another year. Over any part of the farm, the
+    /// farm's date; away from it, the date for the view, last request wins;
+    /// out past `farmSpan`, no date — a whole region has no one flight. The
+    /// date shown is cleared while the new one is read, so the wrong one is
+    /// never on screen meanwhile.
+    private func followCoverage(_ visible: OrthophotoAPI.Box) {
+        guard let farm else { return }
+        let box: OrthophotoAPI.Box? = visible.intersects(farm)
+            ? farm
+            : (visible.span <= Self.farmSpan ? visible : nil)
+        guard box != coverageFor else { return }
+        coverageFor = box
+        coverageTask?.cancel()
+        coverage = nil
+        guard let box else { return }
+        coverageTask = Task { [weak self, readCoverage] in
+            guard let read = try? await readCoverage(box), !Task.isCancelled else { return }
+            self?.coverage = read
+        }
     }
 
     /// The blocks for what the map shows, after a pan or a zoom settles.
@@ -55,6 +81,7 @@ final class OrthophotoStore {
     func showBlocks(in region: MKCoordinateRegion, farm known: OrthophotoAPI.Box? = nil) {
         if let known { farm = known }
         let visible = OrthophotoAPI.Box(region)
+        followCoverage(visible)
         let box: OrthophotoAPI.Box? = visible.span <= Self.blocksSpan
             ? visible
             : farm.flatMap { $0.span <= Self.farmSpan ? $0 : nil }
