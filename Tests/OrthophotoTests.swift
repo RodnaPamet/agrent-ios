@@ -157,6 +157,44 @@ final class OrthophotoTests: XCTestCase {
         XCTAssertEqual(store.coverage?.year, 2025)
     }
 
+    /// The flight date follows the camera (#719): away from the farm it is
+    /// the view's, never the farm's over another place's photo; back over
+    /// the farm, the farm's; out past a region, none.
+    func testTheFlightDateFollowsTheCamera() async {
+        var asked: [OrthophotoAPI.Box] = []
+        let farmBox = OrthophotoAPI.Box(minLon: 24.0, minLat: 43.0, maxLon: 24.1, maxLat: 43.1)
+        let store = OrthophotoStore(coverage: { box in
+            asked.append(box)
+            return box == farmBox
+                ? OrthoCoverage(year: 2025, flightDate: "2025-07-02", attribution: nil)
+                : OrthoCoverage(year: 2023, flightDate: "2023-06-10", attribution: nil)
+        }, blocks: { _ in OrthoBlocks(blocks: []) })
+        await store.loadCoverage(farmBox)
+        XCTAssertEqual(store.coverage?.flightDate, "2025-07-02", "positive control: the farm's own")
+
+        // A search jumps 200 km away.
+        let away = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 42.2, longitude: 26.0),
+                                      span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))
+        store.showBlocks(in: away)
+        XCTAssertNil(store.coverage, "the farm's date is not shown over another place while reading")
+        for _ in 0..<5 { await Task.yield() }
+        XCTAssertEqual(store.coverage?.flightDate, "2023-06-10")
+        XCTAssertEqual(asked.last, OrthophotoAPI.Box(away))
+
+        // Back over a corner of the farm.
+        let home = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 43.05, longitude: 24.05),
+                                      span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))
+        store.showBlocks(in: home)
+        for _ in 0..<5 { await Task.yield() }
+        XCTAssertEqual(store.coverage?.flightDate, "2025-07-02")
+
+        // Out over half the country: no single flight to name.
+        let country = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 42.0, longitude: 27.0),
+                                         span: MKCoordinateSpan(latitudeDelta: 2, longitudeDelta: 2))
+        store.showBlocks(in: country)
+        XCTAssertNil(store.coverage)
+    }
+
     /// Ground for good only where the answer is final: no photo, or no
     /// network. A slow or failing server is thrown, so MapKit asks again.
     func testOnlyAFinalFailureIsGround() {
