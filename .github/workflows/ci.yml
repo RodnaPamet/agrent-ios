@@ -754,6 +754,9 @@ jobs:
       - name: The certificate revoker's self-test
         run: python3 .github/scripts/revoke-run-certificate.py --self-test
 
+      - name: The public-link distributor's self-test
+        run: python3 .github/scripts/distribute-external.py --self-test
+
   test:
     name: Build and test
     # `xcode-27`, GitHub's image carrying Xcode 27 (agrent-ios#693): App Store
