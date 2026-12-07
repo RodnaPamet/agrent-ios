@@ -1174,6 +1174,36 @@ final class A11yShotsTests: XCTestCase {
         )).firstMatch
     }
 
+    /// A FORM OPENED FROM THE MENU KEEPS ITS TEXT OVER A TRIP HOME (#722).
+    /// «Задачи» from the ☰ menu, «Нова задача», a title typed, Home, back:
+    /// the title was gone while the menu presented its screens from its own
+    /// toolbar sheet. Nothing is saved — «Отказ» closes the form.
+    func testAMenuFormKeepsItsTextOverATripHome() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» button on «Начало»")
+        XCTAssertTrue(tapMenuRow("Задачи", in: app), "«Задачи» is not in the menu")
+        let add = app.navigationBars["Задачи"].buttons["Нова задача"]
+        XCTAssertTrue(add.waitForExistence(timeout: 20), "«Задачи» has no «Нова задача»")
+        add.tap()
+        let title = app.textFields.firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "no «Заглавие»")
+        title.tap()
+        title.typeText("Синтетична задача")
+        XCTAssertEqual(title.value as? String, "Синтетична задача", "positive control: the title was typed")
+
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        app.activate()
+        XCTAssertTrue(app.navigationBars["Нова задача"].waitForExistence(timeout: 10),
+                      "the form is gone after Home\n\(app.debugDescription)")
+        XCTAssertEqual(app.textFields.firstMatch.value as? String, "Синтетична задача",
+                       "the typed title was lost over the trip home")
+        app.navigationBars["Нова задача"].buttons["Отказ"].tap()
+    }
+
     /// Open a menu-presented screen, photograph it, and put it back.
     private func captureFromMenu(_ name: String, label: String, app: XCUIApplication) {
         XCTAssertTrue(openMenu(app), "no «Меню» button on the root for \(label)")

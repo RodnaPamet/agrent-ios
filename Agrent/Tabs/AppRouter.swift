@@ -285,6 +285,21 @@ final class AppRouter {
         }
     }
 
+    /// A menu row's screen, in the router's own sheet (#722), when no menu
+    /// screen is up already. False leaves it to the caller.
+    ///
+    /// WHY THE ROUTER'S SHEET. The menu presented its screens from its own
+    /// `.sheet`, and the menu button sits in a toolbar item: a form in such a
+    /// sheet lost what was typed when the app went to the background (measured
+    /// on «Нова задача», 2026-12-04). The same screen in this sheet —
+    /// `MainTabView`'s, as a notification opens it — kept the text.
+    @discardableResult
+    func openFromMenu(_ surface: AppSurface) -> Bool {
+        guard menuSheet == nil else { return false }
+        menuSheet = MenuSheet(surface: surface, route: nil)
+        return true
+    }
+
     /// With nothing over the bar: on its tab, its menu screen, or a
     /// mechanisator's one screen.
     private func show(_ destination: Destination) {

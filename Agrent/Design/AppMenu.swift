@@ -65,6 +65,19 @@ struct AppMenuButton<Extra: View>: View {
     /// in the bottom row, so it changes at runtime and cannot have a
     /// fixed number of flags.
     @State private var presented: AppSurface?
+    /// Opens a menu screen in its own sheet (#722); nil in previews and tests.
+    @Environment(AppRouter.self) private var router: AppRouter?
+    /// This menu sits in a sheet already (a menu screen's own bar): its
+    /// screens stack over that sheet, as before.
+    @Environment(\.sheetStack) private var inSheet
+
+    /// A row's screen: through the router's sheet from a tab's bar (#722),
+    /// where a form keeps its text over a trip to the background; over this
+    /// sheet when the menu is in one.
+    private func open(_ surface: AppSurface) {
+        if !inSheet, let router, router.openFromMenu(surface) { return }
+        presented = surface
+    }
 
     /// A surface's row, with its count where it has one: Борса's unread
     /// threads, «Известия»'s unread notifications (#471).
@@ -82,7 +95,7 @@ struct AppMenuButton<Extra: View>: View {
     private func rows(_ group: MenuGroup) -> some View {
         ForEach(tabs.overflow.filter { $0.menuGroup == group }) { surface in
             Button {
-                presented = surface
+                open(surface)
             } label: {
                 // Борса off the bar takes its unread badge with it, so the
                 // count rides on the row that opens it.
