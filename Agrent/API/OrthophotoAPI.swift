@@ -59,6 +59,16 @@ enum OrthophotoAPI {
         try await APIClient.shared.get(blocksPath(area), as: OrthoBlocks.self)
     }
 
+    /// The ФБ whose number STARTS WITH `prefix`, «ЕКАТТЕ-цифри», the first
+    /// fifty (agri-saas #3424; owner, 2026-12-07).
+    static func blockSearchPath(_ prefix: String) -> String {
+        "\(FarmPath.root)/ortho/blocks/search?q=\(URLEscape.queryValue(prefix))"
+    }
+
+    static func searchBlocks(_ prefix: String) async throws -> OrthoBlockSearch {
+        try await APIClient.shared.get(blockSearchPath(prefix), as: OrthoBlockSearch.self)
+    }
+
     /// A box in degrees, `minLon,minLat,maxLon,maxLat` on the wire: the
     /// order `BoundingBox` and GeoJSON use, never lat-first.
     struct Box: Equatable, Hashable, Sendable {
@@ -185,6 +195,33 @@ struct OrthoBlocks: Decodable, Equatable, Sendable {
     private struct Lenient: Decodable {
         let block: OrthoBlock?
         init(from decoder: any Decoder) throws { block = try? OrthoBlock(from: decoder) }
+    }
+}
+
+/// `GET …/ortho/blocks/search`: the ФБ a typed number starts. Lenient as
+/// `OrthoBlocks`; `unavailable` — the Ministry did not answer — is never
+/// read as «no such block».
+struct OrthoBlockSearch: Decodable, Equatable, Sendable {
+    let blocks: [OrthoBlock]
+    let truncated: Bool
+    let unavailable: Bool
+    let invalid: Bool
+
+    private enum CodingKeys: String, CodingKey { case features, truncated, unavailable, invalid }
+
+    init(blocks: [OrthoBlock], truncated: Bool = false, unavailable: Bool = false, invalid: Bool = false) {
+        self.blocks = blocks
+        self.truncated = truncated
+        self.unavailable = unavailable
+        self.invalid = invalid
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        blocks = (try? OrthoBlocks(from: decoder))?.blocks ?? []
+        truncated = (try? c.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
+        unavailable = (try? c.decodeIfPresent(Bool.self, forKey: .unavailable)) ?? false
+        invalid = (try? c.decodeIfPresent(Bool.self, forKey: .invalid)) ?? false
     }
 }
 

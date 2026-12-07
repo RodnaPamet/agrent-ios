@@ -125,6 +125,9 @@ struct ParcelHistoryView: View {
             // Once, on the screen, outside the List: a destination declared
             // inside a lazy row would come and go with the row.
             .navigationDestination(for: DrillIn.self) { list($0).floatingBack() }
+            .navigationDestination(for: FieldCadastreRoute.self) {
+                FieldCadastreView(locationID: $0.place.locationID, parcel: $0.place.parcel).floatingBack()
+            }
             // EAGERLY, HERE — and cache-first through the store, which is
             // what makes reopening this screen instant on a bad connection.
             //
@@ -352,6 +355,12 @@ struct ParcelHistoryView: View {
                         ParcelOutlineMap(parcel: outline)
                             .padding(.vertical, 4)
                             .listRowSeparator(.hidden)
+                    }
+                    if let fieldCadastre {
+                        NavigationLink(value: fieldCadastre) {
+                            Label(FieldCadastreWords.row, systemImage: "square.grid.3x3")
+                        }
+                        .accessibilityHint(FieldCadastreWords.rowHint)
                     }
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
@@ -636,6 +645,16 @@ struct ParcelHistoryView: View {
     /// rather than as an `AppRoute`: the lists share this screen's store,
     /// which nothing outside the screen should hold.
     fileprivate enum DrillIn: Hashable { case seasons, operations, weeds, tasks, comments }
+
+    /// «Имоти в полето» (owner, 2026-12-07, #743): for a field with an
+    /// outline that names its settlement. Never for a MECHANISATOR, whom the
+    /// server keeps off the cadastre.
+    private var fieldCadastre: FieldCadastreRoute? {
+        guard let recordIn, !(people.user?.isOperator ?? false),
+              recordIn.parcel.geometry?.hasDrawableRing == true,
+              CadastreQuery.fieldSettlement(of: recordIn.parcel) != nil else { return nil }
+        return FieldCadastreRoute(place: recordIn)
+    }
 
     fileprivate struct Creating: Equatable {
         let kind: Create

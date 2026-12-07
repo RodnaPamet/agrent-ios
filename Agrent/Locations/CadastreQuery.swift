@@ -48,7 +48,51 @@ enum CadastreQuery {
         }
         pieces += separated(text[rest...])
         var seen = Set<String>()
-        return pieces.map(dotted).filter { seen.insert(fold($0)).inserted }
+        return pieces.map(dottedCadastral).filter { seen.insert(fold($0)).inserted }
+    }
+
+    /// `dotted`, but never for a ФБ (owner, 2026-12-06: ФБ keep their
+    /// dashes): «20688-1365» is МЗХ's physical block 1365, and dotted it read
+    /// as a cadastral number one part short and found nothing (agrent-ios
+    /// #743). Three parts or more are a cadastral number written with
+    /// dashes, as #731 found the imports holding them.
+    static func dottedCadastral(_ word: String) -> String {
+        isBlockPrefix(word) ? word : dotted(word)
+    }
+
+    /// The start of a ФБ number: the ЕКАТТЕ, a dash, and digits or none —
+    /// «20688-», «20688-136». Searched by STARTS-WITH (agri-saas #3424).
+    static func isBlockPrefix(_ typed: String) -> Bool {
+        typed.range(of: #"^[0-9]{5}-[0-9]*$"#, options: .regularExpression) != nil
+    }
+
+    /// The start of a cadastral number that is not a whole one: the ЕКАТТЕ,
+    /// then at most two dotted parts, the last possibly empty — «20688»,
+    /// «20688.13», «20688.13.». Searched by STARTS-WITH across the country
+    /// (owner, 2026-12-07), after the farm's own exact matches.
+    static func isCadastralPrefix(_ typed: String) -> Bool {
+        !isCadastralNumber(typed)
+            && typed.range(of: #"^[0-9]{5}(?:\.[0-9]+)?(?:\.[0-9]*)?$"#, options: .regularExpression) != nil
+    }
+
+    /// Whether a typed piece goes to one of the server's partial searches.
+    static func isPrefix(_ typed: String) -> Bool { isBlockPrefix(typed) || isCadastralPrefix(typed) }
+
+    /// The settlement a farm field lies in, as agri-saas reads it for its
+    /// имоти (`fieldSettlement`, #3424): its ЕКАТТЕ, else the start of its
+    /// cadastral number, else of a name that starts with a settlement code
+    /// («20688.13», «15655-19»). Nil when none says.
+    static func fieldSettlement(of parcel: Parcel) -> String? {
+        if let ekatte = parcel.ekatte?.recorded, ekatte.range(of: #"^[0-9]{5}$"#, options: .regularExpression) != nil {
+            return ekatte
+        }
+        if let id = parcel.cadastralId?.recorded?.trimmingCharacters(in: .whitespaces),
+           id.range(of: #"^[0-9]{5}\."#, options: .regularExpression) != nil {
+            return String(id.prefix(5))
+        }
+        let name = parcel.name.trimmingCharacters(in: .whitespaces)
+        guard name.range(of: #"^[0-9]{5}[.-]"#, options: .regularExpression) != nil else { return nil }
+        return String(name.prefix(5))
     }
 
     /// A number written with dashes, in the dotted form: «68134-8360-729»
@@ -116,7 +160,7 @@ enum CadastreQuery {
     /// number), so one the farm does not have is a field it does not have,
     /// not a malformed cadastral number. Nor plain digits, nor a word.
     static func isMalformedNumber(_ typed: String) -> Bool {
-        guard !isCadastralNumber(typed),
+        guard !isCadastralNumber(typed), !isCadastralPrefix(typed),
               typed.allSatisfy({ $0 == "." || ($0.isASCII && $0.isNumber) }) else { return false }
         return typed.filter { $0 == "." }.count >= 2
     }
