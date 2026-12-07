@@ -355,11 +355,17 @@ final class RouteContractTests: XCTestCase {
             // «Ново мероприятие»'s crops and a crop's parcels (#293, agri-saas #1746).
             ("ParcelsByCropAPI.swift", [ParcelsByCropAPI.path, ParcelsByCropAPI.path(crop: "Wheat")]),
             // #711: the national cadastre by number, agri-saas #3307.
-            ("CadastreAPI.swift", [CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"])]),
+            // #743: partial numbers and a field's имоти, agri-saas #3424.
+            ("CadastreAPI.swift", [
+                CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"]),
+                CadastreAPI.searchPath("00000.13"),
+                CadastreAPI.fieldPath(locationID: "{id}", parcelID: "{parcelId}"),
+            ]),
             ("OrthophotoAPI.swift", [
                 OrthophotoAPI.tilePath("{z}", "{x}", "{y}"),
                 OrthophotoAPI.coveragePath(.init(minLon: 0, minLat: 0, maxLon: 1, maxLat: 1)),
                 OrthophotoAPI.blocksPath(.init(minLon: 0, minLat: 0, maxLon: 1, maxLat: 1)),
+                OrthophotoAPI.blockSearchPath("00000-136"),
             ]),
             ("LocationsAPI.swift", [
                 LocationsAPI.listPath,

@@ -33,6 +33,9 @@ enum CadastreAPI {
     /// The most numbers one call takes (agri-saas #3307, 400
     /// `CADASTRE_TOO_MANY_IDS` past it). More are asked in turns.
     static let maxNumbers = 20
+    /// The most a partial search sends (agri-saas `PARTIAL_SEARCH_MAX`);
+    /// `truncated` says when there were more.
+    static let partialMax = 50
 
     /// `GET …/cadastre/parcels/lookup?ids=a,b,c`: each number escaped as a
     /// query value, the commas between them left as the server splits them.
@@ -43,6 +46,87 @@ enum CadastreAPI {
     static func lookup(_ ids: [String]) async throws -> CadastreLookup {
         try await APIClient.shared.get(lookupPath(ids: ids), as: CadastreLookup.self)
     }
+
+    /// `GET …/cadastre/parcels/search?q=`: every parcel whose number STARTS
+    /// WITH `q`, the first fifty (agri-saas #3424; owner, 2026-12-07).
+    static func searchPath(_ prefix: String) -> String {
+        "\(FarmPath.root)/cadastre/parcels/search?q=\(URLEscape.queryValue(prefix))"
+    }
+
+    static func search(_ prefix: String) async throws -> CadastrePrefixAnswer {
+        try await APIClient.shared.get(searchPath(prefix), as: CadastrePrefixAnswer.self)
+    }
+
+    /// `GET …/locations/{id}/parcels/{parcelId}/cadastre`: the имоти inside
+    /// one of the farm's fields (agri-saas #3424).
+    static func fieldPath(locationID: String, parcelID: String) -> String {
+        "\(LocationsAPI.parcelPath(locationID: locationID, parcelID: parcelID))/cadastre"
+    }
+
+    static func field(locationID: String, parcelID: String) async throws -> CadastrePrefixAnswer {
+        try await APIClient.shared.get(fieldPath(locationID: locationID, parcelID: parcelID),
+                                       as: CadastrePrefixAnswer.self)
+    }
+}
+
+/// What the server said for a partial number, or for a field's имоти: ONE
+/// settlement's answer (agri-saas #3424).
+///
+/// Read leniently, as the lookup is: an odd feature costs that feature, and
+/// a state this app does not know reads as «did not answer» — never as
+/// «nothing there», which a farmer would believe.
+struct CadastrePrefixAnswer: Decodable, Equatable, Sendable {
+    enum State: String, Equatable, Sendable {
+        /// Read: `parcels` is the whole answer, empty or not.
+        case ok
+        /// The settlement is being downloaded: ask again.
+        case pending
+        /// It could not be read this time.
+        case unavailable
+        /// КАИС has no such settlement, or the field names none.
+        case noSettlement
+    }
+
+    let configured: Bool
+    let state: State
+    /// In the numbers' order, pieces of one parcel joined.
+    let parcels: [CadastreParcel]
+    /// The server sent the first fifty, and there were more.
+    let truncated: Bool
+    /// The server did not take `q` as the start of a number.
+    let invalid: Bool
+    let retryAfterSeconds: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case configured, state, features, truncated, invalid, retryAfterSeconds
+    }
+
+    init(configured: Bool = true, state: State = .ok, parcels: [CadastreParcel] = [],
+         truncated: Bool = false, invalid: Bool = false, retryAfterSeconds: Int? = nil) {
+        self.configured = configured
+        self.state = state
+        self.parcels = parcels
+        self.truncated = truncated
+        self.invalid = invalid
+        self.retryAfterSeconds = retryAfterSeconds
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        configured = (try? c.decodeIfPresent(Bool.self, forKey: .configured)) ?? true
+        state = (try? c.decodeIfPresent(String.self, forKey: .state)).flatMap { $0.flatMap(State.init) } ?? .unavailable
+        let features = (try? c.decodeIfPresent([LenientParcel].self, forKey: .features)) ?? []
+        parcels = CadastreParcel.joined(features.compactMap(\.parcel))
+        truncated = (try? c.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
+        invalid = (try? c.decodeIfPresent(Bool.self, forKey: .invalid)) ?? false
+        retryAfterSeconds = (try? c.decodeIfPresent(Int.self, forKey: .retryAfterSeconds)) ?? nil
+    }
+}
+
+/// One feature, or nothing when it does not read.
+private struct LenientParcel: Decodable {
+    let parcel: CadastreParcel?
+    init(from decoder: any Decoder) throws { parcel = try? CadastreParcel(from: decoder) }
 }
 
 /// `GET …/cadastre/parcels/lookup`: the parcels found, the numbers the
@@ -121,6 +205,25 @@ struct CadastreParcel: Decodable, Equatable, Sendable {
     private enum Keys: String, CodingKey { case properties, geometry }
     private enum PropertyKeys: String, CodingKey { case upi, ekatte, nusetype }
     private enum GeometryKeys: String, CodingKey { case type, coordinates }
+
+    /// Each parcel once, in first-appearance order: the pieces of a parcel
+    /// stored as several rows joined into one MultiPolygon, as
+    /// `NationalAnswer` joins the lookup's.
+    static func joined(_ pieces: [CadastreParcel]) -> [CadastreParcel] {
+        var out: [CadastreParcel] = []
+        for piece in pieces {
+            guard let at = out.firstIndex(where: { $0.upi == piece.upi }) else {
+                out.append(piece)
+                continue
+            }
+            let whole = out[at]
+            out[at] = CadastreParcel(
+                upi: whole.upi, ekatte: whole.ekatte ?? piece.ekatte, usage: whole.usage ?? piece.usage,
+                geometry: ParcelGeometry(type: "MultiPolygon",
+                                         coordinates: whole.geometry.coordinates + piece.geometry.coordinates))
+        }
+        return out
+    }
 
     init(upi: String, ekatte: String? = nil, usage: String? = nil, geometry: ParcelGeometry) {
         self.upi = upi

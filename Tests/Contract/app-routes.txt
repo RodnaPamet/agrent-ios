@@ -94,6 +94,7 @@
 /api/t/{tenantSlug}/assets
 /api/t/{tenantSlug}/assistant/stream
 /api/t/{tenantSlug}/cadastre/parcels/lookup
+/api/t/{tenantSlug}/cadastre/parcels/search
 /api/t/{tenantSlug}/costs/machinery
 /api/t/{tenantSlug}/dashboard/ag
 /api/t/{tenantSlug}/dashboard/task-trend
@@ -149,6 +150,7 @@
 /api/t/{tenantSlug}/journal/{id}
 /api/t/{tenantSlug}/knowledge/soil-guide
 /api/t/{tenantSlug}/locations
+/api/t/{tenantSlug}/locations/{id}/parcels/{parcelId}/cadastre
 /api/t/{tenantSlug}/locations/{locationId}/farm-record
 /api/t/{tenantSlug}/locations/{locationId}/operations
 /api/t/{tenantSlug}/locations/{locationId}/parcels
@@ -166,6 +168,7 @@
 /api/t/{tenantSlug}/offers
 /api/t/{tenantSlug}/offers/leads
 /api/t/{tenantSlug}/ortho/blocks
+/api/t/{tenantSlug}/ortho/blocks/search
 /api/t/{tenantSlug}/ortho/coverage
 /api/t/{tenantSlug}/ortho/tiles/{z}/{x}/{y}
 /api/t/{tenantSlug}/parcels/by-crop

@@ -177,6 +177,8 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
     enum Source: Equatable, Sendable {
         case farm(FarmCandidate)
         case national(CadastreParcel)
+        /// A МЗХ physical block a typed ФБ number starts (#743).
+        case block(OrthoBlock)
     }
 
     let source: Source
@@ -189,6 +191,7 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
         switch source {
         case .farm(let found): "parcel:\(found.parcel.id)"
         case .national(let found): "upi:\(found.upi)"
+        case .block(let found): "fb:\(found.id)"
         }
     }
 
@@ -196,6 +199,7 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
         switch source {
         case .farm(let found): found.parcel.geometry
         case .national(let found): found.geometry
+        case .block(let found): ParcelGeometry(type: "MultiPolygon", coordinates: found.polygons)
         }
     }
 
@@ -214,6 +218,7 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
         // Dotted, as every number on the map is (#731).
         case .farm(let found): found.parcel.cadastralId?.recorded.map(CadastreQuery.dotted) ?? found.parcel.mapTitle
         case .national(let found): found.upi
+        case .block(let found): found.id
         }
     }
 
@@ -230,6 +235,8 @@ struct CadastreResult: Identifiable, Equatable, Sendable {
             [found.parcel.mapTitle == label ? nil : found.parcel.title, found.blockName].compactMap { $0 }
         case .national:
             [CadastreSearchWords.fromCadastre]
+        case .block(let found):
+            [CadastreSearchWords.physicalBlock, found.usage?.recorded].compactMap { $0 }
         }
     }
 
@@ -284,6 +291,20 @@ enum CadastreProblem: Equatable, Sendable {
     }
 }
 
+/// What the server's partial search said for one typed piece: a cadastral
+/// prefix or a ФБ prefix (agri-saas #3424, agrent-ios #743).
+struct PrefixResult: Equatable, Sendable {
+    var parcels: [CadastreParcel] = []
+    var blocks: [OrthoBlock] = []
+    /// The server sent the first fifty, and there were more.
+    var truncated = false
+    var state: CadastrePrefixAnswer.State
+    /// Why it was not answered, for an `unavailable` that has a reason.
+    var problem: CadastreProblem?
+    /// When to ask again for a `pending` one, in seconds.
+    var retryAfter: Int?
+}
+
 /// What the national cadastre said for the numbers it was asked about.
 struct NationalAnswer: Equatable, Sendable {
     /// False for a MECHANISATOR, who is never sent to the cadastre.
@@ -302,6 +323,13 @@ struct NationalAnswer: Equatable, Sendable {
     var retryAfter: Int?
     /// Why some numbers were not answered for; nil when all were.
     var problem: CadastreProblem?
+    /// The partial searches' answers, by the piece as typed.
+    var prefixes: [String: PrefixResult] = [:]
+
+    /// The typed pieces whose settlement is still being read: ask again.
+    var prefixesWaiting: [String] {
+        prefixes.filter { $0.value.state == .pending }.map(\.key).sorted()
+    }
 
     /// Not asked: a MECHANISATOR, or nothing to ask.
     static let notAsked = NationalAnswer(asked: false)
@@ -383,6 +411,8 @@ struct CadastreOutcome: Equatable, Sendable {
     var unchecked: [String] = []
     /// Not on the farm, and the cadastre is still being asked.
     var checking: [String] = []
+    /// Partial numbers with more results than were sent.
+    var truncated: [String] = []
     var problem: CadastreProblem?
     /// Some block other than the open one could not be read.
     var farmIncomplete = false
@@ -404,12 +434,39 @@ struct CadastreOutcome: Equatable, Sendable {
         self.farmIncomplete = farmIncomplete
         var found: [CadastreResult] = []
         var claimed = Set<String>()
+        var prefixProblem: CadastreProblem?
         for number in typed {
             let hits = farm[number] ?? []
-            if !hits.isEmpty {
-                found += hits.map { CadastreResult(source: .farm($0), typed: number) }
+            found += hits.map { CadastreResult(source: .farm($0), typed: number) }
+            // A PARTIAL number (#743): the farm's own exact matches first,
+            // then everything the server's starts-with search found.
+            if CadastreQuery.isPrefix(number) {
+                guard national.asked else {
+                    if hits.isEmpty { notInFarm.append(number) }
+                    continue
+                }
+                guard let result = national.prefixes[number] else {
+                    if national.pending { checking.append(number) } else if hits.isEmpty { unchecked.append(number) }
+                    continue
+                }
+                switch result.state {
+                case .ok:
+                    found += result.parcels.filter { claimed.insert($0.upi).inserted }
+                        .map { CadastreResult(source: .national($0), typed: number) }
+                    found += result.blocks.map { CadastreResult(source: .block($0), typed: number) }
+                    if result.truncated { truncated.append(number) }
+                    if hits.isEmpty, result.parcels.isEmpty, result.blocks.isEmpty { notFound.append(number) }
+                case .noSettlement:
+                    if hits.isEmpty { notFound.append(number) }
+                case .pending:
+                    checking.append(number)
+                case .unavailable:
+                    if hits.isEmpty { unchecked.append(number) }
+                    prefixProblem = prefixProblem ?? result.problem
+                }
                 continue
             }
+            if !hits.isEmpty { continue }
             let key = CadastreQuery.compact(number)
             guard CadastreQuery.isCadastralNumber(number) else {
                 // «Невалиден номер» and the format only for a number typed
@@ -443,7 +500,7 @@ struct CadastreOutcome: Equatable, Sendable {
         found += national.parcels.filter { !claimed.contains($0.upi) }
             .map { CadastreResult(source: .national($0), typed: $0.upi) }
         results = ParcelFocus.unique(found)
-        problem = unchecked.isEmpty ? nil : (national.problem ?? .unavailable)
+        problem = unchecked.isEmpty ? nil : (national.problem ?? prefixProblem ?? .unavailable)
     }
 }
 
@@ -469,12 +526,17 @@ final class CadastreSearchStore {
     private(set) var outcome: CadastreOutcome?
 
     typealias Lookup = @Sendable ([String]) async throws -> CadastreLookup
+    /// The server's starts-with searches (#743): a cadastral prefix, a ФБ prefix.
+    typealias PrefixSearch = @Sendable (String) async throws -> CadastrePrefixAnswer
+    typealias BlockSearch = @Sendable (String) async throws -> OrthoBlockSearch
     /// How long to wait before asking again, from the server's
     /// `retryAfterSeconds`. A parameter so a test does not wait.
     typealias RetryDelay = @Sendable (Int?) -> Duration
 
     @ObservationIgnored private let index: FarmParcelIndex
     @ObservationIgnored private let lookup: Lookup
+    @ObservationIgnored private let prefixSearch: PrefixSearch
+    @ObservationIgnored private let blockSearch: BlockSearch
     @ObservationIgnored private let retryDelay: RetryDelay
     /// How long one search keeps asking for numbers still `waiting`. A
     /// settlement's archive is a few megabytes; past this the screen says
@@ -496,14 +558,20 @@ final class CadastreSearchStore {
         let farmIncomplete: Bool
         /// The full numbers the farm does not have, in the typed order.
         let ask: [String]
+        /// The partial numbers, cadastral and ФБ, in the typed order.
+        let prefixAsk: [String]
     }
 
     init(index: FarmParcelIndex = FarmParcelIndex(),
          lookup: @escaping Lookup = { try await CadastreAPI.lookup($0) },
+         prefixSearch: @escaping PrefixSearch = { try await CadastreAPI.search($0) },
+         blockSearch: @escaping BlockSearch = { try await OrthophotoAPI.searchBlocks($0) },
          retryDelay: @escaping RetryDelay = CadastreSearchStore.serverDelay,
          retryBudget: Duration = .seconds(90)) {
         self.index = index
         self.lookup = lookup
+        self.prefixSearch = prefixSearch
+        self.blockSearch = blockSearch
         self.retryDelay = retryDelay
         self.retryBudget = retryBudget
     }
@@ -549,11 +617,16 @@ final class CadastreSearchStore {
         let ask = national
             ? typed.filter { farm[$0]?.isEmpty != false && CadastreQuery.isCadastralNumber($0) }
             : []
+        // A partial number is asked whatever the farm found: its exact match
+        // comes first, and everything that starts with it after (#743).
+        let prefixAsk = national ? typed.filter(CadastreQuery.isPrefix) : []
         let incomplete = index.isIncomplete(besides: block.id)
-        if !ask.isEmpty {
-            pending = Pending(run: mine, typed: typed, farm: farm, farmIncomplete: incomplete, ask: ask)
+        let asking = !ask.isEmpty || !prefixAsk.isEmpty
+        if asking {
+            pending = Pending(run: mine, typed: typed, farm: farm, farmIncomplete: incomplete,
+                              ask: ask, prefixAsk: prefixAsk)
         }
-        outcome = CadastreOutcome(typed: typed, farm: farm, national: ask.isEmpty ? .notAsked : .asking,
+        outcome = CadastreOutcome(typed: typed, farm: farm, national: asking ? .asking : .notAsked,
                                   farmIncomplete: incomplete)
         phase = .done
     }
@@ -576,23 +649,32 @@ final class CadastreSearchStore {
     func checkCadastre() async {
         guard let pending, pending.run == run else { return }
         var answer = await lookUp(pending.ask)
+        await ask(pending.prefixAsk, into: &answer)
         var waited = Duration.zero
-        while !answer.waiting.isEmpty, answer.problem == nil {
+        while !answer.waiting.isEmpty || !answer.prefixesWaiting.isEmpty, answer.problem == nil {
             guard pending.run == run, !Task.isCancelled else { return }
             outcome = CadastreOutcome(typed: pending.typed, farm: pending.farm, national: answer,
                                       farmIncomplete: pending.farmIncomplete)
-            let delay = retryDelay(answer.retryAfter)
+            let seconds = ([answer.waiting.isEmpty ? nil : answer.retryAfter]
+                           + answer.prefixesWaiting.map { answer.prefixes[$0]?.retryAfter })
+                .compactMap { $0 }.max()
+            let delay = retryDelay(seconds)
             guard waited + delay <= retryBudget else { break }
             do { try await Task.sleep(for: delay) } catch { return }
             waited += delay
             guard pending.run == run, !Task.isCancelled else { return }
             let again = pending.ask.filter { answer.waiting.contains(CadastreQuery.compact($0)) }
-            answer.absorb(await lookUp(again))
+            if !again.isEmpty { answer.absorb(await lookUp(again)) }
+            await ask(answer.prefixesWaiting, into: &answer)
         }
         guard pending.run == run, !Task.isCancelled else { return }
-        if !answer.waiting.isEmpty {
+        if !answer.waiting.isEmpty || !answer.prefixesWaiting.isEmpty {
             // Asked long enough: the rest are unchecked, and say why.
             answer.waiting = []
+            for typed in answer.prefixesWaiting {
+                answer.prefixes[typed]?.state = .unavailable
+                answer.prefixes[typed]?.problem = .stillLoading
+            }
             if answer.problem == nil { answer.problem = .stillLoading }
         }
         self.pending = nil
@@ -616,6 +698,35 @@ final class CadastreSearchStore {
     private nonisolated static func farmHits(for typed: [String],
                                              in candidates: [FarmCandidate]) async -> [String: [FarmCandidate]] {
         CadastreQuery.farmHits(for: typed, in: candidates)
+    }
+
+    /// The server's starts-with searches, one typed piece after another: a
+    /// ФБ to the Ministry's blocks, anything else to the cadastre. A failure
+    /// costs that piece, which is then unchecked with its reason — never
+    /// «не е намерен».
+    private func ask(_ pieces: [String], into answer: inout NationalAnswer) async {
+        for piece in pieces {
+            guard !Task.isCancelled else { return }
+            if CadastreQuery.isBlockPrefix(piece) {
+                do {
+                    let found = try await blockSearch(piece)
+                    answer.prefixes[piece] = PrefixResult(blocks: found.blocks, truncated: found.truncated,
+                                                          state: found.unavailable ? .unavailable : .ok)
+                } catch {
+                    answer.prefixes[piece] = PrefixResult(state: .unavailable, problem: CadastreProblem.from(error))
+                }
+            } else {
+                do {
+                    let found = try await prefixSearch(piece)
+                    answer.prefixes[piece] = PrefixResult(
+                        parcels: found.parcels, truncated: found.truncated,
+                        state: found.configured ? found.state : .unavailable,
+                        problem: found.configured ? nil : .notOffered, retryAfter: found.retryAfterSeconds)
+                } catch {
+                    answer.prefixes[piece] = PrefixResult(state: .unavailable, problem: CadastreProblem.from(error))
+                }
+            }
+        }
     }
 
     /// The cadastre, `CadastreAPI.maxNumbers` at a time, one call after
@@ -656,6 +767,8 @@ enum CadastreSearchWords {
     static let header = "Търсене"
     static let searching = "Търсене…"
     static let fromCadastre = "от кадастъра"
+    /// Under a ФБ found by its number (#743).
+    static let physicalBlock = "Физически блок (ФБ)"
     static let noOutline = "без очертание"
     static let showOnMap = "Показва го на картата"
     /// The hint after an invalid number.
@@ -697,6 +810,10 @@ enum CadastreSearchWords {
         if !outcome.unchecked.isEmpty {
             notes.append(reason(outcome.problem ?? .unavailable) + " "
                          + listed(outcome.unchecked, one: "Не е проверен", many: "Не са проверени"))
+        }
+        if !outcome.truncated.isEmpty {
+            notes.append(listed(outcome.truncated, one: "Показани са първите \(CadastreAPI.partialMax) за",
+                                many: "Показани са първите \(CadastreAPI.partialMax) за всеки от"))
         }
         if !outcome.withoutOutline.isEmpty {
             notes.append("Без очертание на картата: \(outcome.withoutOutline.joined(separator: ", ")).")
