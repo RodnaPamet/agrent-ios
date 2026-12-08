@@ -110,6 +110,11 @@ struct SatelliteParcelMap: UIViewRepresentable {
     /// screen that writes real work records.
     var onTap: (([Parcel]) -> Void)?
 
+    /// A tap on a physical block (ФБ) where no parcel of the farm is under
+    /// the finger (owner, 2026-12-08, #747): any block, the farm's or a
+    /// neighbour's. The farm's own field wins where both are hit.
+    var onBlockTap: ((OrthoBlock) -> Void)?
+
     /// A number on each parcel that has one, by parcel id: the
     /// mechanisator's own current tasks on it (#465). Empty everywhere else.
     var badges: [String: Int] = [:]
@@ -203,12 +208,13 @@ struct SatelliteParcelMap: UIViewRepresentable {
         // `camera` is the deliberate exception, and is why it carries a tick:
         // it moves the map when, and only when, something asked it to.
         context.coordinator.onTap = onTap
+        context.coordinator.onBlockTap = onBlockTap
         context.coordinator.onRegionChange = onRegionChange
         context.coordinator.onVisibleRegion = onVisibleRegion
         context.coordinator.lockForOverlay(overlayLocked, in: view)
         // The gesture is removed rather than made a no-op, so the map does
         // not consume a touch it will do nothing with.
-        context.coordinator.tap?.isEnabled = onTap != nil
+        context.coordinator.tap?.isEnabled = onTap != nil || onBlockTap != nil
 
         context.coordinator.shape = shape
         context.coordinator.contrast = contrast
@@ -263,6 +269,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         var shape: ParcelShape = .outlines
         var contrast: ColorSchemeContrast = .standard
         var onTap: (([Parcel]) -> Void)?
+        var onBlockTap: ((OrthoBlock) -> Void)?
         var onRegionChange: ((MKCoordinateRegion) -> Void)?
         var onVisibleRegion: ((MapArea) -> Void)?
         private var lockedForOverlay = false
@@ -460,7 +467,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         /// area is a guess, and the thing being guessed at is which field a
         /// work record gets written against.
         @objc func handleTap(_ recogniser: UITapGestureRecognizer) {
-            guard let onTap, let view = recogniser.view as? MKMapView else { return }
+            guard onTap != nil || onBlockTap != nil, let view = recogniser.view as? MKMapView else { return }
             let coordinate = view.convert(recogniser.location(in: view), toCoordinateFrom: view)
             let mapPoint = MKMapPoint(coordinate)
 
@@ -490,8 +497,28 @@ struct SatelliteParcelMap: UIViewRepresentable {
                     hits.append((parcel, area))
                 }
             }
-            guard !hits.isEmpty else { return }
-            onTap(hits.sorted { $0.area < $1.area }.map(\.parcel))
+            if let onTap, !hits.isEmpty {
+                onTap(hits.sorted { $0.area < $1.area }.map(\.parcel))
+                return
+            }
+            // No field of the farm under the finger: the physical block, if
+            // any — the smallest, where a ФБ's rings overlap another's.
+            guard let onBlockTap else { return }
+            var blocks: [(id: String, area: Double)] = []
+            for overlay in view.overlays {
+                guard let polygon = overlay as? OrthoBlockPolygon,
+                      polygon.boundingMapRect.contains(mapPoint),
+                      let renderer = view.renderer(for: polygon) as? MKPolygonRenderer
+                else { continue }
+                if renderer.path == nil { renderer.createPath() }
+                guard let path = renderer.path, path.contains(renderer.point(for: mapPoint), using: .evenOdd)
+                else { continue }
+                let rect = polygon.boundingMapRect
+                blocks.append((polygon.blockID, rect.size.width * rect.size.height))
+            }
+            guard let id = blocks.min(by: { $0.area < $1.area })?.id,
+                  let block = mountedBlocks.first(where: { $0.id == id }) else { return }
+            onBlockTap(block)
         }
 
         /// Apple's imagery, or the orthophoto in its place. One map view for
@@ -611,6 +638,12 @@ struct SatelliteParcelMap: UIViewRepresentable {
             let shown = view.dequeueReusableAnnotationView(withIdentifier: reuse) as? OrthoMapLabelView
                 ?? OrthoMapLabelView(annotation: label, reuseIdentifier: reuse)
             shown.annotation = label
+            shown.activate = label.kind == .block && onBlockTap != nil
+                ? { [weak self] in
+                    guard let self, let block = self.mountedBlocks.first(where: { $0.id == label.text }) else { return }
+                    self.onBlockTap?(block)
+                }
+                : nil
             shown.show(label)
             return shown
         }

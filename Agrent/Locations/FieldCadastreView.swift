@@ -15,18 +15,32 @@ import SwiftUI
 /// says so and asks again, as the search does, for as long as
 /// `retryBudget` allows.
 struct FieldCadastreView: View {
-    let locationID: String
-    let parcel: Parcel
+    /// What the map and the screen are of: the farm's field, or a ФБ.
+    private let name: String
+    private let title: String
+    private let outline: ParcelGeometry?
 
     @State private var store: FieldCadastreStore
     @State private var position: MapCameraPosition
     @State private var selected: String?
 
     init(locationID: String, parcel: Parcel) {
-        self.locationID = locationID
-        self.parcel = parcel
+        name = parcel.title
+        title = FieldCadastreWords.title
+        outline = parcel.geometry
         _store = State(initialValue: FieldCadastreStore(locationID: locationID, parcelID: parcel.id))
         _position = State(initialValue: .region(MKCoordinateRegion(fitting: [parcel]) ?? .bulgaria))
+    }
+
+    /// The имоти inside a physical block (ФБ) on the orthophoto map, the
+    /// farm's or a neighbour's (owner, 2026-12-08, #747).
+    init(block: OrthoBlock) {
+        let shape = ParcelGeometry(type: "MultiPolygon", coordinates: block.polygons)
+        name = FieldCadastreWords.blockName(block.id)
+        title = FieldCadastreWords.blockName(block.id)
+        outline = shape
+        _store = State(initialValue: FieldCadastreStore(read: { try await CadastreAPI.within(block) }))
+        _position = State(initialValue: .region(MKCoordinateRegion(fittingOutlines: [shape]) ?? .bulgaria))
     }
 
     var body: some View {
@@ -51,7 +65,7 @@ struct FieldCadastreView: View {
         }
         .listStyle(.plain)
         .pageBackground()
-        .inlineTitle(FieldCadastreWords.title)
+        .inlineTitle(title)
         .task { await store.load() }
     }
 
@@ -98,7 +112,7 @@ struct FieldCadastreView: View {
 
     @MapContentBuilder
     private var fieldOutline: some MapContent {
-        let polygons = parcel.geometry?.mapPolygons ?? []
+        let polygons = outline?.mapPolygons ?? []
         ForEach(polygons.indices, id: \.self) { index in
             MapPolygon(polygons[index])
                 .foregroundStyle(.clear)
@@ -131,7 +145,7 @@ struct FieldCadastreView: View {
         .frame(height: 260)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(FieldCadastreWords.mapLabel(parcel.title, count: store.phase.parcels.count))
+        .accessibilityLabel(FieldCadastreWords.mapLabel(name, count: store.phase.parcels.count))
         .accessibilityAddTraits(.isImage)
     }
 }
@@ -168,11 +182,17 @@ final class FieldCadastreStore {
     @ObservationIgnored private let delay: Delay
     @ObservationIgnored private let retryBudget: Duration
 
-    init(locationID: String, parcelID: String,
-         read: Read? = nil,
+    convenience init(locationID: String, parcelID: String,
+                     delay: @escaping Delay = CadastreSearchStore.serverDelay,
+                     retryBudget: Duration = .seconds(90)) {
+        self.init(read: { try await CadastreAPI.field(locationID: locationID, parcelID: parcelID) },
+                  delay: delay, retryBudget: retryBudget)
+    }
+
+    init(read: @escaping Read,
          delay: @escaping Delay = CadastreSearchStore.serverDelay,
          retryBudget: Duration = .seconds(90)) {
-        self.read = read ?? { try await CadastreAPI.field(locationID: locationID, parcelID: parcelID) }
+        self.read = read
         self.delay = delay
         self.retryBudget = retryBudget
     }
@@ -225,6 +245,10 @@ enum FieldCadastreWords {
     static let none = "В полето няма намерени кадастрални имоти."
     static let noSettlement = "Не е ясно в кое населено място е полето, затова имотите не могат да бъдат показани."
     static let truncated = "Показани са само част от имотите в полето."
+
+    /// «ФБ 20688-1365»: a physical block's screen.
+    static func blockName(_ id: String) -> String { "ФБ \(id)" }
+    static let blockHint = "Показва кадастралните имоти в този физически блок"
 
     static func count(_ n: Int) -> String {
         n == 1 ? "1 имот" : "\(n) имота"

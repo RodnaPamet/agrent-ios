@@ -360,6 +360,7 @@ final class RouteContractTests: XCTestCase {
                 CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"]),
                 CadastreAPI.searchPath("00000.13"),
                 CadastreAPI.fieldPath(locationID: "{id}", parcelID: "{parcelId}"),
+                CadastreAPI.withinPath,
             ]),
             ("OrthophotoAPI.swift", [
                 OrthophotoAPI.tilePath("{z}", "{x}", "{y}"),

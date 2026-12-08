@@ -63,6 +63,30 @@ enum CadastreAPI {
         "\(LocationsAPI.parcelPath(locationID: locationID, parcelID: parcelID))/cadastre"
     }
 
+    /// `POST …/cadastre/parcels/within`: the имоти inside a physical block
+    /// (ФБ) on the orthophoto map, the farm's or anyone's (agri-saas #3459).
+    static var withinPath: String { "\(FarmPath.root)/cadastre/parcels/within" }
+
+    static func within(_ block: OrthoBlock) async throws -> CadastrePrefixAnswer {
+        try await APIClient.shared.post(withinPath, body: WithinBody(block: block), as: CadastrePrefixAnswer.self)
+    }
+
+    /// The ФБ's outline as МЗХ sent it, and its number, which names the
+    /// settlement the server tries first.
+    struct WithinBody: Encodable {
+        struct Shape: Encodable {
+            let type = "MultiPolygon"
+            let coordinates: [[[[Double]]]]
+        }
+        let geometry: Shape
+        let block: String
+
+        init(block: OrthoBlock) {
+            geometry = Shape(coordinates: block.polygons)
+            self.block = block.id
+        }
+    }
+
     static func field(locationID: String, parcelID: String) async throws -> CadastrePrefixAnswer {
         try await APIClient.shared.get(fieldPath(locationID: locationID, parcelID: parcelID),
                                        as: CadastrePrefixAnswer.self)
