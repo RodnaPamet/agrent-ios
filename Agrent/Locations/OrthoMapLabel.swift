@@ -41,6 +41,10 @@ final class OrthoMapLabel: NSObject, MKAnnotation {
 /// for.
 final class OrthoMapLabelView: MKAnnotationView {
     private let label = UILabel()
+    /// What activating the label does, where it does something: a block's
+    /// number opens its имоти (#747) — the way in for VoiceOver, Voice
+    /// Control and Switch Control, which cannot tap the outline itself.
+    var activate: (() -> Void)?
 
     override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -83,5 +87,13 @@ final class OrthoMapLabelView: MKAnnotationView {
         centerOffset = .zero
         isAccessibilityElement = true
         accessibilityLabel = annotation.title
+        accessibilityTraits = activate == nil ? .staticText : .button
+        accessibilityHint = activate == nil ? nil : FieldCadastreWords.blockHint
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let activate else { return false }
+        activate()
+        return true
     }
 }

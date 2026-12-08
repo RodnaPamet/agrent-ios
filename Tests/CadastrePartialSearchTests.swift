@@ -236,7 +236,7 @@ final class FieldCadastreStoreTests: XCTestCase {
 
     func testWaitsForTheSettlementThenLists() async {
         var rounds = 0
-        let store = FieldCadastreStore(locationID: "loc_a", parcelID: "p1", read: {
+        let store = FieldCadastreStore(read: {
             await MainActor.run { rounds += 1 }
             return await MainActor.run { rounds } == 1
                 ? CadastrePrefixAnswer(state: .pending, retryAfterSeconds: 5)
@@ -248,16 +248,14 @@ final class FieldCadastreStoreTests: XCTestCase {
     }
 
     func testPastTheBudgetItSaysStillLoading() async {
-        let store = FieldCadastreStore(locationID: "loc_a", parcelID: "p1",
-                                       read: { CadastrePrefixAnswer(state: .pending) },
+        let store = FieldCadastreStore(read: { CadastrePrefixAnswer(state: .pending) },
                                        delay: { _ in .milliseconds(10) }, retryBudget: .milliseconds(25))
         await store.load()
         XCTAssertEqual(store.phase, .failed(CadastreSearchWords.reason(.stillLoading)))
     }
 
     func testUnavailableIsSaidAsTheCadastreNotAnswering() async {
-        let store = FieldCadastreStore(locationID: "loc_a", parcelID: "p1",
-                                       read: { CadastrePrefixAnswer(state: .unavailable) })
+        let store = FieldCadastreStore(read: { CadastrePrefixAnswer(state: .unavailable) })
         await store.load()
         XCTAssertEqual(store.phase, .failed(CadastreSearchWords.reason(.unavailable)))
     }

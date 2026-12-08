@@ -57,6 +57,8 @@ struct ParcelMapView: View {
     /// The parcels under an ambiguous tap, offered for the farmer to
     /// choose between.
     @State private var choosing: ParcelChoice?
+    /// A physical block tapped on the orthophoto (#747): its имоти.
+    @State private var blockShown: OrthoBlock?
 
     /// «Преименувай» (#667): the parcel whose own name is being given, and
     /// who may give one — a writer, as for every other edit to a parcel.
@@ -186,6 +188,17 @@ struct ParcelMapView: View {
         }
         .sheet(item: $weatherAt) { point in
             WeatherSheet(place: point.place, latitude: point.latitude, longitude: point.longitude)
+        }
+        .sheet(item: $blockShown) { block in
+            NavigationStack {
+                FieldCadastreView(block: block)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Готово") { blockShown = nil }
+                                .accessibilityInputLabels(A11y.Spoken.done)
+                        }
+                    }
+            }
         }
         .sheet(item: $choosing) { choice in
             ParcelChooser(parcels: choice.parcels) { picked in
@@ -337,6 +350,10 @@ struct ParcelMapView: View {
                 contrast: contrast,
                 camera: camera,
                 onTap: { tapped($0) },
+                // Any ФБ, the farm's or not (owner, 2026-12-08, #747); never
+                // for a MECHANISATOR, whom the server keeps off the cadastre.
+                onBlockTap: mode == .orthophoto && !(people.user?.isOperator ?? false)
+                    ? { blockShown = $0 } : nil,
                 showsDeviceLocation: deviceLocation.access == .allowed,
                 found: search.results.compactMap(\.found)
             )
