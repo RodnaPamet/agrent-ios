@@ -28,10 +28,13 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     /// to a publication date МЗХ's pages give. Read leniently, as every
     /// dashboard date is: a malformed one costs the date, not the list.
     let firstSeenAtRaw: String
-    /// One or two Bulgarian sentences a model wrote after reading the
-    /// document. nil until that analysis ran, and a document may keep it nil
-    /// for good: the daily run reads only a few.
+    /// RETIRED (owner, 2026-12-08, agri-saas #3457): the server sends null.
+    /// Decoded only so an older answer still reads; never shown.
     let summary: String?
+    /// The key points someone asked for with «Обобщи» (agri-saas #3457); nil
+    /// until then. Shown only after a tap, never by default — the default
+    /// summary is what the owner removed.
+    let keyPoints: [String]?
     /// Our topics for it, as keys of the response's catalogue (owner,
     /// 2026-12-06, agri-saas #3390): «Субсидии и плащания», «Технологии и
     /// растениевъдство», «Пазари и анализи», «Законодателство». Empty until
@@ -43,12 +46,13 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     let baseline: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, series, seriesLabel, title, url, summary, topics, baseline
+        case id, series, seriesLabel, title, url, summary, keyPoints, topics, baseline
         case firstSeenAtRaw = "firstSeenAt"
     }
 
     init(id: String, series: String, seriesLabel: String, title: String?, url: String,
-         firstSeenAtRaw: String, summary: String?, topics: [String] = [], baseline: Bool = false) {
+         firstSeenAtRaw: String, summary: String?, keyPoints: [String]? = nil, topics: [String] = [],
+         baseline: Bool = false) {
         self.id = id
         self.series = series
         self.seriesLabel = seriesLabel
@@ -56,6 +60,7 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
         self.url = url
         self.firstSeenAtRaw = firstSeenAtRaw
         self.summary = summary
+        self.keyPoints = keyPoints
         self.topics = topics
         self.baseline = baseline
     }
@@ -69,6 +74,10 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
         url = try c.decode(String.self, forKey: .url)
         firstSeenAtRaw = try c.decode(String.self, forKey: .firstSeenAtRaw)
         summary = try c.decodeIfPresent(String.self, forKey: .summary)
+        // Leniently: absent before agri-saas #3457, and an odd value costs
+        // the points, never the document.
+        keyPoints = ((try? c.decodeIfPresent([String].self, forKey: .keyPoints)) ?? nil)
+            .map { $0.compactMap(\.recorded) }.flatMap { $0.isEmpty ? nil : $0 }
         // Leniently: a server that does not tag yet, or an odd value, costs
         // the topics, never the document.
         topics = (try? c.decodeIfPresent([String].self, forKey: .topics)) ?? []
@@ -81,7 +90,7 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     func matches(_ query: String) -> Bool {
         let words = Self.fold(query).split(separator: " ")
         guard !words.isEmpty else { return true }
-        let text = Self.fold([title, seriesLabel, summary].compactMap { $0 }.joined(separator: " "))
+        let text = Self.fold(([title, seriesLabel] + (keyPoints ?? [])).compactMap { $0 }.joined(separator: " "))
         return words.allSatisfy { text.contains($0) }
     }
 
@@ -100,8 +109,6 @@ struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     /// is that name, so a row never says it twice.
     var seriesLine: String? { title?.recorded == nil ? nil : seriesLabel }
 
-    /// The summary to show, if any. A blank one is none.
-    var shownSummary: String? { summary?.recorded }
 
     /// The document, only over `https` with a host: the contract's promise,
     /// checked rather than trusted, since a tap hands it to Safari. Anything
@@ -159,6 +166,42 @@ enum MzhDocumentsAPI {
     static func decode(_ data: Data) async throws -> MzhDocumentsResponse {
         try await APIClient.shared.decode(data, as: MzhDocumentsResponse.self)
     }
+
+    /// «Обобщи» (agri-saas #3457): a POST, because the first ask writes the
+    /// points; every later one, anyone's, reads them back.
+    static func keyPointsPath(_ id: String) -> String {
+        "\(FarmPath.root)/mzh/documents/\(URLEscape.segment(id))/key-points"
+    }
+
+    static func keyPoints(_ id: String) async throws -> MzhKeyPoints {
+        try await APIClient.shared.post(keyPointsPath(id), body: EmptyBody(), as: MzhKeyPoints.self)
+    }
+
+    private struct EmptyBody: Encodable {}
+}
+
+/// `POST …/key-points`: the points, or why there are none. A state this app
+/// does not know reads as «not available now», never as «nothing to say».
+struct MzhKeyPoints: Decodable, Equatable, Sendable {
+    enum State: String, Equatable, Sendable { case ok, unreadable, unavailable }
+
+    let state: State
+    let points: [String]
+
+    init(state: State, points: [String] = []) {
+        self.state = state
+        self.points = points
+    }
+
+    private enum CodingKeys: String, CodingKey { case state, points }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let said = (try? c.decodeIfPresent(String.self, forKey: .state)).flatMap { $0.flatMap(State.init) } ?? .unavailable
+        points = ((try? c.decodeIfPresent([String].self, forKey: .points)) ?? nil)?.compactMap(\.recorded) ?? []
+        // «ok» with nothing to show is not an answer.
+        state = said == .ok && points.isEmpty ? .unavailable : said
+    }
 }
 
 /// The block's words, in plain Bulgarian.
@@ -173,6 +216,14 @@ enum MzhWords {
     /// labelled). A model read an official text: the reader checks a figure
     /// in the document itself, as the contract asks the client to say.
     static let summaryLabel = "Обобщение от ИИ — проверете в документа"
+    /// «Обобщи» (owner, 2026-12-08, agri-saas #3457).
+    static let summarise = "Обобщи"
+    static let summariseHint = "Показва основните точки на документа"
+    static let summarising = "Обобщаване…"
+    static let hideSummary = "Скрий"
+    static let tryAgain = "Опитай пак"
+    static let unreadable = "Този документ не може да бъде обобщен. Отворете го, за да го прочетете."
+    static let unavailable = "Обобщението не е достъпно в момента. Опитайте пак по-късно."
     static let empty = "Няма нови документи от МЗХ."
     static let opens = "Отваря документа в браузър"
 
@@ -180,5 +231,29 @@ enum MzhWords {
     /// stop of its own.
     static func failed(_ reason: String) -> String {
         "Документите от МЗХ не се заредиха. \(reason)"
+    }
+}
+
+/// What «Обобщи» shows, from the server's answer — a value, so the rule is a
+/// test rather than a screenshot (agri-saas #3457).
+enum MzhKeyPointsRules {
+    enum Phase: Equatable {
+        case closed
+        case loading
+        case shown([String])
+        case failed(String)
+    }
+
+    static func phase(after answer: Result<MzhKeyPoints, any Error>) -> Phase {
+        switch answer {
+        case .success(let said):
+            switch said.state {
+            case .ok: .shown(said.points)
+            case .unreadable: .failed(MzhWords.unreadable)
+            case .unavailable: .failed(MzhWords.unavailable)
+            }
+        case .failure(let error):
+            .failed(UserMessage.text(for: error))
+        }
     }
 }
