@@ -30,6 +30,7 @@ Signing: the openssl-signed JWT of revoke-run-certificate.py, imported from
 it, so no third-party package runs with the key.
 
 Env: ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, BUILD_NUMBER,
+BETA_DESCRIPTION (set only where App Store Connect has none),
 PUBLIC_GROUP (default «Публичен линк»), WHATS_NEW, GITHUB_STEP_SUMMARY
 (optional: the link is written there).
 
@@ -83,8 +84,34 @@ def whats_new(message: str) -> str:
     return "\n".join(lines).strip()[:4000]
 
 
+def ensure_description(call: Call, app: str, description: str, out=print) -> None:
+    """The «Beta App Description» Apple requires before an external review
+    (a 422 otherwise, measured on build 201.1). Set only where it is empty:
+    a description the owner wrote in App Store Connect is never replaced.
+    It lives on the app's beta localization, beside the feedback email."""
+    if not description:
+        return
+    status, answer = call("GET", f"apps/{app}/betaAppLocalizations?limit=50", None)
+    rows = (answer or {}).get("data") or []
+    if any((r["attributes"].get("description") or "").strip() for r in rows):
+        return
+    if rows:
+        row = next((r for r in rows if r["attributes"].get("locale") == "en-US"), rows[0])
+        status, answer = call("PATCH", f"betaAppLocalizations/{row['id']}", {"data": {
+            "type": "betaAppLocalizations", "id": row["id"], "attributes": {"description": description}}})
+    else:
+        status, answer = call("POST", "betaAppLocalizations", {"data": {
+            "type": "betaAppLocalizations", "attributes": {"locale": "en-US", "description": description},
+            "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})
+    if status >= 300:
+        out(f"«Beta App Description» not set ({status}): {problem(answer)}")
+    else:
+        out("set the «Beta App Description»")
+
+
 def distribute(call: Call, bundle_id: str, number: str, group_name: str, notes: str,
-               sleep: Callable[[float], None] = time.sleep, out=print) -> tuple[int, str | None]:
+               sleep: Callable[[float], None] = time.sleep, out=print,
+               description: str = "") -> tuple[int, str | None]:
     """The whole flow. Returns (exit code, public link or None)."""
     status, answer = call("GET", "apps?" + urllib.parse.urlencode({"filter[bundleId]": bundle_id}), None)
     apps = (answer or {}).get("data") or []
@@ -92,6 +119,7 @@ def distribute(call: Call, bundle_id: str, number: str, group_name: str, notes: 
         out(f"no app with bundle id {bundle_id} ({status}): {problem(answer)}")
         return 1, None
     app = apps[0]["id"]
+    ensure_description(call, app, description, out)
 
     query = urllib.parse.urlencode({"filter[app]": app, "filter[version]": number,
                                     "fields[builds]": "processingState"})
@@ -171,7 +199,8 @@ def main() -> int:
     # A JWT lives ten minutes; the wait for processing is longer, so each call signs anew.
     call = http_call(lambda: revoke.jwt(env["ASC_KEY_PATH"], env["ASC_KEY_ID"], env["ASC_ISSUER_ID"]))
     code, link = distribute(call, env["BUNDLE_ID"], env["BUILD_NUMBER"],
-                            env.get("PUBLIC_GROUP") or DEFAULT_GROUP, whats_new(env.get("WHATS_NEW", "")))
+                            env.get("PUBLIC_GROUP") or DEFAULT_GROUP, whats_new(env.get("WHATS_NEW", "")),
+                            description=(env.get("BETA_DESCRIPTION") or "").strip())
     if link:
         print(f"public link: {link}")
         if env.get("GITHUB_STEP_SUMMARY"):
@@ -184,7 +213,8 @@ def self_test() -> int:
     """The flow against a stubbed App Store Connect: the group is created
     when missing and reused when present, the build waits for processing,
     and a refused submission fails the step."""
-    def stub(groups: list, submit_status: int = 201):
+    def stub(groups: list, submit_status: int = 201, localizations: list | None = None):
+        localizations = localizations if localizations is not None else []
         log: list = []
         processing = iter(["PROCESSING", "VALID"])
 
@@ -195,6 +225,8 @@ def self_test() -> int:
                 return 200, {"data": [{"id": "app1"}]}
             if path.startswith("builds?"):
                 return 200, {"data": [{"id": "b1", "attributes": {"processingState": next(processing)}}]}
+            if path.startswith("apps/app1/betaAppLocalizations"):
+                return 200, {"data": localizations}
             if path.startswith("apps/app1/betaGroups"):
                 return 200, {"data": groups}
             if path == "betaGroups" and method == "POST":
@@ -226,6 +258,20 @@ def self_test() -> int:
     call, log = stub([existing], submit_status=409)
     code, link = distribute(call, "bg.agrent.app", "140.1", DEFAULT_GROUP, "", sleep=nap, out=quiet)
     assert code == 1 and link.endswith("/OLD"), "a refused submission fails, and still names the link"
+
+    # The description: set where empty, by PATCH on the existing localization
+    # (the owner's feedback email lives there); never over the owner's text.
+    empty = [{"id": "l1", "attributes": {"locale": "en-US", "description": None}}]
+    call, log = stub([existing], localizations=empty)
+    distribute(call, "bg.agrent.app", "140.1", DEFAULT_GROUP, "", sleep=nap, out=quiet, description="Agrent")
+    assert ("PATCH", "betaAppLocalizations/l1") in log, log
+    written = [{"id": "l1", "attributes": {"locale": "en-US", "description": "Owner's own"}}]
+    call, log = stub([existing], localizations=written)
+    distribute(call, "bg.agrent.app", "140.1", DEFAULT_GROUP, "", sleep=nap, out=quiet, description="Agrent")
+    assert not any(m == "PATCH" for m, _ in log), "the owner's description stands"
+    call, log = stub([existing])
+    distribute(call, "bg.agrent.app", "140.1", DEFAULT_GROUP, "", sleep=nap, out=quiet, description="Agrent")
+    assert ("POST", "betaAppLocalizations") in log
 
     assert whats_new("Fix the map\n\nCo-Authored-By: X <x@y>") == "Fix the map"
     print("distribute-external self-test: ok")

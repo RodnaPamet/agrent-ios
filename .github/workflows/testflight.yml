@@ -372,6 +372,12 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           BUNDLE_ID: bg.agrent.app
           BUILD_NUMBER: ${{ steps.version.outputs.build }}
+          # Owner, 2026-12-08. Set only while App Store Connect has none.
+          BETA_DESCRIPTION: >-
+            Agrent — управление на земеделско стопанство: блокове и парцели на
+            карта, задачи, дневник на мероприятията, разходи, цени и Борса.
+            Farm management for Bulgarian farmers: blocks and parcels on a map,
+            tasks, the spray diary, costs, prices and an exchange.
           WHATS_NEW: ${{ github.event.head_commit.message }}
         run: |
           if python3 .github/scripts/distribute-external.py; then
