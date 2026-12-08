@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// «Имоти в полето»: the cadastre имоти inside one of the farm's fields
+/// «Парцели в блока»: the cadastre имоти inside one of the farm's fields
 /// (owner, 2026-12-07, #743).
 ///
 /// A farm's numbered parcel is often a whole масив or more — measured,
@@ -74,7 +74,7 @@ struct FieldCadastreView: View {
         if answer.parcels.isEmpty {
             note(answer.state == .noSettlement ? FieldCadastreWords.noSettlement : FieldCadastreWords.none)
         } else {
-            SectionTitle(FieldCadastreWords.count(answer.parcels.count))
+            SectionTitle(FieldCadastreWords.heading(answer.parcels))
             ForEach(answer.parcels, id: \.upi) { found in
                 Button {
                     selected = found.upi
@@ -86,6 +86,14 @@ struct FieldCadastreView: View {
                         Text(found.upi)
                             .font(.body.monospacedDigit())
                         Spacer()
+                        // Its size (owner, 2026-12-08), worked out from the
+                        // outline: the cadastre sends none.
+                        if let area = found.geometry.geodesicArea {
+                            Text(area.text)
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(Palette.secondaryText)
+                                .fixedSize()
+                        }
                         if selected == found.upi {
                             Image(systemName: "scope").foregroundStyle(Palette.accent)
                                 .accessibilityHidden(true)
@@ -94,6 +102,8 @@ struct FieldCadastreView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(A11y.sentence([found.upi, found.geometry.geodesicArea?.spoken]))
                 .accessibilityHint(CadastreSearchWords.showOnMap)
                 .accessibilityAddTraits(selected == found.upi ? .isSelected : [])
             }
@@ -150,12 +160,12 @@ struct FieldCadastreView: View {
     }
 }
 
-/// Where «Имоти в полето» is pushed from a parcel's screen.
+/// Where «Парцели в блока» is pushed from a parcel's screen.
 struct FieldCadastreRoute: Hashable {
     let place: ParcelInBlock
 }
 
-/// The read behind «Имоти в полето», with the waiting a first look in a
+/// The read behind «Парцели в блока», with the waiting a first look in a
 /// settlement needs.
 @MainActor
 @Observable
@@ -235,23 +245,33 @@ final class FieldCadastreStore {
     }
 }
 
-/// What «Имоти в полето» says, in plain Bulgarian.
+/// What «Парцели в блока» says, in plain Bulgarian.
 enum FieldCadastreWords {
-    static let title = "Имоти в полето"
-    static let row = "Имоти в полето"
-    static let rowHint = "Показва кадастралните имоти в това поле с пълните им номера"
-    static let loading = "Зареждане на имотите…"
+    /// «Парцели в блока» (owner, 2026-12-08): the farm's field is the block
+    /// here, and the cadastre's имоти inside it are its parcels.
+    static let title = "Парцели в блока"
+    static let row = "Парцели в блока"
+    static let rowHint = "Показва кадастралните парцели в този блок с пълните им номера"
+    static let loading = "Зареждане на парцелите…"
     static let stillLoading = "Кадастърът на това населено място се изтегля. Изчакайте малко."
-    static let none = "В полето няма намерени кадастрални имоти."
-    static let noSettlement = "Не е ясно в кое населено място е полето, затова имотите не могат да бъдат показани."
-    static let truncated = "Показани са само част от имотите в полето."
+    static let none = "В блока няма намерени кадастрални парцели."
+    static let noSettlement = "Не е ясно в кое населено място е блокът, затова парцелите не могат да бъдат показани."
+    static let truncated = "Показани са само част от парцелите в блока."
 
     /// «ФБ 20688-1365»: a physical block's screen.
     static func blockName(_ id: String) -> String { "ФБ \(id)" }
-    static let blockHint = "Показва кадастралните имоти в този физически блок"
+    static let blockHint = "Показва кадастралните парцели в този физически блок"
+
+    /// «118 парцела, 690,98 дка»: how many, and their area together.
+    static func heading(_ parcels: [CadastreParcel]) -> String {
+        let areas = parcels.compactMap(\.geometry.geodesicArea)
+        guard !areas.isEmpty else { return count(parcels.count) }
+        let total = Area(hectares: areas.reduce(0) { $0 + $1.wireHectares })
+        return "\(count(parcels.count)), \(total.text)"
+    }
 
     static func count(_ n: Int) -> String {
-        n == 1 ? "1 имот" : "\(n) имота"
+        n == 1 ? "1 парцел" : "\(n) парцела"
     }
 
     static func mapLabel(_ field: String, count found: Int) -> String {

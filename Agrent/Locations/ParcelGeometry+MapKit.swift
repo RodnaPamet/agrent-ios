@@ -264,3 +264,43 @@ extension MKCoordinateRegion {
         )
     }
 }
+
+extension ParcelGeometry {
+    /// The outline's area on the Earth, for a parcel the server sends no area
+    /// for — the cadastre's имоти (owner, 2026-12-08: «Имоти в полето» shows
+    /// each one's size in дка).
+    ///
+    /// The spherical-excess sum Turf.js and PostGIS's geography use
+    /// (Chamberlain & Duquette), on WGS84's equatorial radius: within a
+    /// fraction of a percent of the server's `ST_Area(geography)` for a
+    /// field-sized polygon. Each polygon is its outer ring less its holes.
+    /// Nil when nothing usable is there, never zero for "unknown".
+    var geodesicArea: Area? {
+        var squareMetres = 0.0
+        for polygon in coordinates {
+            guard let outer = polygon.first, outer.count >= 4 else { continue }
+            squareMetres += abs(Self.ringArea(outer))
+            for hole in polygon.dropFirst() where hole.count >= 4 {
+                squareMetres -= abs(Self.ringArea(hole))
+            }
+        }
+        guard squareMetres > 0 else { return nil }
+        return Area(hectares: squareMetres / 10_000)
+    }
+
+    private static let earthRadius = 6_378_137.0
+
+    /// A closed ring's signed area in m², positions as [lon, lat].
+    private static func ringArea(_ ring: [[Double]]) -> Double {
+        let points = ring.filter { $0.count >= 2 }
+        let n = points.count
+        guard n >= 3 else { return 0 }
+        func rad(_ degrees: Double) -> Double { degrees * .pi / 180 }
+        var total = 0.0
+        for i in 0..<n {
+            let lower = points[i], middle = points[(i + 1) % n], upper = points[(i + 2) % n]
+            total += (rad(upper[0]) - rad(lower[0])) * sin(rad(middle[1]))
+        }
+        return total * earthRadius * earthRadius / 2
+    }
+}

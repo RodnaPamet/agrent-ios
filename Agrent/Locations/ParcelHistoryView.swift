@@ -646,7 +646,7 @@ struct ParcelHistoryView: View {
     /// which nothing outside the screen should hold.
     fileprivate enum DrillIn: Hashable { case seasons, operations, weeds, tasks, comments }
 
-    /// «Имоти в полето» (owner, 2026-12-07, #743): for a field with an
+    /// «Парцели в блока» (owner, 2026-12-07, #743): for a field with an
     /// outline that names its settlement. Never for a MECHANISATOR, whom the
     /// server keeps off the cadastre.
     private var fieldCadastre: FieldCadastreRoute? {

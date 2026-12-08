@@ -229,7 +229,7 @@ final class CadastrePartialSearchStoreTests: XCTestCase {
     }
 }
 
-// MARK: - «Имоти в полето»
+// MARK: - «Парцели в блока»
 
 @MainActor
 final class FieldCadastreStoreTests: XCTestCase {
@@ -261,7 +261,65 @@ final class FieldCadastreStoreTests: XCTestCase {
     }
 
     func testTheWordsAreBulgarian() {
-        XCTAssertEqual(FieldCadastreWords.count(1), "1 имот")
-        XCTAssertEqual(FieldCadastreWords.count(118), "118 имота")
+        XCTAssertEqual(FieldCadastreWords.count(1), "1 парцел")
+        XCTAssertEqual(FieldCadastreWords.count(118), "118 парцела")
+    }
+}
+
+// MARK: - The имоти's sizes (owner, 2026-12-08)
+
+final class GeodesicAreaTests: XCTestCase {
+
+    private func ring(_ lon: Double, _ lat: Double, _ d: Double) -> [[Double]] {
+        [[lon, lat], [lon + d, lat], [lon + d, lat + d], [lon, lat + d], [lon, lat]]
+    }
+
+    /// A 0.01° square at 42.5°N: 913 дка on the sphere, 912.9 on the WGS84
+    /// ellipsoid (worked by hand) — the server's `ST_Area(geography)` side.
+    func testASquaresAreaInDecares() throws {
+        let square = ParcelGeometry(type: "MultiPolygon", coordinates: [[ring(25.0, 42.5, 0.01)]])
+        let area = try XCTUnwrap(square.geodesicArea)
+        XCTAssertEqual(area.decares, 913, accuracy: 913 * 0.01)
+        XCTAssertEqual(area.text, "\(Num.text(area.decares)) дка")
+    }
+
+    func testAHoleIsTakenOutAndPolygonsAdd() throws {
+        let outer = ring(25.0, 42.5, 0.01), hole = ring(25.002, 42.502, 0.005)
+        let holed = try XCTUnwrap(ParcelGeometry(type: "MultiPolygon", coordinates: [[outer, hole]]).geodesicArea)
+        let whole = try XCTUnwrap(ParcelGeometry(type: "MultiPolygon", coordinates: [[outer]]).geodesicArea)
+        let small = try XCTUnwrap(ParcelGeometry(type: "MultiPolygon", coordinates: [[hole]]).geodesicArea)
+        XCTAssertEqual(holed.decares, whole.decares - small.decares, accuracy: 0.01)
+        let two = try XCTUnwrap(ParcelGeometry(type: "MultiPolygon", coordinates: [[outer], [hole]]).geodesicArea)
+        XCTAssertEqual(two.decares, whole.decares + small.decares, accuracy: 0.01)
+    }
+
+    func testNothingUsableIsNoAreaNotZero() {
+        XCTAssertNil(ParcelGeometry(type: "MultiPolygon", coordinates: []).geodesicArea)
+        XCTAssertNil(ParcelGeometry(type: "MultiPolygon", coordinates: [[[[25, 42], [25.1, 42]]]]).geodesicArea)
+    }
+
+    func testTheHeadingSaysHowManyAndTheirSizeTogether() {
+        let one = CadastreParcel(upi: "00000.13.2", geometry: ParcelGeometry(type: "MultiPolygon",
+                                                                            coordinates: [[ring(25.0, 42.5, 0.01)]]))
+        let heading = FieldCadastreWords.heading([one, one])
+        XCTAssertTrue(heading.hasPrefix("2 парцела, "), heading)
+        XCTAssertTrue(heading.hasSuffix(" дка"), heading)
+        let bare = CadastreParcel(upi: "00000.13.3", geometry: ParcelGeometry(type: "MultiPolygon", coordinates: []))
+        XCTAssertEqual(FieldCadastreWords.heading([bare]), "1 парцел", "no size, no sum")
+    }
+}
+
+final class FieldCadastreWordsTests: XCTestCase {
+    /// Owner, 2026-12-08: «Парцели в блока» — the field is the block, the
+    /// cadastre's имоти in it are its parcels — throughout the page.
+    func testThePageSpeaksOfTheBlocksParcels() {
+        XCTAssertEqual(FieldCadastreWords.title, "Парцели в блока")
+        XCTAssertEqual(FieldCadastreWords.row, "Парцели в блока")
+        for text in [FieldCadastreWords.rowHint, FieldCadastreWords.loading, FieldCadastreWords.none,
+                     FieldCadastreWords.noSettlement, FieldCadastreWords.truncated] {
+            XCTAssertFalse(text.contains("имот"), text)
+            XCTAssertFalse(text.contains("пол"), text)
+            XCTAssertTrue(text.contains("парцел"), text)
+        }
     }
 }
