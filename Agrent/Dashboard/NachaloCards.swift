@@ -86,8 +86,23 @@ struct MzhDocumentRow: View {
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// «Обобщи» (owner, 2026-12-08, agri-saas #3457): closed until tapped.
+    @State private var points: MzhKeyPointsRules.Phase = .closed
+    /// Points read once in this row, so closing and opening again asks nothing.
+    @State private var read: [String]?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            documentButton
+            summary
+        }
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The document: its heading opens it, as before.
+    @ViewBuilder
+    private var documentButton: some View {
         if let link = document.link {
             Button {
                 openURL(link)
@@ -125,26 +140,73 @@ struct MzhDocumentRow: View {
             }
             .font(.caption)
             .foregroundStyle(Palette.secondaryText)
-            if let summary = document.shownSummary {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(MzhWords.summaryLabel, systemImage: "sparkles")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.accent)
-                    Text(summary)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .multilineTextAlignment(.leading)
-                        // A model's words: a few lines at most, then the
-                        // document — more of them at the accessibility sizes,
-                        // where three lines are hardly a sentence.
-                        .lineLimit(typeSize.isAccessibilitySize ? 10 : 4)
-                        .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// «Обобщи», and what it brought: the points under the AI label, a
+    /// spinner while they are written, or why there are none. Borderless, so
+    /// a tap here never also opens the document above it.
+    @ViewBuilder
+    private var summary: some View {
+        switch points {
+        case .closed:
+            Button(MzhWords.summarise, systemImage: "sparkles") { Task { await summarise() } }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
+                .tint(Palette.accent)
+                .accessibilityHint(MzhWords.summariseHint)
+        case .loading:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(MzhWords.summarising)
+            }
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .accessibilityElement(children: .combine)
+        case .shown(let list):
+            VStack(alignment: .leading, spacing: 4) {
+                Label(MzhWords.summaryLabel, systemImage: "sparkles")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.accent)
+                ForEach(Array(list.enumerated()), id: \.offset) { _, point in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("•").accessibilityHidden(true)
+                        Text(point).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
                 }
-                .padding(.top, 2)
+                Button(MzhWords.hideSummary) { points = .closed }
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
+                    .tint(Palette.accent)
+            }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(MzhWords.tryAgain) { Task { await summarise() } }
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
+                    .tint(Palette.accent)
             }
         }
-        .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summarise() async {
+        if let known = read ?? document.keyPoints {
+            points = .shown(known)
+            return
+        }
+        points = .loading
+        let answer: Result<MzhKeyPoints, any Error>
+        do { answer = .success(try await MzhDocumentsAPI.keyPoints(document.id)) } catch { answer = .failure(error) }
+        guard !Task.isCancelled else { return }
+        points = MzhKeyPointsRules.phase(after: answer)
+        if case .shown(let list) = points { read = list }
     }
 
     /// «18 ноември», with the year when it is not this year's.
@@ -154,13 +216,8 @@ struct MzhDocumentRow: View {
         document.baseline ? nil : document.firstSeenAt.map { BgDate.rowDay($0) }
     }
 
-    /// The row as one sentence, the summary under its label read as such.
+    /// The row as one sentence. The points, when open, are their own elements.
     private var spoken: String {
-        A11y.sentence([
-            document.heading,
-            document.seriesLine,
-            day,
-            document.shownSummary.map { "\(MzhWords.summaryLabel): \($0)" },
-        ])
+        A11y.sentence([document.heading, document.seriesLine, day])
     }
 }

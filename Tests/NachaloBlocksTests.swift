@@ -253,12 +253,14 @@ final class NachaloBlocksTests: XCTestCase {
         try await MzhDocumentsAPI.decode(Data(json.utf8)).documents
     }
 
-    /// agri-saas #3308's shape: a summary or none, a title or none.
-    func testADocumentWithAndWithoutItsSummaryAndTitle() async throws {
+    /// A title or none; key points or none (agri-saas #3457). A stored
+    /// `summary` is retired: decoded, never shown.
+    func testADocumentWithAndWithoutItsKeyPointsAndTitle() async throws {
         let rows = try await documents("""
         {"documents":[
           {"id":"a","series":"technology-card","seriesLabel":"Технологична карта","title":"Карта за домати",
-           "url":"https://example.invalid/a.pdf","firstSeenAt":"2026-11-18T05:10:03.000Z","summary":"Какво пише в нея."},
+           "url":"https://example.invalid/a.pdf","firstSeenAt":"2026-11-18T05:10:03.000Z","summary":"Какво пише в нея.",
+           "keyPoints":["Първо.","Второ.","Трето."]},
           {"id":"b","series":"operativen-analiz","seriesLabel":"Оперативен анализ","title":null,
            "url":"https://example.invalid/b.pdf","firstSeenAt":"2026-11-25T05:10:03Z","summary":null}
         ]}
@@ -267,11 +269,11 @@ final class NachaloBlocksTests: XCTestCase {
         // With a title: the title, the series under it, and the summary.
         XCTAssertEqual(rows[0].heading, "Карта за домати")
         XCTAssertEqual(rows[0].seriesLine, "Технологична карта")
-        XCTAssertEqual(rows[0].shownSummary, "Какво пише в нея.")
+        XCTAssertEqual(rows[0].keyPoints, ["Първо.", "Второ.", "Трето."])
         // Without: the series' name is the heading, not said twice, no summary.
         XCTAssertEqual(rows[1].heading, "Оперативен анализ")
         XCTAssertNil(rows[1].seriesLine)
-        XCTAssertNil(rows[1].shownSummary)
+        XCTAssertNil(rows[1].keyPoints)
         // Both instant spellings read.
         XCTAssertNotNil(rows[0].firstSeenAt)
         XCTAssertNotNil(rows[1].firstSeenAt)
@@ -283,10 +285,10 @@ final class NachaloBlocksTests: XCTestCase {
     func testWhatIsBlankOrMalformedIsLeftOutNotFatal() async throws {
         let rows = try await documents("""
         {"documents":[{"id":"c","series":"new-series-later","seriesLabel":"Нова поредица","title":"  ",
-          "url":"https://example.invalid/c","firstSeenAt":"вчера","summary":" "}]}
+          "url":"https://example.invalid/c","firstSeenAt":"вчера","summary":" ","keyPoints":[" ",""]}]}
         """)
         XCTAssertEqual(rows.first?.heading, "Нова поредица")
-        XCTAssertNil(rows.first?.shownSummary)
+        XCTAssertNil(rows.first?.keyPoints, "blank points are none")
         XCTAssertNil(rows.first?.firstSeenAt)
         let none = try await documents(#"{"documents":[]}"#)
         XCTAssertTrue(none.isEmpty, "none new is a normal answer")
@@ -361,17 +363,21 @@ final class NachaloBlocksTests: XCTestCase {
     /// The page narrows by topic and by the search's words, in the server's
     /// order; nothing chosen and nothing typed is everything.
     func testThePageNarrowsByTopicAndWords() {
-        func doc(_ id: String, title: String, summary: String? = nil, topics: [String] = []) -> MzhDocument {
+        func doc(_ id: String, title: String, summary: String? = nil, points: [String]? = nil,
+                 topics: [String] = []) -> MzhDocument {
             MzhDocument(id: id, series: "s", seriesLabel: "Технологична карта", title: title,
                         url: "https://example.invalid/\(id)", firstSeenAtRaw: "2026-12-01", summary: summary,
-                        topics: topics)
+                        keyPoints: points, topics: topics)
         }
         let all = [doc("a", title: "Плащания по СЕПП", topics: ["subsidies"]),
-                   doc("b", title: "Пшеница", summary: "Срокове за СЕИТБА", topics: ["technology"]),
+                   doc("b", title: "Пшеница", points: ["Срокове за СЕИТБА."], topics: ["technology"]),
                    doc("c", title: "Наредба 3", topics: ["legislation", "subsidies"])]
         XCTAssertEqual(MzhPageRules.shown(all, query: "", topic: nil).map(\.id), ["a", "b", "c"])
         XCTAssertEqual(MzhPageRules.shown(all, query: "", topic: "subsidies").map(\.id), ["a", "c"])
-        XCTAssertEqual(MzhPageRules.shown(all, query: "сеитба", topic: nil).map(\.id), ["b"], "the summary, any case")
+        XCTAssertEqual(MzhPageRules.shown(all, query: "сеитба", topic: nil).map(\.id), ["b"], "the key points, any case")
+        // The retired summary is not searched: it is never shown (#3457).
+        let old = [doc("d", title: "Ечемик", summary: "Срокове за СЕИТБА")]
+        XCTAssertEqual(MzhPageRules.shown(old, query: "сеитба", topic: nil), [])
         XCTAssertEqual(MzhPageRules.shown(all, query: "технологична", topic: nil).count, 3, "the series")
         XCTAssertEqual(MzhPageRules.shown(all, query: "наредба", topic: "technology"), [], "both must hold")
         XCTAssertEqual(MzhPageRules.shown(all, query: "  ", topic: nil).count, 3, "blank is nothing typed")
@@ -496,6 +502,34 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertEqual(span.upperBound, try sofia(2027, 10, 1, 0, 0))
     }
 
+    // MARK: - «Обобщи» (owner, 2026-12-08, agri-saas #3457)
+
+    func testTheKeyPointsAnswerReads() throws {
+        let ok = try JSONDecoder().decode(MzhKeyPoints.self, from: Data(#"{"state":"ok","points":["Едно.","Две.","Три."]}"#.utf8))
+        XCTAssertEqual(ok, MzhKeyPoints(state: .ok, points: ["Едно.", "Две.", "Три."]))
+        // «ok» with nothing to show, or a state this build does not know, is
+        // «not available now» — never «nothing to say».
+        let empty = try JSONDecoder().decode(MzhKeyPoints.self, from: Data(#"{"state":"ok","points":[]}"#.utf8))
+        XCTAssertEqual(empty.state, .unavailable)
+        let later = try JSONDecoder().decode(MzhKeyPoints.self, from: Data(#"{"state":"queued"}"#.utf8))
+        XCTAssertEqual(later.state, .unavailable)
+    }
+
+    func testWhatTheButtonShowsForEachAnswer() {
+        XCTAssertEqual(MzhKeyPointsRules.phase(after: .success(MzhKeyPoints(state: .ok, points: ["Едно."]))),
+                       .shown(["Едно."]))
+        XCTAssertEqual(MzhKeyPointsRules.phase(after: .success(MzhKeyPoints(state: .unreadable))),
+                       .failed(MzhWords.unreadable))
+        XCTAssertEqual(MzhKeyPointsRules.phase(after: .success(MzhKeyPoints(state: .unavailable))),
+                       .failed(MzhWords.unavailable))
+        XCTAssertEqual(MzhKeyPointsRules.phase(after: .failure(URLError(.notConnectedToInternet))),
+                       .failed(UserMessage.text(for: URLError(.notConnectedToInternet))))
+    }
+
+    func testTheKeyPointsPathIsTheFarmsAndEscapesTheID() {
+        XCTAssertTrue(MzhDocumentsAPI.keyPointsPath("doc 1").hasSuffix("/mzh/documents/doc%201/key-points"))
+    }
+
     // MARK: - The words
 
     func testTheWordsArePlainBulgarian() {
@@ -506,6 +540,7 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertNil(CampaignCostsWords.without([]))
         let said = [
             MzhWords.title, MzhWords.summaryLabel, MzhWords.empty, MzhWords.opens,
+            MzhWords.summarise, MzhWords.summarising, MzhWords.unreadable, MzhWords.unavailable,
             MzhWords.failed("Няма интернет връзка."), CampaignCostsWords.noLand,
             CampaignCostsWords.empty(.init(startYear: 2026)), NewsStripWords.next,
         ] + [DashboardBlock.news, .costs, .mzhDocuments].map(\.label)
