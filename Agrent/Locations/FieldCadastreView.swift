@@ -22,7 +22,9 @@ struct FieldCadastreView: View {
 
     @State private var store: FieldCadastreStore
     @State private var position: MapCameraPosition
-    @State private var selected: String?
+    /// The parcels picked on the map or in the list (owner, 2026-12-08), by
+    /// number; «Общо» sums these, or every parcel while none is picked.
+    @State private var selected: Set<String> = []
 
     init(locationID: String, parcel: Parcel) {
         name = parcel.title
@@ -48,6 +50,10 @@ struct FieldCadastreView: View {
             map
                 .listRowSeparator(.hidden)
                 .pageRow()
+            if case .loaded(let answer) = store.phase, !answer.parcels.isEmpty {
+                totalRow(answer.parcels)
+                    .pageRow()
+            }
             Group {
                 switch store.phase {
                 case .loading:
@@ -74,17 +80,20 @@ struct FieldCadastreView: View {
         if answer.parcels.isEmpty {
             note(answer.state == .noSettlement ? FieldCadastreWords.noSettlement : FieldCadastreWords.none)
         } else {
-            SectionTitle(FieldCadastreWords.heading(answer.parcels))
+            SectionTitle(FieldCadastreWords.count(answer.parcels.count))
             ForEach(answer.parcels, id: \.upi) { found in
+                let chosen = selected.contains(found.upi)
                 Button {
-                    selected = found.upi
-                    if let region = MKCoordinateRegion(fittingOutlines: [found.geometry]) {
-                        withAnimation { position = .region(region) }
-                    }
+                    toggle(found.upi)
                 } label: {
                     HStack {
+                        // Marked, not only tinted on the map: the row says
+                        // it is picked by shape as well as by colour.
+                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(chosen ? Palette.accent : Palette.secondaryText)
+                            .accessibilityHidden(true)
                         Text(found.upi)
-                            .font(.body.monospacedDigit())
+                            .font(.body.monospacedDigit().weight(chosen ? .semibold : .regular))
                         Spacer()
                         // Its size (owner, 2026-12-08), worked out from the
                         // outline: the cadastre sends none.
@@ -94,23 +103,53 @@ struct FieldCadastreView: View {
                                 .foregroundStyle(Palette.secondaryText)
                                 .fixedSize()
                         }
-                        if selected == found.upi {
-                            Image(systemName: "scope").foregroundStyle(Palette.accent)
-                                .accessibilityHidden(true)
-                        }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(A11y.sentence([found.upi, found.geometry.geodesicArea?.spoken]))
-                .accessibilityHint(CadastreSearchWords.showOnMap)
-                .accessibilityAddTraits(selected == found.upi ? .isSelected : [])
+                .accessibilityHint(FieldCadastreWords.rowHint(chosen: chosen))
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
             if answer.truncated {
                 note(FieldCadastreWords.truncated)
             }
         }
+    }
+
+    /// «Общо» between the map and the list (owner, 2026-12-08): the picked
+    /// parcels' size together, or every parcel's while none is picked.
+    private func totalRow(_ parcels: [CadastreParcel]) -> some View {
+        let total = FieldCadastreRules.total(parcels, selected: selected)
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(FieldCadastreWords.total).font(.headline)
+                if !selected.isEmpty {
+                    Text(FieldCadastreWords.picked(selected.count, of: parcels.count))
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+            }
+            Spacer()
+            if let total {
+                Text(total.text)
+                    .font(.headline.monospacedDigit())
+                    .fixedSize()
+            }
+            if !selected.isEmpty {
+                Button(FieldCadastreWords.clear) { selected = [] }
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
+                    .tint(Palette.accent)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func toggle(_ upi: String) {
+        if selected.contains(upi) { selected.remove(upi) } else { selected.insert(upi) }
     }
 
     private func note(_ text: String) -> some View {
@@ -133,7 +172,7 @@ struct FieldCadastreView: View {
     @MapContentBuilder
     private func imotOutline(_ found: CadastreParcel) -> some MapContent {
         let polygons = found.geometry.mapPolygons
-        let chosen = selected == found.upi
+        let chosen = selected.contains(found.upi)
         let tint = Palette.Map.TaskParcels.marked
         ForEach(polygons.indices, id: \.self) { index in
             MapPolygon(polygons[index])
@@ -145,10 +184,20 @@ struct FieldCadastreView: View {
     /// The field, and every имот found in it; the one chosen in the list
     /// stands out.
     private var map: some View {
-        Map(position: $position) {
-            fieldOutline
-            ForEach(store.phase.parcels, id: \.upi) { found in
-                imotOutline(found)
+        // A tap on a parcel picks it, or puts it back (owner, 2026-12-08).
+        // The list below is the same choice for anyone who cannot tap a
+        // shape: every row is a toggle.
+        MapReader { proxy in
+            Map(position: $position) {
+                fieldOutline
+                ForEach(store.phase.parcels, id: \.upi) { found in
+                    imotOutline(found)
+                }
+            }
+            .onTapGesture { point in
+                guard let coordinate = proxy.convert(point, from: .local),
+                      let hit = FieldCadastreRules.parcel(at: coordinate, in: store.phase.parcels) else { return }
+                toggle(hit)
             }
         }
         .mapStyle(.hybrid(elevation: .flat, pointsOfInterest: .excludingAll))
@@ -262,12 +311,15 @@ enum FieldCadastreWords {
     static func blockName(_ id: String) -> String { "ФБ \(id)" }
     static let blockHint = "Показва кадастралните парцели в този физически блок"
 
-    /// «118 парцела, 690,98 дка»: how many, and their area together.
-    static func heading(_ parcels: [CadastreParcel]) -> String {
-        let areas = parcels.compactMap(\.geometry.geodesicArea)
-        guard !areas.isEmpty else { return count(parcels.count) }
-        let total = Area(hectares: areas.reduce(0) { $0 + $1.wireHectares })
-        return "\(count(parcels.count)), \(total.text)"
+    /// «Общо» (owner, 2026-12-08).
+    static let total = "Общо"
+    static let clear = "Изчисти"
+
+    /// «Избрани: 3 от 118», under «Общо» while something is picked.
+    static func picked(_ n: Int, of all: Int) -> String { "Избрани: \(n) от \(all)" }
+
+    static func rowHint(chosen: Bool) -> String {
+        chosen ? "Маха го от общата площ" : "Добавя го към общата площ"
     }
 
     static func count(_ n: Int) -> String {
@@ -276,5 +328,27 @@ enum FieldCadastreWords {
 
     static func mapLabel(_ field: String, count found: Int) -> String {
         A11y.sentence(["\(field) на картата", found > 0 ? count(found) : nil])
+    }
+}
+
+/// What the page picks and sums, from values — so the rules are tests
+/// rather than screenshots (owner, 2026-12-08).
+enum FieldCadastreRules {
+    /// The picked parcels' size together, or every parcel's while none is
+    /// picked. Nil when none of them has a usable outline.
+    static func total(_ parcels: [CadastreParcel], selected: Set<String>) -> Area? {
+        let counted = selected.isEmpty ? parcels : parcels.filter { selected.contains($0.upi) }
+        let areas = counted.compactMap(\.geometry.geodesicArea)
+        guard !areas.isEmpty else { return nil }
+        return Area(hectares: areas.reduce(0) { $0 + $1.wireHectares })
+    }
+
+    /// The parcel under a tap: the SMALLEST whose outline holds the point,
+    /// where two overlap — the one drawn on top, and the likelier intent.
+    static func parcel(at point: CLLocationCoordinate2D, in parcels: [CadastreParcel]) -> String? {
+        parcels
+            .filter { $0.geometry.contains(point) }
+            .min { ($0.geometry.geodesicArea?.decares ?? .infinity) < ($1.geometry.geodesicArea?.decares ?? .infinity) }?
+            .upi
     }
 }
