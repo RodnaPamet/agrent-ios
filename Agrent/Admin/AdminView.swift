@@ -97,6 +97,9 @@ struct AdminView: View {
                     // The agronomic calendar's corrections (agri-saas#3095),
                     // for every farm: the same farm and people again.
                     Section { calendarOverridesRow }.pageRow()
+                    // Who may open a new account (agri-saas #3463, owner
+                    // 2026-12-08): the same farm and people again.
+                    Section { accessKeysRow }.pageRow()
                 }
                 // The bottom-row editor, moved off every screen's toolbar
                 // and into the one place that holds settings.
@@ -223,6 +226,17 @@ struct AdminView: View {
         }
         .accessibilityHint("Дневните цени, които заменят цените от външния източник за всички стопанства")
         .accessibilityInputLabels(A11y.spokenNames("Цени", "Prices"))
+    }
+
+    /// The keys that let a new account in, for the whole deployment.
+    private var accessKeysRow: some View {
+        NavigationLink {
+            AccessKeysAdminView().floatingBack()
+        } label: {
+            Label(AccessKeysText.title, systemImage: "key")
+        }
+        .accessibilityHint("Ключовете, с които нови хора влизат в Agrent")
+        .accessibilityInputLabels(A11y.spokenNames(AccessKeysText.title, "Access keys"))
     }
 
     /// Corrections to the agronomic calendar, for every farm.

@@ -2036,6 +2036,12 @@ scrolls to a new message with an animation — the app's first — and reads
 
 ---
 
+## Access keys (agri-saas #3463, owner 2026-12-08)
+
+- A new account nobody has let in is held by the server (403 `ACCESS_KEY_REQUIRED`; Apple's answer says `accessPending`). The phone shows «Ключ за достъп» before anything else, the terms screen's shape: a key field, «Продължи», «Изход». After a key the session refreshes and goes on — to the terms if they are owed. The hold is kept with the pair across relaunches, like the terms'.
+- Only a МЕХАНИЗАТОР gets in without a key, however they joined; every other role brings one (owner ruling). Accounts that existed before keys are let in.
+- Админ → «Ключове за достъп» on the platform farm, for its owner and admins, as on the web: make 1–100 with a note, share one or every free one, who used each and when, revoke an unused one (asks first).
+
 ## What is left
 
 1. ~~**Gap 3 — create a listing.**~~ Closed by #30; recorded 2026-09-30.

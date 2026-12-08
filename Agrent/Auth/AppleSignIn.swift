@@ -193,8 +193,13 @@ enum AppleSignIn {
         let refreshToken: String
         let expiresIn: Int
         let termsPending: Bool
+        /// A new account nobody has let in (agri-saas #3463): the key screen
+        /// comes first. Lenient for the reason `termsPending` is.
+        let accessPending: Bool
 
-        private enum CodingKeys: String, CodingKey { case accessToken, refreshToken, expiresIn, termsPending }
+        private enum CodingKeys: String, CodingKey {
+            case accessToken, refreshToken, expiresIn, termsPending, accessPending
+        }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -202,6 +207,7 @@ enum AppleSignIn {
             refreshToken = try c.decode(String.self, forKey: .refreshToken)
             expiresIn = try c.decode(Int.self, forKey: .expiresIn)
             termsPending = (try? c.decodeIfPresent(Bool.self, forKey: .termsPending)) ?? false
+            accessPending = (try? c.decodeIfPresent(Bool.self, forKey: .accessPending)) ?? false
         }
     }
 

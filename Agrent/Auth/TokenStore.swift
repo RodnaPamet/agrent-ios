@@ -18,6 +18,11 @@ struct Tokens: Codable, Equatable, Sendable {
     /// tokens. Carried across a refresh by `APIClient`. Absent on every pair
     /// stored before it existed, which reads as not pending.
     var termsPending: Bool? = nil
+    /// This session's account is new and nobody has let it in yet (agri-saas
+    /// #3463): a route answered `403 ACCESS_KEY_REQUIRED`, or Apple's answer
+    /// said `accessPending`. Kept with the pair for the reason `termsPending`
+    /// is; set and cleared by `APIClient` and the Apple sign-in only.
+    var accessPending: Bool? = nil
     /// This session's account is suspended (agrent-ios#283): a route answered
     /// `403 ACCOUNT_SUSPENDED`, which a new sign-in only meets again. Kept
     /// with the pair for the reason `termsPending` is — a relaunch opens on

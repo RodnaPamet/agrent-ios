@@ -1036,6 +1036,12 @@ actor APIClient {
             if http.statusCode == 403, env?.code == "TERMS_ACCEPTANCE_REQUIRED" {
                 markTermsPending(for: tokens)
             }
+            // THE ACCESS HOLD, the same way (agri-saas #3463): a new account
+            // nobody has let in is refused everywhere but `/api/auth/` until
+            // it spends a key, so `AuthClient` shows the key screen.
+            if http.statusCode == 403, env?.code == "ACCESS_KEY_REQUIRED" {
+                markAccessPending(for: tokens)
+            }
             // THE SUSPENSION, the same way (agrent-ios#283): every route of a
             // suspended account answers it, `/me` first, and signing in again
             // only meets it again. So it is the session's state, not a
@@ -1315,6 +1321,30 @@ actor APIClient {
         stored?.refreshToken == seen.refreshToken
     }
 
+    // MARK: - The access hold (agri-saas #3463)
+
+    /// Posted when a route answered `403 ACCESS_KEY_REQUIRED`; `AuthClient`
+    /// turns the session into the key screen.
+    static let accessPendingNotification = Notification.Name("bg.agrent.app.accessPending")
+
+    /// As `markTermsPending`: kept with the pair, for the session the refused
+    /// request was made under only.
+    private func markAccessPending(for seen: Tokens) {
+        guard TokenStore.update(ifRefreshToken: seen.refreshToken, { $0.accessPending = true }) != nil
+        else { return }
+        NotificationCenter.default.post(name: Self.accessPendingNotification, object: nil)
+    }
+
+    /// A key was spent: the flag off and the access token expired in one
+    /// step, as `termsAccepted` does — the bearer carries the hold, so the next
+    /// request must refresh into a token minted after the key.
+    func accessGranted() {
+        TokenStore.updateCurrent {
+            $0.accessPending = nil
+            $0.expiresAt = .distantPast
+        }
+    }
+
     // MARK: - The terms gate (agrent-ios#193)
 
     /// Posted when a route answered the terms gate's 403; `AuthClient` turns
@@ -1429,6 +1459,7 @@ actor APIClient {
     static func rotated(_ stored: Tokens, to fresh: Tokens) -> Tokens {
         var next = fresh
         next.termsPending = stored.termsPending
+        next.accessPending = stored.accessPending
         next.suspended = stored.suspended
         next.suspendedErasesAt = stored.suspendedErasesAt
         return next

@@ -356,14 +356,16 @@ final class SignOutHygieneTests: XCTestCase {
                        "a write of the pair outside the compare-and-swap")
         XCTAssertEqual(api.components(separatedBy: "TokenStore.clear()").count - 1, 0,
                        "a clear of the pair outside the compare-and-swap")
-        XCTAssertEqual(api.components(separatedBy: "TokenStore.update(ifRefreshToken: seen.refreshToken").count - 1, 5,
-                       "positive control: the refresh, the terms mark and the suspension's three")
+        XCTAssertEqual(api.components(separatedBy: "TokenStore.update(ifRefreshToken: seen.refreshToken").count - 1, 6,
+                       "positive control: the refresh, the terms mark, the access mark (agri-saas #3463) "
+                     + "and the suspension's three")
         XCTAssertEqual(api.components(separatedBy: "TokenStore.clear(ifRefreshToken: seen.refreshToken)").count - 1, 1,
                        "a refused refresh clears whichever session is stored now")
         // The current session's by construction: the terms just accepted and
         // the farm just created (#297), each expiring the token it holds.
-        XCTAssertEqual(api.components(separatedBy: "TokenStore.updateCurrent").count - 1, 2,
-                       "positive control: the two writes that are the current session's by construction")
+        // And a key just spent (agri-saas #3463), the same way.
+        XCTAssertEqual(api.components(separatedBy: "TokenStore.updateCurrent").count - 1, 3,
+                       "positive control: the three writes that are the current session's by construction")
 
         // And the lock is the one Изход and a sign-in take.
         let store = read("Agrent/Auth/TokenStore.swift")
