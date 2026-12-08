@@ -1,3 +1,4 @@
+import MapKit
 import XCTest
 @testable import Agrent
 
@@ -297,16 +298,6 @@ final class GeodesicAreaTests: XCTestCase {
         XCTAssertNil(ParcelGeometry(type: "MultiPolygon", coordinates: []).geodesicArea)
         XCTAssertNil(ParcelGeometry(type: "MultiPolygon", coordinates: [[[[25, 42], [25.1, 42]]]]).geodesicArea)
     }
-
-    func testTheHeadingSaysHowManyAndTheirSizeTogether() {
-        let one = CadastreParcel(upi: "00000.13.2", geometry: ParcelGeometry(type: "MultiPolygon",
-                                                                            coordinates: [[ring(25.0, 42.5, 0.01)]]))
-        let heading = FieldCadastreWords.heading([one, one])
-        XCTAssertTrue(heading.hasPrefix("2 парцела, "), heading)
-        XCTAssertTrue(heading.hasSuffix(" дка"), heading)
-        let bare = CadastreParcel(upi: "00000.13.3", geometry: ParcelGeometry(type: "MultiPolygon", coordinates: []))
-        XCTAssertEqual(FieldCadastreWords.heading([bare]), "1 парцел", "no size, no sum")
-    }
 }
 
 final class FieldCadastreWordsTests: XCTestCase {
@@ -320,6 +311,57 @@ final class FieldCadastreWordsTests: XCTestCase {
             XCTAssertFalse(text.contains("имот"), text)
             XCTAssertFalse(text.contains("пол"), text)
             XCTAssertTrue(text.contains("парцел"), text)
+        }
+    }
+}
+
+final class FieldCadastreSelectionTests: XCTestCase {
+
+    private func ring(_ lon: Double, _ lat: Double, _ d: Double) -> [[Double]] {
+        [[lon, lat], [lon + d, lat], [lon + d, lat + d], [lon, lat + d], [lon, lat]]
+    }
+
+    private func parcel(_ upi: String, _ lon: Double, _ lat: Double, _ d: Double) -> CadastreParcel {
+        CadastreParcel(upi: upi, geometry: ParcelGeometry(type: "MultiPolygon", coordinates: [[ring(lon, lat, d)]]))
+    }
+
+    /// «Общо»: every parcel while none is picked, the picked ones otherwise.
+    func testTheTotalIsAllThenThePicked() throws {
+        let a = parcel("00000.13.1", 25.0, 42.5, 0.001), b = parcel("00000.13.2", 25.001, 42.5, 0.001)
+        let all = try XCTUnwrap(FieldCadastreRules.total([a, b], selected: []))
+        let one = try XCTUnwrap(FieldCadastreRules.total([a, b], selected: ["00000.13.2"]))
+        XCTAssertEqual(all.decares, (a.geometry.geodesicArea?.decares ?? 0) + (b.geometry.geodesicArea?.decares ?? 0),
+                       accuracy: 0.001)
+        XCTAssertEqual(one.decares, b.geometry.geodesicArea?.decares ?? 0, accuracy: 0.001)
+        let bare = CadastreParcel(upi: "00000.13.3", geometry: ParcelGeometry(type: "MultiPolygon", coordinates: []))
+        XCTAssertNil(FieldCadastreRules.total([bare], selected: []), "no outline, no total — never zero")
+    }
+
+    /// A tap picks the parcel under it — the smaller where two overlap —
+    /// and nothing outside every parcel.
+    func testATapFindsTheParcelUnderIt() {
+        let big = parcel("00000.13.1", 25.0, 42.5, 0.01), small = parcel("00000.13.2", 25.002, 42.502, 0.002)
+        let inBoth = CLLocationCoordinate2D(latitude: 42.503, longitude: 25.003)
+        let inBigOnly = CLLocationCoordinate2D(latitude: 42.508, longitude: 25.008)
+        let outside = CLLocationCoordinate2D(latitude: 42.6, longitude: 25.1)
+        XCTAssertEqual(FieldCadastreRules.parcel(at: inBoth, in: [big, small]), "00000.13.2")
+        XCTAssertEqual(FieldCadastreRules.parcel(at: inBigOnly, in: [big, small]), "00000.13.1")
+        XCTAssertNil(FieldCadastreRules.parcel(at: outside, in: [big, small]))
+    }
+
+    /// A hole is not part of the parcel.
+    func testAHoleIsOutside() {
+        let holed = ParcelGeometry(type: "MultiPolygon", coordinates: [[ring(25.0, 42.5, 0.01), ring(25.004, 42.504, 0.002)]])
+        XCTAssertFalse(holed.contains(CLLocationCoordinate2D(latitude: 42.505, longitude: 25.005)))
+        XCTAssertTrue(holed.contains(CLLocationCoordinate2D(latitude: 42.501, longitude: 25.001)))
+    }
+
+    func testTheWords() {
+        XCTAssertEqual(FieldCadastreWords.total, "Общо")
+        XCTAssertEqual(FieldCadastreWords.picked(3, of: 118), "Избрани: 3 от 118")
+        for text in [FieldCadastreWords.rowHint(chosen: true), FieldCadastreWords.rowHint(chosen: false),
+                     FieldCadastreWords.clear] {
+            XCTAssertNil(text.range(of: "[A-Za-z]", options: .regularExpression), "a Latin letter in «\(text)»")
         }
     }
 }
