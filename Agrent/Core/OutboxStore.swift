@@ -410,6 +410,7 @@ final class OutboxStore {
     nonisolated static let sessionStateCodes: Set<String> = [
         "MFA_REQUIRED",
         "TERMS_ACCEPTANCE_REQUIRED",
+        "ACCESS_KEY_REQUIRED",
         "ACCOUNT_SUSPENDED",
         "ACCOUNT_DELETION_PENDING",
         "PAST_DUE_RESTRICTED",

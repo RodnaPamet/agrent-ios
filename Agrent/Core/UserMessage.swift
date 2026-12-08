@@ -903,6 +903,11 @@ enum UserMessage {
             "Страницата не е публикувана. Карта за печат се прави само за публикувана страница, "
             + "иначе отпечатаният адрес няма да се отваря.",
 
+        // A new account owes an access key (agri-saas #3463). The key
+        // screen is the way on; these say it where a screen shows an error.
+        "ACCESS_KEY_REQUIRED": "Нужен е ключ за достъп.",
+        "ACCESS_KEY_INVALID": "Този ключ не е валиден. Проверете го или поискайте нов.",
+
         "TERMS_ACCEPTANCE_REQUIRED":
             "Трябва да приемете условията за ползване. Отворете уеб приложението, "
             + "приемете ги и опитайте отново.",

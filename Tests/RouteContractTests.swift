@@ -257,6 +257,9 @@ final class RouteContractTests: XCTestCase {
             // Sign in with Apple and in-app terms acceptance (#193, P4.4).
             ("AppleSignIn.swift", [AppleSignIn.path, AppleSignIn.codePath]),
             ("TermsAcceptance.swift", [TermsAPI.currentPath, TermsAPI.acceptPath]),
+            // agri-saas #3463: spending an access key, and the platform's keys.
+            ("AccessKey.swift", [AccessKeyAPI.path]),
+            ("AccessKeysAdminAPI.swift", [AccessKeysAdminAPI.listPath, AccessKeysAdminAPI.revokePath("{id}")]),
             // The Админ account card's picture. The app no longer BUILDS this
             // path — it follows a root-relative `avatarUrl` from `/me` — but
             // it still CALLS it, so the route is held here in the shape the

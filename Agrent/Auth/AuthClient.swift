@@ -20,6 +20,10 @@ final class AuthClient: NSObject {
         /// server answers 403 to every farm and person route until it is
         /// done (agrent-ios#193).
         case termsPending
+        /// Signed in, but the account is new and nobody has let it in: only
+        /// `AccessKeyView` is shown until a key is spent (agri-saas #3463,
+        /// owner 2026-12-08). Before the terms: nothing to agree to yet.
+        case accessKeyRequired
         /// Apple accepted the person and the farm requires a second factor:
         /// only `SecondFactorView` is shown until the code is redeemed or the
         /// person goes back (agri-saas #1649, agrent-ios#274).
@@ -64,6 +68,7 @@ final class AuthClient: NSObject {
     private var appleNonces: [String: String] = [:]
 
     private var termsObserver: NSObjectProtocol?
+    private var accessObserver: NSObjectProtocol?
     private var suspendedObserver: NSObjectProtocol?
     private var refusedObserver: NSObjectProtocol?
     /// Opened on the Keychain's word alone — a launch on a suspended pair —
@@ -92,7 +97,7 @@ final class AuthClient: NSObject {
                 state = .suspended(erasesAt: tokens.suspendedErasesAt)
                 suspensionFromKeychain = true
             } else {
-                state = tokens.termsPending == true ? .termsPending : .signedIn
+                state = Self.held(tokens) ?? .signedIn
             }
         }
         // A route answered the terms gate's 403 (`APIClient`): this session
@@ -101,6 +106,12 @@ final class AuthClient: NSObject {
             forName: APIClient.termsPendingNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.termsRefused() }
+        }
+        // And one answered `ACCESS_KEY_REQUIRED`: to the key screen.
+        accessObserver = NotificationCenter.default.addObserver(
+            forName: APIClient.accessPendingNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.accessRefused() }
         }
         // And one answered `ACCOUNT_SUSPENDED`: to the suspended screen.
         suspendedObserver = NotificationCenter.default.addObserver(
@@ -131,7 +142,36 @@ final class AuthClient: NSObject {
     /// Only a session in the app ends: one signing in or out, waiting for a
     /// code, suspended or pending deletion already shows what it should.
     nonisolated static func endsOnRefusal(_ state: State) -> Bool {
-        state == .signedIn || state == .termsPending
+        state == .signedIn || state == .termsPending || state == .accessKeyRequired
+    }
+
+    /// Where a session's holds put it, or nil for none: the key before the
+    /// terms, as the server orders them (agri-saas #3463).
+    nonisolated static func held(_ tokens: Tokens?) -> State? {
+        if tokens?.accessPending == true { return .accessKeyRequired }
+        if tokens?.termsPending == true { return .termsPending }
+        return nil
+    }
+
+    /// A route answered the access hold: a signed-in session, or one on the
+    /// terms screen, goes to the key screen.
+    func accessRefused() {
+        guard state == .signedIn || state == .termsPending else { return }
+        state = .accessKeyRequired
+        Log.auth.info("access hold refused a request; asking for a key")
+    }
+
+    /// A key was spent (`AccessKeyView`). The flag off and the token expired
+    /// on `APIClient`, so `/me` refreshes first into a token minted after it;
+    /// then wherever a sign-in would land — the terms, if they are owed.
+    func accessGranted() async {
+        guard state == .accessKeyRequired else { return }
+        let epoch = SessionEpoch.current
+        await APIClient.shared.accessGranted()
+        _ = await CurrentUserStore.shared.load()
+        guard SessionEpoch.isCurrent(epoch), state == .accessKeyRequired else { return }
+        state = Self.held(TokenStore.load()) ?? stateAfterSignIn()
+        Log.auth.info("access key spent")
     }
 
     /// Only a signed-in session moves; one signing in, out or already on the
@@ -258,8 +298,8 @@ final class AuthClient: NSObject {
             defer { signingInVia = nil }
             do {
                 switch try await exchangeApple(identityToken: token, nonce: raw) {
-                case .granted(let termsPending):
-                    await finishAppleSignIn(termsPending: termsPending)
+                case .granted:
+                    await finishAppleSignIn()
                 case .codeRequired(let pending):
                     awaitCode(pending)
                 }
@@ -428,7 +468,7 @@ final class AuthClient: NSObject {
     static func stateOnSuspension(_ state: State, tokens: Tokens?) -> State? {
         guard let tokens, tokens.suspended == true else { return nil }
         switch state {
-        case .signedIn, .termsPending:
+        case .signedIn, .termsPending, .accessKeyRequired:
             return .suspended(erasesAt: tokens.suspendedErasesAt)
         case .suspended(let erasesAt) where erasesAt != tokens.suspendedErasesAt:
             return .suspended(erasesAt: tokens.suspendedErasesAt)
@@ -465,7 +505,7 @@ final class AuthClient: NSObject {
         suspensionNotice = nil
         // The terms gate first, as a sign-in's own pair would say it: `/me`
         // answers past it, so a lift can find the terms still unaccepted.
-        state = tokens.termsPending == true ? .termsPending : stateAfterSignIn()
+        state = Self.held(tokens) ?? stateAfterSignIn()
         Log.auth.info("account suspension lifted")
     }
 
@@ -653,7 +693,7 @@ final class AuthClient: NSObject {
                 let granted = try JSONDecoder().decode(AppleSignIn.Granted.self, from: data)
                 pendingCode = nil
                 saveApplePair(granted)
-                await finishAppleSignIn(termsPending: granted.termsPending)
+                await finishAppleSignIn()
                 return
             }
             let env = APIClient.envelope(from: data)
@@ -695,12 +735,13 @@ final class AuthClient: NSObject {
         state = .failed(text)
     }
 
-    private func finishAppleSignIn(termsPending: Bool) async {
+    /// The holds come from the pair `saveApplePair` just stored.
+    private func finishAppleSignIn() async {
         signInNotice = nil
         suspensionNotice = nil
-        if termsPending {
-            state = .termsPending
-            Log.auth.info("apple sign-in complete, terms pending")
+        if let held = Self.held(TokenStore.load()) {
+            state = held
+            Log.auth.info("apple sign-in complete, held")
         } else {
             _ = await CurrentUserStore.shared.load()
             state = stateAfterSignIn()
@@ -711,7 +752,7 @@ final class AuthClient: NSObject {
     /// What Apple's identity token came back as: the pair, saved, or a
     /// ticket waiting for its code.
     private enum AppleStep {
-        case granted(termsPending: Bool)
+        case granted
         case codeRequired(AppleSignIn.PendingCode)
     }
 
@@ -735,7 +776,7 @@ final class AuthClient: NSObject {
         switch try AppleSignIn.answer(status: status, data: data) {
         case .granted(let granted):
             saveApplePair(granted)
-            return .granted(termsPending: granted.termsPending)
+            return .granted
         case .codeRequired(let required):
             return .codeRequired(AppleSignIn.PendingCode(
                 ticket: required.ticket, verifier: pkce.verifier,
@@ -753,7 +794,8 @@ final class AuthClient: NSObject {
             accessToken: granted.accessToken,
             refreshToken: granted.refreshToken,
             expiresAt: Date().addingTimeInterval(TimeInterval(granted.expiresIn)),
-            termsPending: granted.termsPending ? true : nil
+            termsPending: granted.termsPending ? true : nil,
+            accessPending: granted.accessPending ? true : nil
         ))
     }
 

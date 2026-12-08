@@ -76,6 +76,10 @@ struct AgrentApp: App {
                 case .signedIn:
                     // Which farm, before any of it — see `FarmGate`.
                     FarmGate()
+                case .accessKeyRequired:
+                    // A new account nobody has let in: nothing until a key is
+                    // spent — see `AccessKeyAPI` (agri-saas #3463).
+                    AccessKeyView()
                 case .termsPending:
                     // Nothing of a farm or a person can be read until the
                     // terms are accepted — see `TermsAPI` (#193).
