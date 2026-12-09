@@ -768,6 +768,25 @@ actor APIClient {
         return (data, Self.fileName(contentDisposition: http.value(forHTTPHeaderField: "Content-Disposition")))
     }
 
+    /// POST whose ANSWER IS WORK the server does before replying — on the
+    /// document session's 90 seconds rather than the ordinary fifteen.
+    ///
+    /// For a request the server spends its time THINKING about, not one that
+    /// is merely slow on the wire: МЗХ key points read the whole document
+    /// and ask a model (agri-saas #3471). Measured on production 2026-12-09
+    /// at 16.9 s, so the ordinary session gave up a second and a half before
+    /// the answer — «Сървърът не отговори навреме.» over a summary that was
+    /// in fact made and stored. Keep this list short: every caller here is a
+    /// spinner a farmer may wait a minute and a half for.
+    func postAllowedToThink<B: Encodable, T: Decodable>(
+        _ path: String, body: B, as _: T.Type
+    ) async throws -> T {
+        let (data, _) = try await sendWithResponse(
+            path: path, method: "POST", body: try encoder.encode(body),
+            idempotencyKey: nil, session: documentSession)
+        return try decoder.decode(T.self, from: data)
+    }
+
     /// GET a DOCUMENT — the ДНЕВНИК for one treatment (#293), whose only
     /// input is the handle in its path. As `postForDocument` answers, on the
     /// same session.

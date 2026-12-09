@@ -174,7 +174,9 @@ enum MzhDocumentsAPI {
     }
 
     static func keyPoints(_ id: String) async throws -> MzhKeyPoints {
-        try await APIClient.shared.post(keyPointsPath(id), body: EmptyBody(), as: MzhKeyPoints.self)
+        // The server reads the whole document and asks a model: ~17 s
+        // measured, past the ordinary fifteen (agri-saas #3471).
+        try await APIClient.shared.postAllowedToThink(keyPointsPath(id), body: EmptyBody(), as: MzhKeyPoints.self)
     }
 
     private struct EmptyBody: Encodable {}
