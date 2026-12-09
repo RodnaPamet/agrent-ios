@@ -53,8 +53,15 @@ final class DashboardStore {
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
 
-    /// The strip's headlines: the feed's newest, newest first.
-    var headlines: [NewsItem] { NewsStripRules.headlines(news.items) }
+    /// The strip's ten, ranked by the server (agri-saas #3473); nil until read.
+    private(set) var topNews: [NewsItem]?
+
+    /// The strip's headlines: the server's ranked ten, in its order; the
+    /// feed's newest while those are not yet read (or could not be).
+    var headlines: [NewsItem] {
+        if let topNews, !topNews.isEmpty { return Array(topNews.prefix(NewsStripRules.count)) }
+        return NewsStripRules.headlines(news.items)
+    }
 
     /// The calculator's land in дка, as «Общо за стопанството» counts it:
     /// nil until the calculator has answered.
@@ -128,6 +135,12 @@ final class DashboardStore {
     private func loadNews(if wanted: Set<DashboardBlock>) async {
         guard wanted.contains(.news) else { return }
         await news.start()
+        // The ranked ten, within the topics `start` has just read.
+        await CachedResource.loadShowingCacheFirst(TrendsAPI.topNewsPath(tags: news.requestedTags)) { data in
+            try await APIClient.shared.decode(data, as: NewsResponse.self)
+        } publish: { [weak self] state in
+            if case .loaded(let response, _) = state { self?.topNews = response.items }
+        }
     }
 
     /// The summary and the calculator side by side: the figures need only

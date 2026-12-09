@@ -500,7 +500,11 @@ final class RouteContractTests: XCTestCase {
                 // agrent-ios#231: the feed's filters, the catalogue, the
                 // person's topics.
                 + [TrendsAPI.newsPath(tags: ["wheat"], query: "q", cursor: "c"),
-                   TrendsAPI.newsTagsPath, NewsPreferencesAPI.path]),
+                   TrendsAPI.newsTagsPath, NewsPreferencesAPI.path,
+                   // agri-saas #3473: the strip's ranked ten.
+                   TrendsAPI.topNewsPath(tags: ["wheat"])]),
+            // agri-saas #3474: a parcel's owners.
+            ("ParcelOwners.swift", [ParcelOwnersAPI.path("{cadastralId}")]),
         ]
         // Every index, because the index is a LITERAL segment (`ndvi-tiles`),
         // not a parameter: a server that dropped one would 404 that one only.

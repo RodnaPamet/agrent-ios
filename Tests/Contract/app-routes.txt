@@ -99,6 +99,7 @@
 /api/t/{tenantSlug}/cadastre/parcels/lookup
 /api/t/{tenantSlug}/cadastre/parcels/search
 /api/t/{tenantSlug}/cadastre/parcels/within
+/api/t/{tenantSlug}/cadastre/parcels/{cadastralId}/owners
 /api/t/{tenantSlug}/costs/machinery
 /api/t/{tenantSlug}/dashboard/ag
 /api/t/{tenantSlug}/dashboard/task-trend

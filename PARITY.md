@@ -2042,6 +2042,11 @@ scrolls to a new message with an animation — the app's first — and reads
 - Only a МЕХАНИЗАТОР gets in without a key, however they joined; every other role brings one (owner ruling). Accounts that existed before keys are let in.
 - Админ → «Ключове за достъп» on the platform farm, for its owner and admins, as on the web: make 1–100 with a note, share one or every free one, who used each and when, revoke an unused one (asks first).
 
+## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
+
+- «Начало»'s news strip shows the server's ranked ten (`trends/news?sort=important`): the most important of the last 48 h, scored by a model after each twice-daily pull, within the person's topics. «Новини» stays newest-first. Before the ranked list loads, or on an older server, the strip shows the feed's newest.
+- «Парцели в блока»: an «i» beside each parcel opens its owners — companies, municipalities and the state by name and ЕИК from КАИС; private owners as a count (КАИС masks them); the farm's own lessor; and «Провери в Имотния регистър», which copies the number and opens the agency's portal. Private names are not fetched: the registers holding them are paid per-search services for the person searching.
+
 ## What is left
 
 1. ~~**Gap 3 — create a listing.**~~ Closed by #30; recorded 2026-09-30.
