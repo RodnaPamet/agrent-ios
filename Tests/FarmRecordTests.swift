@@ -131,3 +131,24 @@ final class FarmRecordTests: XCTestCase {
         XCTAssertEqual(ordinary.timeoutIntervalForRequest, 15, "positive control: the ordinary one is unchanged")
     }
 }
+
+// agri-saas #3471: МЗХ key points took 16.9 s on production, and the ordinary
+// fifteen-second session gave up first — «Сървърът не отговори навреме.»
+final class KeyPointsWaitTests: XCTestCase {
+    private func source(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    func testKeyPointsWaitAsLongAsADocument() throws {
+        let api = try source("Agrent/Dashboard/MzhDocuments.swift")
+        XCTAssertTrue(api.contains("postAllowedToThink(keyPointsPath(id)"),
+                      "key points back on the fifteen-second session")
+        let client = try source("Agrent/API/APIClient.swift")
+        let body = try XCTUnwrap(client.range(of: "func postAllowedToThink").map { String(client[$0.lowerBound...].prefix(400)) })
+        XCTAssertTrue(body.contains("session: documentSession"), "the thinking post is not on the long session")
+        // Positive control: the ordinary post still uses the ordinary session.
+        let post = try XCTUnwrap(client.range(of: "func post<B: Encodable, T: Decodable>(").map { String(client[$0.lowerBound...].prefix(400)) })
+        XCTAssertFalse(post.contains("documentSession"))
+    }
+}
