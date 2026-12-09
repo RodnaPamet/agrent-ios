@@ -25,6 +25,8 @@ struct FieldCadastreView: View {
     /// The parcels picked on the map or in the list (owner, 2026-12-08), by
     /// number; «Общо» sums these, or every parcel while none is picked.
     @State private var selected: Set<String> = []
+    /// The parcel whose «i» page is open (agri-saas #3474).
+    @State private var ownersOf: CadastreParcel?
 
     init(locationID: String, parcel: Parcel) {
         name = parcel.title
@@ -73,6 +75,7 @@ struct FieldCadastreView: View {
         .pageBackground()
         .inlineTitle(title)
         .task { await store.load() }
+        .sheet(item: $ownersOf) { ParcelOwnersView(parcel: $0) }
     }
 
     @ViewBuilder
@@ -83,6 +86,7 @@ struct FieldCadastreView: View {
             SectionTitle(FieldCadastreWords.count(answer.parcels.count))
             ForEach(answer.parcels, id: \.upi) { found in
                 let chosen = selected.contains(found.upi)
+                HStack {
                 Button {
                     toggle(found.upi)
                 } label: {
@@ -111,6 +115,23 @@ struct FieldCadastreView: View {
                 .accessibilityLabel(A11y.sentence([found.upi, found.geometry.geodesicArea?.spoken]))
                 .accessibilityHint(FieldCadastreWords.rowHint(chosen: chosen))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
+                // «i» — the parcel's owners (owner, 2026-12-09). Its own
+                // borderless button, so a tap here opens the page and does
+                // not also pick the row.
+                Button {
+                    ownersOf = found
+                } label: {
+                    Label(ParcelOwnersText.infoLabel, systemImage: "info.circle")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Palette.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(A11y.sentence([ParcelOwnersText.infoLabel, found.upi]))
+                .accessibilityHint(ParcelOwnersText.infoHint)
+                .accessibilityInputLabels(A11y.spokenNames(ParcelOwnersText.title, "Owners", "Info"))
+                }
             }
             if answer.truncated {
                 note(FieldCadastreWords.truncated)
@@ -321,6 +342,9 @@ enum FieldCadastreWords {
     static func rowHint(chosen: Bool) -> String {
         chosen ? "Маха го от общата площ" : "Добавя го към общата площ"
     }
+
+    static let parcelNumber = "Номер"
+    static let parcelArea = "Площ"
 
     static func count(_ n: Int) -> String {
         n == 1 ? "1 парцел" : "\(n) парцела"
