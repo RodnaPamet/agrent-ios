@@ -41,6 +41,10 @@ struct NewWeedObservationSheet: View {
     @State private var other = ""
     @State private var started = false
     @State private var saving = false
+    /// The create's key and its moment, kept while the weeds are unchanged:
+    /// `observedAt` is part of what is sent, so a retry keeps the first
+    /// try's time as well as its key (#758).
+    @State private var attempt: KeyedAttempt<NewWeedObservation>?
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -121,8 +125,11 @@ struct NewWeedObservationSheet: View {
                 try await ParcelHistoryAPI.updateWeedObservation(
                     parcelID: parcelID, observationID: editing.id, change)
             } else {
+                let next = attempt.flatMap { $0.body.weeds == weeds ? $0 : nil }
+                    ?? KeyedAttempt.next(for: NewWeedObservation(observedAt: .now, weeds: weeds), after: nil)
+                attempt = next
                 _ = try await ParcelHistoryAPI.createWeedObservation(
-                    parcelID: parcelID, NewWeedObservation(observedAt: .now, weeds: weeds))
+                    parcelID: parcelID, next.body, idempotencyKey: next.key)
             }
             onSaved()
             dismiss()

@@ -83,6 +83,45 @@ enum OfflinePrefetch {
         }
         await warmLibrary()
         await warmTreatmentParcels(for: me)
+        await warmOperatorTasks(for: me)
+    }
+
+    /// How many of an operator's open tasks are warmed: the ones a day in
+    /// the field reaches, not a farm's history.
+    static let operatorTaskLimit = 20
+
+    /// An operator's own open tasks, each with what its screen reads (#758,
+    /// raised by the Android plan): the task, and its parcels — or, for a
+    /// field operation, the job with its lines. A task opened once with
+    /// signal was already cached; one never opened showed nothing in a field,
+    /// which is where a mechanisator opens it.
+    ///
+    /// Operators only. Everyone else's tasks are a read surface (see the
+    /// docblock above), and an operator's are the work itself.
+    private static func warmOperatorTasks(for me: CurrentUser?) async {
+        guard me?.isOperator == true else { return }
+        let queue = await CachedResource.load(FarmTasksAPI.queuePath) {
+            try await FarmTasksAPI.decodeQueue(from: $0)
+        }
+        for task in Self.tasksToWarm(queue.value ?? []) {
+            _ = await CachedResource.load(WorkItemAPI.detailPath(task.id)) {
+                try await WorkItemAPI.decodeDetail(from: $0)
+            }
+            if task.type == .fieldOperation {
+                _ = await CachedResource.load(FieldOperationAPI.detailPath(task.id)) {
+                    try await FieldOperationAPI.decodeDetail(from: $0)
+                }
+            } else {
+                _ = await CachedResource.load(WorkItemAPI.parcelsPath(task.id)) {
+                    try await WorkItemAPI.decodeParcels(from: $0)
+                }
+            }
+        }
+    }
+
+    /// The open ones, in the server's order (soonest due first), bounded.
+    nonisolated static func tasksToWarm(_ queue: [WorkItemSummary]) -> [WorkItemSummary] {
+        Array(queue.filter { !$0.status.isArchived }.prefix(operatorTaskLimit))
     }
 
     /// «Ново мероприятие»'s step two: the farm's crops and every crop's

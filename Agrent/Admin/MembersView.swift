@@ -19,9 +19,16 @@ import SwiftUI
 struct MembersView: View {
     let store: AdminStore
     @State private var inviting = false
+    /// «Деактивирай» waits five seconds for «Отмени» (#758).
+    @State private var deactivation = MemberDeactivation()
 
     var body: some View {
         content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let pending = deactivation.pending {
+                    MemberDeactivationBar(deactivation: deactivation, pending: pending)
+                }
+            }
             .inlineTitle("Потребители")
             .toolbar {
                 if store.access == .allowed {
@@ -146,6 +153,8 @@ struct MembersView: View {
                 Section(titled: status.label) {
                     ForEach(rows) { member in
                         MemberRow(member: member)
+                            // Waiting for «Отмени»: dimmed, and nothing to swipe.
+                            .opacity(deactivation.isPending(member.id) ? 0.4 : 1)
                             // FULL SWIPE OFF, which is the owner's ruling and
                             // closes a real hole.
                             //
@@ -185,7 +194,7 @@ struct MembersView: View {
     /// cannot work.
     @ViewBuilder
     private func actions(for member: Membership) -> some View {
-        if store.busy.contains(member.id) {
+        if store.busy.contains(member.id) || deactivation.isPending(member.id) {
             EmptyView()
         } else if member.status == .active {
             if store.isLastOwner(member) {
@@ -237,7 +246,9 @@ struct MembersView: View {
                 .accessibilityLabel("Последният собственик не може да се деактивира")
             } else {
                 Button(role: .destructive) {
-                    Task { await store.setActive(member, active: false) }
+                    deactivation.deactivate(memberID: member.id, name: member.user.displayName ?? "Потребителят") {
+                        await store.setActive(member, active: false)
+                    }
                 } label: {
                     Label("Деактивирай", systemImage: "person.slash")
                 }

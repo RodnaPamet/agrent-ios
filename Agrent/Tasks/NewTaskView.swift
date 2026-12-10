@@ -34,6 +34,8 @@ struct NewTaskView: View {
     /// The task, once created: `.some(id)`, the id nil if the answer
     /// couldn't be read. Never created twice (`NewTaskSave`).
     @State private var created: String??
+    /// The create's key, kept while the form is unchanged (#758).
+    @State private var attempt: KeyedAttempt<NewTaskAPI.Body>?
     /// The parcels linked to it so far.
     @State private var linked: Set<String> = []
 
@@ -113,7 +115,9 @@ struct NewTaskView: View {
             id = made
         } else {
             do {
-                id = try await NewTaskAPI.create(draft.body)
+                let next = KeyedAttempt.next(for: draft.body, after: attempt)
+                attempt = next
+                id = try await NewTaskAPI.create(next.body, idempotencyKey: next.key)
                 created = .some(id)
             } catch {
                 failure = UserMessage.text(for: error) + " " + Self.unsureNote
