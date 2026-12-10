@@ -31,6 +31,9 @@ struct ConversationView: View {
     @State private var confirmingBlock = false
     @State private var confirmingRetract = false
     @State private var retracting: ExchangeMessage?
+    @State private var reporting: ReportSubject?
+    @State private var confirmingPersonBlock = false
+    @State private var flags = FeatureFlags.shared
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,7 +59,7 @@ struct ConversationView: View {
         .inlineTitle(title)
         .pageBackground()
         .toolbar {
-            if mayWrite, store.conversation != nil, hasActions {
+            if store.conversation != nil, hasActions {
                 ToolbarItem(placement: .primaryAction) { actionsMenu }
             }
         }
@@ -75,6 +78,9 @@ struct ConversationView: View {
             guard unavailable else { return }
             AccessibilityNotification.Announcement(ConversationAvailability.title).post()
         }
+        .personBlockConfirmation(isPresented: $confirmingPersonBlock, userID: personToBlock,
+                                 besideExchangeBlock: store.role.ownsListing)
+        .sheet(item: $reporting, content: ReportSheet.init)
         .alert(MessagingPolicy.blockTitle, isPresented: $confirmingBlock) {
             Button("Блокирай", role: .destructive) { Task { await store.setBlocked(true) } }
             Button("Отказ", role: .cancel) {}
@@ -138,11 +144,15 @@ struct ConversationView: View {
                     ForEach(store.messages) { message in
                         MessageBubble(
                             message: message,
-                            mayRetract: mayWrite && message.mayRetract && !store.acting
-                        ) {
-                            retracting = message
-                            confirmingRetract = true
-                        }
+                            mayRetract: mayWrite && message.mayRetract && !store.acting,
+                            onRetract: {
+                                retracting = message
+                                confirmingRetract = true
+                            },
+                            // The other side's live messages only: a colleague
+                            // at my own farm is not reported from here.
+                            onReport: message.mine || message.fromMyFarm || message.deleted
+                                ? nil : { reporting = .exchangeMessage(message.id) })
                         .id(message.id)
                     }
                     notices
@@ -259,11 +269,22 @@ struct ConversationView: View {
 
     // MARK: - Actions
 
-    private var hasActions: Bool { !store.closed || store.role.ownsListing }
+    private var hasActions: Bool {
+        (mayWrite && (!store.closed || store.role.ownsListing)) || personToBlock != nil
+    }
+
+    /// The other side's PERSON, once they have written (agri-saas P5.3's
+    /// rule), for «Блокирай потребителя» — which is not the seller's
+    /// «Блокирай» below it: that one refuses this person on the farm's
+    /// listings and tells them; this one is silent and everywhere.
+    private var personToBlock: String? {
+        guard flags.isOn(SafetyAPI.blockFlag) else { return nil }
+        return store.messages.first { !$0.mine && !$0.fromMyFarm && $0.senderUserId != nil }?.senderUserId
+    }
 
     private var actionsMenu: some View {
         Menu {
-            if !store.closed {
+            if mayWrite, !store.closed {
                 // One tap, no confirmation: the next message from either
                 // side reopens it.
                 Button {
@@ -276,7 +297,7 @@ struct ConversationView: View {
             // «Блокирай», not the web's «Блокирай купувача»: the owner of a
             // BUY listing is blocking a SELLER, and this screen cannot tell
             // which.
-            if store.role.ownsListing {
+            if mayWrite, store.role.ownsListing {
                 if store.blocked {
                     Button {
                         Task { await store.setBlocked(false) }
@@ -292,6 +313,9 @@ struct ConversationView: View {
                     }
                     .accessibilityInputLabels(A11y.Spoken.block)
                 }
+            }
+            if personToBlock != nil {
+                SafetyMenuItems(report: nil, block: { confirmingPersonBlock = true })
             }
         } label: {
             Label("Действия", systemImage: "ellipsis.circle")

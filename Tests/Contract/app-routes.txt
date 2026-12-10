@@ -39,6 +39,7 @@
 /api/public/farms/{handle}
 /api/public/media/{hash}
 /api/social/activity
+/api/social/blocks
 /api/social/channel-posts/{postId}
 /api/social/channel-posts/{postId}/attachment
 /api/social/channel-posts/{postId}/replies
@@ -59,6 +60,7 @@
 /api/social/inbox
 /api/social/messages/{messageId}
 /api/social/profile
+/api/social/reports
 /api/t/{tenantSlug}/admin/access-keys
 /api/t/{tenantSlug}/admin/access-keys/{id}/revoke
 /api/t/{tenantSlug}/admin/agro-calendar/overrides

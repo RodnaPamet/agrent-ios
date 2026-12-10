@@ -186,6 +186,20 @@ struct ProfileView: View {
                 .pageRow()
             }
 
+            // Everyone I blocked, to unblock (agrent-ios #755). The person's,
+            // across farms, like the account itself.
+            if flags.isOn(SafetyAPI.blockFlag) {
+                Section {
+                    NavigationLink {
+                        BlockedPeopleView().floatingBack()
+                    } label: {
+                        Label(SafetyText.blockedPeople, systemImage: "hand.raised")
+                    }
+                    .accessibilityInputLabels(A11y.spokenNames(SafetyText.blockedPeople, "Blocked users"))
+                }
+                .pageRow()
+            }
+
             // Its own section, so the destructive row never reads as one more
             // fact about the account. ALWAYS drawn — a page that cannot say
             // who you are must still let you leave, and an offline launch with

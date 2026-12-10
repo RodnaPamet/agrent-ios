@@ -223,6 +223,8 @@ enum A11y {
         static let clearRegions = spokenNames("Изчисти областите", "Clear regions")
         static let block = spokenNames("Блокирай", "Block")
         static let unblock = spokenNames("Отблокирай", "Unblock")
+        static let report = spokenNames("Сигнализирай", "Сигнал", "Report")
+        static let blockPerson = spokenNames("Блокирай потребителя", "Блокирай", "Block user")
         /// Retract one of the person's OWN messages (per person since agri-saas #1323).
         static let retract = spokenNames("Премахни", "Remove")
 

@@ -22,6 +22,10 @@ struct MessageBubble: View {
     let message: any ChatMessage
     let mayRetract: Bool
     let onRetract: () -> Void
+    /// «Сигнализирай» (agrent-ios #755) — set by the screen only on someone
+    /// else's still-present message; nil hides it. A notice names ONE
+    /// message, so it lives on the bubble.
+    var onReport: (() -> Void)? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -54,6 +58,9 @@ struct MessageBubble: View {
             if mayRetract {
                 Button("Премахни", action: onRetract)
             }
+            if let onReport {
+                Button(SafetyText.report, action: onReport)
+            }
         }
         // Long-press on the bubble. Only on MY OWN still-present messages
         // (never a colleague's: the server checks the person since #1323);
@@ -64,6 +71,12 @@ struct MessageBubble: View {
                     Label("Премахни", systemImage: "trash")
                 }
                 .accessibilityInputLabels(A11y.Spoken.retract)
+            }
+            if let onReport {
+                Button(action: onReport) {
+                    Label(SafetyText.report, systemImage: "flag")
+                }
+                .accessibilityInputLabels(A11y.Spoken.report)
             }
         }
     }
