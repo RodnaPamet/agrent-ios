@@ -99,11 +99,13 @@ enum ParcelHistoryAPI {
         return try await APIClient.shared.decode(data, as: Created.self)
     }
 
+    /// The route honours `Idempotency-Key`, so a retry of the same sheet
+    /// records one observation, not two (#758).
     static func createWeedObservation(
-        parcelID: String, _ observation: NewWeedObservation
+        parcelID: String, _ observation: NewWeedObservation, idempotencyKey: String
     ) async throws -> Created {
         let data = try await APIClient.shared.postReturningData(
-            weedObservationsPath(parcelID), body: observation, idempotencyKey: nil
+            weedObservationsPath(parcelID), body: observation, idempotencyKey: idempotencyKey
         )
         return try await APIClient.shared.decode(data, as: Created.self)
     }

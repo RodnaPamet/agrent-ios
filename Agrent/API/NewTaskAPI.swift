@@ -37,8 +37,10 @@ enum NewTaskAPI {
 
     /// The created task's id, read leniently: a 201 whose body can't be
     /// read is still a task on the list, which the reload shows.
-    static func create(_ body: Body) async throws -> String? {
-        let data = try await APIClient.shared.postReturningData(path, body: body, idempotencyKey: nil)
+    /// `POST /farm-tasks` honours `Idempotency-Key` (createFarmTask dedupes
+    /// on it), so a retry of the same form is one task, not two (#758).
+    static func create(_ body: Body, idempotencyKey: String) async throws -> String? {
+        let data = try await APIClient.shared.postReturningData(path, body: body, idempotencyKey: idempotencyKey)
         UsageEvents.note(.taskCreated)
         struct Created: Decodable { let id: String? }
         return (try? JSONDecoder().decode(Created.self, from: data))?.id
