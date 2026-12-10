@@ -15,6 +15,9 @@ struct ChannelThreadView: View {
     @State private var people = CurrentUserStore.shared
     @State private var flags = FeatureFlags.shared
     @State private var opener = DirectConversationOpener()
+    @State private var reporting: ReportSubject?
+    @State private var blockingAuthor: String?
+    @State private var confirmingBlock = false
     /// The conversation «Пиши» opens goes onto «Канали»'s stack as a value.
     @Environment(\.pushRoute) private var pushRoute
 
@@ -32,6 +35,8 @@ struct ChannelThreadView: View {
         List {
             Section {
                 ChannelPostRow(post: post, showsMedia: true)
+                    .contextMenu { safetyItems(post) }
+                    .accessibilityActions { safetyItems(post) }
                 if let target = writeTarget(post) {
                     writeButton(target)
                 }
@@ -64,7 +69,9 @@ struct ChannelThreadView: View {
                                     Label(ChannelWords.write(target.farm), systemImage: "bubble.left")
                                 }
                             }
+                            safetyItems(reply)
                         }
+                        .accessibilityActions { safetyItems(reply) }
                 }
                 if hasMore {
                     Button("Още отговори") { Task { await loadMore() } }
@@ -92,8 +99,23 @@ struct ChannelThreadView: View {
             guard let frame = note.object as? LiveUpdates.Frame, frame.kind == .channel else { return }
             Task { await loadFirst() }
         }
+        .sheet(item: $reporting, content: ReportSheet.init)
+        .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockingAuthor) {
+            replies.removeAll { $0.authorUserId == blockingAuthor }
+        }
         .sheet(isPresented: $replying) {
             ChannelComposer(mode: .reply(postID: post.id)) { Task { await loadFirst() } }
+        }
+    }
+
+    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post.
+    @ViewBuilder
+    private func safetyItems(_ post: ChannelPost) -> some View {
+        if post.isReportable(by: people.user?.id) {
+            SafetyMenuItems(
+                report: { reporting = .channelPost(post.id) },
+                block: flags.isOn(SafetyAPI.blockFlag)
+                    ? { blockingAuthor = post.authorUserId; confirmingBlock = true } : nil)
         }
     }
 

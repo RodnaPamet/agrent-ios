@@ -8,6 +8,7 @@ struct ListingDetailView: View {
     /// then on; nil until a save.
     @State private var edited: ExchangeListing?
     @State private var editing = false
+    @State private var reporting: ReportSubject?
     @State private var opener = ListingThreadOpener()
     /// The conversation goes onto Борса's stack as a value once the server
     /// answers with its id (#194) — a push no tap starts directly.
@@ -133,6 +134,18 @@ struct ListingDetailView: View {
         .pageBackground()
         .inlineTitle(CommodityName.canonical(shown.commodity) ?? shown.commodity)
         .toolbar {
+            // Someone else's listing (agrent-ios #755). Never gated: a
+            // notice is a legal duty (DSA Art 16).
+            if !shown.isOwn {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        reporting = .listing(shown.id)
+                    } label: {
+                        Label(SafetyText.reportListing, systemImage: "flag")
+                    }
+                    .accessibilityInputLabels(A11y.Spoken.report)
+                }
+            }
             if mayEdit {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -144,6 +157,7 @@ struct ListingDetailView: View {
                 }
             }
         }
+        .sheet(item: $reporting, content: ReportSheet.init)
         .sheet(isPresented: $editing) {
             if let edit = shown.edit {
                 NewListingView(editing: .init(

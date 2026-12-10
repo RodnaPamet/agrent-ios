@@ -505,6 +505,7 @@ final class RouteContractTests: XCTestCase {
                    TrendsAPI.topNewsPath(tags: ["wheat"])]),
             // agri-saas #3474: a parcel's owners.
             ("ParcelOwners.swift", [ParcelOwnersAPI.path("{cadastralId}")]),
+            ("SafetyAPI.swift", [SafetyAPI.reportsPath, SafetyAPI.blocksPath]),
         ]
         // Every index, because the index is a LITERAL segment (`ndvi-tiles`),
         // not a parameter: a server that dropped one would 404 that one only.

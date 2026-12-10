@@ -17,6 +17,9 @@ struct DirectConversationView: View {
     private let title: String
 
     @State private var confirmingDecline = false
+    @State private var reporting: ReportSubject?
+    @State private var confirmingBlock = false
+    @State private var flags = FeatureFlags.shared
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,6 +35,21 @@ struct DirectConversationView: View {
         }
         .inlineTitle(title)
         .pageBackground()
+        .toolbar {
+            if blockable != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        SafetyMenuItems(report: nil, block: { confirmingBlock = true })
+                    } label: {
+                        Label("Действия", systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Действия")
+                    .accessibilityInputLabels(A11y.spokenNames("Действия", "Actions"))
+                }
+            }
+        }
+        .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockable)
+        .sheet(item: $reporting, content: ReportSheet.init)
         .writeFeedback(store.sendFeedback)
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
@@ -53,6 +71,12 @@ struct DirectConversationView: View {
         } message: {
             Text("Това е окончателно. Същият човек няма да може да ви пише отново.")
         }
+    }
+
+    /// The other person, once they have written and while blocking is on.
+    private var blockable: String? {
+        guard flags.isOn(SafetyAPI.blockFlag) else { return nil }
+        return store.page?.counterpartUserID
     }
 
     @ViewBuilder
@@ -88,7 +112,11 @@ struct DirectConversationView: View {
                     }
                     ForEach(store.messages) { message in
                         // No «Премахни» in the first version (owner, 2026-11-13).
-                        MessageBubble(message: message, mayRetract: false) {}
+                        // «Сигнализирай» on the other person's live messages.
+                        MessageBubble(
+                            message: message, mayRetract: false, onRetract: {},
+                            onReport: message.mine || message.deleted
+                                ? nil : { reporting = .directMessage(message.id) })
                             .id(message.id)
                     }
                     notice

@@ -189,6 +189,11 @@ struct ChannelFeedView: View {
     @State private var muted: Bool
     /// Said once, right after muting: what it stops, and from when.
     @State private var mutedNote: String?
+    @State private var me = CurrentUserStore.shared
+    @State private var flags = FeatureFlags.shared
+    @State private var reporting: ReportSubject?
+    @State private var blockingAuthor: String?
+    @State private var confirmingBlock = false
 
     static let refresh: Duration = .seconds(30)
 
@@ -226,6 +231,8 @@ struct ChannelFeedView: View {
                 ForEach(posts) { post in
                     NavigationLink(value: post) { ChannelPostRow(post: post) }
                         .disabled(post.deleted && post.replyCount == 0)
+                        .contextMenu { safetyItems(post) }
+                        .accessibilityActions { safetyItems(post) }
                 }
                 if hasMore {
                     Button("По-стари публикации") { Task { await loadOlder() } }
@@ -275,6 +282,12 @@ struct ChannelFeedView: View {
                 await loadNewest()
             }
         }
+        .sheet(item: $reporting, content: ReportSheet.init)
+        // The server leaves a blocked person's posts out of my feed from now
+        // on (agri-saas #3480); the ones already on screen go at once.
+        .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockingAuthor) {
+            posts.removeAll { $0.authorUserId == blockingAuthor }
+        }
         .sheet(isPresented: $composing) {
             ChannelComposer(mode: .post(channelID: channel.id)) { Task { await loadNewest() } }
         }
@@ -306,6 +319,17 @@ struct ChannelFeedView: View {
                     .disabled(changing)
                     .accessibilityInputLabels(A11y.spokenNames("Присъедини се", "Join"))
             }
+        }
+    }
+
+    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post.
+    @ViewBuilder
+    private func safetyItems(_ post: ChannelPost) -> some View {
+        if post.isReportable(by: me.user?.id) {
+            SafetyMenuItems(
+                report: { reporting = .channelPost(post.id) },
+                block: flags.isOn(SafetyAPI.blockFlag)
+                    ? { blockingAuthor = post.authorUserId; confirmingBlock = true } : nil)
         }
     }
 

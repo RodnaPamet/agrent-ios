@@ -146,6 +146,11 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
     let openedByMe: Bool
     let messages: [DirectMessage]
     let olderCursor: String?
+    /// The OTHER person, for «Блокирай потребителя» (agrent-ios #755): the
+    /// one who opened it when that was not me, else whoever wrote back. Nil
+    /// until they have — a person can only be blocked once they have written,
+    /// the web's rule too (agri-saas P5.3).
+    var counterpartUserID: String? = nil
 
     struct Wire: Decodable, Sendable {
         let id: String
@@ -176,7 +181,14 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                                   body: $0.deletedAt == nil ? DirectMessage.shownBody($0.body, hasPhoto: $0.attachment != nil) : nil,
                                   createdAt: $0.createdAt, deleted: $0.deletedAt != nil)
                 },
-                olderCursor: olderCursor)
+                olderCursor: olderCursor,
+                counterpartUserID: counterpart(me: me))
+        }
+
+        func counterpart(me: String?) -> String? {
+            guard let me else { return nil }
+            if initiatedByUserId != me { return initiatedByUserId }
+            return messages.compactMap(\.value).first { $0.senderUserId != me }?.senderUserId
         }
     }
 
