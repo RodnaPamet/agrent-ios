@@ -256,6 +256,8 @@ final class RouteContractTests: XCTestCase {
             ("FarmsAPI.swift", [FarmsAPI.farmsPath, FarmsAPI.eikCheckPath]),
             // Sign in with Apple and in-app terms acceptance (#193, P4.4).
             ("AppleSignIn.swift", [AppleSignIn.path, AppleSignIn.codePath]),
+            ("PasskeyAPI.swift", [PasskeyAPI.signInOptionsPath, PasskeyAPI.signInPath, PasskeyAPI.listPath,
+                                   PasskeyAPI.addOptionsPath, PasskeyAPI.removePath("{passkeyId}")]),
             ("TermsAcceptance.swift", [TermsAPI.currentPath, TermsAPI.acceptPath]),
             // agri-saas #3463: spending an access key, and the platform's keys.
             ("AccessKey.swift", [AccessKeyAPI.path]),

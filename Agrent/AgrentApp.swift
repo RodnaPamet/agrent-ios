@@ -476,6 +476,23 @@ struct SignInView: View {
                 if auth.signingInVia == .apple {
                     ProgressView().accessibilityLabel(SignInText.signingIn)
                 }
+
+                // «Вход с passkey» (agri-saas #3478): for an account that
+                // already has one, added from «Профил».
+                Button {
+                    Task { await auth.signInWithPasskey() }
+                } label: {
+                    if auth.signingInVia == .passkey {
+                        ProgressView().accessibilityLabel(SignInText.signingIn)
+                    } else {
+                        Label(PasskeyText.signIn, systemImage: "person.badge.key")
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .accessibilityInputLabels(A11y.spokenNames(PasskeyText.signIn, "Passkey", "Sign in with a passkey"))
             }
             .controlSize(.large)
             .disabled(auth.state == .signingIn)

@@ -13,6 +13,9 @@
 /api/account/bottom-tabs
 /api/account/channel-digest
 /api/account/deletion
+/api/account/passkeys
+/api/account/passkeys/options
+/api/account/passkeys/{passkeyId}
 /api/agro-benchmarks
 /api/agro-calendar
 /api/agro-progress
@@ -23,8 +26,10 @@
 /api/auth/native/apple
 /api/auth/native/exchange
 /api/auth/native/mfa
+/api/auth/native/passkey
 /api/auth/native/revoke
 /api/auth/native/start
+/api/auth/passkey/options
 /api/auth/terms
 /api/auth/token/refresh
 /api/library/books

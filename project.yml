@@ -145,6 +145,9 @@ targets:
         aps-environment: development
         com.apple.developer.associated-domains:
           - applinks:app.agrent.bg
+          # Passkeys (agri-saas #3478): the server's AASA already lists the app
+          # under `webcredentials`, so passkeys for app.agrent.bg work here.
+          - webcredentials:app.agrent.bg
         # «Времето» (#551). Needs WeatherKit ticked under BOTH Capabilities
         # and App Services for bg.agrent.app in the developer portal.
         com.apple.developer.weatherkit: true
