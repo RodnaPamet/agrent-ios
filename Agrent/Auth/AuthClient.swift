@@ -56,7 +56,7 @@ final class AuthClient: NSObject {
     /// Which way a sign-in in progress went, so the busy indicator is on
     /// THAT button — and VoiceOver hears it named — rather than always on
     /// Google's.
-    enum Route: Equatable, Sendable { case google, microsoft, apple }
+    enum Route: Equatable, Sendable { case google, microsoft, apple, passkey }
     private(set) var signingInVia: Route?
 
     /// The RAW nonce of each Apple request on its way, by the `state` string
@@ -299,7 +299,7 @@ final class AuthClient: NSObject {
             do {
                 switch try await exchangeApple(identityToken: token, nonce: raw) {
                 case .granted:
-                    await finishAppleSignIn()
+                    await finishTokenSignIn()
                 case .codeRequired(let pending):
                     awaitCode(pending)
                 }
@@ -315,6 +315,66 @@ final class AuthClient: NSObject {
                 }
             }
         }
+    }
+
+    // MARK: - Passkey (agri-saas #3478)
+
+    /// «Вход с passkey»: a challenge from the server, iOS's own passkey sheet
+    /// with Face ID, then the server trades the signed answer for this app's
+    /// pair. Existing accounts only, and no code step — a passkey IS the
+    /// second factor (owner ruling 2026-12-10). Closing the sheet goes back
+    /// to the buttons without a word.
+    func signInWithPasskey() async {
+        guard state != .signingIn, state != .codeRequired else { return }
+        state = .signingIn
+        signingInVia = .passkey
+        defer { signingInVia = nil }
+        do {
+            let options: PasskeyAPI.SignInOptions = try await postUnauthenticated(
+                PasskeyAPI.signInOptionsPath, body: [String: String]())
+            guard let challenge = PasskeyAPI.bytes(base64URL: options.options.challenge) else {
+                throw PasskeyCeremony.Failure.refused
+            }
+            let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
+                relyingPartyIdentifier: options.options.rpId)
+            let authorization = try await PasskeyCeremony().run(
+                provider.createCredentialAssertionRequest(challenge: challenge))
+            guard let assertion = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion,
+                  let authenticatorData = assertion.rawAuthenticatorData,
+                  let signature = assertion.signature
+            else { throw PasskeyCeremony.Failure.refused }
+            let granted: AppleSignIn.Granted = try await postUnauthenticated(
+                PasskeyAPI.signInPath,
+                body: PasskeyAPI.SignIn(challengeId: options.challengeId, response: .assertion(
+                    credentialID: assertion.credentialID, clientDataJSON: assertion.rawClientDataJSON,
+                    authenticatorData: authenticatorData, signature: signature, userID: assertion.userID)))
+            saveApplePair(granted)
+            await finishTokenSignIn()
+        } catch PasskeyCeremony.Failure.cancelled {
+            state = .signedOut
+            Log.auth.info("passkey sign-in cancelled by user")
+        } catch {
+            state = .failed(PasskeyText.signInFailed)
+            Log.auth.error("passkey sign-in failed: \(Log.summary(for: error), privacy: .public)")
+        }
+    }
+
+    /// A POST before anyone is signed in — no bearer, no cache: the answer may
+    /// carry a token pair.
+    private func postUnauthenticated<B: Encodable, T: Decodable>(_ path: String, body: B) async throws -> T {
+        var req = URLRequest(url: Config.baseURL.appending(path: path))
+        ClientHeader.stamp(&req)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await NoURLCache.session.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        Log.auth.info("\(path, privacy: .public) → \(status, privacy: .public)")
+        guard status == 200 else {
+            let env = APIClient.envelope(from: data)
+            throw AuthError.server(status: status, code: env?.code, message: env?.message)
+        }
+        return try JSONDecoder().decode(T.self, from: data)
     }
 
     // MARK: - Account deletion (agrent-ios#281)
@@ -693,7 +753,7 @@ final class AuthClient: NSObject {
                 let granted = try JSONDecoder().decode(AppleSignIn.Granted.self, from: data)
                 pendingCode = nil
                 saveApplePair(granted)
-                await finishAppleSignIn()
+                await finishTokenSignIn()
                 return
             }
             let env = APIClient.envelope(from: data)
@@ -735,17 +795,18 @@ final class AuthClient: NSObject {
         state = .failed(text)
     }
 
-    /// The holds come from the pair `saveApplePair` just stored.
-    private func finishAppleSignIn() async {
+    /// The holds come from the pair `saveApplePair` just stored — by Apple's
+    /// sign-in, its code step, or a passkey.
+    private func finishTokenSignIn() async {
         signInNotice = nil
         suspensionNotice = nil
         if let held = Self.held(TokenStore.load()) {
             state = held
-            Log.auth.info("apple sign-in complete, held")
+            Log.auth.info("token sign-in complete, held")
         } else {
             _ = await CurrentUserStore.shared.load()
             state = stateAfterSignIn()
-            Log.auth.info("apple sign-in complete")
+            Log.auth.info("token sign-in complete")
         }
     }
 

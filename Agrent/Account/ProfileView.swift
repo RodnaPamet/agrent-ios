@@ -186,6 +186,19 @@ struct ProfileView: View {
                 .pageRow()
             }
 
+            // «Passkey» (agri-saas #3478): add one here, then sign in with
+            // Face ID on the phone or the web. Not behind a flag — a server
+            // without the routes answers 404 and the page says so.
+            Section {
+                NavigationLink {
+                    PasskeysView().floatingBack()
+                } label: {
+                    Label(PasskeyText.title, systemImage: "person.badge.key")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(PasskeyText.title, "Passkeys"))
+            }
+            .pageRow()
+
             // Everyone I blocked, to unblock (agrent-ios #755). The person's,
             // across farms, like the account itself.
             if flags.isOn(SafetyAPI.blockFlag) {
