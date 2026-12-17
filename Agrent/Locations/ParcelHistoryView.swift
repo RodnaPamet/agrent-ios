@@ -102,6 +102,9 @@ struct ParcelHistoryView: View {
     /// The comments on the parcel's tasks and their closing notes (#465),
     /// part of its history, so from wherever the screen is opened.
     @State private var comments: ParcelCommentsStore
+    /// Whether the parcel is in a nitrate vulnerable zone (agri-saas #3525),
+    /// from wherever the screen is opened, as the comments are.
+    @State private var nitrateZone: NitrateZoneStore
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
         self.parcelName = parcelName
@@ -116,6 +119,7 @@ struct ParcelHistoryView: View {
         _trend = State(initialValue: recordIn == nil ? nil : RiskTrendStore(parcelID: parcelID))
         _tasks = State(initialValue: recordIn == nil ? nil : ParcelTasksStore(parcelID: parcelID))
         _comments = State(initialValue: ParcelCommentsStore(parcelID: parcelID))
+        _nitrateZone = State(initialValue: NitrateZoneStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
     }
 
@@ -143,6 +147,7 @@ struct ParcelHistoryView: View {
             .task(id: risk?.state.value?.acquiredDate) { await loadRain() }
             .task { await tasks?.load() }
             .task { if comments.state.value == nil { await comments.load() } }
+            .task { if nitrateZone.state.value == nil { await nitrateZone.load() } }
             .task { await thresholds.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
@@ -340,6 +345,9 @@ struct ParcelHistoryView: View {
                 commentsCard(inList: false)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
+                NitrateZoneSection(store: nitrateZone)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
                 ErrorState(message: message) { await store.load() }
             }
 
@@ -365,6 +373,7 @@ struct ParcelHistoryView: View {
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
+                    NitrateZoneSection(store: nitrateZone)
                     // The three cards even for an empty archive (owner,
                     // 2026-11-06): each opens onto its «+». It was one line,
                     // «Няма записана история…», with nothing to tap.
@@ -386,6 +395,7 @@ struct ParcelHistoryView: View {
                     await store.refresh()
                     await tasks?.load()
                     await comments.load()
+                    await nitrateZone.load()
                 }
             }
         }
