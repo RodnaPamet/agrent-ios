@@ -620,6 +620,15 @@ enum Palette {
             static let swatchGround = Color(hex: 0x24301F)
             static let markedFillOpacity: Double = 0.25
         }
+
+        /// The part of a parcel inside a nitrate vulnerable zone (agri-saas
+        /// #3529), over the parcel's amber outline. A deeper orange and a
+        /// DASHED edge: the dash is what tells it from the parcel without
+        /// colour, as `TaskParcels` does for a skipped parcel.
+        enum NitrateZone {
+            static let inside = Color(hex: 0xFF6A13)
+            static let insideFillOpacity: Double = 0.5
+        }
     }
 }
 
