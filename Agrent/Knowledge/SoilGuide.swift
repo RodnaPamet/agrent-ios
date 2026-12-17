@@ -34,7 +34,43 @@ struct SoilGuide: Decodable, Equatable, Sendable {
         let sources: [Source]
     }
 
+    /// The subject groups the topics are browsed by (agri-saas, owner
+    /// 2026-12-17). Optional: a server from before them sends only `sections`,
+    /// and the list then stays flat.
+    struct Group: Decodable, Equatable, Sendable, Identifiable {
+        let id: String
+        let title: String
+        let intro: String
+        let sectionIds: [String]
+    }
+
     let sections: [Section]
+    let groups: [Group]?
+
+    /// One block of the list: a group's heading and its topics.
+    struct Block: Equatable, Sendable, Identifiable {
+        /// Nil for the untitled block — the flat list, or the topics no group named.
+        let group: Group?
+        let sections: [Section]
+        var id: String { group?.id ?? "" }
+    }
+
+    /// The topics under their groups, in the server's order. A topic no group
+    /// names is still shown, in a last untitled block — never dropped.
+    var blocks: [Block] {
+        guard let groups, !groups.isEmpty else { return [Block(group: nil, sections: sections)] }
+        let byID = Dictionary(sections.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var placed = Set<String>()
+        var result: [Block] = []
+        for group in groups {
+            let members = group.sectionIds.compactMap { byID[$0] }.filter { !placed.contains($0.id) }
+            placed.formUnion(members.map(\.id))
+            if !members.isEmpty { result.append(Block(group: group, sections: members)) }
+        }
+        let rest = sections.filter { !placed.contains($0.id) }
+        if !rest.isEmpty { result.append(Block(group: nil, sections: rest)) }
+        return result
+    }
 }
 
 enum SoilGuideAPI {
@@ -75,7 +111,7 @@ final class SoilGuideStore {
 
 enum SoilWords {
     static let title = "Почва"
-    static let intro = "Какво казват официалните правила и проверени ръководства за торенето, ерозията, почвения анализ и почвения живот — по теми, с източника към всяка."
+    static let intro = "Почвата по теми: образуване, състав, свойства, плодородие и торене, почвите на България, опазване и оценка на земята. Обобщения на официалните правила, ръководства и учебника «Почвознание», с източника към всяка тема."
     static let disclaimer = "Обобщения от Agrent. Преди да действате по дата, отстояние или норма, проверете пълния документ и изискванията за текущата година."
     static let sources = "Източници"
 
@@ -109,10 +145,17 @@ struct SoilGuideView: View {
                     ErrorState(message: message) { await store.reload() }
                         .pageRow()
                 case .loaded(let guide, _):
-                    Section {
-                        ForEach(guide.sections) { section in
-                            NavigationLink(value: section) { row(section) }
-                                .pageRow()
+                    ForEach(guide.blocks) { entry in
+                        if let group = entry.group {
+                            Section {
+                                rows(entry.sections)
+                            } header: {
+                                SectionHeader(group.title)
+                            } footer: {
+                                SectionFooter(group.intro)
+                            }
+                        } else {
+                            Section { rows(entry.sections) }
                         }
                     }
                 }
@@ -122,6 +165,13 @@ struct SoilGuideView: View {
             .navigationDestination(for: SoilGuide.Section.self) { SoilSectionView(section: $0).floatingBack() }
             .task { await store.load() }
             .floatingClose { dismiss() }
+        }
+    }
+
+    private func rows(_ sections: [SoilGuide.Section]) -> some View {
+        ForEach(sections) { section in
+            NavigationLink(value: section) { row(section) }
+                .pageRow()
         }
     }
 

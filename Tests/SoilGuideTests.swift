@@ -15,8 +15,8 @@ final class SoilGuideTests: XCTestCase {
 
     func testTheServersAnswerReadsWithEveryTopicSourced() throws {
         let guide = try guide()
-        XCTAssertEqual(guide.sections.map(\.id),
-                       ["nitrogen", "slopes-water", "manure", "analysis", "erosion-cover", "organic-matter", "soil-life"])
+        XCTAssertEqual(guide.sections.count, 30)
+        XCTAssertEqual(guide.groups?.count, 8)
         for section in guide.sections {
             XCTAssertFalse(section.points.isEmpty, section.id)
             XCTAssertFalse(section.sources.isEmpty, "\(section.id) names no document")
@@ -24,7 +24,7 @@ final class SoilGuideTests: XCTestCase {
                 XCTAssertNotNil(source.link, "\(source.id) has no address Safari opens")
             }
         }
-        let nitrogen = try XCTUnwrap(guide.sections.first)
+        let nitrogen = try XCTUnwrap(guide.sections.first { $0.id == "nitrogen" })
         XCTAssertEqual(nitrogen.title, "Азотни торове: кога и колко")
         XCTAssertTrue(nitrogen.points.contains { $0.contains("17 кг азот на декар") })
     }
@@ -39,6 +39,36 @@ final class SoilGuideTests: XCTestCase {
         let guide = try JSONDecoder().decode(SoilGuide.self, from: Data(json.utf8))
         XCTAssertEqual(guide.sections.first?.id, "something-new")
         XCTAssertEqual(SoilWords.sourceMeta(try XCTUnwrap(guide.sections.first?.sources.first)), "МЗХ, 2027")
+    }
+
+    /// Owner, 2026-12-17: browsed by subject — every topic under its group,
+    /// in the server's order, the textbook's topics among them.
+    func testTheTopicsReadUnderTheirSubjectGroups() throws {
+        let blocks = try guide().blocks
+        XCTAssertEqual(blocks.compactMap(\.group?.title).first, "Какво е почвата")
+        XCTAssertEqual(blocks.count, 8)
+        XCTAssertTrue(blocks.allSatisfy { $0.group != nil && !$0.sections.isEmpty })
+        XCTAssertEqual(blocks.flatMap(\.sections).count, 30)
+        let bulgarian = try XCTUnwrap(blocks.first { $0.group?.id == "bulgarian-soils" })
+        XCTAssertTrue(bulgarian.sections.contains { $0.id == "chernozems" })
+        XCTAssertEqual(bulgarian.sections.first { $0.id == "chernozems" }?.sources.first?.title, "Почвознание")
+    }
+
+    /// A server from before the groups: one untitled block, every topic in it.
+    func testWithoutGroupsTheListStaysFlat() throws {
+        let json = #"{"sections":[{"id":"a","title":"А","summary":"С.","points":["Т."],"sources":[]}]}"#
+        let guide = try JSONDecoder().decode(SoilGuide.self, from: Data(json.utf8))
+        XCTAssertEqual(guide.blocks.count, 1)
+        XCTAssertNil(guide.blocks.first?.group)
+        XCTAssertEqual(guide.blocks.first?.sections.map(\.id), ["a"])
+    }
+
+    /// A topic no group names is still listed, last — never dropped.
+    func testATopicNoGroupNamesIsStillShown() throws {
+        let json = #"{"sections":[{"id":"a","title":"А","summary":"С.","points":["Т."],"sources":[]},{"id":"b","title":"Б","summary":"С.","points":["Т."],"sources":[]}],"groups":[{"id":"g","title":"Група","intro":"Въведение.","sectionIds":["a","missing"]}]}"#
+        let blocks = try JSONDecoder().decode(SoilGuide.self, from: Data(json.utf8)).blocks
+        XCTAssertEqual(blocks.map { $0.sections.map(\.id) }, [["a"], ["b"]])
+        XCTAssertEqual(blocks.map { $0.group?.id }, ["g", nil])
     }
 
     func testOnlyAWebAddressBecomesALink() {
