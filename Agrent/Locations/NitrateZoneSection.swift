@@ -1,0 +1,66 @@
+import SwiftUI
+
+/// «Нитратно уязвима зона» on a parcel's screen (agri-saas #3525): the
+/// server's answer in words, and — only where the map cannot answer — the
+/// farmer's own statement. Quiet while it loads, like «Задачи» and
+/// «Коментари»; a failed read says so rather than guessing.
+struct NitrateZoneSection: View {
+    let store: NitrateZoneStore
+
+    var body: some View {
+        switch store.state {
+        case .loading:
+            EmptyView()
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(NitrateZoneCard.title, font: ParcelHistoryCopy.sectionTitleFont)
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+        case .loaded(let coverage, _):
+            card(NitrateZoneCard(coverage))
+        }
+    }
+
+    private func card(_ card: NitrateZoneCard) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle(NitrateZoneCard.title, font: ParcelHistoryCopy.sectionTitleFont)
+            VStack(alignment: .leading, spacing: 4) {
+                // Warning ink in a zone; default ink otherwise — never the
+                // success colour, because `outside` is not a compliance pass.
+                if card.inZone {
+                    Text(card.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.warning)
+                } else {
+                    Text(card.headline)
+                        .font(.subheadline.weight(.semibold))
+                }
+                ForEach(card.notes, id: \.self) { note in
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+                if let statement = card.statement {
+                    Text(statement).font(.footnote)
+                }
+                ForEach(card.source, id: \.self) { line in
+                    Text(line)
+                        .font(.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(card.spoken)
+
+            if card.offersStatement {
+                NitrateZoneStatementControls(store: store, declared: card.declared)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

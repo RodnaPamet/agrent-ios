@@ -287,6 +287,8 @@ final class RouteContractTests: XCTestCase {
             // A parcel's comments and closing notes (#465).
             ("ParcelCommentsAPI.swift", [ParcelCommentsAPI.path(parcel),
                                          ParcelCommentsAPI.notePath(parcel, "{commentId}")]),
+            // Whether a parcel is in a nitrate vulnerable zone (agri-saas #3525).
+            ("NitrateZoneAPI.swift", [NitrateZoneAPI.path(parcel)]),
             // «Известия» (#471): the list and marking one read.
             ("NotificationsAPI.swift", [NotificationsAPI.listPath, NotificationsAPI.readPath(id)]),
             // The usage page's events (#493), to the farm they happened in.
