@@ -11,6 +11,13 @@ import SwiftUI
 /// the one parcel this page is about. Карта is where a farm is explored.
 struct ParcelOutlineMap: View {
     let parcel: Parcel
+    /// The part of the parcel inside a nitrate vulnerable zone (agri-saas
+    /// #3529), drawn over the outline; nil draws nothing.
+    var zoneInside: ParcelGeometry? = nil
+
+    /// The legend for the zone part, on the map so it shows only where the
+    /// map does.
+    static let zoneLegend = "Оранжевото с прекъсната линия е частта в нитратно уязвима зона."
 
     @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 180
     @State private var location = DeviceLocation.shared
@@ -22,15 +29,33 @@ struct ParcelOutlineMap: View {
                     .foregroundStyle(Palette.Map.TaskParcels.marked.opacity(0.28))
                     .stroke(Palette.Map.TaskParcels.marked, lineWidth: 2)
             }
+            ForEach(Array((zoneInside?.mapPolygons ?? []).enumerated()), id: \.offset) { _, polygon in
+                MapPolygon(polygon)
+                    .foregroundStyle(Palette.Map.NitrateZone.inside.opacity(Palette.Map.NitrateZone.insideFillOpacity))
+                    .stroke(Palette.Map.NitrateZone.inside, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+            }
             if location.access == .allowed { UserAnnotation() }
         }
         .mapStyle(.hybrid(elevation: .flat, pointsOfInterest: .excludingAll))
         .frame(height: min(scaledHeight, 300))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(parcel.name) на картата")
+        .accessibilityLabel(zoneInside == nil
+            ? "\(parcel.name) на картата"
+            : "\(parcel.name) на картата. \(Self.zoneLegend)")
         .accessibilityAddTraits(.isImage)
         .overlay(alignment: .top) { StandingInLabel(parcels: [parcel]) }
+        .overlay(alignment: .bottomLeading) {
+            if zoneInside != nil {
+                Text(Self.zoneLegend)
+                    .font(.caption2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(8)
+                    .accessibilityHidden(true)
+            }
+        }
         .showsDeviceLocation()
     }
 }

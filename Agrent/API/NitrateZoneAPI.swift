@@ -68,4 +68,57 @@ struct NitrateZoneCoverage: Decodable, Equatable, Sendable {
     let zoneNames: [String]
     let designation: Designation?
     let declaration: Declaration?
+    /// The part of the parcel inside the zone, for a partial or near-boundary
+    /// answer (agri-saas #3529); nil otherwise.
+    let insideGeometry: ParcelGeometry?
+
+    /// What the map draws: the inside part of a split parcel, or of a sliver
+    /// at the line, so the farmer sees why it was flagged.
+    var overlay: ParcelGeometry? {
+        status == .partial || nearBoundary ? insideGeometry : nil
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case status, unknownReason, nearBoundary, outlineRepaired, insideAreaHa, insideShare,
+             zoneNames, designation, declaration, insideGeometry
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decode(Status.self, forKey: .status)
+        unknownReason = try c.decodeIfPresent(UnknownReason.self, forKey: .unknownReason)
+        nearBoundary = try c.decode(Bool.self, forKey: .nearBoundary)
+        outlineRepaired = try c.decode(Bool.self, forKey: .outlineRepaired)
+        insideAreaHa = try c.decodeIfPresent(Double.self, forKey: .insideAreaHa)
+        insideShare = try c.decodeIfPresent(Double.self, forKey: .insideShare)
+        zoneNames = try c.decode([String].self, forKey: .zoneNames)
+        designation = try c.decodeIfPresent(Designation.self, forKey: .designation)
+        declaration = try c.decodeIfPresent(Declaration.self, forKey: .declaration)
+        // Never fails the answer: a shape this build cannot read only means
+        // nothing is drawn, and the words still say what is known.
+        insideGeometry = (try? c.decodeIfPresent(ZoneArea.self, forKey: .insideGeometry))??.geometry
+    }
+
+    /// The server sends a `Polygon` or a `MultiPolygon`; the map's
+    /// `ParcelGeometry` is MultiPolygon-shaped (four deep), so a Polygon is
+    /// wrapped as a MultiPolygon of one.
+    private struct ZoneArea: Decodable {
+        let geometry: ParcelGeometry
+
+        private enum Keys: String, CodingKey { case type, coordinates }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            let type = try c.decode(String.self, forKey: .type)
+            switch type {
+            case "Polygon":
+                let rings = try c.decode([[[Double]]].self, forKey: .coordinates)
+                geometry = ParcelGeometry(type: "MultiPolygon", coordinates: [rings])
+            case "MultiPolygon":
+                geometry = ParcelGeometry(type: type, coordinates: try c.decode([[[[Double]]]].self, forKey: .coordinates))
+            default:
+                throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "not an area: \(type)")
+            }
+        }
+    }
 }

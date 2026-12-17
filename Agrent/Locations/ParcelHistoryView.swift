@@ -328,7 +328,7 @@ struct ParcelHistoryView: View {
                 // The outline comes with the route, not the archive: shown
                 // whether or not the archive could be read.
                 if let outline, outline.geometry?.hasDrawableRing == true {
-                    ParcelOutlineMap(parcel: outline)
+                    ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay)
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                 }
@@ -360,7 +360,7 @@ struct ParcelHistoryView: View {
                 Group {
                     header(archive)
                     if let outline, outline.geometry?.hasDrawableRing == true {
-                        ParcelOutlineMap(parcel: outline)
+                        ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay)
                             .padding(.vertical, 4)
                             .listRowSeparator(.hidden)
                     }

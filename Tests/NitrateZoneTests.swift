@@ -11,12 +11,13 @@ final class NitrateZoneTests: XCTestCase {
 
     private func body(
         status: String, reason: String = "null", near: Bool = false, share: String = "1",
-        ha: String = "3.7", zones: String = #"["Северна Зона"]"#, declaration: String = "null", expired: Bool = false
+        ha: String = "3.7", zones: String = #"["Северна Зона"]"#, declaration: String = "null", expired: Bool = false,
+        inside: String = "null"
     ) -> String {
         """
         {"parcelId":"p1","status":"\(status)","unknownReason":\(reason),"nearBoundary":\(near),
          "outlineRepaired":false,"parcelAreaHa":3.7,"insideAreaHa":\(ha),"insideShare":\(share),
-         "zoneNames":\(zones),"insideGeometry":null,
+         "zoneNames":\(zones),"insideGeometry":\(inside),
          "designation":{"orderRef":"РД-900/21.10.2024","sourceUrl":"https://example.test","validFrom":"2024-10-21T00:00:00.000Z",
                         "validUntil":"2028-10-21T00:00:00.000Z","expired":\(expired)},
          "declaration":\(declaration)}
@@ -91,6 +92,37 @@ final class NitrateZoneTests: XCTestCase {
     func testAnExpiredDesignationIsCalledOut() async throws {
         let card = NitrateZoneCard(try await coverage(body(status: "inside", expired: true)))
         XCTAssertTrue(card.source.contains { $0.contains("Проверете дали има нова заповед.") }, "\(card.source)")
+    }
+
+    private let square = #"{"type":"Polygon","coordinates":[[[25,42],[25.001,42],[25.001,42.001],[25,42.001],[25,42]]]}"#
+
+    /// A partial parcel's inside part is drawn; a Polygon is wrapped as a
+    /// MultiPolygon of one so the map's geometry reads it.
+    func testAPartialParcelDrawsItsInsidePart() async throws {
+        let c = try await coverage(body(status: "partial", share: "0.4", inside: square))
+        let overlay = try XCTUnwrap(c.overlay)
+        XCTAssertTrue(overlay.isMultiPolygon)
+        XCTAssertEqual(overlay.coordinates.count, 1)
+        XCTAssertEqual(overlay.mapPolygons.count, 1)
+    }
+
+    /// A sliver at the line is drawn too, so the farmer sees why.
+    func testASliverIsDrawn() async throws {
+        let c = try await coverage(body(status: "outside", near: true, share: "0.001", inside: square))
+        XCTAssertNotNil(c.overlay)
+    }
+
+    /// Wholly inside: nothing to draw, even if a shape came.
+    func testAWhollyInsideParcelDrawsNothing() async throws {
+        let c = try await coverage(body(status: "inside", inside: square))
+        XCTAssertNil(c.overlay)
+    }
+
+    /// A shape this build cannot read draws nothing and costs the answer nothing.
+    func testAnUnreadableShapeStillReads() async throws {
+        let c = try await coverage(body(status: "partial", share: "0.4", inside: #"{"type":"LineString","coordinates":[[25,42],[26,43]]}"#))
+        XCTAssertEqual(c.status, .partial)
+        XCTAssertNil(c.overlay)
     }
 
     /// A value this build does not know still reads, as unknown.
