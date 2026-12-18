@@ -114,6 +114,9 @@ struct ParcelHistoryView: View {
     /// The slope, drawn inside the field on the map with its details behind
     /// «i» (owner, 2026-12-18).
     @State private var slope: ParcelSlopeStore
+    /// ДЗЕС 8 landscape features: confirm or delete here, redraw on the web
+    /// (agri-saas #3576).
+    @State private var landscape: LandscapeFeaturesStore
     @State private var showingSlope = false
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
@@ -133,6 +136,7 @@ struct ParcelHistoryView: View {
         _waterStrips = State(initialValue: WaterStripsStore(parcelID: parcelID))
         _landRules = State(initialValue: LandRulesStore(parcelID: parcelID))
         _slope = State(initialValue: ParcelSlopeStore(parcelID: parcelID))
+        _landscape = State(initialValue: LandscapeFeaturesStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
     }
 
@@ -164,6 +168,19 @@ struct ParcelHistoryView: View {
             .task { if waterStrips.state.value == nil { await waterStrips.load() } }
             .task { if landRules.state.value == nil { await landRules.load() } }
             .task { if slope.state.value == nil { await slope.load() } }
+            // A first look queues the parcel's scan; ask again while it runs.
+            .task(id: landscape.answer?.scanPending) {
+                if landscape.answer == nil { await landscape.load() }
+                while landscape.answer?.scanPending == true, landscape.answer?.scannedAt == nil, !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(20))
+                    await landscape.load()
+                }
+            }
+            // Leaving inside the undo window sends the delete at once.
+            .onDisappear { landscape.list.flush() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let going = landscape.list.undoable { LandscapeUndoBar(store: landscape, feature: going) }
+            }
             .task { await thresholds.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
@@ -351,7 +368,8 @@ struct ParcelHistoryView: View {
                 if let outline, outline.geometry?.hasDrawableRing == true {
                     ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay,
                                      slopeLabel: SlopeWords.mapLabel(slope.state.value),
-                                     onSlopeInfo: { showingSlope = true })
+                                     onSlopeInfo: { showingSlope = true },
+                                     landscape: landscape.features)
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                 }
@@ -377,6 +395,9 @@ struct ParcelHistoryView: View {
                 WaterStripsSection(store: waterStrips)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
+                LandscapeFeaturesSection(store: landscape)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
                 ErrorState(message: message) { await store.load() }
             }
 
@@ -391,7 +412,8 @@ struct ParcelHistoryView: View {
                     if let outline, outline.geometry?.hasDrawableRing == true {
                         ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay,
                                      slopeLabel: SlopeWords.mapLabel(slope.state.value),
-                                     onSlopeInfo: { showingSlope = true })
+                                     onSlopeInfo: { showingSlope = true },
+                                     landscape: landscape.features)
                             .padding(.vertical, 4)
                             .listRowSeparator(.hidden)
                     }
@@ -407,6 +429,7 @@ struct ParcelHistoryView: View {
                     LandRulesSection(store: landRules)
                     NitrateZoneSection(store: nitrateZone)
                     WaterStripsSection(store: waterStrips)
+                    LandscapeFeaturesSection(store: landscape)
                     // The three cards even for an empty archive (owner,
                     // 2026-11-06): each opens onto its «+». It was one line,
                     // «Няма записана история…», with nothing to tap.
@@ -432,6 +455,7 @@ struct ParcelHistoryView: View {
                     await waterStrips.load()
                     await landRules.load()
                     await slope.load()
+                    await landscape.load()
                 }
             }
         }

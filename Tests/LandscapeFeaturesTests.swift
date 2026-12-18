@@ -1,0 +1,67 @@
+import XCTest
+@testable import Agrent
+
+/// ДЗЕС 8 landscape features on the phone (agri-saas #3576): the routes, the
+/// decode (an unknown kind still reads), the words, and «Изтрий» going
+/// through the five seconds of «Отмени» before it is sent.
+@MainActor
+final class LandscapeFeaturesTests: XCTestCase {
+
+    private let json = #"""
+    {"parcelId":"p1","scannedAt":"2026-12-18T04:20:00.000Z","scanPending":false,"woodlandM2":51440,
+     "noCutting":{"from":"03-01","to":"07-31"},"attribution":"x",
+     "features":[
+       {"id":"f1","kind":"SINGLE_TREE","status":"SUGGESTED","geometry":{"type":"MultiPolygon","coordinates":[[[[24.6,43.4],[24.601,43.4],[24.601,43.401],[24.6,43.4]]]]},
+        "areaM2":80,"lengthM":10.2,"widthM":8.9,"maxHeightM":12,"imageryDate":"2020-02-18","source":"meta-chm-v1"},
+       {"id":"f2","kind":"SOMETHING_NEW","status":"CONFIRMED","geometry":null,
+        "areaM2":300,"lengthM":80,"widthM":4,"maxHeightM":3,"imageryDate":null,"source":"farmer"}]}
+    """#
+
+    private func answer() async throws -> ParcelLandscapeFeatures {
+        try await LandscapeFeaturesAPI.decode(from: Data(json.utf8))
+    }
+
+    func testThePaths() {
+        XCTAssertTrue(LandscapeFeaturesAPI.path("p 1").hasSuffix("/agro/parcels/p%201/landscape-features"))
+        XCTAssertTrue(LandscapeFeaturesAPI.featurePath("f 1").hasSuffix("/agro/landscape-features/f%201"))
+    }
+
+    func testDecodeAndAnUnknownKind() async throws {
+        let a = try await answer()
+        XCTAssertEqual(a.features.map(\.kind), [.singleTree, .other])
+        XCTAssertFalse(a.features[0].isConfirmed)
+        XCTAssertTrue(a.features[1].isConfirmed)
+        XCTAssertEqual(a.features[0].geometry?.mapPolygons.count, 1)
+    }
+
+    func testTheWords() async throws {
+        let a = try await answer()
+        XCTAssertEqual(LandscapeWords.kind(a.features[0].kind), "Отделно дърво")
+        XCTAssertEqual(LandscapeWords.measures(a.features[0]), "10 × 9 м, до 12 м височина")
+        XCTAssertEqual(LandscapeWords.imagery(a.features[0]), "снимка от 2020")
+        XCTAssertNil(LandscapeWords.imagery(a.features[1]))
+        XCTAssertEqual(LandscapeWords.noCutting(a.noCutting), "Без рязане на живи плетове и дървета от 1 март до 31 юли (ДЗЕС 8в).")
+        XCTAssertEqual(LandscapeWords.woodland(a.woodlandM2), "Гора над 0,3 ха наблизо: 5,1 ха — тя не е елемент на ландшафта.")
+    }
+
+    /// Hidden at once, sent only after the window; «Отмени» sends nothing.
+    func testDeleteWaitsOutTheUndoWindow() async throws {
+        let a = try await answer()
+        var sent: [String] = []
+        let store = LandscapeFeaturesStore(parcelID: "p1", window: .milliseconds(50), api: .init(
+            list: { a.features }, forget: { sent.append($0) }, forgetAll: {}))
+        await store.load()
+        XCTAssertEqual(store.features.count, 2)
+
+        store.delete(a.features[0])
+        XCTAssertEqual(store.features.map(\.id), ["f2"])
+        store.list.undo()
+        XCTAssertEqual(store.features.count, 2)
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(sent, [])
+
+        store.delete(a.features[0])
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(sent, ["f1"])
+    }
+}
