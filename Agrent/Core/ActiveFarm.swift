@@ -51,6 +51,10 @@ struct Farm: Codable, Equatable, Hashable, Sendable {
     var offersPlatformPrices: Bool {
         isPlatform == true && (role == "OWNER" || role == "ADMIN")
     }
+
+    /// Whether to offer «Наклон на улица»: the platform farm only, to any
+    /// member (owner 2026-12-19; agri-saas answers 404 on every other farm).
+    var offersStreetSlope: Bool { isPlatform == true }
 }
 
 /// The ACTIVE farm, readable from any thread (agrent-ios#179).

@@ -8,6 +8,8 @@ struct LocationsView: View {
     @State private var importing = false
     /// «Наклон на улица» is open (agri-saas #3597).
     @State private var streetSlope = false
+    /// Whose farm this is: «Наклон на улица» is the platform farm's only.
+    @State private var farms = FarmStore.shared
 
     private var offersImport: Bool { SpatialImportAccess.offered(to: people.user) }
 
@@ -47,10 +49,13 @@ struct LocationsView: View {
             .toolbar {
                 // «Наклон на улица» (agri-saas #3597): a tool rather than this
                 // screen's main action, so it sits left of «Импорт на граници»
-                // and reads the same for every role.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(StreetSlopeWords.title, systemImage: "mountain.2") { streetSlope = true }
-                        .accessibilityInputLabels(A11y.Spoken.streetSlope)
+                // and reads the same for every role there.
+                // The platform farm only, for now (owner 2026-12-19).
+                if farms.activeFarm?.offersStreetSlope == true {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(StreetSlopeWords.title, systemImage: "mountain.2") { streetSlope = true }
+                            .accessibilityInputLabels(A11y.Spoken.streetSlope)
+                    }
                 }
                 if offersImport, store.state.value != nil {
                     ScreenAction(title: "Импорт на граници", systemImage: "square.and.arrow.down",
