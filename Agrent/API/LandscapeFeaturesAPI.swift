@@ -56,6 +56,14 @@ struct LandscapeFeature: Decodable, Equatable, Identifiable, Sendable {
     let widthM: Double
     let maxHeightM: Double
     let imageryDate: String?
+    /// The 12-month Sentinel-2 check (agri-saas #3583); nil until a summer
+    /// of NDVI is stored, or from a server before it.
+    let satelliteCheck: SatelliteCheck?
+
+    enum SatelliteCheck: String, LenientDecodable, Sendable {
+        case present = "PRESENT", clearedSuspect = "CLEARED_SUSPECT", tooSmall = "TOO_SMALL", noData = "NO_DATA", other
+        static var unknownCase: Self { .other }
+    }
 
     var isConfirmed: Bool { status == "CONFIRMED" }
 }

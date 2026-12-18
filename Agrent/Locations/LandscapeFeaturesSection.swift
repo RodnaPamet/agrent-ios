@@ -76,6 +76,11 @@ private struct LandscapeFeatureRow: View {
             }
             .font(.footnote)
             .foregroundStyle(Palette.secondaryText)
+            if let satellite = LandscapeWords.satellite(feature) {
+                Text(satellite)
+                    .font(.footnote)
+                    .foregroundStyle(feature.satelliteCheck == .clearedSuspect ? Palette.warning : Palette.secondaryText)
+            }
             HStack(spacing: 12) {
                 if !feature.isConfirmed {
                     Button(LandscapeWords.confirm, action: confirm)
