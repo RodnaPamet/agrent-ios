@@ -105,6 +105,9 @@ struct ParcelHistoryView: View {
     /// Whether the parcel is in a nitrate vulnerable zone (agri-saas #3525),
     /// from wherever the screen is opened, as the comments are.
     @State private var nitrateZone: NitrateZoneStore
+    /// The surface water near the parcel and the strips along it (agri-saas
+    /// #3521), from wherever the screen is opened, as the zone is.
+    @State private var waterStrips: WaterStripsStore
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
         self.parcelName = parcelName
@@ -120,6 +123,7 @@ struct ParcelHistoryView: View {
         _tasks = State(initialValue: recordIn == nil ? nil : ParcelTasksStore(parcelID: parcelID))
         _comments = State(initialValue: ParcelCommentsStore(parcelID: parcelID))
         _nitrateZone = State(initialValue: NitrateZoneStore(parcelID: parcelID))
+        _waterStrips = State(initialValue: WaterStripsStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
     }
 
@@ -148,6 +152,7 @@ struct ParcelHistoryView: View {
             .task { await tasks?.load() }
             .task { if comments.state.value == nil { await comments.load() } }
             .task { if nitrateZone.state.value == nil { await nitrateZone.load() } }
+            .task { if waterStrips.state.value == nil { await waterStrips.load() } }
             .task { await thresholds.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
@@ -348,6 +353,9 @@ struct ParcelHistoryView: View {
                 NitrateZoneSection(store: nitrateZone)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
+                WaterStripsSection(store: waterStrips)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
                 ErrorState(message: message) { await store.load() }
             }
 
@@ -374,6 +382,7 @@ struct ParcelHistoryView: View {
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
                     NitrateZoneSection(store: nitrateZone)
+                    WaterStripsSection(store: waterStrips)
                     // The three cards even for an empty archive (owner,
                     // 2026-11-06): each opens onto its «+». It was one line,
                     // «Няма записана история…», with nothing to tap.
@@ -396,6 +405,7 @@ struct ParcelHistoryView: View {
                     await tasks?.load()
                     await comments.load()
                     await nitrateZone.load()
+                    await waterStrips.load()
                 }
             }
         }
