@@ -120,9 +120,17 @@ final class NitrateZoneTests: XCTestCase {
         XCTAssertNotNil(c.overlay)
     }
 
-    /// Wholly inside: nothing to draw, even if a shape came.
-    func testAWhollyInsideParcelDrawsNothing() async throws {
+    /// Wholly inside is drawn too, so every zone parcel looks the same.
+    func testAWhollyInsideParcelIsDrawn() async throws {
         let c = try await coverage(body(status: "inside", inside: square))
+        XCTAssertNotNil(c.overlay)
+        // An older server sends no shape for `inside`: nothing to draw.
+        let old = try await coverage(body(status: "inside"))
+        XCTAssertNil(old.overlay)
+    }
+
+    func testOutsideDrawsNothing() async throws {
+        let c = try await coverage(body(status: "outside", share: "0", inside: square))
         XCTAssertNil(c.overlay)
     }
 
