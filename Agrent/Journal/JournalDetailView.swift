@@ -105,28 +105,30 @@ struct JournalDetailView: View {
         TreatmentCorrection.offered(entry, to: people.user) || ActivityCorrection.offered(entry, to: people.user)
     }
 
+    /// The facts in the journal's sections (#770).
+    private var sections: JournalSections {
+        JournalSections(date: occurredAt.map(BgDate.full) ?? LogEntry.noDate,
+                        treatment: treatment,
+                        areaLabel: treatment.map(Self.areaLabel))
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 18) {
                 header
-                facts
+                ForEach(sections.sections) { section in
+                    HandSection(section.title) {
+                        ForEach(Array(section.facts.enumerated()), id: \.element.id) { index, fact in
+                            if index > 0 { DashedRule() }
+                            LabelledFact(fact: fact)
+                        }
+                        if section.title == JournalSections.whereTitle { mapButton }
+                    }
+                }
                 if let trail, !trail.corrections.isEmpty {
                     // Under the facts it qualifies (#392): what they said
                     // before, and who changed them when.
                     TreatmentCorrectionsSection(trail: trail)
-                }
-                if let treatment, let handle = treatment.treatmentGroupId?.recorded {
-                    // Which parcels, and where (#399, owner 2026-10-22): the
-                    // row above says only how many.
-                    Button {
-                        pushRoute(.treatmentMap(handle: handle, title: treatment.isApplication
-                            ? TreatmentMapView.title(for: treatment.treatmentKind) : "Парцели"))
-                    } label: {
-                        Label(TreatmentMapView.buttonTitle, systemImage: "map").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .accessibilityInputLabels(A11y.Spoken.seeOnMap)
                 }
                 // An application's own section: finishing or ending it
                 // (`isApplication`, which a sowing is too). Not on pruning,
@@ -147,9 +149,13 @@ struct JournalDetailView: View {
                 notes
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
+            // Clear of the paper's margin line (`journalPaper`).
+            .padding(.leading, 28)
+            .padding(.trailing, 20)
             .padding(.vertical, 16)
+            .journalPaper(marginX: 14)
         }
+        .pageBackground()
         .inlineTitle("Запис")
         // «Коригирай» and «Изтегли PDF» at the top right (owner, 2026-10-26),
         // as a task's «Редактирай» and the journal's «Дневник (PDF)» are,
@@ -246,102 +252,50 @@ struct JournalDetailView: View {
 
     // MARK: - Header
 
-    /// The operator's own words, at the size of a thing being read rather
-    /// than a thing being scanned.
+    /// The operator's own words, written by hand (#770), underlined, with the
+    /// kind and the status as a stamp beside it.
     private var header: some View {
-        // The treatment's product as corrected, when it was: the title is
-        // the product (`displayTitle`), and the server retitles a corrected
-        // product's entries (agri-saas #2293).
-        Text(treatment?.foldedProduct ?? entry.displayTitle)
-            .font(.title2.weight(.semibold))
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
-    }
-
-    // MARK: - Facts
-
-    private var facts: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LabelledFact(label: "Вид") {
-                CategoryChip(
-                    text: entry.type.label,
-                    foreground: entry.type.chipColors.foreground,
-                    background: entry.type.chipColors.background
-                )
-            }
-
-            LabelledFact(label: "Дата") {
-                // `.month(.wide)` on its own full-width line. In the list it
-                // shares an HStack with the chip and breaks mid-word once
-                // Dynamic Type is turned up; here nothing competes for the
-                // width, and `fixedSize` stops the stack squeezing it.
-                Text(occurredAt.map(BgDate.full) ?? LogEntry.noDate)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                // The treatment's product as corrected, when it was: the title
+                // is the product (`displayTitle`), and the server retitles a
+                // corrected product's entries (agri-saas #2293).
+                Text(treatment?.foldedProduct ?? entry.displayTitle)
+                    .handwritten(.title)
                     .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Stamp(text: entry.status.label)
+                    .padding(.top, 6)
+                    .accessibilityLabel("Статус: \(entry.status.label)")
             }
-
-            LabelledFact(label: "Статус") {
-                Text(entry.status.label)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let treatment {
-                treatmentFacts(treatment)
-            }
+            HandUnderline()
+                .stroke(Palette.Journal.margin, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: 160, height: 8)
+                .accessibilityHidden(true)
+            CategoryChip(
+                text: entry.type.label,
+                foreground: entry.type.chipColors.foreground,
+                background: entry.type.chipColors.background
+            )
+            .accessibilityLabel("Вид: \(entry.type.label)")
         }
     }
 
-    /// What was done, each fact only when the row has it: a fertilising has
-    /// no pest and no period, and a «—» would read as one left blank. The
-    /// product is the screen's title already (`displayTitle`), so it is not
-    /// said a second time.
+    /// «Виж на картата», at the foot of «Къде» (#399, owner 2026-10-22): the
+    /// section says how many parcels, the map says which.
     @ViewBuilder
-    private func treatmentFacts(_ treatment: JournalTreatment) -> some View {
-        // A harvest's one total (#446): the only place a reader sees it once
-        // saved, as the correction's read is write-gated.
-        if let kg = treatment.harvestKg {
-            LabelledFact(label: ActivityCorrection.harvestLabel) {
-                factText(TreatmentCheckView.kgText(kg))
-                    .accessibilityLabel(TreatmentCheck.Amount(value: NSDecimalNumber(decimal: kg).doubleValue,
-                                                              unit: "кг").spoken)
+    private var mapButton: some View {
+        if let treatment, let handle = treatment.treatmentGroupId?.recorded {
+            Button {
+                pushRoute(.treatmentMap(handle: handle, title: treatment.isApplication
+                    ? TreatmentMapView.title(for: treatment.treatmentKind) : "Парцели"))
+            } label: {
+                Label(TreatmentMapView.buttonTitle, systemImage: "map").frame(maxWidth: .infinity)
             }
-        }
-        if let dose = treatment.doseText {
-            LabelledFact(label: "Доза") {
-                factText(dose).accessibilityLabel(treatment.doseSpoken ?? dose)
-            }
-        }
-        if let pest = treatment.targetNote?.recorded {
-            LabelledFact(label: "Вредител") { factText(pest) }
-        }
-        if let stage = treatment.phenophase?.recorded {
-            LabelledFact(label: "Фенофаза/BBCH") { factText(stage) }
-        }
-        if let technique = ApplicationTechnique.display(treatment.applicationTechnique) {
-            LabelledFact(label: "Техника") { factText(technique) }
-        }
-        if let days = treatment.quarantinePeriodDays {
-            LabelledFact(label: "Карантинен срок") { factText(Plural.bg(days, "ден", "дни")) }
-        }
-        if let harvest = treatment.earliestHarvest {
-            LabelledFact(label: "Най-ранна дата за прибиране") { factText(BgDate.full(harvest)) }
-        }
-        LabelledFact(label: "Парцели") {
-            factText(Plural.bg(treatment.parcelCount, "парцел", "парцела"))
-        }
-        if let area = treatment.area {
-            LabelledFact(label: Self.areaLabel(treatment)) {
-                factText(area.text).accessibilityLabel(area.spoken)
-            }
-        }
-        if !treatment.blockNames.isEmpty {
-            LabelledFact(label: treatment.blockNames.count == 1 ? "Блок" : "Блокове") {
-                factText(treatment.blockNames.joined(separator: ", "))
-            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .accessibilityInputLabels(A11y.Spoken.seeOnMap)
         }
     }
 
@@ -352,13 +306,6 @@ struct JournalDetailView: View {
         case let kind?: kind.areaWord
         case nil: treatment.isApplication ? "Третирана площ" : "Площ"
         }
-    }
-
-    private func factText(_ text: String) -> some View {
-        Text(text)
-            .font(.body)
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - Notes
@@ -374,15 +321,10 @@ struct JournalDetailView: View {
             .map(RichText.plainText)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Бележки")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.secondaryText)
-
+        HandSection(JournalSections.notes) {
             if let text, !text.isEmpty {
                 Text(text)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                    .handwritten(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             } else {
@@ -406,31 +348,48 @@ struct JournalDetailView: View {
 /// take what they can and neither can be told which should win, so at large
 /// text sizes both wrap and the result is unreadable. Stacked, each gets the
 /// full width and wraps only against the screen edge.
-private struct LabelledFact<Content: View>: View {
-    private let label: String
-    private let content: Content
-
-    // Explicit init rather than relying on `@ViewBuilder` propagating to the
-    // synthesised memberwise initialiser. That propagation does work on
-    // current toolchains, but this file cannot be compiled where it is
-    // written — the only verifier is a CI round trip on a congested macOS
-    // runner, so the unambiguous spelling is worth three lines.
-    init(label: String, @ViewBuilder content: () -> Content) {
-        self.label = label
-        self.content = content()
-    }
+private struct LabelledFact: View {
+    let fact: JournalSections.Fact
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+        VStack(alignment: .leading, spacing: 3) {
+            // Printed, as on the form.
+            Text(fact.label)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.secondaryText)
-            content
+            // Filled in by hand; the dates to keep under the marker.
+            Group {
+                if fact.marked {
+                    Text(fact.value).handwritten(.body).markerHighlight()
+                } else {
+                    Text(fact.value).handwritten(.body)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // One element to VoiceOver: "Вид, Внасяне на препарат" rather than
-        // two unrelated stops. DESIGN.md §5 is otherwise unstarted across the
-        // app; this is not that work, it is just not adding to the debt.
-        .accessibilityElement(children: .combine)
+        // One element to VoiceOver: "Доза, 3,5 грама на декар" rather than
+        // two unrelated stops.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(A11y.sentence([fact.label, fact.spoken ?? fact.value]))
+    }
+}
+
+/// The line between two facts in a section: dashed, as a form's rows are.
+private struct DashedRule: View {
+    var body: some View {
+        Line()
+            .stroke(Palette.Journal.box.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return p
+        }
     }
 }
