@@ -92,6 +92,14 @@ final class NitrateZoneTests: XCTestCase {
     func testAnExpiredDesignationIsCalledOut() async throws {
         let card = NitrateZoneCard(try await coverage(body(status: "inside", expired: true)))
         XCTAssertTrue(card.source.contains { $0.contains("Проверете дали има нова заповед.") }, "\(card.source)")
+        XCTAssertTrue(card.source.contains { $0.contains("2028 г. Проверете") }, "\(card.source)")
+    }
+
+    /// The year's «г.» ends the sentence: the phone once showed «2028 г..».
+    func testTheValidityDateEndsTheSentenceOnce() async throws {
+        let card = NitrateZoneCard(try await coverage(body(status: "inside")))
+        XCTAssertTrue(card.source.contains { $0.hasSuffix("валидна до 21 октомври 2028 г.") }, "\(card.source)")
+        XCTAssertFalse(card.source.contains { $0.contains("г..") }, "\(card.source)")
     }
 
     private let square = #"{"type":"Polygon","coordinates":[[[25,42],[25.001,42],[25.001,42.001],[25,42.001],[25,42]]]}"#

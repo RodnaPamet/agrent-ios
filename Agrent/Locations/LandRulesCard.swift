@@ -88,7 +88,7 @@ struct LandRulesCard: Equatable {
         self.lines = lines
 
         var notes: [String] = []
-        if let asOf = Self.date(r.rulesAsOf) { notes.append("По заповедите, действащи към \(BgDate.full(asOf)).") }
+        if let asOf = Self.date(r.rulesAsOf) { notes.append("По заповедите, действащи към \(BgDate.fullEndingSentence(asOf))") }
         if let credit = r.attribution.copernicus { notes.append("Наклон: Copernicus GLO-30 (\(credit)).") }
         if r.attribution.osm { notes.append("Водни обекти: © OpenStreetMap contributors") }
         footnotes = notes

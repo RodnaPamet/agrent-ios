@@ -43,7 +43,8 @@ final class LandRulesTests: XCTestCase {
         XCTAssertTrue(texts.contains("Парцелът е в нитратно уязвима зона."))
         XCTAssertTrue(texts.contains("Наклон 3–6°: задължителни противоерозионни мерки."))
         XCTAssertTrue(texts.contains("До 17 кг азот на декар годишно."))
-        XCTAssertTrue(card.footnotes.contains { $0.hasPrefix("По заповедите, действащи към 26 май 2026") }, "\(card.footnotes)")
+        XCTAssertTrue(card.footnotes.contains("По заповедите, действащи към 26 май 2026 г."), "\(card.footnotes)")
+        XCTAssertFalse(card.footnotes.contains { $0.hasSuffix("..") }, "\(card.footnotes)")
         XCTAssertTrue(card.footnotes.contains { $0.contains("Copernicus GLO-30") })
     }
 

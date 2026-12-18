@@ -73,10 +73,11 @@ struct NitrateZoneCard: Equatable {
         var source: [String] = []
         if !c.zoneNames.isEmpty { source.append("Зона: \(c.zoneNames.joined(separator: ", "))") }
         if let d = c.designation {
-            let until = d.validUntil.map(BgDate.full) ?? "—"
+            // The year's «г.» is the full stop: «2028 г.», never «2028 г..».
+            let until = d.validUntil.map(BgDate.fullEndingSentence) ?? "—."
             source.append(d.expired
-                ? "Зоните са определени до \(until). Проверете дали има нова заповед."
-                : "Граница: МОСВ, заповед \(d.orderRef), валидна до \(until).")
+                ? "Зоните са определени до \(until) Проверете дали има нова заповед."
+                : "Граница: МОСВ, заповед \(d.orderRef), валидна до \(until)")
         }
         self.source = source
     }
