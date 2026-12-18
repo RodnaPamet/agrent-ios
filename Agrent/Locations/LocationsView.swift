@@ -6,6 +6,8 @@ struct LocationsView: View {
     @State private var people = CurrentUserStore.shared
     /// «Импорт на граници» is open (#712).
     @State private var importing = false
+    /// «Наклон на улица» is open (agri-saas #3597).
+    @State private var streetSlope = false
 
     private var offersImport: Bool { SpatialImportAccess.offered(to: people.user) }
 
@@ -43,6 +45,13 @@ struct LocationsView: View {
             // is made from them, and an unknown list would read as a farm
             // with none.
             .toolbar {
+                // «Наклон на улица» (agri-saas #3597): a tool rather than this
+                // screen's main action, so it sits left of «Импорт на граници»
+                // and reads the same for every role.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(StreetSlopeWords.title, systemImage: "mountain.2") { streetSlope = true }
+                        .accessibilityInputLabels(A11y.Spoken.streetSlope)
+                }
                 if offersImport, store.state.value != nil {
                     ScreenAction(title: "Импорт на граници", systemImage: "square.and.arrow.down",
                                  spoken: A11y.Spoken.importBoundaries) {
@@ -58,6 +67,7 @@ struct LocationsView: View {
             // that shows the block if it was made (`SpatialImportRun`).
             // Cheap the rest of the time: an unchanged list is a 304
             // (#329), and a failed read leaves the list on screen.
+            .sheet(isPresented: $streetSlope) { StreetSlopeSheet() }
             .sheet(isPresented: $importing, onDismiss: refreshBlocks) {
                 SpatialImportView(blocks: store.state.value ?? [], onFinished: refreshBlocks)
             }
