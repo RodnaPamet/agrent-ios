@@ -295,6 +295,8 @@ final class RouteContractTests: XCTestCase {
             ("LandRulesAPI.swift", [LandRulesAPI.path(parcel)]),
             // The slope, as a label inside the field on its map (agri-saas #3539).
             ("ParcelSlopeAPI.swift", [ParcelSlopeAPI.path(parcel)]),
+            // ДЗЕС 8 landscape features: the list, and confirm/delete (agri-saas #3576).
+            ("LandscapeFeaturesAPI.swift", [LandscapeFeaturesAPI.path(parcel), LandscapeFeaturesAPI.featurePath("{featureId}")]),
             // «Известия» (#471): the list and marking one read.
             ("NotificationsAPI.swift", [NotificationsAPI.listPath, NotificationsAPI.readPath(id)]),
             // The usage page's events (#493), to the farm they happened in.

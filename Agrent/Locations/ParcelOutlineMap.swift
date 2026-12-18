@@ -18,6 +18,9 @@ struct ParcelOutlineMap: View {
     /// server's label point; tapping it opens the details. Nil draws nothing.
     var slopeLabel: SlopeWords.MapLabel? = nil
     var onSlopeInfo: (() -> Void)? = nil
+    /// ДЗЕС 8 landscape features (agri-saas #3576): suggestions dashed,
+    /// confirmed ones solid.
+    var landscape: [LandscapeFeature] = []
 
     /// The legend for the zone part, on the map so it shows only where the
     /// map does.
@@ -37,6 +40,14 @@ struct ParcelOutlineMap: View {
                 MapPolygon(polygon)
                     .foregroundStyle(Palette.Map.NitrateZone.inside.opacity(Palette.Map.NitrateZone.insideFillOpacity))
                     .stroke(Palette.Map.NitrateZone.inside, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+            }
+            ForEach(landscape) { feature in
+                ForEach(Array((feature.geometry?.mapPolygons ?? []).enumerated()), id: \.offset) { _, polygon in
+                    MapPolygon(polygon)
+                        .foregroundStyle(Palette.Map.Landscape.fill.opacity(feature.isConfirmed ? 0.45 : 0.25))
+                        .stroke(Palette.Map.Landscape.line,
+                                style: StrokeStyle(lineWidth: feature.isConfirmed ? 2 : 1.5, dash: feature.isConfirmed ? [] : [4, 2]))
+                }
             }
             if let slopeLabel, let onSlopeInfo {
                 Annotation(SlopeWords.title, coordinate: slopeLabel.coordinate, anchor: .center) {

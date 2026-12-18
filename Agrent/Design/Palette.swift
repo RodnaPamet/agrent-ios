@@ -629,6 +629,13 @@ enum Palette {
             static let inside = Color(hex: 0xFF6A13)
             static let insideFillOpacity: Double = 0.5
         }
+
+        /// ДЗЕС 8 landscape features (agri-saas #3576): green for woody
+        /// ground; a DASHED edge marks a suggestion, as the web draws it.
+        enum Landscape {
+            static let fill = Color(hex: 0x16A34A)
+            static let line = Color(hex: 0x14532D)
+        }
     }
 }
 

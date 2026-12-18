@@ -85,6 +85,7 @@
 /api/t/{tenantSlug}/admin/promotions/{id}
 /api/t/{tenantSlug}/admin/promotions/{id}/image
 /api/t/{tenantSlug}/admin/promotions/{id}/leads
+/api/t/{tenantSlug}/agro/landscape-features/{featureId}
 /api/t/{tenantSlug}/agro/locations/{locationId}/evi-tiles
 /api/t/{tenantSlug}/agro/locations/{locationId}/gndvi-tiles
 /api/t/{tenantSlug}/agro/locations/{locationId}/ndmi-tiles
@@ -98,6 +99,7 @@
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/crop-seasons/{seasonId}
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/history
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/land-rules
+/api/t/{tenantSlug}/agro/parcels/{parcelId}/landscape-features
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/nitrate-zone
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/slope
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/tasks

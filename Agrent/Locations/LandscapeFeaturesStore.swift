@@ -1,0 +1,59 @@
+import Foundation
+import Observation
+
+/// A parcel's landscape features (agri-saas #3575): the server's answer, and
+/// the features as a `ForgettableList`, so «Изтрий» hides a row at once and
+/// sends it only after the five seconds of «Отмени» — the app's one shape for
+/// a delete with a way back (#507).
+@MainActor
+@Observable
+final class LandscapeFeaturesStore {
+    private(set) var answer: ParcelLandscapeFeatures?
+    private(set) var loadFailed = false
+    private(set) var confirming: String?
+    var failure: String?
+    let list: ForgettableList<LandscapeFeature>
+    private let parcelID: String
+
+    init(parcelID: String, window: Duration = TreatmentRemoval.window,
+         api: ForgettableList<LandscapeFeature>.API? = nil) {
+        self.parcelID = parcelID
+        // The list reads through `fetch`, so the answer around the features
+        // (scan state, woodland, the ДЗЕС 8в dates) arrives with them.
+        var holder: LandscapeFeaturesStore?
+        list = ForgettableList(window: window, api: api ?? .init(
+            list: {
+                let answer = try await LandscapeFeaturesAPI.load(parcelID: parcelID)
+                holder?.answer = answer
+                return answer.features
+            },
+            forget: { try await LandscapeFeaturesAPI.decide(featureID: $0, status: .deleted) },
+            // No "delete all" for landscape features: each is a judgement.
+            forgetAll: {}
+        ))
+        holder = self
+    }
+
+    var features: [LandscapeFeature] { list.items }
+
+    func load() async {
+        await list.load()
+        loadFailed = list.state.value == nil && answer == nil
+    }
+
+    func confirm(_ feature: LandscapeFeature) async {
+        confirming = feature.id
+        defer { confirming = nil }
+        do {
+            try await LandscapeFeaturesAPI.decide(featureID: feature.id, status: .confirmed)
+            await list.load()
+        } catch {
+            failure = UserMessage.text(for: error)
+        }
+    }
+
+    /// Hidden now, deleted when the window closes.
+    func delete(_ feature: LandscapeFeature, window: Duration? = nil) {
+        list.forget(feature, window: window)
+    }
+}
