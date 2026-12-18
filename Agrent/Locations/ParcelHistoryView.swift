@@ -108,6 +108,9 @@ struct ParcelHistoryView: View {
     /// The surface water near the parcel and the strips along it (agri-saas
     /// #3521), from wherever the screen is opened, as the zone is.
     @State private var waterStrips: WaterStripsStore
+    /// «Какво важи»: the zone, water and slope answers combined on the
+    /// server (agri-saas #3521).
+    @State private var landRules: LandRulesStore
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
         self.parcelName = parcelName
@@ -124,6 +127,7 @@ struct ParcelHistoryView: View {
         _comments = State(initialValue: ParcelCommentsStore(parcelID: parcelID))
         _nitrateZone = State(initialValue: NitrateZoneStore(parcelID: parcelID))
         _waterStrips = State(initialValue: WaterStripsStore(parcelID: parcelID))
+        _landRules = State(initialValue: LandRulesStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
     }
 
@@ -153,6 +157,7 @@ struct ParcelHistoryView: View {
             .task { if comments.state.value == nil { await comments.load() } }
             .task { if nitrateZone.state.value == nil { await nitrateZone.load() } }
             .task { if waterStrips.state.value == nil { await waterStrips.load() } }
+            .task { if landRules.state.value == nil { await landRules.load() } }
             .task { await thresholds.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
@@ -350,6 +355,9 @@ struct ParcelHistoryView: View {
                 commentsCard(inList: false)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
+                LandRulesSection(store: landRules)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
                 NitrateZoneSection(store: nitrateZone)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
@@ -381,6 +389,7 @@ struct ParcelHistoryView: View {
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
+                    LandRulesSection(store: landRules)
                     NitrateZoneSection(store: nitrateZone)
                     WaterStripsSection(store: waterStrips)
                     // The three cards even for an empty archive (owner,
@@ -406,6 +415,7 @@ struct ParcelHistoryView: View {
                     await comments.load()
                     await nitrateZone.load()
                     await waterStrips.load()
+                    await landRules.load()
                 }
             }
         }
