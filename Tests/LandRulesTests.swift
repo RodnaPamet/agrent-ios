@@ -43,7 +43,8 @@ final class LandRulesTests: XCTestCase {
         XCTAssertTrue(texts.contains("Парцелът е в нитратно уязвима зона."))
         XCTAssertTrue(texts.contains("Наклон 3–6°: задължителни противоерозионни мерки."))
         XCTAssertTrue(texts.contains("До 17 кг азот на декар годишно."))
-        XCTAssertTrue(card.footnotes.contains("По заповедите, действащи към 26 май 2026 г."), "\(card.footnotes)")
+        // BgDate puts a non-breaking space before «г.», so match around it.
+        XCTAssertTrue(card.footnotes.contains { $0.hasPrefix("По заповедите, действащи към 26 май 2026") && $0.hasSuffix("г.") }, "\(card.footnotes)")
         XCTAssertFalse(card.footnotes.contains { $0.hasSuffix("..") }, "\(card.footnotes)")
         XCTAssertTrue(card.footnotes.contains { $0.contains("Copernicus GLO-30") })
     }
