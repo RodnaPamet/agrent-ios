@@ -37,7 +37,8 @@ final class LandRulesTests: XCTestCase {
     func testTheStripTheSprayBanTheZoneAndTheCeiling() async throws {
         let card = LandRulesCard(try await rules(body()))
         let texts = card.lines.map(\.text)
-        XCTAssertTrue(texts.contains("Наклон: 8% (4,6°)."), "\(texts)")
+        // The number is on the map now, not in this card.
+        XCTAssertFalse(texts.contains { $0.hasPrefix("Наклон: ") }, "\(texts)")
         XCTAssertTrue(texts.contains("Ивица без торене до водата: 10 м (0,16 ха от парцела)."), "\(texts)")
         XCTAssertTrue(texts.contains("В тези 10 м и без препарати за растителна защита (ДЗЕС 4)."))
         XCTAssertTrue(texts.contains("Парцелът е в нитратно уязвима зона."))
