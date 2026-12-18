@@ -12,7 +12,7 @@ final class LandscapeFeaturesTests: XCTestCase {
      "noCutting":{"from":"03-01","to":"07-31"},"attribution":"x",
      "features":[
        {"id":"f1","kind":"SINGLE_TREE","status":"SUGGESTED","geometry":{"type":"MultiPolygon","coordinates":[[[[24.6,43.4],[24.601,43.4],[24.601,43.401],[24.6,43.4]]]]},
-        "areaM2":80,"lengthM":10.2,"widthM":8.9,"maxHeightM":12,"imageryDate":"2020-02-18","source":"meta-chm-v1"},
+        "areaM2":80,"lengthM":10.2,"widthM":8.9,"maxHeightM":12,"imageryDate":"2020-02-18","source":"meta-chm-v1","satelliteCheck":"CLEARED_SUSPECT","satelliteCheckedAt":"2026-12-18T05:00:00.000Z"},
        {"id":"f2","kind":"SOMETHING_NEW","status":"CONFIRMED","geometry":null,
         "areaM2":300,"lengthM":80,"widthM":4,"maxHeightM":3,"imageryDate":null,"source":"farmer"}]}
     """#
@@ -40,6 +40,11 @@ final class LandscapeFeaturesTests: XCTestCase {
         XCTAssertEqual(LandscapeWords.measures(a.features[0]), "10 × 9 м, до 12 м височина")
         XCTAssertEqual(LandscapeWords.imagery(a.features[0]), "снимка от 2020")
         XCTAssertNil(LandscapeWords.imagery(a.features[1]))
+        // The 12-month Sentinel-2 check (agri-saas #3583); absent reads as no line.
+        XCTAssertEqual(a.features[0].satelliteCheck, .clearedSuspect)
+        XCTAssertEqual(LandscapeWords.satellite(a.features[0]), "Вероятно изсечен — проверете на място. Миналото лято не е зелен като дървета (Sentinel-2).")
+        XCTAssertNil(a.features[1].satelliteCheck)
+        XCTAssertNil(LandscapeWords.satellite(a.features[1]))
         XCTAssertEqual(LandscapeWords.noCutting(a.noCutting), "Без рязане на живи плетове и дървета от 1 март до 31 юли (ДЗЕС 8в).")
         XCTAssertEqual(LandscapeWords.woodland(a.woodlandM2), "Гора над 0,3 ха наблизо: 5,1 ха — тя не е елемент на ландшафта.")
     }

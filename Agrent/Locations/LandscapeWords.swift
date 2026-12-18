@@ -50,5 +50,16 @@ enum LandscapeWords {
         return "Гора над 0,3 ха наблизо: \(ha) ха — тя не е елемент на ландшафта."
     }
 
+    /// The satellite check's line, the web's words (agri-saas #3583). A prompt
+    /// to look, never a finding; nothing when there is no summer to judge.
+    static func satellite(_ f: LandscapeFeature) -> String? {
+        switch f.satelliteCheck {
+        case .clearedSuspect: "Вероятно изсечен — проверете на място. Миналото лято не е зелен като дървета (Sentinel-2)."
+        case .present: "Зелен през последното лято (Sentinel-2)."
+        case .tooSmall: "Твърде малък за сателитна проверка."
+        case .noData, .other, nil: nil
+        }
+    }
+
     static func deleted(_ f: LandscapeFeature) -> String { "\(kind(f.kind)) — изтрит" }
 }
