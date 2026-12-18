@@ -160,6 +160,7 @@ enum A11y {
         /// block map's ☰ row (#712). Not `importing`, which is the window's
         /// own «Импортирай» that sends the file.
         static let importBoundaries = spokenNames("Импорт на граници", "Импорт", "Import boundaries")
+        static let streetSlope = spokenNames("Наклон на улица", "Наклон", "Street slope")
         /// The import window's name for a new block (#712).
         static let blockName = spokenNames("Име на блока", "Block name")
         /// The import window's file picker, before and after a file is chosen

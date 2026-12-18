@@ -204,6 +204,8 @@ final class RouteContractTests: XCTestCase {
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
         // The parcel map's lookup by number (#711) came off with agri-saas
         // main 4c6800a, once #3310 was live (2026-12-03).
+        // «Наклон на улица» (agri-saas #3597) came off with agri-saas main
+        // 19ee15f, once #3599 had merged (2026-12-18).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -297,6 +299,8 @@ final class RouteContractTests: XCTestCase {
             ("ParcelSlopeAPI.swift", [ParcelSlopeAPI.path(parcel)]),
             // ДЗЕС 8 landscape features: the list, and confirm/delete (agri-saas #3576).
             ("LandscapeFeaturesAPI.swift", [LandscapeFeaturesAPI.path(parcel), LandscapeFeaturesAPI.featurePath("{featureId}")]),
+            // «Наклон на улица»: a street search, and one street's slope (agri-saas #3597).
+            ("StreetSlopeAPI.swift", [StreetSlopeAPI.searchPath("Шипка, София"), StreetSlopeAPI.slopePath("{osmId}")]),
             // «Известия» (#471): the list and marking one read.
             ("NotificationsAPI.swift", [NotificationsAPI.listPath, NotificationsAPI.readPath(id)]),
             // The usage page's events (#493), to the farm they happened in.
