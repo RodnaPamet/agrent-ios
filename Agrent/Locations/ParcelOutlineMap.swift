@@ -14,6 +14,10 @@ struct ParcelOutlineMap: View {
     /// The part of the parcel inside a nitrate vulnerable zone (agri-saas
     /// #3529), drawn over the outline; nil draws nothing.
     var zoneInside: ParcelGeometry? = nil
+    /// The slope, INSIDE the field (owner, 2026-12-18): «13,2% ⓘ» at the
+    /// server's label point; tapping it opens the details. Nil draws nothing.
+    var slopeLabel: SlopeWords.MapLabel? = nil
+    var onSlopeInfo: (() -> Void)? = nil
 
     /// The legend for the zone part, on the map so it shows only where the
     /// map does.
@@ -34,16 +38,40 @@ struct ParcelOutlineMap: View {
                     .foregroundStyle(Palette.Map.NitrateZone.inside.opacity(Palette.Map.NitrateZone.insideFillOpacity))
                     .stroke(Palette.Map.NitrateZone.inside, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
             }
+            if let slopeLabel, let onSlopeInfo {
+                Annotation(SlopeWords.title, coordinate: slopeLabel.coordinate, anchor: .center) {
+                    Button(action: onSlopeInfo) {
+                        HStack(spacing: 4) {
+                            Text(slopeLabel.text)
+                            Image(systemName: "info.circle")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        // A thumb-sized target around a small pill.
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .annotationTitles(.hidden)
+            }
             if location.access == .allowed { UserAnnotation() }
         }
         .mapStyle(.hybrid(elevation: .flat, pointsOfInterest: .excludingAll))
         .frame(height: min(scaledHeight, 300))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(zoneInside == nil
-            ? "\(parcel.name) на картата"
-            : "\(parcel.name) на картата. \(Self.zoneLegend)")
+        .accessibilityLabel(spokenLabel)
         .accessibilityAddTraits(.isImage)
+        // The pill sits inside an element whose children are ignored, so
+        // VoiceOver reaches the details through an action of the map itself.
+        .accessibilityActions {
+            if slopeLabel != nil, let onSlopeInfo {
+                Button(SlopeWords.info, action: onSlopeInfo)
+            }
+        }
         .overlay(alignment: .top) { StandingInLabel(parcels: [parcel]) }
         .overlay(alignment: .bottomLeading) {
             if zoneInside != nil {
@@ -57,5 +85,12 @@ struct ParcelOutlineMap: View {
             }
         }
         .showsDeviceLocation()
+    }
+
+    private var spokenLabel: String {
+        var parts = ["\(parcel.name) на картата"]
+        if let slopeLabel { parts.append("\(SlopeWords.title) \(slopeLabel.text)") }
+        if zoneInside != nil { parts.append(Self.zoneLegend) }
+        return parts.joined(separator: ". ")
     }
 }

@@ -21,13 +21,9 @@ struct LandRulesCard: Equatable {
 
     init(_ r: LandRules) {
         var lines: [Line] = []
-        let s = r.inputs.slope
-        if let pct = s.medianPct, let deg = s.medianDeg {
-            lines.append(Line(text: "Наклон: \(Self.decimal(pct))% (\(Self.decimal(deg))°).", weight: .plain))
-            if s.lowConfidence {
-                lines.append(Line(text: "Наклонът е изчислен на малко точки — проверете на място.", weight: .muted))
-            }
-        }
+        // The slope's number is on the parcel's map, inside the field, with
+        // its details behind «i» (owner, 2026-12-18); this card says what the
+        // slope MEANS.
 
         let w = r.waterStrip
         switch w.applies {

@@ -293,6 +293,8 @@ final class RouteContractTests: XCTestCase {
             ("WaterStripsAPI.swift", [WaterStripsAPI.path(parcel)]),
             // «Какво важи» — the rules that apply to a parcel (agri-saas #3521).
             ("LandRulesAPI.swift", [LandRulesAPI.path(parcel)]),
+            // The slope, as a label inside the field on its map (agri-saas #3539).
+            ("ParcelSlopeAPI.swift", [ParcelSlopeAPI.path(parcel)]),
             // «Известия» (#471): the list and marking one read.
             ("NotificationsAPI.swift", [NotificationsAPI.listPath, NotificationsAPI.readPath(id)]),
             // The usage page's events (#493), to the farm they happened in.

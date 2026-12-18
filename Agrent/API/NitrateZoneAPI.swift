@@ -72,10 +72,13 @@ struct NitrateZoneCoverage: Decodable, Equatable, Sendable {
     /// answer (agri-saas #3529); nil otherwise.
     let insideGeometry: ParcelGeometry?
 
-    /// What the map draws: the inside part of a split parcel, or of a sliver
-    /// at the line, so the farmer sees why it was flagged.
+    /// What the map draws: the part in a zone, for EVERY parcel that has one —
+    /// wholly inside, split, or a sliver at the line (owner, 2026-12-18).
+    /// Drawing only split parcels made a 99%-inside field orange and its
+    /// 100%-inside neighbour plain. A server before agri-saas #3571 sends no
+    /// shape for `inside`, which draws nothing, as before.
     var overlay: ParcelGeometry? {
-        status == .partial || nearBoundary ? insideGeometry : nil
+        status == .inside || status == .partial || nearBoundary ? insideGeometry : nil
     }
 
     private enum CodingKeys: String, CodingKey {

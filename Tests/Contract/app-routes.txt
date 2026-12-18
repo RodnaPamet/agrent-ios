@@ -99,6 +99,7 @@
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/history
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/land-rules
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/nitrate-zone
+/api/t/{tenantSlug}/agro/parcels/{parcelId}/slope
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/tasks
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/water-strips
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/weed-observations

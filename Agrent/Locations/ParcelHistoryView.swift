@@ -111,6 +111,10 @@ struct ParcelHistoryView: View {
     /// «Какво важи»: the zone, water and slope answers combined on the
     /// server (agri-saas #3521).
     @State private var landRules: LandRulesStore
+    /// The slope, drawn inside the field on the map with its details behind
+    /// «i» (owner, 2026-12-18).
+    @State private var slope: ParcelSlopeStore
+    @State private var showingSlope = false
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
         self.parcelName = parcelName
@@ -128,6 +132,7 @@ struct ParcelHistoryView: View {
         _nitrateZone = State(initialValue: NitrateZoneStore(parcelID: parcelID))
         _waterStrips = State(initialValue: WaterStripsStore(parcelID: parcelID))
         _landRules = State(initialValue: LandRulesStore(parcelID: parcelID))
+        _slope = State(initialValue: ParcelSlopeStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
     }
 
@@ -158,6 +163,7 @@ struct ParcelHistoryView: View {
             .task { if nitrateZone.state.value == nil { await nitrateZone.load() } }
             .task { if waterStrips.state.value == nil { await waterStrips.load() } }
             .task { if landRules.state.value == nil { await landRules.load() } }
+            .task { if slope.state.value == nil { await slope.load() } }
             .task { await thresholds.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
@@ -172,6 +178,11 @@ struct ParcelHistoryView: View {
                                                               parcelID: parcelID, displayName: name)
                         store.applyNickname(name)
                     }
+                }
+            }
+            .sheet(isPresented: $showingSlope) {
+                if let measured = slope.state.value, measured.isMeasured {
+                    SlopeDetailsSheet(words: SlopeWords(measured))
                 }
             }
             .sheet(isPresented: $showingThresholds) {
@@ -338,7 +349,9 @@ struct ParcelHistoryView: View {
                 // The outline comes with the route, not the archive: shown
                 // whether or not the archive could be read.
                 if let outline, outline.geometry?.hasDrawableRing == true {
-                    ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay)
+                    ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay,
+                                     slopeLabel: SlopeWords.mapLabel(slope.state.value),
+                                     onSlopeInfo: { showingSlope = true })
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
                 }
@@ -376,7 +389,9 @@ struct ParcelHistoryView: View {
                 Group {
                     header(archive)
                     if let outline, outline.geometry?.hasDrawableRing == true {
-                        ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay)
+                        ParcelOutlineMap(parcel: outline, zoneInside: nitrateZone.state.value?.overlay,
+                                     slopeLabel: SlopeWords.mapLabel(slope.state.value),
+                                     onSlopeInfo: { showingSlope = true })
                             .padding(.vertical, 4)
                             .listRowSeparator(.hidden)
                     }
@@ -416,6 +431,7 @@ struct ParcelHistoryView: View {
                     await nitrateZone.load()
                     await waterStrips.load()
                     await landRules.load()
+                    await slope.load()
                 }
             }
         }
