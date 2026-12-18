@@ -47,6 +47,36 @@ struct LandRules: Decodable, Equatable, Sendable {
         /// `water` | `slope`, kept raw.
         let pending: [String]
         let lowConfidenceSlope: Bool
+        /// The wider strip owed with the liquid fraction of manure (flat
+        /// ground only); nil when it would be no wider, or from an older server.
+        let liquidFraction: LiquidFraction?
+    }
+
+    struct LiquidFraction: Decodable, Equatable, Sendable {
+        let metres: Double
+        let areaHa: Double?
+    }
+
+    /// `MM-DD`, inclusive; the span crosses the new year.
+    struct DayMonthSpan: Decodable, Equatable, Sendable {
+        let from: String
+        let to: String
+    }
+
+    /// The programme's winter ban on nitrogen (I.1), inside a zone only.
+    struct WinterBan: Decodable, Equatable, Sendable {
+        struct Exception: Decodable, Equatable, Sendable {
+            /// `autumn-crops` | `bare-for-sowing` | `new-orchards`, kept raw.
+            let id: String
+            let from: String
+            let to: String
+        }
+        let applies: Applies
+        /// `south` | `north`; nil when the half is not known — give both dates.
+        let half: String?
+        let south: DayMonthSpan
+        let north: DayMonthSpan
+        let exceptions: [Exception]
     }
 
     struct SlopeTillage: Decodable, Equatable, Sendable {
@@ -65,6 +95,9 @@ struct LandRules: Decodable, Equatable, Sendable {
 
     struct Inputs: Decodable, Equatable, Sendable {
         struct Slope: Decodable, Equatable, Sendable {
+            /// `elevation-pending` fills in by itself once the daily tile job
+            /// has run; kept raw.
+            let unknownReason: String?
             let medianDeg: Double?
             let medianPct: Double?
             let lowConfidence: Bool
@@ -83,6 +116,8 @@ struct LandRules: Decodable, Equatable, Sendable {
     let slopeTillage: SlopeTillage
     let nitrogenSlope: NitrogenSlope
     let nitrogenCeiling: NitrogenCeiling
+    /// Optional: a server before agri-saas #3547 does not send it.
+    let nitrogenWinterBan: WinterBan?
     let rulesAsOf: String
     let inputs: Inputs
     let attribution: Attribution
