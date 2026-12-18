@@ -7,6 +7,15 @@ import XCTest
 @MainActor
 final class StreetSlopeTests: XCTestCase {
 
+    /// The platform farm only, for now (owner 2026-12-19): every member
+    /// there, nobody elsewhere, and no on a farm whose flag is not yet known.
+    func testOnlyThePlatformFarmIsOffered() {
+        XCTAssertTrue(Farm(slug: "p", name: nil, role: "MECHANISATOR", isPlatform: true).offersStreetSlope)
+        XCTAssertTrue(Farm(slug: "p", name: nil, role: "OWNER", isPlatform: true).offersStreetSlope)
+        XCTAssertFalse(Farm(slug: "a", name: nil, role: "OWNER", isPlatform: false).offersStreetSlope)
+        XCTAssertFalse(Farm(slug: "a", name: nil, role: "OWNER").offersStreetSlope)
+    }
+
     private let slopeJSON = #"""
     {"osmId":"W101935356","name":"Baldwin Street","place":"Baldwin Street, Dunedin","lines":[[[170.53,-45.85],[170.532,-45.849]]],
      "stretchM":100,"surfaceModel":true,"attribution":{"street":"x","elevation":"y"},"available":true,
