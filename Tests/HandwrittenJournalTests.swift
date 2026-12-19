@@ -11,7 +11,7 @@ final class HandwrittenJournalTests: XCTestCase {
     func testTheHandIsBundledAndRegisters() {
         // Without it `Font.custom` falls back to the system face in silence,
         // which would read as the switch doing nothing.
-        XCTAssertTrue(Handwriting.isAvailable, "Pangolin-Regular did not register — check UIAppFonts in project.yml")
+        XCTAssertTrue(Handwriting.isAvailable, "BalsamiqSans-Regular did not register — check UIAppFonts in project.yml")
         // Positive control: a name that is not bundled does not register.
         XCTAssertNil(UIFont(name: "NotAFont-Regular", size: 12))
     }
@@ -26,7 +26,8 @@ final class HandwrittenJournalTests: XCTestCase {
     func testTheHandScalesFromEachStylesSize() {
         XCTAssertEqual(Handwriting.baseSize(.body), 17)
         XCTAssertEqual(Handwriting.baseSize(.title), 28)
-        XCTAssertGreaterThan(Handwriting.scale, 1)
+        // Balsamiq Sans stands at the system x-height: never set smaller.
+        XCTAssertGreaterThanOrEqual(Handwriting.scale, 1)
     }
 
     func testAnApplicationsFactsFallIntoTheirSections() throws {
