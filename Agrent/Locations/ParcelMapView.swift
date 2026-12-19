@@ -168,9 +168,10 @@ struct ParcelMapView: View {
             }
         }
         .toolbar {
-            // «Файлове за СЕУ и GPS» for this block (agrent-ios #782): in the
-            // overflow, a document to take away rather than a map control.
-            ToolbarItem(placement: .secondaryAction) {
+            // «Файлове за СЕУ и GPS» for this block (agrent-ios #782), in the
+            // bar like the farm's on «Карта» (an overflow «Още» was the only
+            // item in its menu).
+            ToolbarItem(placement: .primaryAction) {
                 Button { exporting = true } label: {
                     Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
                 }
