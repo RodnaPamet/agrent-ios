@@ -156,4 +156,32 @@ final class LandscapeFeaturesTests: XCTestCase {
         XCTAssertEqual(LandscapeWords.measures(f), "80 × 6 м")
         XCTAssertEqual(LandscapeFeature.farmerKinds, [.singleTree, .treeRow, .treeGroup, .hedgerow])
     }
+
+    // A redraw's seed is thinned (owner, 2026-12-19: «a very big lag»): a
+    // pixel-traced outline of 200 corners comes down to its shape.
+    func testATracedOutlineIsThinnedToItsShape() {
+        // A 120 × 20 m strip near Lovech, traced with a corner every metre
+        // and a few centimetres of jitter on the long sides.
+        let lat = 43.13, lon = 24.71
+        let m = (lat: 1 / 110_540.0, lon: 1 / (111_320.0 * cos(lat * .pi / 180)))
+        var ring: [CLLocationCoordinate2D] = []
+        for x in 0...120 { ring.append(.init(latitude: lat, longitude: lon + Double(x) * m.lon)) }
+        for x in stride(from: 120, through: 0, by: -1) {
+            let jitter = x % 2 == 0 ? 0.05 : -0.05
+            ring.append(.init(latitude: lat + (20 + jitter) * m.lat, longitude: lon + Double(x) * m.lon))
+        }
+        let draft = LandscapeDraft(seed: ring)
+        XCTAssertLessThanOrEqual(draft.corners.count, LandscapeDraft.seedMaxCorners)
+        XCTAssertGreaterThanOrEqual(draft.corners.count, 4, "the strip keeps its four corners")
+        // The far corners survive.
+        XCTAssertTrue(draft.corners.contains { abs($0.longitude - (lon + 120 * m.lon)) < 1e-9 })
+    }
+
+    func testAFewCornersAreLeftAlone() {
+        let triangle = [CLLocationCoordinate2D(latitude: 43, longitude: 24),
+                        .init(latitude: 43.001, longitude: 24), .init(latitude: 43, longitude: 24.001)]
+        XCTAssertEqual(LandscapeDraft(seed: triangle).corners.count, 3)
+        let square = triangle + [.init(latitude: 43.001, longitude: 24.001)]
+        XCTAssertEqual(LandscapeDraft.thinned(square).count, 4, "every corner of a square changes its shape")
+    }
 }
