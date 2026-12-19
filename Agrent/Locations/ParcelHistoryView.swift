@@ -199,7 +199,8 @@ struct ParcelHistoryView: View {
             }
             .sheet(isPresented: $showingSlope) {
                 if let measured = slope.state.value, measured.isMeasured {
-                    SlopeDetailsSheet(words: SlopeWords(measured))
+                    // «Какво важи за парцела» lives here now (owner, 2026-12-19).
+                    SlopeDetailsSheet(words: SlopeWords(measured), landRules: landRules)
                 }
             }
             .sheet(isPresented: $showingThresholds) {
@@ -386,9 +387,6 @@ struct ParcelHistoryView: View {
                 commentsCard(inList: false)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
-                LandRulesSection(store: landRules)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
                 NitrateZoneSection(store: nitrateZone)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
@@ -426,7 +424,6 @@ struct ParcelHistoryView: View {
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
-                    LandRulesSection(store: landRules)
                     NitrateZoneSection(store: nitrateZone)
                     WaterStripsSection(store: waterStrips)
                     LandscapeFeaturesSection(store: landscape)

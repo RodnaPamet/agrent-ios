@@ -130,4 +130,14 @@ final class LandRulesTests: XCTestCase {
         XCTAssertEqual(r.zoneBasis, .unknown)
         XCTAssertEqual(r.nitrogenSlope.rule, .other)
     }
+
+    /// «Какво важи за парцела» lives in the slope sheet behind the map
+    /// label's «i», not on the parcel's page (owner, 2026-12-19).
+    func testTheRulesCardIsInTheSlopeSheetNotOnTheParcelPage() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let read = { (path: String) in try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8) }
+        XCTAssertFalse(try read("Agrent/Locations/ParcelHistoryView.swift").contains("LandRulesSection("))
+        XCTAssertTrue(try read("Agrent/Locations/SlopeDetailsSheet.swift").contains("LandRulesSection(store: landRules)"))
+        XCTAssertTrue(try read("Agrent/Locations/ParcelHistoryView.swift").contains("landRules: landRules"))
+    }
 }
