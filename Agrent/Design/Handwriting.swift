@@ -5,8 +5,10 @@ import SwiftUI
 ///
 /// The idea is the paper ДНЕВНИК itself: a PRINTED form that a farmer FILLS
 /// IN by hand. So the labels stay in the system face and only what was
-/// recorded — the values, the title — is written in Bad Script, a cursive
-/// designed for Cyrillic (SIL OFL, bundled under `Resources/Fonts`). Around
+/// recorded — the values, the title — is written in Pangolin, a rounded
+/// marker hand with full Cyrillic (SIL OFL, bundled under `Resources/Fonts`).
+/// It replaced Bad Script on 2026-12-19 (owner: «this one is too thin»; chose
+/// Pangolin from eight Cyrillic hands set side by side). Around
 /// it: ruled paper with the gold margin line, sections in boxes drawn by
 /// hand, a marker over the dates that must be kept, and the status as a
 /// stamp. Each piece is here, not in the journal, so the next hand-written
@@ -22,17 +24,27 @@ import SwiftUI
 /// ── Size ──
 ///
 /// The hand follows Dynamic Type (`relativeTo:`) and is set a little larger
-/// than the system face it replaces: Bad Script's lowercase is small for its
-/// point size, and at the same size it reads a step smaller than the label
-/// above it.
+/// than the system face it replaces, so its lowercase stands level with the
+/// label above it (Pangolin's x-height is 555/1000; Bad Script's was 505 and
+/// needed 1.18).
 enum Handwriting {
-    static let fontName = "BadScript-Regular"
+    static let fontName = "Pangolin-Regular"
     static let enabledKey = "handwrittenJournal"
     static let switchTitle = "Ръкописен дневник"
     static let switchNote = "Записите в «Дневник» се показват като писани на ръка, на линирана хартия. Изключете, за да са с обикновен шрифт."
 
+    /// A value as the hand writes it. The date formatter puts a NARROW
+    /// no-break space (U+202F) before «г.»; neither Pangolin nor Bad Script
+    /// has that glyph, so iOS borrowed it from a fallback face and «2026 г.»
+    /// showed a wide gap (seen on the first cream-paper screenshot,
+    /// 2026-12-19). An ordinary no-break space keeps the year and «г.»
+    /// together, in the hand's own width.
+    static func written(_ s: String) -> String {
+        s.replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
+    }
+
     /// How much larger the hand is set than the system size of its style.
-    static let scale: CGFloat = 1.18
+    static let scale: CGFloat = 1.05
 
     /// Whether the bundled font registered. Without it `Font.custom` falls
     /// back to the system face silently, which would read as the switch not
@@ -63,10 +75,21 @@ enum Handwriting {
 }
 
 extension Palette {
-    /// The journal's paper and ink (#770). Ink is cream on the dark page and a
-    /// ballpoint blue on the light one; the lines are the ink, faint, so they
-    /// follow it; the margin line is the section headers' gold.
+    /// The journal's paper and ink (#770). The page is CREAM PAPER in light
+    /// and dark mode alike (owner 2026-12-19: «shouldn't be green… something
+    /// similar to FT's creamy background — feels more like paper»), and is
+    /// always read as a light page (`journalPage`), so the ink is the
+    /// ballpoint blue on it; the lines are the ink, faint; the margin line is
+    /// the section headers' gold.
     enum Journal {
+        /// FT's paper tone, #FFF1E5; in dark mode a step dimmer, so the sheet
+        /// does not glare out of a dark app at night.
+        static let paper = Color(token: { theme in
+            switch theme {
+            case .dark: Color(hex: 0xEFE0D2)
+            case .light, .highContrast: Color(hex: 0xFFF1E5)
+            }
+        })
         static let ink = Color(token: { theme in
             switch theme {
             case .dark: Color(hex: 0xF1E6C8)
@@ -218,6 +241,41 @@ extension View {
     func journalPaper(marginX: CGFloat = 22) -> some View {
         modifier(JournalPaperBackground(marginX: marginX))
     }
+
+    /// A whole screen as a sheet of cream paper when the switch is on: the
+    /// cream behind it, edge to edge, and everything on it read as a LIGHT
+    /// page — labels, ink, chips and the stamp take their light colours — in
+    /// dark mode too. Off, the app's own page, as every other screen.
+    func journalPage() -> some View {
+        modifier(JournalPage())
+    }
+}
+
+extension EnvironmentValues {
+    /// What a hand-written section's title is backed with, so it breaks the
+    /// box's line in the colour of the page it sits on: the cream paper on a
+    /// `journalPage` — resolved in the APP's mode, before the page is forced
+    /// light, so the dimmer cream at night — and the app's page elsewhere.
+    @Entry var handPageColor: Color = Palette.Surface.page
+}
+
+private struct JournalPage: ViewModifier {
+    @AppStorage(Handwriting.enabledKey) private var enabled = true
+    @Environment(\.self) private var outside
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .scrollContentBackground(.hidden)
+                .environment(\.handPageColor, Color(Palette.Journal.paper.resolve(in: outside)))
+                .environment(\.colorScheme, .light)
+                // OUTSIDE the light environment, so the paper itself still
+                // follows the app's mode: the dimmer cream at night.
+                .background(Palette.Journal.paper.ignoresSafeArea())
+        } else {
+            content.pageBackground()
+        }
+    }
 }
 
 private struct JournalPaperBackground: ViewModifier {
@@ -240,6 +298,7 @@ private struct JournalPaperBackground: ViewModifier {
 struct HandSection<Content: View>: View {
     let title: String
     let content: Content
+    @Environment(\.handPageColor) private var pageColor
 
     init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -263,7 +322,7 @@ struct HandSection<Content: View>: View {
             SectionTitle(title.uppercased(), font: .caption.weight(.bold))
                 .tracking(1.2)
                 .padding(.horizontal, 6)
-                .background(Palette.Surface.page)
+                .background(pageColor)
                 .offset(x: 12, y: -8)
         }
         .padding(.top, 8)
