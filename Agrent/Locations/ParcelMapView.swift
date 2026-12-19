@@ -916,6 +916,7 @@ struct ParcelMapView: View {
             .padding(.horizontal, 2)
             .padding(.vertical, 2)
         }
+        .clearsNoCorner()
         // The row is one VoiceOver container of buttons; without this the
         // horizontal scroll view is announced as a separate stop first.
         .accessibilityLabel("Растителни индекси")

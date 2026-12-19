@@ -81,6 +81,7 @@ struct WeatherCard: View {
                 }
                 }
             }
+            .clearsNoCorner()
             WeatherAttribution(attribution: report.attribution)
         }
     }
