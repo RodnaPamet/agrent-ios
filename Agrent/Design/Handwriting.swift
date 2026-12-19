@@ -75,21 +75,12 @@ enum Handwriting {
 }
 
 extension Palette {
-    /// The journal's paper and ink (#770). The page is CREAM PAPER in light
-    /// and dark mode alike (owner 2026-12-19: «shouldn't be green… something
-    /// similar to FT's creamy background — feels more like paper»), and is
-    /// always read as a light page (`journalPage`), so the ink is the
-    /// ballpoint blue on it; the lines are the ink, faint; the margin line is
-    /// the section headers' gold.
+    /// The journal's paper and ink (#770). The page stays the app's own
+    /// (owner 2026-12-19: a cream page was tried and turned down — «keep the
+    /// green background, change the font only»). Ink is cream on the dark page
+    /// and a ballpoint blue on the light one; the lines are the ink, faint, so
+    /// they follow it; the margin line is the section headers' gold.
     enum Journal {
-        /// FT's paper tone, #FFF1E5; in dark mode a step dimmer, so the sheet
-        /// does not glare out of a dark app at night.
-        static let paper = Color(token: { theme in
-            switch theme {
-            case .dark: Color(hex: 0xEFE0D2)
-            case .light, .highContrast: Color(hex: 0xFFF1E5)
-            }
-        })
         static let ink = Color(token: { theme in
             switch theme {
             case .dark: Color(hex: 0xF1E6C8)
@@ -241,41 +232,6 @@ extension View {
     func journalPaper(marginX: CGFloat = 22) -> some View {
         modifier(JournalPaperBackground(marginX: marginX))
     }
-
-    /// A whole screen as a sheet of cream paper when the switch is on: the
-    /// cream behind it, edge to edge, and everything on it read as a LIGHT
-    /// page — labels, ink, chips and the stamp take their light colours — in
-    /// dark mode too. Off, the app's own page, as every other screen.
-    func journalPage() -> some View {
-        modifier(JournalPage())
-    }
-}
-
-extension EnvironmentValues {
-    /// What a hand-written section's title is backed with, so it breaks the
-    /// box's line in the colour of the page it sits on: the cream paper on a
-    /// `journalPage` — resolved in the APP's mode, before the page is forced
-    /// light, so the dimmer cream at night — and the app's page elsewhere.
-    @Entry var handPageColor: Color = Palette.Surface.page
-}
-
-private struct JournalPage: ViewModifier {
-    @AppStorage(Handwriting.enabledKey) private var enabled = true
-    @Environment(\.self) private var outside
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                .scrollContentBackground(.hidden)
-                .environment(\.handPageColor, Color(Palette.Journal.paper.resolve(in: outside)))
-                .environment(\.colorScheme, .light)
-                // OUTSIDE the light environment, so the paper itself still
-                // follows the app's mode: the dimmer cream at night.
-                .background(Palette.Journal.paper.ignoresSafeArea())
-        } else {
-            content.pageBackground()
-        }
-    }
 }
 
 private struct JournalPaperBackground: ViewModifier {
@@ -298,7 +254,6 @@ private struct JournalPaperBackground: ViewModifier {
 struct HandSection<Content: View>: View {
     let title: String
     let content: Content
-    @Environment(\.handPageColor) private var pageColor
 
     init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -322,7 +277,7 @@ struct HandSection<Content: View>: View {
             SectionTitle(title.uppercased(), font: .caption.weight(.bold))
                 .tracking(1.2)
                 .padding(.horizontal, 6)
-                .background(pageColor)
+                .background(Palette.Surface.page)
                 .offset(x: 12, y: -8)
         }
         .padding(.top, 8)
