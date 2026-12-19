@@ -8,6 +8,9 @@ import Foundation
 /// kept for weeks — МЗХ flies each area once a year), and only a new one
 /// goes to the server.
 ///
+/// The memory copy is let go when the map page closes (`releaseMemory`), so
+/// it is used only while the map is open.
+///
 /// Keyed by z/x/y only: the photo is МЗХ's public imagery, the same whatever
 /// the farm, so nothing of a person's is kept here.
 actor OrthoTileCache {
@@ -58,6 +61,12 @@ actor OrthoTileCache {
             writesSinceTrim = 0
             trim()
         }
+    }
+
+    /// Let the memory copy go (owner, 2026-12-19: memory only while the map
+    /// page is open); the disk copy stays.
+    func releaseMemory() {
+        memory.removeAllObjects()
     }
 
     /// Oldest first, until the folder is under `diskBytes`.

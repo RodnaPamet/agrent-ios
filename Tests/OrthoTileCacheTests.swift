@@ -31,6 +31,15 @@ final class OrthoTileCacheTests: XCTestCase {
         XCTAssertNil(stale)
     }
 
+    func testLeavingTheMapLetsTheMemoryGoAndKeepsTheDisk() async {
+        let dir = folder()
+        let cache = OrthoTileCache(directory: dir)
+        await cache.store(Data("jpeg".utf8), for: "16-5-5")
+        await cache.releaseMemory()
+        let back = await cache.tile("16-5-5")
+        XCTAssertEqual(back, Data("jpeg".utf8), "read again from disk")
+    }
+
     func testTheWordsAndTheKey() {
         XCTAssertEqual(OrthoTileCache.key(z: 17, x: 73_000, y: 48_000), "17-73000-48000")
         XCTAssertEqual(ParcelMapWords.fullScreen, "Цял екран")

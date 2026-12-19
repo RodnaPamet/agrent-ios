@@ -151,6 +151,9 @@ struct ParcelMapView: View {
         // Full screen: the bar and the tabs go with the list.
         .toolbar(mapFullScreen ? .hidden : .automatic, for: .navigationBar)
         .toolbar(mapFullScreen ? .hidden : .automatic, for: .tabBar)
+        // The orthophoto's tiles held in memory are let go on leaving the
+        // map (owner, 2026-12-19); coming back reads them from the disk copy.
+        .onDisappear { Task { await OrthoTileCache.shared.releaseMemory() } }
         // IN THE ☰ MENU, top left, and kept there (owner, 2026-12-03, #712)
         // when the import also went onto «Карта»'s bar. This bar's trailing
         // side already holds «Времето» and the map mode, and each glyph there
@@ -309,6 +312,9 @@ struct ParcelMapView: View {
                     parcelList(response, drawable: drawable)
                 }
             }
+            // The page's own colour behind the framed map: the gap round the
+            // frame showed the window's black.
+            .background(Palette.Surface.page)
         }
     }
 
