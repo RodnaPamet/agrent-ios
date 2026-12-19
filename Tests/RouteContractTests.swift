@@ -208,10 +208,8 @@ final class RouteContractTests: XCTestCase {
         // 19ee15f, once #3599 had merged (2026-12-18).
         // A block's shapefile packs with the block in the path (#782) came
         // off with agri-saas main fd72bcc, once #3622 had merged (2026-12-19).
-        // The СЕУ pack for selected ФБ (#796) — off by the refresh after
-        // agri-saas #3629 merges.
-        "/api/t/{tenantSlug}/agro/exports/seu/blocks": "agri-saas #3629: the СЕУ pack for selected ФБ",
-        "/api/t/{tenantSlug}/agro/exports/seu/blocks/preview": "agri-saas #3629: its preview",
+        // The СЕУ pack for selected ФБ (#796) came off with agri-saas main
+        // 7618b63, once #3632 had merged (2026-12-19).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
