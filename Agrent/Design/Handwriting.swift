@@ -251,13 +251,23 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// What a hand-written section's title is backed with, so it breaks the
+    /// box's line in the colour of the page it sits on: the cream paper on a
+    /// `journalPage` — resolved in the APP's mode, before the page is forced
+    /// light, so the dimmer cream at night — and the app's page elsewhere.
+    @Entry var handPageColor: Color = Palette.Surface.page
+}
+
 private struct JournalPage: ViewModifier {
     @AppStorage(Handwriting.enabledKey) private var enabled = true
+    @Environment(\.self) private var outside
 
     func body(content: Content) -> some View {
         if enabled {
             content
                 .scrollContentBackground(.hidden)
+                .environment(\.handPageColor, Color(Palette.Journal.paper.resolve(in: outside)))
                 .environment(\.colorScheme, .light)
                 // OUTSIDE the light environment, so the paper itself still
                 // follows the app's mode: the dimmer cream at night.
@@ -288,6 +298,7 @@ private struct JournalPaperBackground: ViewModifier {
 struct HandSection<Content: View>: View {
     let title: String
     let content: Content
+    @Environment(\.handPageColor) private var pageColor
 
     init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -311,7 +322,7 @@ struct HandSection<Content: View>: View {
             SectionTitle(title.uppercased(), font: .caption.weight(.bold))
                 .tracking(1.2)
                 .padding(.horizontal, 6)
-                .background(Palette.Surface.page)
+                .background(pageColor)
                 .offset(x: 12, y: -8)
         }
         .padding(.top, 8)
