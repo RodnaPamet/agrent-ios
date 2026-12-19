@@ -244,6 +244,7 @@ enum A11y {
         /// The Дневник page's «Дневник (PDF)» (#246) — the БАБХ register,
         /// not the journal itself, so not «Дневник» alone: that is a tab.
         static let farmRecord = spokenNames("Дневник (PDF)", "Farm record")
+        static let epord = spokenNames("Пчелари", "ЕПОРД", "Beekeepers")
         /// A Дневник row's swipe (#395): the WHOLE treatment, every parcel.
         static let deleteTreatment = spokenNames("Изтрий", "Delete")
         /// The bar that follows it, for five seconds before it is sent.
