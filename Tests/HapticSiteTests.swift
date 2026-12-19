@@ -175,12 +175,19 @@ final class HapticSiteTests: XCTestCase {
             let expected = path == "Agrent/Design/Haptics.swift" ? 1 : 0
             XCTAssertEqual(count("sensoryFeedback(", in: text), expected,
                            "\(path) plays a haptic outside `writeFeedback`")
+            // The one exception, by name: the seed burst's own haptics, which
+            // the owner asked for (2026-12-19) and which answer only the
+            // person's presses — see `SeedBurstHaptics`.
+            if path == "Agrent/Fun/SeedBurstHaptics.swift" { continue }
             for generator in ["UIImpactFeedbackGenerator", "UINotificationFeedbackGenerator",
                               "UISelectionFeedbackGenerator", "UIFeedbackGenerator",
                               "AudioServicesPlaySystemSound"] {
                 XCTAssertFalse(text.contains(generator), "\(path) uses \(generator)")
             }
         }
+        // The exception must still exist, or it exempts whatever lands there next.
+        XCTAssertTrue(sources.contains(where: { (path, _) in path == "Agrent/Fun/SeedBurstHaptics.swift" }),
+                      "the seed burst's haptics moved: update the exception")
     }
 
     // MARK: - The exact sites
