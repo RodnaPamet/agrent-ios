@@ -42,7 +42,11 @@ struct ParcelLandscapeFeatures: Decodable, Equatable, Sendable {
 
 struct LandscapeFeature: Decodable, Equatable, Identifiable, Sendable {
     enum Kind: String, LenientDecodable, Sendable {
-        case singleTree = "SINGLE_TREE", treeRow = "TREE_ROW", treeGroup = "TREE_GROUP", hedgerow = "HEDGEROW", other
+        case singleTree = "SINGLE_TREE", treeRow = "TREE_ROW", treeGroup = "TREE_GROUP", hedgerow = "HEDGEROW"
+        /// Not a ДЗЕС 8 feature: an area that stays green while the field is
+        /// bare — possible low scrub to check (agri-saas #3584).
+        case lowScrub = "LOW_SCRUB"
+        case other
         static var unknownCase: Self { .other }
     }
 

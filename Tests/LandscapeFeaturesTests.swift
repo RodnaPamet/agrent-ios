@@ -49,6 +49,27 @@ final class LandscapeFeaturesTests: XCTestCase {
         XCTAssertEqual(LandscapeWords.woodland(a.woodlandM2), "Гора над 0,3 ха наблизо: 5,1 ха — тя не е елемент на ландшафта.")
     }
 
+    /// Low scrub (agri-saas #3584): its own name, no height, and the note
+    /// that it is an area to check, not a ДЗЕС 8 feature.
+    func testLowScrubReadsAsAnAreaToCheck() async throws {
+        let one = #"""
+        {"parcelId":"p1","scannedAt":null,"scanPending":false,"woodlandM2":0,"noCutting":{"from":"03-01","to":"07-31"},"attribution":"x",
+         "features":[{"id":"s1","kind":"LOW_SCRUB","status":"SUGGESTED","geometry":null,"areaM2":1600,"lengthM":42.4,"widthM":37.8,
+                      "maxHeightM":0,"imageryDate":null,"source":"sentinel2-ndvi-v1"}]}
+        """#
+        let f = try await LandscapeFeaturesAPI.decode(from: Data(one.utf8)).features[0]
+        XCTAssertEqual(f.kind, .lowScrub)
+        XCTAssertEqual(LandscapeWords.kind(f.kind), "Храсти за проверка")
+        XCTAssertEqual(LandscapeWords.measures(f), "42 × 38 м, зелено, докато нивата е гола")
+        XCTAssertEqual(LandscapeWords.note(f), "Това не е елемент по ДЗЕС 8. Проверете дали нивата не обраства с храсти или плевели.")
+        XCTAssertNil(LandscapeWords.imagery(f))
+    }
+
+    func testOnlyLowScrubCarriesTheNote() async throws {
+        let tree = try await answer().features[0]
+        XCTAssertNil(LandscapeWords.note(tree))
+    }
+
     /// Hidden at once, sent only after the window; «Отмени» sends nothing.
     func testDeleteWaitsOutTheUndoWindow() async throws {
         let a = try await answer()
