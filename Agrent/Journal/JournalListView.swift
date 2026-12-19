@@ -306,6 +306,8 @@ struct JournalListView: View {
             }
             .listStyle(.plain)
             .pageBackground()
+            // The last entry clear of ✨ at the end of the list (owner, 2026-12-19).
+            .contentMargins(.bottom, FloatingCorner.clearance, for: .scrollContent)
             .refreshable { await PullToRefresh.bounded { await store.load() } }
         }
     }

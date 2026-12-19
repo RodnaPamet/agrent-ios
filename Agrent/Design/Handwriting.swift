@@ -12,16 +12,17 @@ import SwiftUI
 /// «too handwritten — we need a more solid font, with the very slightest of
 /// handwritten note» and chose Balsamiq Sans from six set side by side. On the
 /// journal list only each entry's title is in it (owner, same day). Around
-/// it: ruled paper with the gold margin line, sections in boxes drawn by
-/// hand, a marker over the dates that must be kept, and the status as a
-/// stamp. Each piece is here, not in the journal, so the next hand-written
-/// surface reuses it.
+/// it, since the same day a formal document rather than a notebook (owner:
+/// «not like a scribbled notebook»): straight sections with hairline edges,
+/// solid rules between facts, the dates to keep set apart in the warning ink,
+/// the status as an upright badge. Each piece is here, not in the journal,
+/// so the next surface like it reuses it.
 ///
 /// ── The switch ──
 ///
 /// «Ръкописен дневник» in «Профил», on by default (`Handwriting.enabledKey`).
-/// Off, the hand font and the paper go and everything else — the sections,
-/// their boxes, the marker, the stamp — stays: those organise the page, the
+/// Off, the hand font goes and everything else — the sections, their boxes,
+/// the dates set apart, the status — stays: those organise the page, the
 /// hand only dresses it.
 ///
 /// ── Size ──
@@ -35,7 +36,7 @@ enum Handwriting {
     static let fontName = "BalsamiqSans-Regular"
     static let enabledKey = "handwrittenJournal"
     static let switchTitle = "Ръкописен дневник"
-    static let switchNote = "Записите в «Дневник» се показват като писани на ръка, на линирана хартия. Изключете, за да са с обикновен шрифт."
+    static let switchNote = "Стойностите в записите на «Дневник» са с ръкописен шрифт. Изключете, за да са с обикновен."
 
     /// A value as the hand writes it. The date formatter puts a NARROW
     /// no-break space (U+202F) before «г.»; neither Balsamiq Sans nor Bad
@@ -79,11 +80,11 @@ enum Handwriting {
 }
 
 extension Palette {
-    /// The journal's paper and ink (#770). The page stays the app's own
-    /// (owner 2026-12-19: a cream page was tried and turned down — «keep the
-    /// green background, change the font only»). Ink is cream on the dark page
-    /// and a ballpoint blue on the light one; the lines are the ink, faint, so
-    /// they follow it; the margin line is the section headers' gold.
+    /// The journal's ink (#770). The page stays the app's own (owner
+    /// 2026-12-19: a cream page was tried and turned down — «keep the green
+    /// background, change the font only»), and since the same day without
+    /// ruled lines or a margin: a formal document, not a notebook. Ink is
+    /// cream on the dark page and a ballpoint blue on the light one.
     enum Journal {
         static let ink = Color(token: { theme in
             switch theme {
@@ -92,16 +93,7 @@ extension Palette {
             case .highContrast: Color(hex: 0x0F2550)
             }
         })
-        static let rule = ink.opacity(0.13)
-        static let margin = ListChrome.header.opacity(0.75)
         static let box = Palette.secondaryText.opacity(0.7)
-        static let marker = Color(token: { theme in
-            switch theme {
-            case .dark: Color(hex: 0xC8963A).opacity(0.38)
-            case .light: Color(hex: 0xFAD640).opacity(0.6)
-            case .highContrast: Color(hex: 0xFAD640).opacity(0.75)
-            }
-        })
         static let stamp = Palette.success
     }
 }
@@ -128,133 +120,22 @@ extension View {
         modifier(HandText(style: style))
     }
 
-    /// The dates that must be kept, under a marker's stroke.
-    func markerHighlight() -> some View {
-        padding(.horizontal, 4)
-            .background(alignment: .center) {
-                MarkerStroke()
-                    .fill(Palette.Journal.marker)
-                    .padding(.vertical, 1)
-                    .accessibilityHidden(true)
-            }
+    /// A value that must be kept — the quarantine, the earliest harvest —
+    /// set apart as a formal document does: heavier, in the warning ink.
+    /// (A highlighter's stroke until 2026-12-19; owner: «more like a formal
+    /// document and not like a scribbled notebook».)
+    func keyValue() -> some View {
+        fontWeight(.semibold).foregroundStyle(Palette.warning)
     }
 }
 
-// MARK: - Shapes
+// MARK: - Sections, status
 
-/// A rectangle whose edges wander a little, as a box drawn with a ruler-less
-/// pen does. Deterministic: the same size always draws the same box, so a
-/// re-render never makes it shimmer.
-struct HandDrawnBox: Shape {
-    var wobble: CGFloat = 2.2
-    var corner: CGFloat = 12
-
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: 1, dy: 1)
-        let w = wobble, c = min(corner, r.width / 4, r.height / 4)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + c, y: r.minY + w * 0.3))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - c, y: r.minY - w * 0.2),
-                       control: CGPoint(x: r.midX, y: r.minY + w))
-        p.addQuadCurve(to: CGPoint(x: r.maxX + w * 0.2, y: r.minY + c),
-                       control: CGPoint(x: r.maxX, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - w * 0.3, y: r.maxY - c),
-                       control: CGPoint(x: r.maxX + w, y: r.midY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - c, y: r.maxY + w * 0.3),
-                       control: CGPoint(x: r.maxX, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.maxY - w * 0.2),
-                       control: CGPoint(x: r.midX, y: r.maxY - w))
-        p.addQuadCurve(to: CGPoint(x: r.minX - w * 0.2, y: r.maxY - c),
-                       control: CGPoint(x: r.minX, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.minX + w * 0.3, y: r.minY + c),
-                       control: CGPoint(x: r.minX - w, y: r.midY))
-        p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.minY + w * 0.3),
-                       control: CGPoint(x: r.minX, y: r.minY))
-        return p
-    }
-}
-
-/// A highlighter's swipe: a slightly slanted band, wider in the middle.
-struct MarkerStroke: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let h = rect.height
-        p.move(to: CGPoint(x: rect.minX + 2, y: rect.minY + h * 0.2))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX - 1, y: rect.minY + h * 0.08),
-                       control: CGPoint(x: rect.midX, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.maxY - h * 0.12))
-        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - h * 0.02),
-                       control: CGPoint(x: rect.midX, y: rect.maxY + h * 0.06))
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// A pen's underline under a title: one gentle wave.
-struct HandUnderline: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let y = rect.midY
-        p.move(to: CGPoint(x: rect.minX, y: y + 1))
-        p.addCurve(to: CGPoint(x: rect.maxX, y: y),
-                   control1: CGPoint(x: rect.minX + rect.width * 0.3, y: y - 3),
-                   control2: CGPoint(x: rect.minX + rect.width * 0.6, y: y + 4))
-        return p
-    }
-}
-
-// MARK: - Paper
-
-/// Ruled paper with the gold margin line. The line spacing follows Dynamic
-/// Type, so the hand keeps sitting between lines at every size it is set at.
-struct RuledPaper: View {
-    @ScaledMetric(relativeTo: .body) private var spacing: CGFloat = 30
-    /// Where the margin line is drawn, from the leading edge.
-    var marginX: CGFloat = 22
-
-    var body: some View {
-        Canvas { context, size in
-            var y = spacing
-            while y < size.height {
-                var line = Path()
-                line.move(to: CGPoint(x: 0, y: y))
-                line.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(line, with: .color(Palette.Journal.rule), lineWidth: 0.7)
-                y += spacing
-            }
-            var margin = Path()
-            margin.move(to: CGPoint(x: marginX, y: 0))
-            margin.addLine(to: CGPoint(x: marginX, y: size.height))
-            context.stroke(margin, with: .color(Palette.Journal.margin), lineWidth: 1.4)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-extension View {
-    /// The page as journal paper, behind everything, when the switch is on.
-    func journalPaper(marginX: CGFloat = 22) -> some View {
-        modifier(JournalPaperBackground(marginX: marginX))
-    }
-}
-
-private struct JournalPaperBackground: ViewModifier {
-    @AppStorage(Handwriting.enabledKey) private var enabled = true
-    let marginX: CGFloat
-
-    func body(content: Content) -> some View {
-        content.background {
-            if enabled {
-                RuledPaper(marginX: marginX)
-            }
-        }
-    }
-}
-
-// MARK: - Sections, stamp
-
-/// A section of a hand-written page: a box drawn by hand, its title in the
-/// headers' gold sitting ON the line, as a form's printed heading does.
+/// A section of the record, as a formal document sets one (owner,
+/// 2026-12-19: «the what when where is a very good structure — just make it
+/// a bit more like a formal document and not like a scribbled notebook»): a
+/// straight box with a hairline edge, the heading in the headers' gold small
+/// capitals above a rule, the facts below.
 struct HandSection<Content: View>: View {
     let title: String
     let content: Content
@@ -265,45 +146,49 @@ struct HandSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 18)
-        .padding(.bottom, 12)
-        .background {
-            HandDrawnBox().stroke(Palette.Journal.box, lineWidth: 1.3)
-        }
-        .overlay(alignment: .topLeading) {
+        VStack(alignment: .leading, spacing: 0) {
             // The house heading (`SectionTitle`): the headers' gold and the
-            // header trait, set in small capitals on the box's line.
+            // header trait.
             SectionTitle(title.uppercased(), font: .caption.weight(.bold))
                 .tracking(1.2)
-                .padding(.horizontal, 6)
-                .background(Palette.Surface.page)
-                .offset(x: 12, y: -8)
+                .padding(.bottom, 8)
+            FormRule()
+            VStack(alignment: .leading, spacing: 10) {
+                content
+            }
+            .padding(.top, 10)
         }
-        .padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background {
+            RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.Journal.box, lineWidth: 1)
+        }
     }
 }
 
-/// The status as a rubber stamp: bordered capitals, turned a little. Turned
-/// only when the switch is on — a stamp at an angle is the hand's touch.
+/// The hairline between a section's heading and its facts, and between facts.
+struct FormRule: View {
+    var body: some View {
+        Rectangle()
+            .fill(Palette.Journal.box.opacity(0.5))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The status, as a document's status field: upright bordered capitals.
 struct Stamp: View {
-    @AppStorage(Handwriting.enabledKey) private var enabled = true
     let text: String
     var color: Color = Palette.Journal.stamp
 
     var body: some View {
         Text(text.uppercased())
-            .font(.caption.weight(.heavy))
-            .tracking(1.6)
+            .font(.caption.weight(.bold))
+            .tracking(1.2)
             .foregroundStyle(color)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(color, lineWidth: 2))
-            .rotationEffect(.degrees(enabled ? -7 : 0))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color, lineWidth: 1))
             .accessibilityLabel(text)
     }
 }

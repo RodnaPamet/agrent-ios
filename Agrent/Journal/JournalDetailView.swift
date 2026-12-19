@@ -119,7 +119,7 @@ struct JournalDetailView: View {
                 ForEach(sections.sections) { section in
                     HandSection(section.title) {
                         ForEach(Array(section.facts.enumerated()), id: \.element.id) { index, fact in
-                            if index > 0 { DashedRule() }
+                            if index > 0 { FormRule() }
                             LabelledFact(fact: fact)
                         }
                         if section.title == JournalSections.whereTitle { mapButton }
@@ -149,12 +149,13 @@ struct JournalDetailView: View {
                 notes
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Clear of the paper's margin line (`journalPaper`).
-            .padding(.leading, 28)
-            .padding(.trailing, 20)
+            .padding(.horizontal, 20)
             .padding(.vertical, 16)
-            .journalPaper(marginX: 14)
         }
+        // The last section clear of the floating «Назад» and ✨ when they come
+        // back at the end of the page (owner, 2026-12-19: «the last row is
+        // never clean for reading»).
+        .contentMargins(.bottom, FloatingCorner.clearance, for: .scrollContent)
         .pageBackground()
         .inlineTitle("Запис")
         // «Коригирай» and «Изтегли PDF» at the top right (owner, 2026-10-26),
@@ -269,10 +270,7 @@ struct JournalDetailView: View {
                     .padding(.top, 6)
                     .accessibilityLabel("Статус: \(entry.status.label)")
             }
-            HandUnderline()
-                .stroke(Palette.Journal.margin, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .frame(width: 160, height: 8)
-                .accessibilityHidden(true)
+            FormRule()
             CategoryChip(
                 text: entry.type.label,
                 foreground: entry.type.chipColors.foreground,
@@ -350,22 +348,34 @@ struct JournalDetailView: View {
 /// full width and wraps only against the screen edge.
 private struct LabelledFact: View {
     let fact: JournalSections.Fact
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The label column, growing with the text size.
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 118
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        // A document's two columns — the printed label, the value beside it —
+        // stacked at the accessibility sizes, where a column would squeeze
+        // both into a word a line.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
             // Printed, as on the form.
             Text(fact.label)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.secondaryText)
-            // Filled in by hand; the dates to keep under the marker.
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            // Filled in; the dates to keep set apart.
             Group {
                 if fact.marked {
-                    Text(Handwriting.written(fact.value)).handwritten(.body).markerHighlight()
+                    Text(Handwriting.written(fact.value)).handwritten(.body).keyValue()
                 } else {
                     Text(Handwriting.written(fact.value)).handwritten(.body)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // One element to VoiceOver: "Доза, 3,5 грама на декар" rather than
@@ -375,21 +385,3 @@ private struct LabelledFact: View {
     }
 }
 
-/// The line between two facts in a section: dashed, as a form's rows are.
-private struct DashedRule: View {
-    var body: some View {
-        Line()
-            .stroke(Palette.Journal.box.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            .frame(height: 1)
-            .accessibilityHidden(true)
-    }
-
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            return p
-        }
-    }
-}

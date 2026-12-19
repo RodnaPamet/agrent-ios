@@ -135,6 +135,10 @@ enum FloatingCorner {
     /// attribution puts the control: the logo sits 8 pt in and about 20 pt
     /// tall, and it must stay visible (`ParcelTargetButton`).
     static let mapAttributionLift: CGFloat = 28
+    /// The room a scrolling page leaves at its end, so its last row is clear
+    /// of the corner buttons that come back there (52 + 12 above the bar,
+    /// and a little air).
+    static let clearance: CGFloat = 76
 }
 
 extension View {
