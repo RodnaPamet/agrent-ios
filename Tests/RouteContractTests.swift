@@ -206,6 +206,8 @@ final class RouteContractTests: XCTestCase {
         // main 4c6800a, once #3310 was live (2026-12-03).
         // «Наклон на улица» (agri-saas #3597) came off with agri-saas main
         // 19ee15f, once #3599 had merged (2026-12-18).
+        // A block's shapefile packs with the block in the path (#782) came
+        // off with agri-saas main fd72bcc, once #3622 had merged (2026-12-19).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -300,6 +302,10 @@ final class RouteContractTests: XCTestCase {
             // ДЗЕС 8 landscape features: the list and drawing one, confirm/delete/kind, and a redraw (agri-saas #3576, #3619).
             ("LandscapeFeaturesAPI.swift", [LandscapeFeaturesAPI.path(parcel), LandscapeFeaturesAPI.featurePath("{featureId}"),
                                             LandscapeFeaturesAPI.geometryPath("{featureId}")]),
+            // The shapefile packs, the farm's and a block's (#782).
+            ("ExportsAPI.swift", [ExportsAPI.previewPath(nil), ExportsAPI.seuPath(nil), ExportsAPI.terminalPath(nil),
+                                  ExportsAPI.previewPath("{locationId}"), ExportsAPI.seuPath("{locationId}"),
+                                  ExportsAPI.terminalPath("{locationId}")]),
             // «Наклон на улица»: a street search, and one street's slope (agri-saas #3597).
             ("StreetSlopeAPI.swift", [StreetSlopeAPI.searchPath("Шипка, София"), StreetSlopeAPI.slopePath("{osmId}")]),
             // «Известия» (#471): the list and marking one read.

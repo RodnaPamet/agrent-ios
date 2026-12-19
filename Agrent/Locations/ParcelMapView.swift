@@ -5,6 +5,8 @@ struct ParcelMapView: View {
     @ScaledMetric(relativeTo: .body) private var scaledParcelListHeight: CGFloat = 260
 
     let location: Location
+    /// «Файлове за СЕУ и GPS» is open (agrent-ios #782).
+    @State private var exporting = false
 
     @State private var importing = false
     /// «Времето» for this block is open (#551).
@@ -166,6 +168,13 @@ struct ParcelMapView: View {
             }
         }
         .toolbar {
+            // «Файлове за СЕУ и GPS» for this block (agrent-ios #782): in the
+            // overflow, a document to take away rather than a map control.
+            ToolbarItem(placement: .secondaryAction) {
+                Button { exporting = true } label: {
+                    Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
+                }
+            }
             // «Времето» (#551, owner 2026-11-06): wind and pressure for the
             // block's centre, from WeatherKit. Only once there is a centre:
             // a block with nothing drawable has no place to ask about.
@@ -186,6 +195,7 @@ struct ParcelMapView: View {
                 .accessibilityHint(mode.next(in: modes).hint)
             }
         }
+        .sheet(isPresented: $exporting) { ExportsSheet(locationID: location.id) }
         .sheet(item: $weatherAt) { point in
             WeatherSheet(place: point.place, latitude: point.latitude, longitude: point.longitude)
         }
