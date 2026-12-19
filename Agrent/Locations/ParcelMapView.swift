@@ -290,6 +290,10 @@ struct ParcelMapView: View {
                 }
                 map(response, drawable: drawable)
                     .frame(maxHeight: .infinity)
+                // Select mode's one row, under the map (owner, 2026-12-19:
+                // «the whole pop up is not needed, just have a new row
+                // beneath the map appear with two buttons»).
+                if let selection = fbSelection { selectionRow(selection) }
                 if mode.showsSownFallow && !drawable.isEmpty { legend }
                 // The vegetation indices are the precise map's: the photo
                 // has no index tiles over it.
@@ -404,9 +408,6 @@ struct ParcelMapView: View {
                 showsDeviceLocation: deviceLocation.access == .allowed,
                 found: search.results.compactMap(\.found)
             )
-            .overlay(alignment: .top) {
-                if let selection = fbSelection { selectionBar(selection) }
-            }
             .overlay {
                 if windOnMap, let field = windField {
                     // Clouds and rain under the wind (owner, 2026-11-07).
@@ -921,35 +922,24 @@ struct ParcelMapView: View {
         fbPending = nil
     }
 
-    /// Over the top of the map in select mode: how many, «Изчисти», «Изтегли
-    /// за СЕУ», «Готово». At the top, clear of the floating «Назад».
-    private func selectionBar(_ selection: FbSelection) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(FbSelectionWords.count(selection.count))
-                .font(.subheadline.weight(.semibold))
-            Text(selection.isFull ? FbSelectionWords.full : FbSelectionWords.hint)
-                .font(.caption)
-                .foregroundStyle(Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            AdaptiveRow(spacing: 8) {
-                Button(FbSelectionWords.export, systemImage: "square.and.arrow.up") {
-                    fbExport = FbExport(blocks: selection.blocks)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(selection.isEmpty)
-                Button(FbSelectionWords.clear) { fbSelection?.clear() }
-                    .buttonStyle(.bordered)
-                    .disabled(selection.isEmpty)
-                Button(FbSelectionWords.done) { endSelection() }
-                    .buttonStyle(.bordered)
+    /// Select mode's row under the map: «Изтегли за СЕУ (N)» and «Отказ».
+    private func selectionRow(_ selection: FbSelection) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                fbExport = FbExport(blocks: selection.blocks)
+            } label: {
+                Text(FbSelectionWords.export(selection.count)).frame(maxWidth: .infinity)
             }
-            .font(.subheadline)
+            .buttonStyle(.borderedProminent)
+            .disabled(selection.isEmpty)
+            .accessibilityHint(selection.isFull ? FbSelectionWords.full : FbSelectionWords.hint)
+            Button(FbSelectionWords.cancel) { endSelection() }
+                .buttonStyle(.bordered)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .solidBar(hairline: .bottom)
     }
 
     private func focus(on result: CadastreResult, in results: [CadastreResult], leading: String? = nil) {
