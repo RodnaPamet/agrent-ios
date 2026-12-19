@@ -393,7 +393,7 @@ struct ParcelHistoryView: View {
                 WaterStripsSection(store: waterStrips)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
-                LandscapeFeaturesSection(store: landscape)
+                LandscapeFeaturesSection(store: landscape, parcel: outline)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
                 ErrorState(message: message) { await store.load() }
@@ -426,7 +426,7 @@ struct ParcelHistoryView: View {
                     commentsCard(inList: true)
                     NitrateZoneSection(store: nitrateZone)
                     WaterStripsSection(store: waterStrips)
-                    LandscapeFeaturesSection(store: landscape)
+                    LandscapeFeaturesSection(store: landscape, parcel: outline)
                     // The three cards even for an empty archive (owner,
                     // 2026-11-06): each opens onto its «+». It was one line,
                     // «Няма записана история…», with nothing to tap.

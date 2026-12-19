@@ -2,8 +2,9 @@ import Foundation
 
 /// A parcel's ДЗЕС 8б landscape features (agri-saas #3575/#3576): single
 /// trees, tree rows, tree groups and hedges detected from Meta's canopy map,
-/// which the farmer confirms or deletes here (owner 2026-12-18: redrawing is
-/// web-only).
+/// which the farmer confirms or deletes here — and, since 2026-12-19 (owner:
+/// «These also need to be somehow able to be marked on the parcel itself»,
+/// agrent-ios #778, agri-saas #3619), draws, redraws and re-kinds.
 enum LandscapeFeaturesAPI {
     static func path(_ parcelID: String) -> String {
         "\(FarmPath.root)/agro/parcels/\(URLEscape.segment(parcelID))/landscape-features"
@@ -11,6 +12,10 @@ enum LandscapeFeaturesAPI {
 
     static func featurePath(_ featureID: String) -> String {
         "\(FarmPath.root)/agro/landscape-features/\(URLEscape.segment(featureID))"
+    }
+
+    static func geometryPath(_ featureID: String) -> String {
+        featurePath(featureID) + "/geometry"
     }
 
     static func decode(from data: Data) async throws -> ParcelLandscapeFeatures {
@@ -28,6 +33,38 @@ enum LandscapeFeaturesAPI {
 
     enum Decision: String, Encodable, Sendable { case confirmed = "CONFIRMED", deleted = "DELETED" }
     struct DecideBody: Encodable { let status: Decision }
+
+    /// A feature the farmer drew: CONFIRMED and theirs from the start.
+    static func create(parcelID: String, kind: LandscapeFeature.Kind, ring: [LonLat]) async throws {
+        _ = try await APIClient.shared.postReturningData(path(parcelID), body: CreateBody(kind: kind.rawValue, geometry: .init(ring: ring)), idempotencyKey: nil)
+    }
+
+    /// A new outline for a feature; it becomes the farmer's, confirmed.
+    static func reshape(featureID: String, ring: [LonLat]) async throws {
+        _ = try await APIClient.shared.putReturningData(geometryPath(featureID), body: ReshapeBody(geometry: .init(ring: ring)))
+    }
+
+    /// What the feature is, changed by the farmer.
+    static func setKind(featureID: String, kind: LandscapeFeature.Kind) async throws {
+        _ = try await APIClient.shared.patchReturningData(featurePath(featureID), body: KindBody(kind: kind.rawValue))
+    }
+
+    /// `[longitude, latitude]`, as GeoJSON.
+    typealias LonLat = [Double]
+
+    /// One ring, closed here (the first corner again at the end), as GeoJSON wants it.
+    struct Polygon: Encodable, Equatable {
+        let type = "Polygon"
+        let coordinates: [[LonLat]]
+        init(ring: [LonLat]) {
+            var closed = ring
+            if let first = ring.first, ring.last != first { closed.append(first) }
+            coordinates = [closed]
+        }
+    }
+    struct CreateBody: Encodable { let kind: String; let geometry: Polygon }
+    struct ReshapeBody: Encodable { let geometry: Polygon }
+    struct KindBody: Encodable { let kind: String }
 }
 
 struct ParcelLandscapeFeatures: Decodable, Equatable, Sendable {
@@ -63,6 +100,9 @@ struct LandscapeFeature: Decodable, Equatable, Identifiable, Sendable {
     let widthM: Double
     let maxHeightM: Double
     let imageryDate: String?
+    /// `meta-chm-v1`, `sentinel2-ndvi-v1`, or `farmer` once drawn or redrawn
+    /// by hand; nil from a server before it was sent.
+    var source: String? = nil
     /// The 12-month Sentinel-2 check (agri-saas #3583); nil until a summer
     /// of NDVI is stored, or from a server before it.
     let satelliteCheck: SatelliteCheck?
@@ -73,4 +113,10 @@ struct LandscapeFeature: Decodable, Equatable, Identifiable, Sendable {
     }
 
     var isConfirmed: Bool { status == "CONFIRMED" }
+
+    /// Drawn by hand: no measured height, so its size is said without one.
+    var isDrawn: Bool { source == "farmer" && maxHeightM == 0 }
+
+    /// The ДЗЕС 8б kinds a farmer may draw or switch to; never the sweep's.
+    static let farmerKinds: [Kind] = [.singleTree, .treeRow, .treeGroup, .hedgerow]
 }

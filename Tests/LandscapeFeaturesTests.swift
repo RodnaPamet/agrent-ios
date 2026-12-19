@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 @testable import Agrent
 
 /// ДЗЕС 8 landscape features on the phone (agri-saas #3576): the routes, the
@@ -103,5 +104,56 @@ final class LandscapeFeaturesTests: XCTestCase {
         store.delete(a.features[0])
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(sent, ["f1"])
+    }
+
+    // MARK: - Marking on the parcel (#778)
+
+    func testTheDraftNeedsThreeCornersAndUndoesTheLast() {
+        var d = LandscapeDraft()
+        XCTAssertFalse(d.canSave)
+        XCTAssertFalse(d.canUndo)
+        d.add(.init(latitude: 43.4, longitude: 24.6))
+        d.add(.init(latitude: 43.4, longitude: 24.61))
+        XCTAssertFalse(d.canSave)
+        d.add(.init(latitude: 43.41, longitude: 24.61))
+        XCTAssertTrue(d.canSave)
+        XCTAssertEqual(d.ring, [[24.6, 43.4], [24.61, 43.4], [24.61, 43.41]])
+        d.undo()
+        XCTAssertEqual(d.corners.count, 2)
+        d.clear()
+        XCTAssertFalse(d.canUndo)
+    }
+
+    func testARedrawStartsFromTheOutlineOpen() {
+        let closed = [CLLocationCoordinate2D(latitude: 43.4, longitude: 24.6), .init(latitude: 43.4, longitude: 24.61),
+                      .init(latitude: 43.41, longitude: 24.61), .init(latitude: 43.4, longitude: 24.6)]
+        XCTAssertEqual(LandscapeDraft(seed: closed).corners.count, 3)
+    }
+
+    func testTheBodiesAreGeoJSONWithAClosedRing() throws {
+        let ring: [LandscapeFeaturesAPI.LonLat] = [[24.6, 43.4], [24.61, 43.4], [24.61, 43.41]]
+        let create = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            LandscapeFeaturesAPI.CreateBody(kind: "HEDGEROW", geometry: .init(ring: ring)))) as! [String: Any]
+        XCTAssertEqual(create["kind"] as? String, "HEDGEROW")
+        let geometry = create["geometry"] as! [String: Any]
+        XCTAssertEqual(geometry["type"] as? String, "Polygon")
+        let coords = geometry["coordinates"] as! [[[Double]]]
+        XCTAssertEqual(coords[0].count, 4)
+        XCTAssertEqual(coords[0].first, coords[0].last)
+        let kind = try JSONSerialization.jsonObject(with: JSONEncoder().encode(LandscapeFeaturesAPI.KindBody(kind: "TREE_ROW"))) as! [String: Any]
+        XCTAssertEqual(kind as? [String: String], ["kind": "TREE_ROW"])
+        XCTAssertTrue(LandscapeFeaturesAPI.geometryPath("f 1").hasSuffix("/agro/landscape-features/f%201/geometry"))
+    }
+
+    func testADrawnFeatureSaysItsSizeOnlyAndOnlyDZES8KindsAreOffered() async throws {
+        let one = #"""
+        {"parcelId":"p1","scannedAt":null,"scanPending":false,"woodlandM2":0,"noCutting":{"from":"03-01","to":"07-31"},"attribution":"x",
+         "features":[{"id":"d1","kind":"HEDGEROW","status":"CONFIRMED","geometry":null,"areaM2":480,"lengthM":80.2,"widthM":6.1,
+                      "maxHeightM":0,"imageryDate":null,"source":"farmer"}]}
+        """#
+        let f = try await LandscapeFeaturesAPI.decode(from: Data(one.utf8)).features[0]
+        XCTAssertTrue(f.isDrawn)
+        XCTAssertEqual(LandscapeWords.measures(f), "80 × 6 м")
+        XCTAssertEqual(LandscapeFeature.farmerKinds, [.singleTree, .treeRow, .treeGroup, .hedgerow])
     }
 }

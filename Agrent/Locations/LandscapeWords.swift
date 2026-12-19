@@ -16,7 +16,18 @@ enum LandscapeWords {
     static let delete = "Изтрий"
     static let keep = "Тези елементи се запазват (ДЗЕС 8б)."
     static let credit = "Височина на дърветата: Meta и World Resources Institute, Global Canopy Height Map v1 (CC BY 4.0)"
-    static let redrawOnWeb = "Очертанието се променя от уеб версията."
+    /// Marking on the parcel (agrent-ios #778).
+    static let add = "Добави елемент"
+    static let addTitle = "Нов елемент"
+    static let redraw = "Очертай"
+    static let redrawTitle = "Очертай елемента"
+    static let drawHint = "Докоснете картата във всеки ъгъл на елемента. Или преместете картата и добавете точката в центъра."
+    static let addCenter = "Точка в центъра"
+    static let undo = "Назад"
+    static let clear = "Изчисти"
+    static let kindLabel = "Вид"
+    static let save = "Запази"
+    static func corner(_ n: Int) -> String { "Ъгъл \(n)" }
     static let loadFailed = "Не успяхме да прочетем елементите на ландшафта."
 
     static func kind(_ k: LandscapeFeature.Kind) -> String {
@@ -35,6 +46,8 @@ enum LandscapeWords {
     /// all that is known): «42 × 38 м, зелено, докато нивата е гола».
     static func measures(_ f: LandscapeFeature) -> String {
         let size = "\(Int(f.lengthM.rounded())) × \(Int(f.widthM.rounded())) м"
+        // Drawn by hand: no height was measured (#778).
+        if f.isDrawn { return size }
         if f.kind == .lowScrub { return "\(size), зелено, докато нивата е гола" }
         if f.kind == .greenPart {
             let ha = (f.areaM2 / 10_000).formatted(.number.precision(.fractionLength(0...1)).locale(BgDate.locale))
