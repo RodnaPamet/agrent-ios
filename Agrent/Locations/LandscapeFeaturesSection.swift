@@ -6,6 +6,17 @@ import SwiftUI
 /// web's (owner, 2026-12-18), and the section says so.
 struct LandscapeFeaturesSection: View {
     let store: LandscapeFeaturesStore
+    /// The parcel, for the editor's map; nil hides «Добави елемент» and
+    /// «Очертай» (#778).
+    var parcel: Parcel? = nil
+    @State private var drawing: DrawTarget?
+
+    /// What the editor is open for: a new feature, or one to redraw.
+    private enum DrawTarget: Identifiable {
+        case new
+        case redraw(LandscapeFeature)
+        var id: String { if case .redraw(let f) = self { f.id } else { "new" } }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -22,14 +33,21 @@ struct LandscapeFeaturesSection: View {
                             feature: feature,
                             confirming: store.confirming == feature.id,
                             confirm: { Task { await store.confirm(feature) } },
-                            delete: { store.delete(feature) }
+                            delete: { store.delete(feature) },
+                            redraw: parcel != nil && feature.geometry?.firstRing != nil
+                                ? { drawing = .redraw(feature) } : nil,
+                            setKind: { kind in Task { await store.setKind(feature, to: kind) } }
                         )
                     }
                 }
                 if answer.woodlandM2 > 0 { muted(LandscapeWords.woodland(answer.woodlandM2)) }
                 Text(LandscapeWords.keep).font(.footnote)
                 Text(LandscapeWords.noCutting(answer.noCutting)).font(.footnote)
-                if !store.features.isEmpty { muted(LandscapeWords.redrawOnWeb) }
+                if parcel != nil {
+                    Button(LandscapeWords.add, systemImage: "plus") { drawing = .new }
+                        .buttonStyle(.bordered)
+                        .font(.subheadline)
+                }
                 Text(LandscapeWords.credit)
                     .font(.caption2)
                     .foregroundStyle(Palette.secondaryText)
@@ -40,6 +58,20 @@ struct LandscapeFeaturesSection: View {
             if let failure = store.failure { muted(failure) }
         }
         .padding(.vertical, 4)
+        .fullScreenCover(item: $drawing) { target in
+            if let parcel {
+                switch target {
+                case .new:
+                    LandscapeDrawSheet(parcel: parcel, others: store.features) { kind, ring in
+                        try await store.create(kind: kind, ring: ring)
+                    }
+                case .redraw(let feature):
+                    LandscapeDrawSheet(parcel: parcel, others: store.features, existing: feature) { _, ring in
+                        try await store.reshape(feature, ring: ring)
+                    }
+                }
+            }
+        }
     }
 
     private func muted(_ text: String) -> some View {
@@ -57,6 +89,9 @@ private struct LandscapeFeatureRow: View {
     let confirming: Bool
     let confirm: () -> Void
     let delete: () -> Void
+    /// Nil when the outline cannot be redrawn here (no parcel, or many parts).
+    let redraw: (() -> Void)?
+    let setKind: (LandscapeFeature.Kind) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -86,11 +121,33 @@ private struct LandscapeFeatureRow: View {
                     .font(.footnote)
                     .foregroundStyle(feature.satelliteCheck == .clearedSuspect ? Palette.warning : Palette.secondaryText)
             }
-            HStack(spacing: 12) {
+            // Up to four actions: stacked when a line cannot hold them.
+            AdaptiveRow(spacing: 12) {
                 if !feature.isConfirmed {
                     Button(LandscapeWords.confirm, action: confirm)
                         .buttonStyle(.bordered)
                         .disabled(confirming)
+                }
+                if let redraw {
+                    Button(LandscapeWords.redraw, action: redraw)
+                        .buttonStyle(.bordered)
+                }
+                // The kind, for a ДЗЕС 8 feature only — never the sweep's scrub.
+                if LandscapeFeature.farmerKinds.contains(feature.kind) {
+                    Menu(LandscapeWords.kindLabel) {
+                        ForEach(LandscapeFeature.farmerKinds, id: \.self) { kind in
+                            Button {
+                                setKind(kind)
+                            } label: {
+                                if kind == feature.kind {
+                                    Label(LandscapeWords.kind(kind), systemImage: "checkmark")
+                                } else {
+                                    Text(LandscapeWords.kind(kind))
+                                }
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
                 }
                 Button(LandscapeWords.delete, role: .destructive, action: delete)
                     .buttonStyle(.bordered)

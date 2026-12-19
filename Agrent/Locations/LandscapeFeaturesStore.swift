@@ -52,6 +52,30 @@ final class LandscapeFeaturesStore {
         }
     }
 
+    /// A feature the farmer drew (#778). Throws, so the editor can say why
+    /// and keep the drawing; reloads on success.
+    func create(kind: LandscapeFeature.Kind, ring: [LandscapeFeaturesAPI.LonLat]) async throws {
+        try await LandscapeFeaturesAPI.create(parcelID: parcelID, kind: kind, ring: ring)
+        await list.load()
+    }
+
+    /// A new outline for a feature (#778).
+    func reshape(_ feature: LandscapeFeature, ring: [LandscapeFeaturesAPI.LonLat]) async throws {
+        try await LandscapeFeaturesAPI.reshape(featureID: feature.id, ring: ring)
+        await list.load()
+    }
+
+    /// What a feature is, changed by the farmer (#778).
+    func setKind(_ feature: LandscapeFeature, to kind: LandscapeFeature.Kind) async {
+        guard kind != feature.kind else { return }
+        do {
+            try await LandscapeFeaturesAPI.setKind(featureID: feature.id, kind: kind)
+            await list.load()
+        } catch {
+            failure = UserMessage.text(for: error)
+        }
+    }
+
     /// Hidden now, deleted when the window closes.
     func delete(_ feature: LandscapeFeature, window: Duration? = nil) {
         list.forget(feature, window: window)

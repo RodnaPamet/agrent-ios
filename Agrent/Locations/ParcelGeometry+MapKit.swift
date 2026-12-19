@@ -85,6 +85,16 @@ extension ParcelGeometry {
         }
     }
 
+    /// The outline of a ONE-part, hole-free shape, as corners — what the
+    /// landscape editor can redraw (agrent-ios #778); nil for anything else,
+    /// which the editor does not offer, as the web does not.
+    var firstRing: [CLLocationCoordinate2D]? {
+        guard coordinates.count == 1, let polygon = coordinates.first, polygon.count == 1,
+              let ring = polygon.first else { return nil }
+        let points = ring.compactMap(Self.coordinate(from:))
+        return points.count >= 3 ? points : nil
+    }
+
     /// One GeoJSON polygon's outline and holes, or nil when the outline has
     /// fewer than three usable points.
     private static func rings(of polygon: [[[Double]]]) -> (outer: [CLLocationCoordinate2D], holes: [MKPolygon]?)? {

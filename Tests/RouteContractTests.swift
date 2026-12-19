@@ -297,8 +297,9 @@ final class RouteContractTests: XCTestCase {
             ("LandRulesAPI.swift", [LandRulesAPI.path(parcel)]),
             // The slope, as a label inside the field on its map (agri-saas #3539).
             ("ParcelSlopeAPI.swift", [ParcelSlopeAPI.path(parcel)]),
-            // ДЗЕС 8 landscape features: the list, and confirm/delete (agri-saas #3576).
-            ("LandscapeFeaturesAPI.swift", [LandscapeFeaturesAPI.path(parcel), LandscapeFeaturesAPI.featurePath("{featureId}")]),
+            // ДЗЕС 8 landscape features: the list and drawing one, confirm/delete/kind, and a redraw (agri-saas #3576, #3619).
+            ("LandscapeFeaturesAPI.swift", [LandscapeFeaturesAPI.path(parcel), LandscapeFeaturesAPI.featurePath("{featureId}"),
+                                            LandscapeFeaturesAPI.geometryPath("{featureId}")]),
             // «Наклон на улица»: a street search, and one street's slope (agri-saas #3597).
             ("StreetSlopeAPI.swift", [StreetSlopeAPI.searchPath("Шипка, София"), StreetSlopeAPI.slopePath("{osmId}")]),
             // «Известия» (#471): the list and marking one read.
