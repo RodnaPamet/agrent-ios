@@ -19,16 +19,30 @@ final class SeedBurst {
 
     enum Crop: CaseIterable, Equatable, Sendable { case barley, corn, sunflower }
 
+    /// What the presses swell, drawn at random when it is blown (owner,
+    /// 2026-12-19: «Make the bubble also random — bubble, rain, sun, growing
+    /// seed»), never the same twice running.
+    enum Charge: CaseIterable, Equatable, Sendable {
+        case bubble
+        /// A cloud that darkens and rains harder.
+        case rain
+        /// A sun whose rays lengthen and spin faster.
+        case sun
+        /// The burst's own crop sprouting in a mound of soil, taller each time.
+        case sprout
+    }
+
     /// What the overlay draws, over the button at `originX` (0…1 along the bar).
     enum Scene: Equatable {
-        case bubble(originX: CGFloat, swell: Double, blownAt: Date, pulseAt: Date)
-        case deflating(originX: CGFloat, swell: Double, at: Date)
+        case bubble(originX: CGFloat, charge: Charge, crop: Crop, swell: Double, blownAt: Date, pulseAt: Date)
+        case deflating(originX: CGFloat, charge: Charge, crop: Crop, swell: Double, at: Date)
         case burst(originX: CGFloat, crop: Crop, at: Date)
     }
 
     private(set) var scene: Scene?
     @ObservationIgnored private var game: SeedBurstGame
     @ObservationIgnored private var lastCrop: Crop?
+    @ObservationIgnored private var lastCharge: Charge?
     @ObservationIgnored private var letGoCheck: Task<Void, Never>?
     @ObservationIgnored private let isOn: @MainActor () -> Bool
     @ObservationIgnored private let now: () -> Date
@@ -74,18 +88,23 @@ final class SeedBurst {
         case .nothing, .tooSlow:
             break
         case .blown:
-            scene = .bubble(originX: origin, swell: 0, blownAt: at, pulseAt: at)
+            // The crop is drawn now, so a sprout grows the seed it bursts into.
+            let crop = Self.next(after: lastCrop)
+            let charge = Self.next(after: lastCharge)
+            lastCrop = crop
+            lastCharge = charge
+            scene = .bubble(originX: origin, charge: charge, crop: crop, swell: 0, blownAt: at, pulseAt: at)
         case .swelled(let swell):
-            if case .bubble(_, _, let blown, _) = scene {
-                scene = .bubble(originX: origin, swell: swell, blownAt: blown, pulseAt: at)
+            if case .bubble(_, let charge, let crop, _, let blown, _) = scene {
+                scene = .bubble(originX: origin, charge: charge, crop: crop, swell: swell, blownAt: blown, pulseAt: at)
             }
         case .burst:
-            let crop = Self.nextCrop(after: lastCrop)
-            lastCrop = crop
-            scene = .burst(originX: origin, crop: crop, at: at)
+            if case .bubble(_, _, let crop, _, _, _) = scene {
+                scene = .burst(originX: origin, crop: crop, at: at)
+            }
         case .deflated:
-            if case .bubble(let x0, let swell, _, _) = scene {
-                scene = .deflating(originX: x0, swell: swell, at: at)
+            if case .bubble(let x0, let charge, let crop, let swell, _, _) = scene {
+                scene = .deflating(originX: x0, charge: charge, crop: crop, swell: swell, at: at)
             }
         }
         if event != .nothing { feel(event) }
@@ -100,10 +119,10 @@ final class SeedBurst {
         }
     }
 
-    /// At random, never the crop the last burst had.
-    nonisolated static func nextCrop(after last: Crop?, pick: ([Crop]) -> Crop? = { $0.randomElement() }) -> Crop {
-        let choices = Crop.allCases.filter { $0 != last }
-        return pick(choices) ?? .barley
+    /// At random, never the one the last time had.
+    nonisolated static func next<T: CaseIterable & Equatable>(after last: T?, pick: ([T]) -> T? = { $0.randomElement() }) -> T {
+        let choices = T.allCases.filter { $0 != last }
+        return pick(choices) ?? T.allCases.first!
     }
 
     /// A soft tap as it is blown, a firmer one with each swell, a heavy thump
@@ -125,7 +144,7 @@ final class SeedBurst {
 extension SeedBurst.Scene {
     var originX: CGFloat {
         switch self {
-        case .bubble(let x, _, _, _), .deflating(let x, _, _), .burst(let x, _, _): x
+        case .bubble(let x, _, _, _, _, _), .deflating(let x, _, _, _, _), .burst(let x, _, _): x
         }
     }
 }

@@ -55,6 +55,58 @@ enum SeedBurstMotion {
         }
     }
 
+    /// The spring each counted press gives, and the breath while it waits,
+    /// as a scale around 1.
+    static func liveliness(sinceBlown: TimeInterval, sincePulse: TimeInterval, still: Bool) -> CGFloat {
+        let appear = min(1, CGFloat(sinceBlown) / 0.25)
+        let eased = 1 - (1 - appear) * (1 - appear)
+        guard !still else { return eased }
+        let p = CGFloat(sincePulse)
+        return eased * (1 + 0.18 * exp(-p * 7) * cos(p * 22) + 0.03 * sin(CGFloat(sinceBlown) * 6))
+    }
+
+    /// Letting go: the whole thing shrinks to nothing, 1 → 0.
+    static func shrinkScale(since: TimeInterval) -> CGFloat? {
+        guard since < shrinkFor else { return nil }
+        let p = CGFloat(since / shrinkFor)
+        return 1 - p * p
+    }
+
+    // MARK: Rain
+
+    struct Drop { let top: CGPoint; let length: CGFloat; let opacity: CGFloat }
+
+    /// The cloud's half-width: wider with each press.
+    static func cloudRadius(swell: Double) -> CGFloat { 18 + 22 * CGFloat(swell) }
+
+    /// Raindrops from the cloud down to the bar: more and faster as it swells.
+    static func drops(swell: Double, at t: TimeInterval) -> [Drop] {
+        let r = cloudRadius(swell: swell)
+        let count = 3 + Int(14 * swell)
+        let fall: CGFloat = 1.9 * r
+        return (0..<count).map { i in
+            let period = 0.65 - 0.3 * swell + 0.2 * Double(noise(i, 11))
+            let phase = CGFloat((t + Double(noise(i, 12)) * period).truncatingRemainder(dividingBy: period) / period)
+            let x = (noise(i, 13) - 0.5) * r * 1.6
+            return Drop(top: CGPoint(x: x, y: -fall + phase * fall), length: 5 + 4 * CGFloat(swell), opacity: 0.9 * (1 - phase * 0.6))
+        }
+    }
+
+    // MARK: Sun
+
+    /// The disc's radius, the rays' length, and how far they have turned.
+    static func sun(swell: Double, at t: TimeInterval) -> (radius: CGFloat, ray: CGFloat, turn: CGFloat) {
+        let s = CGFloat(swell)
+        return (12 + 12 * s, 6 + 16 * s, CGFloat(t) * (0.5 + 3.5 * s))
+    }
+
+    // MARK: Sprout
+
+    /// How tall the stem stands, and how many leaf pairs have unfolded (0…3).
+    static func sprout(swell: Double) -> (stem: CGFloat, leafPairs: Int) {
+        (8 + 46 * CGFloat(swell), min(3, Int(swell * 3.2)))
+    }
+
     // MARK: The burst
 
     /// The pop right at the burst: a ring flung out and fading.

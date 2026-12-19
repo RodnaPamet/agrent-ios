@@ -31,26 +31,22 @@ struct SeedBurstOverlay: View {
     private func isOver(_ scene: SeedBurst.Scene, at now: Date) -> Bool {
         switch scene {
         case .bubble: false
-        case .deflating(_, _, let at): now.timeIntervalSince(at) > SeedBurstMotion.shrinkFor
+        case .deflating(_, _, _, _, let at): now.timeIntervalSince(at) > SeedBurstMotion.shrinkFor
         case .burst(_, _, let at): now.timeIntervalSince(at) > (reduceMotion ? 1.7 : SeedBurstMotion.burstEnd)
         }
     }
 
     private func draw(_ scene: SeedBurst.Scene, at now: Date, in context: inout GraphicsContext) {
         switch scene {
-        case .bubble(_, let swell, let blownAt, let pulseAt):
-            let r = SeedBurstMotion.bubbleRadius(swell: swell, sinceBlown: now.timeIntervalSince(blownAt),
+        case .bubble(_, let charge, let crop, let swell, let blownAt, let pulseAt):
+            let live = SeedBurstMotion.liveliness(sinceBlown: now.timeIntervalSince(blownAt),
                                                  sincePulse: now.timeIntervalSince(pulseAt), still: reduceMotion)
-            drawBubble(radius: r, opacity: 0.55 + 0.35 * swell, in: &context)
-            if !reduceMotion {
-                for f in SeedBurstMotion.foam(swell: swell, at: now.timeIntervalSince(blownAt), bubbleRadius: r) {
-                    let rect = CGRect(x: f.center.x - f.radius, y: f.center.y - f.radius, width: f.radius * 2, height: f.radius * 2)
-                    context.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(f.opacity)), lineWidth: 1.2)
-                }
-            }
-        case .deflating(_, let swell, let at):
-            if let r = SeedBurstMotion.shrinkingRadius(swell: swell, since: now.timeIntervalSince(at)) {
-                drawBubble(radius: r, opacity: 0.5 * Double(r) / (16 + 30 * swell), in: &context)
+            drawCharge(charge, crop: crop, swell: swell, scale: live, opacity: 1,
+                       time: reduceMotion ? 0 : now.timeIntervalSince(blownAt), in: &context)
+        case .deflating(_, let charge, let crop, let swell, let at):
+            if let k = SeedBurstMotion.shrinkScale(since: now.timeIntervalSince(at)) {
+                drawCharge(charge, crop: crop, swell: swell, scale: k, opacity: Double(k),
+                           time: now.timeIntervalSince(at), in: &context)
             }
         case .burst(_, let crop, let at):
             let since = now.timeIntervalSince(at)
@@ -73,13 +69,79 @@ struct SeedBurstOverlay: View {
         }
     }
 
-    /// A soap-film bubble sitting on the button: a pale fill, a rim, a shine.
-    private func drawBubble(radius r: CGFloat, opacity: Double, in context: inout GraphicsContext) {
-        let rect = CGRect(x: -r, y: -2 * r, width: r * 2, height: r * 2)
-        context.fill(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(opacity * 0.25)))
-        context.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(opacity)), lineWidth: 2)
-        let shine = CGRect(x: -r * 0.55, y: -r * 1.6, width: r * 0.45, height: r * 0.3)
-        context.fill(Path(ellipseIn: shine), with: .color(.white.opacity(opacity * 0.8)))
+    /// What the presses swell, over the button, scaled from its foot.
+    private func drawCharge(_ charge: SeedBurst.Charge, crop: SeedBurst.Crop, swell: Double, scale: CGFloat,
+                            opacity: Double, time t: TimeInterval, in context: inout GraphicsContext) {
+        var c = context
+        c.opacity = opacity
+        c.scaleBy(x: scale, y: scale)
+        switch charge {
+        case .bubble:
+            // A soap film sitting on the button: a pale fill, a rim, a shine.
+            let r = 16 + 30 * CGFloat(swell)
+            let rect = CGRect(x: -r, y: -2 * r, width: r * 2, height: r * 2)
+            let o = 0.55 + 0.35 * swell
+            c.fill(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(o * 0.25)))
+            c.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(o)), lineWidth: 2)
+            c.fill(Path(ellipseIn: CGRect(x: -r * 0.55, y: -r * 1.6, width: r * 0.45, height: r * 0.3)),
+                   with: .color(.white.opacity(o * 0.8)))
+            if !reduceMotion {
+                for f in SeedBurstMotion.foam(swell: swell, at: t, bubbleRadius: r) {
+                    let rect = CGRect(x: f.center.x - f.radius, y: f.center.y - r - f.radius, width: f.radius * 2, height: f.radius * 2)
+                    c.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(f.opacity)), lineWidth: 1.2)
+                }
+            }
+        case .rain:
+            // A cloud that darkens as it fills, and rain down to the bar.
+            let r = SeedBurstMotion.cloudRadius(swell: swell)
+            let top = -2 * r
+            if !reduceMotion {
+                for d in SeedBurstMotion.drops(swell: swell, at: t) {
+                    var drop = Path()
+                    drop.move(to: d.top); drop.addLine(to: CGPoint(x: d.top.x - 1.5, y: d.top.y + d.length))
+                    c.stroke(drop, with: .color(SeedPalette.rain.opacity(d.opacity)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                }
+            }
+            let cloud = SeedPalette.blend(0xE6EAEE, 0x6B7682, swell)
+            for (dx, dy, k) in [(-0.55, 0.15, 0.55), (0.0, -0.1, 0.75), (0.55, 0.15, 0.55), (0.0, 0.25, 0.6)] as [(CGFloat, CGFloat, CGFloat)] {
+                let rr = r * k
+                c.fill(Path(ellipseIn: CGRect(x: dx * r - rr, y: top + dy * r - rr, width: rr * 2, height: rr * 2)), with: .color(cloud))
+            }
+        case .sun:
+            // A sun whose rays lengthen and turn faster with each press.
+            let sun = SeedBurstMotion.sun(swell: swell, at: t)
+            let centre = CGPoint(x: 0, y: -sun.radius - sun.ray - 4)
+            for k in 0..<10 {
+                let a = sun.turn + CGFloat(k) / 10 * .pi * 2
+                var ray = Path()
+                ray.move(to: CGPoint(x: centre.x + cos(a) * (sun.radius + 3), y: centre.y + sin(a) * (sun.radius + 3)))
+                ray.addLine(to: CGPoint(x: centre.x + cos(a) * (sun.radius + 3 + sun.ray), y: centre.y + sin(a) * (sun.radius + 3 + sun.ray)))
+                c.stroke(ray, with: .color(SeedPalette.sunRay), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+            let disc = CGRect(x: centre.x - sun.radius, y: centre.y - sun.radius, width: sun.radius * 2, height: sun.radius * 2)
+            c.fill(Path(ellipseIn: disc), with: .color(SeedPalette.blend(0xF5B82E, 0xFFF1C4, swell)))
+        case .sprout:
+            // The crop's own seed in a mound, a stem taller with each press,
+            // leaves unfolding in pairs.
+            let sprout = SeedBurstMotion.sprout(swell: swell)
+            c.fill(Path(ellipseIn: CGRect(x: -22, y: -7, width: 44, height: 14)), with: .color(SeedPalette.soil))
+            var stem = Path()
+            stem.move(to: CGPoint(x: 0, y: -4))
+            stem.addQuadCurve(to: CGPoint(x: 0, y: -4 - sprout.stem), control: CGPoint(x: 4, y: -4 - sprout.stem / 2))
+            c.stroke(stem, with: .color(SeedPalette.leaf), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            for pair in 0..<sprout.leafPairs {
+                let y = -4 - sprout.stem * (0.35 + 0.25 * CGFloat(pair))
+                for side in [-1, 1] as [CGFloat] {
+                    var leaf = Path()
+                    leaf.move(to: CGPoint(x: 1, y: y))
+                    leaf.addQuadCurve(to: CGPoint(x: side * 13, y: y - 5), control: CGPoint(x: side * 7, y: y - 10))
+                    leaf.addQuadCurve(to: CGPoint(x: 1, y: y), control: CGPoint(x: side * 7, y: y + 1))
+                    c.fill(leaf, with: .color(SeedPalette.leaf))
+                }
+            }
+            // The seed it grows from, at the foot of the stem.
+            draw(crop, SeedBurstMotion.Seed(position: CGPoint(x: 0, y: -4), angle: .pi / 2, opacity: 1, scale: 1), in: &c)
+        }
     }
 
     private func draw(_ crop: SeedBurst.Crop, _ s: SeedBurstMotion.Seed, in context: inout GraphicsContext) {
@@ -122,6 +184,19 @@ enum SeedPalette {
     static let sunflower = Color(hex: 0x2A2A2A)
     static let sunflowerStripe = Color(hex: 0xD8D8D2)
     static let foam = Color(hex: 0xE8D9A8)
+    static let rain = Color(hex: 0x8EC3F0)
+    static let sunRay = Color(hex: 0xF7CD5B)
+    static let soil = Color(hex: 0x6B4A2E)
+    static let leaf = Color(hex: 0x6DBB4A)
+
+    /// From `a` to `b` by `t` (0…1): the cloud darkening, the sun whitening.
+    /// By hand, as `Color.mix` is iOS 18 and the app runs on 17.
+    static func blend(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
+        let k = min(max(t, 0), 1)
+        func ch(_ v: UInt32, _ shift: UInt32) -> Double { Double((v >> shift) & 0xFF) / 255 }
+        func mix(_ shift: UInt32) -> Double { ch(a, shift) + (ch(b, shift) - ch(a, shift)) * k }
+        return Color(red: mix(16), green: mix(8), blue: mix(0))
+    }
 }
 
 /// The seeds' outlines, centred on the origin, long axis vertical.

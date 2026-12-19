@@ -61,29 +61,33 @@ final class SeedBurstTests: XCTestCase {
         XCTAssertEqual(seen, [3, 4, 5])
     }
 
-    func testOneCropPerBurstNeverTheSameTwice() {
+    func testTheChargeAndTheCropAreRandomNeverTheSameTwice() {
         for last in SeedBurst.Crop.allCases {
-            for _ in 0..<20 { XCTAssertNotEqual(SeedBurst.nextCrop(after: last), last) }
+            for _ in 0..<20 { XCTAssertNotEqual(SeedBurst.next(after: last), last) }
         }
+        for last in SeedBurst.Charge.allCases {
+            for _ in 0..<20 { XCTAssertNotEqual(SeedBurst.next(after: last), last) }
+        }
+        XCTAssertEqual(SeedBurst.Charge.allCases, [.bubble, .rain, .sun, .sprout])
     }
 
     func testTheSwitchTheSceneAndTheFeel() {
-        var on = false
-        var clock = t0
-        var felt: [SeedBurstGame.Event] = []
-        let burst = SeedBurst(isOn: { on }, now: { clock }, game: SeedBurstGame(draw: { _ in 3 }),
-                              feel: { felt.append($0) }, scheduleLetGo: false)
+        let state = TestState(clock: t0)
+        let burst = SeedBurst(isOn: { state.on }, now: { state.clock }, game: SeedBurstGame(draw: { _ in 3 }),
+                              feel: { state.felt.append($0) }, scheduleLetGo: false)
         let bar: [AppSurface] = [.start, .exchange]
-        func press(after s: TimeInterval) { clock = clock.addingTimeInterval(s); burst.press(.exchange, on: bar) }
+        func press(after s: TimeInterval) { state.clock = state.clock.addingTimeInterval(s); burst.press(.exchange, on: bar) }
         for _ in 0..<5 { press(after: 0.1) }
         XCTAssertNil(burst.scene, "off: nothing")
-        on = true
+        state.on = true
         for _ in 0..<5 { press(after: 0.1) }
-        guard case .bubble(let x, let swell, _, _) = burst.scene else { return XCTFail("no bubble") }
+        guard case .bubble(let x, _, let grown, let swell, _, _) = burst.scene else { return XCTFail("no bubble") }
         XCTAssertEqual(x, 0.75); XCTAssertEqual(swell, 0)
         press(after: 0.5); press(after: 0.3); press(after: 0.2)
-        guard case .burst = burst.scene else { return XCTFail("no burst: \(String(describing: burst.scene))") }
-        XCTAssertEqual(felt.last, .burst)
+        // It bursts into the crop drawn when it was blown — a sprout's own.
+        guard case .burst(_, let crop, _) = burst.scene else { return XCTFail("no burst: \(String(describing: burst.scene))") }
+        XCTAssertEqual(crop, grown)
+        XCTAssertEqual(state.felt.last, .burst)
     }
 
     func testTheSeedsFlyUpThenFallAndFade() {
@@ -96,7 +100,23 @@ final class SeedBurstTests: XCTestCase {
         }
         XCTAssertNil(m.seed(0, since: m.burstEnd + 0.01))
         XCTAssertNil(m.shrinkingRadius(swell: 0.5, since: m.shrinkFor + 0.01))
+        XCTAssertNil(m.shrinkScale(since: m.shrinkFor + 0.01))
+        // Each charge grows with the swell.
+        XCTAssertGreaterThan(m.cloudRadius(swell: 1), m.cloudRadius(swell: 0))
+        XCTAssertGreaterThan(m.drops(swell: 1, at: 0.3).count, m.drops(swell: 0, at: 0.3).count, "it rains harder")
+        XCTAssertGreaterThan(m.sun(swell: 1, at: 0).ray, m.sun(swell: 0, at: 0).ray)
+        XCTAssertEqual(m.sprout(swell: 0).leafPairs, 0)
+        XCTAssertEqual(m.sprout(swell: 1).leafPairs, 3)
         XCTAssertGreaterThan(m.bubbleRadius(swell: 1, sinceBlown: 1, sincePulse: 1, still: true),
                              m.bubbleRadius(swell: 0, sinceBlown: 1, sincePulse: 1, still: true), "it swells")
+    }
+
+    /// What the closures read, in one reference: a `var` captured and then
+    /// changed is a warning CI does not allow.
+    private final class TestState: @unchecked Sendable {
+        var on = false
+        var clock: Date
+        var felt: [SeedBurstGame.Event] = []
+        init(clock: Date) { self.clock = clock }
     }
 }
