@@ -11,7 +11,7 @@ final class HandwrittenJournalTests: XCTestCase {
     func testTheHandIsBundledAndRegisters() {
         // Without it `Font.custom` falls back to the system face in silence,
         // which would read as the switch doing nothing.
-        XCTAssertTrue(Handwriting.isAvailable, "BadScript-Regular did not register — check UIAppFonts in project.yml")
+        XCTAssertTrue(Handwriting.isAvailable, "Pangolin-Regular did not register — check UIAppFonts in project.yml")
         // Positive control: a name that is not bundled does not register.
         XCTAssertNil(UIFont(name: "NotAFont-Regular", size: 12))
     }

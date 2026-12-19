@@ -5,8 +5,10 @@ import SwiftUI
 ///
 /// The idea is the paper ДНЕВНИК itself: a PRINTED form that a farmer FILLS
 /// IN by hand. So the labels stay in the system face and only what was
-/// recorded — the values, the title — is written in Bad Script, a cursive
-/// designed for Cyrillic (SIL OFL, bundled under `Resources/Fonts`). Around
+/// recorded — the values, the title — is written in Pangolin, a rounded
+/// marker hand with full Cyrillic (SIL OFL, bundled under `Resources/Fonts`).
+/// It replaced Bad Script on 2026-12-19 (owner: «this one is too thin»; chose
+/// Pangolin from eight Cyrillic hands set side by side). Around
 /// it: ruled paper with the gold margin line, sections in boxes drawn by
 /// hand, a marker over the dates that must be kept, and the status as a
 /// stamp. Each piece is here, not in the journal, so the next hand-written
@@ -22,17 +24,17 @@ import SwiftUI
 /// ── Size ──
 ///
 /// The hand follows Dynamic Type (`relativeTo:`) and is set a little larger
-/// than the system face it replaces: Bad Script's lowercase is small for its
-/// point size, and at the same size it reads a step smaller than the label
-/// above it.
+/// than the system face it replaces, so its lowercase stands level with the
+/// label above it (Pangolin's x-height is 555/1000; Bad Script's was 505 and
+/// needed 1.18).
 enum Handwriting {
-    static let fontName = "BadScript-Regular"
+    static let fontName = "Pangolin-Regular"
     static let enabledKey = "handwrittenJournal"
     static let switchTitle = "Ръкописен дневник"
     static let switchNote = "Записите в «Дневник» се показват като писани на ръка, на линирана хартия. Изключете, за да са с обикновен шрифт."
 
     /// How much larger the hand is set than the system size of its style.
-    static let scale: CGFloat = 1.18
+    static let scale: CGFloat = 1.05
 
     /// Whether the bundled font registered. Without it `Font.custom` falls
     /// back to the system face silently, which would read as the switch not

@@ -167,9 +167,9 @@ targets:
         # Read by `CrashReporting`; see AGRENT_SENTRY_DSN above.
         AgrentSentryDSN: "$(AGRENT_SENTRY_DSN)"
         UILaunchScreen: {}
-        # The journal's hand (#770): Bad Script, SIL OFL, licence beside it.
+        # The journal's hand (#770): Pangolin since 2026-12-19, SIL OFL, licence beside it.
         UIAppFonts:
-          - BadScript-Regular.ttf
+          - Pangolin-Regular.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
