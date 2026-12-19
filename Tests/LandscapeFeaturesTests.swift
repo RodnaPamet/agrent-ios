@@ -65,6 +65,20 @@ final class LandscapeFeaturesTests: XCTestCase {
         XCTAssertNil(LandscapeWords.imagery(f))
     }
 
+    /// Over 1 ha (owner 2026-12-19): a part of the field, said by its area.
+    func testAGreenPartIsSaidByItsArea() async throws {
+        let one = #"""
+        {"parcelId":"p1","scannedAt":null,"scanPending":false,"woodlandM2":0,"noCutting":{"from":"03-01","to":"07-31"},"attribution":"x",
+         "features":[{"id":"g1","kind":"GREEN_PART","status":"SUGGESTED","geometry":null,"areaM2":64538,"lengthM":1064,"widthM":263,
+                      "maxHeightM":0,"imageryDate":null,"source":"sentinel2-ndvi-v1"}]}
+        """#
+        let f = try await LandscapeFeaturesAPI.decode(from: Data(one.utf8)).features[0]
+        XCTAssertEqual(f.kind, .greenPart)
+        XCTAssertEqual(LandscapeWords.kind(f.kind), "Част от нивата, зелена цял сезон")
+        XCTAssertEqual(LandscapeWords.measures(f), "6,5 ха, зелена, докато останалата нива е гола")
+        XCTAssertEqual(LandscapeWords.note(f), "Друга култура, ливада или неизползвана част? Това не е елемент по ДЗЕС 8.")
+    }
+
     func testOnlyLowScrubCarriesTheNote() async throws {
         let tree = try await answer().features[0]
         XCTAssertNil(LandscapeWords.note(tree))

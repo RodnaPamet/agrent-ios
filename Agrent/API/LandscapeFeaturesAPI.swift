@@ -46,6 +46,9 @@ struct LandscapeFeature: Decodable, Equatable, Identifiable, Sendable {
         /// Not a ДЗЕС 8 feature: an area that stays green while the field is
         /// bare — possible low scrub to check (agri-saas #3584).
         case lowScrub = "LOW_SCRUB"
+        /// A part of the field over 1 ha green while the rest is bare —
+        /// another crop, a meadow or an unused part (owner 2026-12-19).
+        case greenPart = "GREEN_PART"
         case other
         static var unknownCase: Self { .other }
     }

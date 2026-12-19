@@ -26,6 +26,7 @@ enum LandscapeWords {
         case .treeGroup: "Група дървета"
         case .hedgerow: "Жив плет или дървесна ивица"
         case .lowScrub: "Храсти за проверка"
+        case .greenPart: "Част от нивата, зелена цял сезон"
         case .other: "Елемент на ландшафта"
         }
     }
@@ -35,13 +36,21 @@ enum LandscapeWords {
     static func measures(_ f: LandscapeFeature) -> String {
         let size = "\(Int(f.lengthM.rounded())) × \(Int(f.widthM.rounded())) м"
         if f.kind == .lowScrub { return "\(size), зелено, докато нивата е гола" }
+        if f.kind == .greenPart {
+            let ha = (f.areaM2 / 10_000).formatted(.number.precision(.fractionLength(0...1)).locale(BgDate.locale))
+            return "\(ha) ха, зелена, докато останалата нива е гола"
+        }
         return "\(size), до \(Int(f.maxHeightM.rounded())) м височина"
     }
 
     /// Said under a low-scrub area: it is something to look at, not a
     /// feature to keep (agri-saas #3584, the web's words).
     static func note(_ f: LandscapeFeature) -> String? {
-        f.kind == .lowScrub ? "Това не е елемент по ДЗЕС 8. Проверете дали нивата не обраства с храсти или плевели." : nil
+        switch f.kind {
+        case .lowScrub: "Това не е елемент по ДЗЕС 8. Проверете дали нивата не обраства с храсти или плевели."
+        case .greenPart: "Друга култура, ливада или неизползвана част? Това не е елемент по ДЗЕС 8."
+        default: nil
+        }
     }
 
     /// «снимка от 2020» — the canopy map mixes 2010–2020 imagery, so how old
