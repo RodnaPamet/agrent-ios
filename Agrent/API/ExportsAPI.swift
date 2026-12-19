@@ -43,6 +43,8 @@ enum ExportsAPI {
         let safe = name.replacingOccurrences(of: "/", with: "-")
         let url = directory.appendingPathComponent(safe.hasSuffix(".zip") ? safe : safe + ".zip")
         try data.write(to: url, options: .atomic)
+        // Every zip lands here: the first of the day plays the fanfare.
+        DownloadFanfare.downloaded()
         return url
     }
 

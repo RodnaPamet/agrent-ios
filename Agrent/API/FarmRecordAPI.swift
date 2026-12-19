@@ -116,6 +116,8 @@ enum FarmRecordAPI {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent(name)
         try data.write(to: file, options: [.atomic, .completeFileProtection])
+        // Every PDF lands here: the first of the day plays the fanfare.
+        DownloadFanfare.downloaded()
         return file
     }
 
