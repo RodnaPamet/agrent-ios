@@ -76,6 +76,11 @@ private struct LandscapeFeatureRow: View {
             }
             .font(.footnote)
             .foregroundStyle(Palette.secondaryText)
+            if let note = LandscapeWords.note(feature) {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+            }
             if let satellite = LandscapeWords.satellite(feature) {
                 Text(satellite)
                     .font(.footnote)

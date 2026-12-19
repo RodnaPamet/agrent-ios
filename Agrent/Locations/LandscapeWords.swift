@@ -25,13 +25,23 @@ enum LandscapeWords {
         case .treeRow: "Дървета в редица"
         case .treeGroup: "Група дървета"
         case .hedgerow: "Жив плет или дървесна ивица"
+        case .lowScrub: "Храсти за проверка"
         case .other: "Елемент на ландшафта"
         }
     }
 
-    /// «10 × 9 м, до 12 м височина»
+    /// «10 × 9 м, до 12 м височина»; low scrub has no height (under 2 m is
+    /// all that is known): «42 × 38 м, зелено, докато нивата е гола».
     static func measures(_ f: LandscapeFeature) -> String {
-        "\(Int(f.lengthM.rounded())) × \(Int(f.widthM.rounded())) м, до \(Int(f.maxHeightM.rounded())) м височина"
+        let size = "\(Int(f.lengthM.rounded())) × \(Int(f.widthM.rounded())) м"
+        if f.kind == .lowScrub { return "\(size), зелено, докато нивата е гола" }
+        return "\(size), до \(Int(f.maxHeightM.rounded())) м височина"
+    }
+
+    /// Said under a low-scrub area: it is something to look at, not a
+    /// feature to keep (agri-saas #3584, the web's words).
+    static func note(_ f: LandscapeFeature) -> String? {
+        f.kind == .lowScrub ? "Това не е елемент по ДЗЕС 8. Проверете дали нивата не обраства с храсти или плевели." : nil
     }
 
     /// «снимка от 2020» — the canopy map mixes 2010–2020 imagery, so how old
