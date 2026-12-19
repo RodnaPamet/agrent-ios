@@ -49,8 +49,10 @@ struct LocationsView: View {
             // is made from them, and an unknown list would read as a farm
             // with none.
             .toolbar {
-                // The whole farm's packs (agrent-ios #782), in the overflow.
-                ToolbarItem(placement: .secondaryAction) {
+                // The whole farm's packs (agrent-ios #782): a tool, left of
+                // «Импорт на граници», which stays rightmost (owner,
+                // 2026-11-06). Not in the overflow: that put «Още» after it.
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { exporting = true } label: {
                         Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
                     }

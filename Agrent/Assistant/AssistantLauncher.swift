@@ -100,6 +100,8 @@ extension View {
     /// bars (`BottomChrome`), and staying put while the keyboard is up.
     func assistantLauncher(surface: AppSurface?, chrome: BottomChrome) -> some View {
         environment(chrome)
+            // The last row above ✨ when the page ends (#790).
+            .clearsFloatingCorner()
             .overlay(alignment: .bottomTrailing) {
                 AssistantLauncher(surface: surface)
                     .padding(.trailing, 16)

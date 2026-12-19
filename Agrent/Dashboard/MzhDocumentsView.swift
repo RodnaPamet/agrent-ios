@@ -107,6 +107,7 @@ struct MzhDocumentsView: View {
             }
             .padding(.vertical, 2)
         }
+        .clearsNoCorner()
     }
 
     private func chip(_ label: String, isOn: Bool, action: @escaping () -> Void) -> some View {

@@ -152,10 +152,6 @@ struct JournalDetailView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
-        // The last section clear of the floating «Назад» and ✨ when they come
-        // back at the end of the page (owner, 2026-12-19: «the last row is
-        // never clean for reading»).
-        .contentMargins(.bottom, FloatingCorner.clearance, for: .scrollContent)
         .pageBackground()
         .inlineTitle("Запис")
         // «Коригирай» and «Изтегли PDF» at the top right (owner, 2026-10-26),
