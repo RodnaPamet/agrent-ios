@@ -112,6 +112,10 @@ final class AppRouter {
     /// Not observed: no view draws from it.
     @ObservationIgnored private(set) var selectionWrites = 0
 
+    /// Each press of the bar, once — a late echo of a finished press is not a
+    /// second one. For the seed burst (`SeedBurst`).
+    @ObservationIgnored var onBarPress: (@MainActor (AppSurface) -> Void)?
+
     /// A press the app finished for the bar, and when — see `finishPress`.
     @ObservationIgnored private var finished: (surface: AppSurface, at: Date)?
     @ObservationIgnored private let now: () -> Date
@@ -166,6 +170,7 @@ final class AppRouter {
                 return
             }
             finished = nil
+            onBarPress?(newValue)
             if newValue == selected { paths[newValue] = nil }
             selected = newValue
         }
@@ -177,6 +182,7 @@ final class AppRouter {
         guard bar.contains(surface) else { return }
         tabChosen = true
         finished = (surface, now())
+        onBarPress?(surface)
         if surface == selected { paths[surface] = nil }
         selected = surface
     }

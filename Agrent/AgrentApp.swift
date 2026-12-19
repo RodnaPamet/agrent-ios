@@ -203,6 +203,12 @@ struct MainTabView: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
+        // Five quick presses on one bar button: the seed burst (owner,
+        // 2026-12-19), when «Функции» has it on.
+        .overlay { SeedBurstOverlay() }
+        .onAppear {
+            router.onBarPress = { [tabs] surface in SeedBurst.shared.press(surface, on: tabs.bottomTabs) }
+        }
     }
 
     var body: some View {
