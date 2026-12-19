@@ -1385,6 +1385,11 @@ struct ParcelMapView: View {
             }
         }
         .pageBackground()
+        // No scroll-edge shading (iOS 26): this list is the page's only
+        // scroll view, so both bars drew their edge effect from it — a black
+        // strip under the title bar and over the tab bar, round the framed
+        // map, where the page colour should run on (#800).
+        .noScrollEdgeEffect()
         // THE WINDOW SCALES WITH THE TEXT IN IT. 260 points was measured
         // against rows at the default size — about four parcels — and it was
         // a constant, so at accessibility5 the same window showed ONE row of
@@ -1410,6 +1415,16 @@ enum ParcelMapWords {
 }
 
 extension View {
+    /// No iOS 26 scroll-edge shading on this scroll view; nothing before 26.
+    @ViewBuilder
+    func noScrollEdgeEffect() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
+        }
+    }
+
     /// The block map's place (owner, 2026-12-19: «it needs to have a frame
     /// always»): in the page, a framed card a little over half the screen
     /// tall; full screen, edge to edge.
