@@ -208,6 +208,10 @@ final class RouteContractTests: XCTestCase {
         // 19ee15f, once #3599 had merged (2026-12-18).
         // A block's shapefile packs with the block in the path (#782) came
         // off with agri-saas main fd72bcc, once #3622 had merged (2026-12-19).
+        // The СЕУ pack for selected ФБ (#796) — off by the refresh after
+        // agri-saas #3629 merges.
+        "/api/t/{tenantSlug}/agro/exports/seu/blocks": "agri-saas #3629: the СЕУ pack for selected ФБ",
+        "/api/t/{tenantSlug}/agro/exports/seu/blocks/preview": "agri-saas #3629: its preview",
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -305,7 +309,8 @@ final class RouteContractTests: XCTestCase {
             // The shapefile packs, the farm's and a block's (#782).
             ("ExportsAPI.swift", [ExportsAPI.previewPath(nil), ExportsAPI.seuPath(nil), ExportsAPI.terminalPath(nil),
                                   ExportsAPI.previewPath("{locationId}"), ExportsAPI.seuPath("{locationId}"),
-                                  ExportsAPI.terminalPath("{locationId}")]),
+                                  ExportsAPI.terminalPath("{locationId}"),
+                                  ExportsAPI.seuBlocksPreviewPath, ExportsAPI.seuBlocksPath]),
             // «Наклон на улица»: a street search, and one street's slope (agri-saas #3597).
             ("StreetSlopeAPI.swift", [StreetSlopeAPI.searchPath("Шипка, София"), StreetSlopeAPI.slopePath("{osmId}")]),
             // «Известия» (#471): the list and marking one read.

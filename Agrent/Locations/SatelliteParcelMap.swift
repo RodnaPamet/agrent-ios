@@ -115,6 +115,14 @@ struct SatelliteParcelMap: UIViewRepresentable {
     /// neighbour's. The farm's own field wins where both are hit.
     var onBlockTap: ((OrthoBlock) -> Void)?
 
+    /// Holding a physical block down: select mode for a СЕУ pack (#796).
+    var onBlockLongPress: ((OrthoBlock) -> Void)?
+    /// The ФБ picked for that pack, drawn filled.
+    var selectedBlocks: Set<String> = []
+    /// In select mode a tap means the block under the finger even inside a
+    /// parcel of the farm, which a tap otherwise opens.
+    var blocksFirst = false
+
     /// A number on each parcel that has one, by parcel id: the
     /// mechanisator's own current tasks on it (#465). Empty everywhere else.
     var badges: [String: Int] = [:]
@@ -175,6 +183,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.syncParcels(parcels, shape: shape, in: view)
         context.coordinator.syncBase(base, in: view)
         context.coordinator.syncBlocks(base == .orthophoto ? blocks : [], in: view)
+        context.coordinator.syncSelection(selectedBlocks, in: view)
         context.coordinator.syncLabels(base == .orthophoto ? parcels : [], in: view)
         context.coordinator.syncBadges(badges, on: parcels, in: view)
         context.coordinator.syncFound(found, in: view)
@@ -193,6 +202,11 @@ struct SatelliteParcelMap: UIViewRepresentable {
         }
         view.addGestureRecognizer(tap)
         context.coordinator.tap = tap
+        let hold = UILongPressGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleLongPress(_:)))
+        view.addGestureRecognizer(hold)
+        context.coordinator.hold = hold
         return view
     }
 
@@ -209,6 +223,9 @@ struct SatelliteParcelMap: UIViewRepresentable {
         // it moves the map when, and only when, something asked it to.
         context.coordinator.onTap = onTap
         context.coordinator.onBlockTap = onBlockTap
+        context.coordinator.onBlockLongPress = onBlockLongPress
+        context.coordinator.blocksFirst = blocksFirst
+        context.coordinator.hold?.isEnabled = onBlockLongPress != nil
         context.coordinator.onRegionChange = onRegionChange
         context.coordinator.onVisibleRegion = onVisibleRegion
         context.coordinator.lockForOverlay(overlayLocked, in: view)
@@ -226,6 +243,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.syncTiles(to: tileTemplate, in: view)
         context.coordinator.syncBase(base, in: view)
         context.coordinator.syncBlocks(base == .orthophoto ? blocks : [], in: view)
+        context.coordinator.syncSelection(selectedBlocks, in: view)
         context.coordinator.syncLabels(base == .orthophoto ? parcels : [], in: view)
         context.coordinator.syncBadges(badges, on: parcels, in: view)
         // After the parcels: a remount puts them back on top, and a result
@@ -294,6 +312,10 @@ struct SatelliteParcelMap: UIViewRepresentable {
             }
         }
         weak var tap: UITapGestureRecognizer?
+        weak var hold: UILongPressGestureRecognizer?
+        var onBlockLongPress: ((OrthoBlock) -> Void)?
+        var blocksFirst = false
+        private var selected: Set<String> = []
         private var mountedBase: Base?
         private var mountedBlocks: [OrthoBlock] = []
         private var mountedLabels: [Parcel] = []
@@ -471,6 +493,11 @@ struct SatelliteParcelMap: UIViewRepresentable {
             let coordinate = view.convert(recogniser.location(in: view), toCoordinateFrom: view)
             let mapPoint = MKMapPoint(coordinate)
 
+            if blocksFirst, let onBlockTap {
+                if let block = block(at: mapPoint, in: view) { onBlockTap(block) }
+                return
+            }
+
             var hits: [(parcel: Parcel, area: Double)] = []
             for overlay in view.overlays {
                 guard let polygon = overlay as? MKPolygon,
@@ -503,7 +530,13 @@ struct SatelliteParcelMap: UIViewRepresentable {
             }
             // No field of the farm under the finger: the physical block, if
             // any — the smallest, where a ФБ's rings overlap another's.
-            guard let onBlockTap else { return }
+            guard let onBlockTap, let block = block(at: mapPoint, in: view) else { return }
+            onBlockTap(block)
+        }
+
+        /// The physical block under a point — the smallest, where a ФБ's
+        /// rings overlap another's.
+        private func block(at mapPoint: MKMapPoint, in view: MKMapView) -> OrthoBlock? {
             var blocks: [(id: String, area: Double)] = []
             for overlay in view.overlays {
                 guard let polygon = overlay as? OrthoBlockPolygon,
@@ -516,9 +549,44 @@ struct SatelliteParcelMap: UIViewRepresentable {
                 let rect = polygon.boundingMapRect
                 blocks.append((polygon.blockID, rect.size.width * rect.size.height))
             }
-            guard let id = blocks.min(by: { $0.area < $1.area })?.id,
-                  let block = mountedBlocks.first(where: { $0.id == id }) else { return }
-            onBlockTap(block)
+            guard let id = blocks.min(by: { $0.area < $1.area })?.id else { return nil }
+            return mountedBlocks.first { $0.id == id }
+        }
+
+        /// Holding a block: select mode starts with it (#796).
+        @objc func handleLongPress(_ recogniser: UILongPressGestureRecognizer) {
+            guard recogniser.state == .began, let onBlockLongPress,
+                  let view = recogniser.view as? MKMapView else { return }
+            let coordinate = view.convert(recogniser.location(in: view), toCoordinateFrom: view)
+            if let block = block(at: MKMapPoint(coordinate), in: view) { onBlockLongPress(block) }
+        }
+
+        /// Restyle the blocks whose selection changed.
+        func syncSelection(_ ids: Set<String>, in view: MKMapView) {
+            guard ids != selected else { return }
+            let changed = ids.symmetricDifference(selected)
+            selected = ids
+            for overlay in view.overlays {
+                guard let polygon = overlay as? OrthoBlockPolygon, changed.contains(polygon.blockID),
+                      let renderer = view.renderer(for: polygon) as? MKPolygonRenderer else { continue }
+                styleBlock(renderer, selected: ids.contains(polygon.blockID))
+                renderer.setNeedsDisplay()
+            }
+        }
+
+        /// A block: a thin light line and no fill, so the photo and the parcel
+        /// over it stay readable; a selected one filled and outlined in the
+        /// action gold.
+        private func styleBlock(_ renderer: MKPolygonRenderer, selected: Bool) {
+            if selected {
+                renderer.fillColor = UIColor(Palette.accent).withAlphaComponent(0.35)
+                renderer.strokeColor = UIColor(Palette.accent)
+                renderer.lineWidth = 2.5
+            } else {
+                renderer.fillColor = .clear
+                renderer.strokeColor = UIColor(Palette.Map.blockStroke)
+                renderer.lineWidth = 1
+            }
         }
 
         /// Apple's imagery, or the orthophoto in its place. One map view for
@@ -683,9 +751,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
             // parcel over it both stay readable.
             if let block = overlay as? OrthoBlockPolygon {
                 let renderer = MKPolygonRenderer(polygon: block)
-                renderer.fillColor = .clear
-                renderer.strokeColor = UIColor(Palette.Map.blockStroke)
-                renderer.lineWidth = 1
+                styleBlock(renderer, selected: selected.contains(block.blockID))
                 return renderer
             }
             if let tiles = overlay as? MKTileOverlay {
