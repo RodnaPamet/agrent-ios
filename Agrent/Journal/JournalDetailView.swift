@@ -155,7 +155,8 @@ struct JournalDetailView: View {
             .padding(.vertical, 16)
             .journalPaper(marginX: 14)
         }
-        .pageBackground()
+        // Cream paper (owner 2026-12-19), never the app's green.
+        .journalPage()
         .inlineTitle("Запис")
         // «Коригирай» and «Изтегли PDF» at the top right (owner, 2026-10-26),
         // as a task's «Редактирай» and the journal's «Дневник (PDF)» are,
