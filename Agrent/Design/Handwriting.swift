@@ -33,6 +33,16 @@ enum Handwriting {
     static let switchTitle = "Ръкописен дневник"
     static let switchNote = "Записите в «Дневник» се показват като писани на ръка, на линирана хартия. Изключете, за да са с обикновен шрифт."
 
+    /// A value as the hand writes it. The date formatter puts a NARROW
+    /// no-break space (U+202F) before «г.»; neither Pangolin nor Bad Script
+    /// has that glyph, so iOS borrowed it from a fallback face and «2026 г.»
+    /// showed a wide gap (seen on the first cream-paper screenshot,
+    /// 2026-12-19). An ordinary no-break space keeps the year and «г.»
+    /// together, in the hand's own width.
+    static func written(_ s: String) -> String {
+        s.replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
+    }
+
     /// How much larger the hand is set than the system size of its style.
     static let scale: CGFloat = 1.05
 
@@ -248,8 +258,10 @@ private struct JournalPage: ViewModifier {
         if enabled {
             content
                 .scrollContentBackground(.hidden)
-                .background(Palette.Journal.paper.ignoresSafeArea())
                 .environment(\.colorScheme, .light)
+                // OUTSIDE the light environment, so the paper itself still
+                // follows the app's mode: the dimmer cream at night.
+                .background(Palette.Journal.paper.ignoresSafeArea())
         } else {
             content.pageBackground()
         }

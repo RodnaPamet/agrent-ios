@@ -58,4 +58,11 @@ final class HandwrittenJournalTests: XCTestCase {
         XCTAssertEqual(s.sections.map(\.title), ["Кога"])
         XCTAssertEqual(s.sections[0].facts.map(\.label), ["Дата"])
     }
+
+    /// «2026 г.» stays together in the hand's own space, not the fallback
+    /// face's wide narrow-space (2026-12-19).
+    func testTheNarrowSpaceBeforeTheYearMarkIsWrittenAsAPlainNoBreakSpace() {
+        XCTAssertEqual(Handwriting.written("16 септември 2026\u{202F}г."), "16 септември 2026\u{00A0}г.")
+        XCTAssertEqual(Handwriting.written("Белуре"), "Белуре")
+    }
 }

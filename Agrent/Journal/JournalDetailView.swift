@@ -261,7 +261,7 @@ struct JournalDetailView: View {
                 // The treatment's product as corrected, when it was: the title
                 // is the product (`displayTitle`), and the server retitles a
                 // corrected product's entries (agri-saas #2293).
-                Text(treatment?.foldedProduct ?? entry.displayTitle)
+                Text(Handwriting.written(treatment?.foldedProduct ?? entry.displayTitle))
                     .handwritten(.title)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -324,7 +324,7 @@ struct JournalDetailView: View {
 
         HandSection(JournalSections.notes) {
             if let text, !text.isEmpty {
-                Text(text)
+                Text(Handwriting.written(text))
                     .handwritten(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -361,9 +361,9 @@ private struct LabelledFact: View {
             // Filled in by hand; the dates to keep under the marker.
             Group {
                 if fact.marked {
-                    Text(fact.value).handwritten(.body).markerHighlight()
+                    Text(Handwriting.written(fact.value)).handwritten(.body).markerHighlight()
                 } else {
-                    Text(fact.value).handwritten(.body)
+                    Text(Handwriting.written(fact.value)).handwritten(.body)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

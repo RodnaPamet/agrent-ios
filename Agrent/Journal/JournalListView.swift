@@ -374,7 +374,7 @@ struct JournalRow: View {
             // Written by hand, as on the entry (#770). The rest of the row
             // stays printed: a list is scanned, and its dates and chips line
             // up down the page only in the system face.
-            Text(entry.displayTitle)
+            Text(Handwriting.written(entry.displayTitle))
                 .handwritten(.headline)
 
             // A folded treatment (agri-saas #1799) says how much it covered,
