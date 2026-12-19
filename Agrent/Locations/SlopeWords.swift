@@ -3,7 +3,7 @@ import Foundation
 
 /// What the slope label and its «i» sheet say (owner, 2026-12-18), the same
 /// words as the web's. Values only, so the wording is tested without a screen.
-/// Terrain facts only: what the slope MEANS is «Какво важи».
+/// Terrain facts; the rules the slope sets are `LandRuleLines`.
 struct SlopeWords: Equatable {
     static let title = "Наклон"
     static let info = "За наклона"

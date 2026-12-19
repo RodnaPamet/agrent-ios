@@ -74,7 +74,7 @@ enum LandscapeWords {
     }
 
     static func noCutting(_ span: ParcelLandscapeFeatures.Span) -> String {
-        "Без рязане на живи плетове и дървета от \(LandRulesCard.dayMonth(span.from)) до \(LandRulesCard.dayMonth(span.to)) (ДЗЕС 8в)."
+        "Без рязане на живи плетове и дървета от \(LandRuleLines.dayMonth(span.from)) до \(LandRuleLines.dayMonth(span.to)) (ДЗЕС 8в)."
     }
 
     static func woodland(_ m2: Double) -> String {

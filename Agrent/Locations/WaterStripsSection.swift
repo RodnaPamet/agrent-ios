@@ -4,6 +4,8 @@ import SwiftUI
 /// loads, like «Задачи» and «Коментари»; a failed read says so.
 struct WaterStripsSection: View {
     let store: WaterStripsStore
+    /// The strip without fertiliser by the water, once the rules are read.
+    var rules: LandRulesStore? = nil
 
     var body: some View {
         switch store.state {
@@ -19,7 +21,12 @@ struct WaterStripsSection: View {
             }
             .padding(.vertical, 4)
         case .loaded(let strips, _):
-            WaterStripsCardView(card: WaterStripsCard(strips))
+            VStack(alignment: .leading, spacing: 6) {
+                WaterStripsCardView(card: WaterStripsCard(strips))
+                if let rules = rules?.state.value, case let lines = LandRuleLines(rules).water, !lines.isEmpty {
+                    LandRuleLinesView(lines: lines)
+                }
+            }
         }
     }
 }
