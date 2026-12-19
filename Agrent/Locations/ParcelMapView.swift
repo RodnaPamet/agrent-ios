@@ -71,6 +71,18 @@ struct ParcelMapView: View {
 
     /// «Ортофотокарта»'s flight date and physical blocks (#458).
     @State private var ortho = OrthophotoStore()
+    /// ФБ picked for a СЕУ pack on the «Ортофотокарта» (#796): nil outside
+    /// select mode, which holding a block starts.
+    @State private var fbSelection: FbSelection?
+    /// A parcel or cadastral number found in select mode: the ФБ under its
+    /// middle is added once the map has the blocks there.
+    @State private var fbPending: CLLocationCoordinate2D?
+    @State private var fbExport: FbExport?
+
+    struct FbExport: Identifiable {
+        let id = UUID()
+        let blocks: [OrthoBlock]
+    }
     /// The orthophoto's source, shown from the «i» (#731).
     @State private var orthoInfoOpen = false
 
@@ -209,8 +221,24 @@ struct ParcelMapView: View {
                                 .accessibilityInputLabels(A11y.Spoken.done)
                         }
                     }
+                    // The way into select mode without holding the map — for
+                    // VoiceOver, Switch Control, or anyone who did not know.
+                    .safeAreaInset(edge: .bottom) {
+                        Button {
+                            blockShown = nil
+                            startSelection(with: block)
+                        } label: {
+                            Label(FbSelectionWords.start, systemImage: "square.dashed").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityHint(FbSelectionWords.startHint)
+                        .padding()
+                    }
             }
         }
+        .sheet(item: $fbExport) { SeuBlocksSheet(blocks: $0.blocks) }
+        .onChange(of: mode) { _, now in if now != .orthophoto { endSelection() } }
+        .onChange(of: ortho.blocks) { _, _ in resolvePendingBlock() }
         .sheet(item: $choosing) { choice in
             ParcelChooser(parcels: choice.parcels) { picked in
                 choosing = nil
@@ -364,10 +392,21 @@ struct ParcelMapView: View {
                 // Any ФБ, the farm's or not (owner, 2026-12-08, #747); never
                 // for a MECHANISATOR, whom the server keeps off the cadastre.
                 onBlockTap: mode == .orthophoto && !(people.user?.isOperator ?? false)
-                    ? { blockShown = $0 } : nil,
+                    ? { block in
+                        // In select mode a tap adds or removes it (#796).
+                        if fbSelection != nil { fbSelection?.toggle(block) } else { blockShown = block }
+                    } : nil,
+                // Holding a ФБ starts select mode for a СЕУ pack (#796).
+                onBlockLongPress: mode == .orthophoto && !(people.user?.isOperator ?? false)
+                    ? { startSelection(with: $0) } : nil,
+                selectedBlocks: fbSelection?.ids ?? [],
+                blocksFirst: fbSelection != nil,
                 showsDeviceLocation: deviceLocation.access == .allowed,
                 found: search.results.compactMap(\.found)
             )
+            .overlay(alignment: .top) {
+                if let selection = fbSelection { selectionBar(selection) }
+            }
             .overlay {
                 if windOnMap, let field = windField {
                     // Clouds and rain under the wind (owner, 2026-11-07).
@@ -848,6 +887,71 @@ struct ParcelMapView: View {
     /// the list, its number and where it is, and the farm's own crop and
     /// area — after `leading`, the search's summary, on the jump a search
     /// ends with.
+    // MARK: - ФБ select mode (#796)
+
+    private func startSelection(with block: OrthoBlock) {
+        if fbSelection == nil { fbSelection = FbSelection(block) } else { fbSelection?.add(block) }
+        AccessibilityNotification.Announcement(FbSelectionWords.count(fbSelection?.count ?? 1)).post()
+    }
+
+    private func endSelection() {
+        fbSelection = nil
+        fbPending = nil
+    }
+
+    /// A search result in select mode: a ФБ goes in as it is; a parcel or a
+    /// cadastral number brings in the ФБ under its middle, now if the map has
+    /// it, else once the blocks there arrive.
+    private func select(from result: CadastreResult) {
+        if case .block(let block) = result.source {
+            fbSelection?.add(block)
+            return
+        }
+        guard let ring = result.geometry?.firstRing, !ring.isEmpty else { return }
+        let middle = CLLocationCoordinate2D(latitude: ring.map(\.latitude).reduce(0, +) / Double(ring.count),
+                                            longitude: ring.map(\.longitude).reduce(0, +) / Double(ring.count))
+        fbPending = middle
+        resolvePendingBlock()
+    }
+
+    private func resolvePendingBlock() {
+        guard let point = fbPending, fbSelection != nil,
+              let block = ortho.blocks.first(where: { $0.contains(point) }) else { return }
+        fbSelection?.add(block)
+        fbPending = nil
+    }
+
+    /// Over the top of the map in select mode: how many, «Изчисти», «Изтегли
+    /// за СЕУ», «Готово». At the top, clear of the floating «Назад».
+    private func selectionBar(_ selection: FbSelection) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(FbSelectionWords.count(selection.count))
+                .font(.subheadline.weight(.semibold))
+            Text(selection.isFull ? FbSelectionWords.full : FbSelectionWords.hint)
+                .font(.caption)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            AdaptiveRow(spacing: 8) {
+                Button(FbSelectionWords.export, systemImage: "square.and.arrow.up") {
+                    fbExport = FbExport(blocks: selection.blocks)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selection.isEmpty)
+                Button(FbSelectionWords.clear) { fbSelection?.clear() }
+                    .buttonStyle(.bordered)
+                    .disabled(selection.isEmpty)
+                Button(FbSelectionWords.done) { endSelection() }
+                    .buttonStyle(.bordered)
+            }
+            .font(.subheadline)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
     private func focus(on result: CadastreResult, in results: [CadastreResult], leading: String? = nil) {
         guard let region = result.region, result.isDrawable else { return }
         focusedResultID = result.id
@@ -1213,7 +1317,11 @@ struct ParcelMapView: View {
             // The search's answer first: it is what the farmer is doing.
             if search.phase != .idle {
                 Section {
-                    CadastreSearchRows(store: search, focusedID: focusedResultID) { focus(on: $0, in: search.drawable) }
+                    CadastreSearchRows(store: search, focusedID: focusedResultID) { result in
+                        focus(on: result, in: search.drawable)
+                        // In select mode a result adds its ФБ (#796).
+                        if fbSelection != nil { select(from: result) }
+                    }
                 } header: {
                     SectionHeader(CadastreSearchWords.header)
                 }

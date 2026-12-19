@@ -49,6 +49,38 @@ enum ExportsAPI {
     }
 
     enum Failure: Error { case notAZip }
+
+    // MARK: Selected physical blocks (agri-saas #3629)
+
+    static var seuBlocksPreviewPath: String { "\(FarmPath.root)/agro/exports/seu/blocks/preview" }
+    static var seuBlocksPath: String { "\(FarmPath.root)/agro/exports/seu/blocks" }
+
+    /// The selection as the server takes it: each ФБ's number and the outline
+    /// the map drew — in the body, as a document request's.
+    struct BlocksBody: Encodable, Equatable {
+        struct Block: Encodable, Equatable {
+            struct Geometry: Encodable, Equatable {
+                let type = "MultiPolygon"
+                let coordinates: [[[[Double]]]]
+            }
+            let id: String
+            let geometry: Geometry
+        }
+        let blocks: [Block]
+
+        init(_ blocks: [OrthoBlock]) {
+            self.blocks = blocks.map { Block(id: $0.id, geometry: .init(coordinates: $0.polygons)) }
+        }
+    }
+
+    static func previewBlocks(_ blocks: [OrthoBlock]) async throws -> SeuPreview {
+        try await APIClient.shared.postAllowedToThink(seuBlocksPreviewPath, body: BlocksBody(blocks), as: SeuPreview.self)
+    }
+
+    static func downloadBlocks(_ blocks: [OrthoBlock]) async throws -> URL {
+        let (data, served) = try await APIClient.shared.postForDocument(seuBlocksPath, body: BlocksBody(blocks))
+        return try keep(data, named: served ?? "agrent-seu-fb.zip")
+    }
 }
 
 /// What the СЕУ pack would hold (agri-saas `SeuExportPreview`).
