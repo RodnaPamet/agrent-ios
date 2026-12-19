@@ -25,23 +25,39 @@ struct LandscapeDrawSheet: View {
     @State private var center: CLLocationCoordinate2D?
     @State private var saving = false
     @State private var failure: String?
+    /// The controls' height, to lift the floating ✕ onto the map above them —
+    /// it sat on «Запази» (owner's screenshot, 2026-12-19).
+    @State private var controlsHeight: CGFloat = 0
+
+    /// Built once: the map's content is rebuilt on every tap, and these do
+    /// not change while the sheet is open.
+    private let parcelPolygons: [MKPolygon]
+    private let otherPolygons: [MKPolygon]
+
+    init(parcel: Parcel, others: [LandscapeFeature], existing: LandscapeFeature? = nil,
+         save: @escaping (_ kind: LandscapeFeature.Kind, _ ring: [LandscapeFeaturesAPI.LonLat]) async throws -> Void) {
+        self.parcel = parcel
+        self.others = others
+        self.existing = existing
+        self.save = save
+        parcelPolygons = parcel.geometry?.mapPolygons ?? []
+        otherPolygons = others.filter { $0.id != existing?.id }.flatMap { $0.geometry?.mapPolygons ?? [] }
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 MapReader { proxy in
                     Map(initialPosition: .region(MKCoordinateRegion(fitting: [parcel]) ?? .bulgaria)) {
-                        ForEach(Array((parcel.geometry?.mapPolygons ?? []).enumerated()), id: \.offset) { _, polygon in
+                        ForEach(Array(parcelPolygons.enumerated()), id: \.offset) { _, polygon in
                             MapPolygon(polygon)
                                 .foregroundStyle(Palette.Map.TaskParcels.marked.opacity(0.12))
                                 .stroke(Palette.Map.TaskParcels.marked, lineWidth: 2)
                         }
-                        ForEach(others.filter { $0.id != existing?.id }) { feature in
-                            ForEach(Array((feature.geometry?.mapPolygons ?? []).enumerated()), id: \.offset) { _, polygon in
-                                MapPolygon(polygon)
-                                    .foregroundStyle(Palette.Map.Landscape.fill.opacity(0.2))
-                                    .stroke(Palette.Map.Landscape.line.opacity(0.6), lineWidth: 1)
-                            }
+                        ForEach(Array(otherPolygons.enumerated()), id: \.offset) { _, polygon in
+                            MapPolygon(polygon)
+                                .foregroundStyle(Palette.Map.Landscape.fill.opacity(0.2))
+                                .stroke(Palette.Map.Landscape.line.opacity(0.6), lineWidth: 1)
                         }
                         if draft.corners.count >= LandscapeDraft.minimumCorners {
                             MapPolygon(coordinates: draft.corners)
@@ -64,7 +80,11 @@ struct LandscapeDrawSheet: View {
                     .onTapGesture { point in
                         if let coordinate = proxy.convert(point, from: .local) { draft.add(coordinate) }
                     }
-                    .onMapCameraChange(frequency: .continuous) { context in center = context.region.center }
+                    // When the map comes to rest, not on every frame of a pan:
+                    // each change of `center` rebuilt the whole map — the
+                    // owner's «very big lag» (2026-12-19). «Точка в центъра»
+                    // only needs where the map stopped.
+                    .onMapCameraChange(frequency: .onEnd) { context in center = context.region.center }
                     .overlay {
                         // The crosshair «Добави точка в центъра» adds at.
                         Image(systemName: "plus")
@@ -76,12 +96,15 @@ struct LandscapeDrawSheet: View {
                     }
                 }
                 controls
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
             }
             .inlineTitle(existing == nil ? LandscapeWords.addTitle : LandscapeWords.redrawTitle)
-            .floatingClose { dismiss() }
+            .floatingClose(lift: controlsHeight + FloatingCorner.mapAttributionLift) { dismiss() }
         }
         .closesForRoutes()
         .onAppear {
+            // Until the map first comes to rest, the centre it opened on.
+            center = MKCoordinateRegion(fitting: [parcel])?.center
             if let existing {
                 kind = existing.kind
                 draft = LandscapeDraft(seed: existing.geometry?.firstRing ?? [])
