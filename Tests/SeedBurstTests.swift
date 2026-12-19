@@ -1,68 +1,102 @@
 import XCTest
 @testable import Agrent
 
-/// The seed burst (owner, 2026-12-19): five quick presses on one bottom-bar
-/// button; one crop per burst, at random, never twice in a row; bubbling,
-/// a burst, seeds that fall and fade; only when «Функции» has it on.
+/// The seed burst (owner, 2026-12-19): five quick presses on one bar button
+/// blow a bubble; 3–5 more, each quicker than the last, swell it to a burst
+/// of one crop's seeds; let go ~1.5 s and it shrinks away. Only when
+/// «Функции» has it on.
 @MainActor
 final class SeedBurstTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_000_000)
+    private func at(_ s: TimeInterval) -> Date { t0.addingTimeInterval(s) }
 
-    func testFiveQuickPressesOnOneButtonSetItOff() {
-        var trigger = SeedBurstTrigger()
-        for i in 0..<4 { XCTAssertFalse(trigger.press(.start, at: t0.addingTimeInterval(Double(i) * 0.2))) }
-        XCTAssertTrue(trigger.press(.start, at: t0.addingTimeInterval(0.8)))
-        // And the count starts again.
-        XCTAssertFalse(trigger.press(.start, at: t0.addingTimeInterval(0.9)))
+    /// Five presses 0.2 s apart blow it.
+    private func blown(needing n: Int) -> (SeedBurstGame, TimeInterval) {
+        var game = SeedBurstGame(draw: { _ in n })
+        for i in 0..<4 { XCTAssertEqual(game.press(.start, at: at(Double(i) * 0.2)), .nothing) }
+        XCTAssertEqual(game.press(.start, at: at(0.8)), .blown)
+        return (game, 0.8)
     }
 
-    func testSlowPressesOrAnotherButtonDoNot() {
-        var slow = SeedBurstTrigger()
-        for i in 0..<5 { XCTAssertFalse(slow.press(.start, at: t0.addingTimeInterval(Double(i) * 0.5))) }
-        var mixed = SeedBurstTrigger()
-        for i in 0..<4 { _ = mixed.press(.start, at: t0.addingTimeInterval(Double(i) * 0.1)) }
-        XCTAssertFalse(mixed.press(.exchange, at: t0.addingTimeInterval(0.5)), "another button starts its own count")
+    func testFiveQuickPressesBlowABubble() {
+        let (game, _) = blown(needing: 4)
+        XCTAssertEqual(game.bubble?.needed, 4)
+        var slow = SeedBurstGame()
+        for i in 0..<5 { XCTAssertEqual(slow.press(.start, at: at(Double(i) * 0.5)), .nothing) }
+    }
+
+    func testEachQuickerPressSwellsItUntilItBursts() {
+        var (game, t) = blown(needing: 3)
+        t += 0.6; XCTAssertEqual(game.press(.start, at: at(t)), .swelled(1.0 / 3))
+        t += 0.4; XCTAssertEqual(game.press(.start, at: at(t)), .swelled(2.0 / 3))
+        t += 0.25; XCTAssertEqual(game.press(.start, at: at(t)), .burst)
+        XCTAssertNil(game.bubble)
+    }
+
+    func testASlowerPressDoesNotCount() {
+        var (game, t) = blown(needing: 3)
+        t += 0.4; XCTAssertEqual(game.press(.start, at: at(t)), .swelled(1.0 / 3))
+        t += 0.7; XCTAssertEqual(game.press(.start, at: at(t)), .tooSlow, "slower than 0.4 s")
+        XCTAssertEqual(game.bubble?.counted, 1)
+        t += 0.3; XCTAssertEqual(game.press(.start, at: at(t)), .swelled(2.0 / 3), "quicker than 0.4 again")
+    }
+
+    func testLetGoAndItShrinksAway() {
+        var (game, t) = blown(needing: 5)
+        XCTAssertEqual(game.tick(at: at(t + 1.0)), .nothing)
+        XCTAssertEqual(game.tick(at: at(t + 1.5)), .deflated)
+        XCTAssertNil(game.bubble)
+        var (other, t2) = blown(needing: 5)
+        XCTAssertEqual(other.press(.exchange, at: at(t2 + 0.2)), .deflated, "another tab lets go too")
+    }
+
+    func testThreeToFiveAreDrawn() {
+        XCTAssertEqual(SeedBurstGame.toBurst, 3...5)
+        var seen = Set<Int>()
+        for _ in 0..<200 {
+            var g = SeedBurstGame()
+            for i in 0..<5 { _ = g.press(.start, at: at(Double(i) * 0.1)) }
+            seen.insert(g.bubble!.needed)
+        }
+        XCTAssertEqual(seen, [3, 4, 5])
     }
 
     func testOneCropPerBurstNeverTheSameTwice() {
         for last in SeedBurst.Crop.allCases {
             for _ in 0..<20 { XCTAssertNotEqual(SeedBurst.nextCrop(after: last), last) }
         }
-        XCTAssertEqual(SeedBurst.nextCrop(after: .barley, pick: { $0.last }), .sunflower)
     }
 
-    func testOnlyWhenTheSwitchIsOnAndFromTheButtonPressed() {
+    func testTheSwitchTheSceneAndTheFeel() {
         var on = false
-        var thumps = 0
-        let burst = SeedBurst(isOn: { on }, now: { [t0] in t0 }, haptics: { _ in thumps += 1 })
+        var clock = t0
+        var felt: [SeedBurstGame.Event] = []
+        let burst = SeedBurst(isOn: { on }, now: { clock }, game: SeedBurstGame(draw: { _ in 3 }),
+                              feel: { felt.append($0) }, scheduleLetGo: false)
         let bar: [AppSurface] = [.start, .exchange]
-        for _ in 0..<5 { burst.press(.exchange, on: bar, reduceMotion: false) }
-        XCTAssertNil(burst.burst, "off: nothing")
+        func press(after s: TimeInterval) { clock = clock.addingTimeInterval(s); burst.press(.exchange, on: bar) }
+        for _ in 0..<5 { press(after: 0.1) }
+        XCTAssertNil(burst.scene, "off: nothing")
         on = true
-        for _ in 0..<5 { burst.press(.exchange, on: bar, reduceMotion: false) }
-        XCTAssertEqual(burst.burst?.originX, 0.75, "the second of two buttons")
-        XCTAssertEqual(thumps, 1)
-        if let b = burst.burst { burst.finish(b) }
-        XCTAssertNil(burst.burst)
+        for _ in 0..<5 { press(after: 0.1) }
+        guard case .bubble(let x, let swell, _, _) = burst.scene else { return XCTFail("no bubble") }
+        XCTAssertEqual(x, 0.75); XCTAssertEqual(swell, 0)
+        press(after: 0.5); press(after: 0.3); press(after: 0.2)
+        guard case .burst = burst.scene else { return XCTFail("no burst: \(String(describing: burst.scene))") }
+        XCTAssertEqual(felt.last, .burst)
     }
 
-    func testItBubblesThenBurstsAndTheSeedsFallAndFade() {
+    func testTheSeedsFlyUpThenFallAndFade() {
         let m = SeedBurstMotion.self
-        XCTAssertFalse(m.bubbles(at: 0.6).isEmpty)
-        XCTAssertTrue(m.bubbles(at: m.burstAt + 0.01).isEmpty, "no bubbles after the burst")
-        XCTAssertNil(m.seed(0, at: m.burstAt - 0.01), "no seeds before it")
-        // Every seed is flung upward first, then falls.
         for i in 0..<m.seedCount {
-            let early = m.seed(i, at: m.burstAt + 0.1)!, late = m.seed(i, at: m.end - 0.05)!
-            XCTAssertLessThan(early.position.y, 0, "seed \(i) goes up first")
-            XCTAssertGreaterThan(late.position.y, early.position.y, "seed \(i) falls")
-            XCTAssertLessThan(late.opacity, 0.1, "seed \(i) has faded")
+            let early = m.seed(i, since: 0.1)!, late = m.seed(i, since: m.burstEnd - 0.05)!
+            XCTAssertLessThan(early.position.y, 0)
+            XCTAssertGreaterThan(late.position.y, early.position.y)
+            XCTAssertLessThan(late.opacity, 0.1)
         }
-        XCTAssertNil(m.seed(0, at: m.end + 0.01))
-    }
-
-    func testTheSameFrameAlwaysDrawsTheSame() {
-        let a = SeedBurstMotion.seed(7, at: 1.5)!, b = SeedBurstMotion.seed(7, at: 1.5)!
-        XCTAssertEqual(a.position, b.position)
+        XCTAssertNil(m.seed(0, since: m.burstEnd + 0.01))
+        XCTAssertNil(m.shrinkingRadius(swell: 0.5, since: m.shrinkFor + 0.01))
+        XCTAssertGreaterThan(m.bubbleRadius(swell: 1, sinceBlown: 1, sincePulse: 1, still: true),
+                             m.bubbleRadius(swell: 0, sinceBlown: 1, sincePulse: 1, still: true), "it swells")
     }
 }

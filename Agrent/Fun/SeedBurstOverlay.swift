@@ -8,26 +8,17 @@ struct SeedBurstOverlay: View {
 
     var body: some View {
         GeometryReader { geo in
-            if let burst = bursts.burst {
-                let origin = CGPoint(x: geo.size.width * burst.originX,
-                                     y: geo.size.height + geo.safeAreaInsets.bottom - 70)
+            if let scene = bursts.scene {
+                let origin = CGPoint(x: geo.size.width * scene.originX,
+                                     y: geo.size.height + geo.safeAreaInsets.bottom - 76)
                 TimelineView(.animation) { timeline in
-                    let t = timeline.date.timeIntervalSince(burst.started)
+                    let now = timeline.date
                     Canvas { context, _ in
                         context.translateBy(x: origin.x, y: origin.y)
-                        if reduceMotion {
-                            for i in 0..<12 {
-                                if let s = SeedBurstMotion.stillSeed(i, at: t) { draw(burst.crop, s, in: &context) }
-                            }
-                        } else {
-                            drawBubbles(at: t, in: &context)
-                            for i in 0..<SeedBurstMotion.seedCount {
-                                if let s = SeedBurstMotion.seed(i, at: t) { draw(burst.crop, s, in: &context) }
-                            }
-                        }
+                        draw(scene, at: now, in: &context)
                     }
-                    .onChange(of: t > (reduceMotion ? 1.7 : SeedBurstMotion.end)) { _, over in
-                        if over { bursts.finish(burst) }
+                    .onChange(of: isOver(scene, at: now)) { _, over in
+                        if over { bursts.finish(scene) }
                     }
                 }
                 .ignoresSafeArea()
@@ -37,20 +28,58 @@ struct SeedBurstOverlay: View {
         .accessibilityHidden(true)
     }
 
-    private func drawBubbles(at t: TimeInterval, in context: inout GraphicsContext) {
-        if let core = SeedBurstMotion.core(at: t) {
-            let r = core.radius
-            context.fill(Path(ellipseIn: CGRect(x: -r, y: -r - 10, width: r * 2, height: r * 2)),
-                         with: .color(SeedPalette.foam.opacity(core.opacity)))
+    private func isOver(_ scene: SeedBurst.Scene, at now: Date) -> Bool {
+        switch scene {
+        case .bubble: false
+        case .deflating(_, _, let at): now.timeIntervalSince(at) > SeedBurstMotion.shrinkFor
+        case .burst(_, _, let at): now.timeIntervalSince(at) > (reduceMotion ? 1.7 : SeedBurstMotion.burstEnd)
         }
-        for b in SeedBurstMotion.bubbles(at: t) {
-            let rect = CGRect(x: b.center.x - b.radius, y: b.center.y - b.radius - 10,
-                              width: b.radius * 2, height: b.radius * 2)
-            context.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(b.opacity)), lineWidth: 1.5)
-            context.fill(Path(ellipseIn: rect.insetBy(dx: b.radius * 0.55, dy: b.radius * 0.55)
-                .offsetBy(dx: -b.radius * 0.3, dy: -b.radius * 0.3)),
-                         with: .color(.white.opacity(b.opacity * 0.8)))
+    }
+
+    private func draw(_ scene: SeedBurst.Scene, at now: Date, in context: inout GraphicsContext) {
+        switch scene {
+        case .bubble(_, let swell, let blownAt, let pulseAt):
+            let r = SeedBurstMotion.bubbleRadius(swell: swell, sinceBlown: now.timeIntervalSince(blownAt),
+                                                 sincePulse: now.timeIntervalSince(pulseAt), still: reduceMotion)
+            drawBubble(radius: r, opacity: 0.55 + 0.35 * swell, in: &context)
+            if !reduceMotion {
+                for f in SeedBurstMotion.foam(swell: swell, at: now.timeIntervalSince(blownAt), bubbleRadius: r) {
+                    let rect = CGRect(x: f.center.x - f.radius, y: f.center.y - f.radius, width: f.radius * 2, height: f.radius * 2)
+                    context.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(f.opacity)), lineWidth: 1.2)
+                }
+            }
+        case .deflating(_, let swell, let at):
+            if let r = SeedBurstMotion.shrinkingRadius(swell: swell, since: now.timeIntervalSince(at)) {
+                drawBubble(radius: r, opacity: 0.5 * Double(r) / (16 + 30 * swell), in: &context)
+            }
+        case .burst(_, let crop, let at):
+            let since = now.timeIntervalSince(at)
+            if reduceMotion {
+                for i in 0..<12 { if let s = SeedBurstMotion.stillSeed(i, since: since) { draw(crop, s, in: &context) } }
+            } else {
+                if let pop = SeedBurstMotion.pop(since: since) {
+                    let r = pop.radius
+                    context.stroke(Path(ellipseIn: CGRect(x: -r, y: -r - 46, width: r * 2, height: r * 2)),
+                                   with: .color(SeedPalette.foam.opacity(pop.opacity)), lineWidth: 3)
+                }
+                for i in 0..<SeedBurstMotion.seedCount {
+                    if let s = SeedBurstMotion.seed(i, since: since) {
+                        var c = context
+                        c.translateBy(x: 0, y: -46)
+                        draw(crop, s, in: &c)
+                    }
+                }
+            }
         }
+    }
+
+    /// A soap-film bubble sitting on the button: a pale fill, a rim, a shine.
+    private func drawBubble(radius r: CGFloat, opacity: Double, in context: inout GraphicsContext) {
+        let rect = CGRect(x: -r, y: -2 * r, width: r * 2, height: r * 2)
+        context.fill(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(opacity * 0.25)))
+        context.stroke(Path(ellipseIn: rect), with: .color(SeedPalette.foam.opacity(opacity)), lineWidth: 2)
+        let shine = CGRect(x: -r * 0.55, y: -r * 1.6, width: r * 0.45, height: r * 0.3)
+        context.fill(Path(ellipseIn: shine), with: .color(.white.opacity(opacity * 0.8)))
     }
 
     private func draw(_ crop: SeedBurst.Crop, _ s: SeedBurstMotion.Seed, in context: inout GraphicsContext) {
