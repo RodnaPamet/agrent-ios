@@ -43,6 +43,9 @@ struct LandRules: Decodable, Equatable, Sendable {
         let metres: Double?
         let areaHa: Double?
         let noSprayMetres: Double?
+        /// Of a 50 m strip, the grassed part (5 m); РД 09-792/2025. Absent from
+        /// a server before it.
+        let grassedMetres: Double?
         let assumedInZone: Bool
         /// `water` | `slope`, kept raw.
         let pending: [String]
@@ -88,6 +91,14 @@ struct LandRules: Decodable, Equatable, Sendable {
         let rule: NitrogenRule?
     }
 
+    /// ЗИУ 2.12 (РД 09-792/2025): over 10% in a zone, mineral nitrogen above
+    /// `maxKgPerDecare` in two parts.
+    struct NitrogenSplit: Decodable, Equatable, Sendable {
+        let applies: Applies
+        let maxKgPerDecare: Double
+        let preSowingShare: Double
+    }
+
     struct NitrogenCeiling: Decodable, Equatable, Sendable {
         let applies: Applies
         let kgPerDecare: Double
@@ -116,6 +127,8 @@ struct LandRules: Decodable, Equatable, Sendable {
     let slopeTillage: SlopeTillage
     let nitrogenSlope: NitrogenSlope
     let nitrogenCeiling: NitrogenCeiling
+    /// Absent from a server before РД 09-792/2025 was read.
+    let nitrogenSplit: NitrogenSplit?
     /// Optional: a server before agri-saas #3547 does not send it.
     let nitrogenWinterBan: WinterBan?
     let rulesAsOf: String

@@ -135,4 +135,22 @@ final class LandRulesTests: XCTestCase {
         XCTAssertTrue(sheet.contains("rules?.tillage") && sheet.contains("rules?.nitrateSlope"))
         XCTAssertFalse(sheet.contains("LandRulesSection"))
     }
+
+    // РД 09-792/2025 (agri-saas #3625): the grassed 5 m of a 50 m strip, and
+    // the split nitrogen over 10% in a zone.
+    func testTheGrassedFiveMetresAndTheSplitNitrogen() async throws {
+        let strip = #"{"applies":"yes","metres":50,"areaHa":1.04,"noSprayMetres":50,"grassedMetres":5,"setBy":["dzes4"],"assumedInZone":false,"pending":[],"lowConfidenceSlope":false}"#
+        var json = body(strip: strip)
+        json = json.replacingOccurrences(of: #""nitrogenCeiling":"#, with: #""nitrogenSplit":{"applies":"yes","maxKgPerDecare":8,"preSowingShare":0.3333},"nitrogenCeiling":"#)
+        let parts = LandRuleLines(try await rules(json))
+        XCTAssertTrue(parts.water.map(\.text).contains("Затревени са първите 5 м; в останалите 45 м може да се оре и сее, но без торене и препарати."), "\(parts.water)")
+        XCTAssertTrue(parts.nitrate.map(\.text).contains("Над 10% наклон: азот от минерален тор над 8 кг/дка се внася на два пъти. Преди сеитбата — до 1/3. Всеки път — до 8 кг/дка."), "\(parts.nitrate)")
+    }
+
+    /// A server from before: neither field, neither line, and still decodes.
+    func testAnOlderServerStillReads() async throws {
+        let parts = LandRuleLines(try await rules(body()))
+        XCTAssertFalse(parts.water.contains { $0.text.hasPrefix("Затревени") })
+        XCTAssertFalse(parts.nitrate.contains { $0.text.hasPrefix("Над 10% наклон") })
+    }
 }

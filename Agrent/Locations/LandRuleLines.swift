@@ -39,6 +39,11 @@ struct LandRuleLines: Equatable {
             if let spray = w.noSprayMetres, spray > 0 {
                 water.append(Line(text: "В тези \(Int(spray.rounded())) м и без препарати за растителна защита (ДЗЕС 4).", weight: .plain))
             }
+            // Of 50 m, only the first 5 are grass (РД 09-792/2025).
+            if let grassed = w.grassedMetres, grassed > 0, let all = w.metres {
+                let g = Int(grassed.rounded()), rest = Int((all - grassed).rounded())
+                water.append(Line(text: "Затревени са първите \(g) м; в останалите \(rest) м може да се оре и сее, но без торене и препарати.", weight: .plain))
+            }
             if let liquid = w.liquidFraction {
                 let ha = Self.decimal(liquid.areaHa ?? 0, digits: 2)
                 water.append(Line(text: "Ако торите с течна фракция на оборски тор: \(Int(liquid.metres.rounded())) м (\(ha) ха), и в тях без препарати за растителна защита.", weight: .plain))
@@ -66,6 +71,11 @@ struct LandRuleLines: Equatable {
         var nitrate: [Line] = []
         if inZone {
             nitrate.append(Line(text: "До \(Int(r.nitrogenCeiling.kgPerDecare.rounded())) кг азот на декар годишно.", weight: .strong))
+            // ЗИУ 2.12: over 10%, mineral nitrogen in two parts (РД 09-792/2025).
+            if let split = r.nitrogenSplit, split.applies == .yes {
+                let kg = Int(split.maxKgPerDecare.rounded())
+                nitrate.append(Line(text: "Над 10% наклон: азот от минерален тор над \(kg) кг/дка се внася на два пъти. Преди сеитбата — до 1/3. Всеки път — до \(kg) кг/дка.", weight: .strong))
+            }
             if let ban = r.nitrogenWinterBan, ban.applies == .yes {
                 nitrate.append(contentsOf: Self.winterLines(ban))
             }
