@@ -108,8 +108,9 @@ struct ParcelHistoryView: View {
     /// The surface water near the parcel and the strips along it (agri-saas
     /// #3521), from wherever the screen is opened, as the zone is.
     @State private var waterStrips: WaterStripsStore
-    /// «Какво важи»: the zone, water and slope answers combined on the
-    /// server (agri-saas #3521).
+    /// The parcel's rules — the zone, water and slope answers combined on the
+    /// server (agri-saas #3521) — shown inside the sections they belong to
+    /// (`LandRuleLines`; owner, 2026-12-19).
     @State private var landRules: LandRulesStore
     /// The slope, drawn inside the field on the map with its details behind
     /// «i» (owner, 2026-12-18).
@@ -199,7 +200,7 @@ struct ParcelHistoryView: View {
             }
             .sheet(isPresented: $showingSlope) {
                 if let measured = slope.state.value, measured.isMeasured {
-                    // «Какво важи за парцела» lives here now (owner, 2026-12-19).
+                    // ДЗЕС 5 and the zone's slope rule, in their bands' sections.
                     SlopeDetailsSheet(words: SlopeWords(measured), landRules: landRules)
                 }
             }
@@ -387,10 +388,10 @@ struct ParcelHistoryView: View {
                 commentsCard(inList: false)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
-                NitrateZoneSection(store: nitrateZone)
+                NitrateZoneSection(store: nitrateZone, rules: landRules)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
-                WaterStripsSection(store: waterStrips)
+                WaterStripsSection(store: waterStrips, rules: landRules)
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
                 LandscapeFeaturesSection(store: landscape, parcel: outline)
@@ -424,8 +425,8 @@ struct ParcelHistoryView: View {
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
-                    NitrateZoneSection(store: nitrateZone)
-                    WaterStripsSection(store: waterStrips)
+                    NitrateZoneSection(store: nitrateZone, rules: landRules)
+                    WaterStripsSection(store: waterStrips, rules: landRules)
                     LandscapeFeaturesSection(store: landscape, parcel: outline)
                     // The three cards even for an empty archive (owner,
                     // 2026-11-06): each opens onto its «+». It was one line,

@@ -1,9 +1,8 @@
 import XCTest
 @testable import Agrent
 
-/// «Какво важи» (agri-saas #3521): the route, the decode, and the wording —
-/// unknown never reads as "does not apply", an assumed zone says so, over 12°
-/// is a scheme, and the farmer's statement is theirs.
+/// The parcel's rules (agri-saas #3521): the route, the decode, and the lines
+/// each section shows — split up, only what binds (owner, 2026-12-19).
 final class LandRulesTests: XCTestCase {
 
     private func rules(_ json: String) async throws -> LandRules {
@@ -34,51 +33,51 @@ final class LandRulesTests: XCTestCase {
         XCTAssertFalse(path.contains("?"), path)
     }
 
-    func testTheStripTheSprayBanTheZoneAndTheCeiling() async throws {
-        let card = LandRulesCard(try await rules(body()))
-        let texts = card.lines.map(\.text)
-        // The number is on the map now, not in this card.
-        XCTAssertFalse(texts.contains { $0.hasPrefix("Наклон: ") }, "\(texts)")
-        XCTAssertTrue(texts.contains("Ивица без торене до водата: 10 м (0,16 ха от парцела)."), "\(texts)")
-        XCTAssertTrue(texts.contains("В тези 10 м и без препарати за растителна защита (ДЗЕС 4)."))
-        XCTAssertTrue(texts.contains("Парцелът е в нитратно уязвима зона."))
-        XCTAssertTrue(texts.contains("Наклон 3–6°: задължителни противоерозионни мерки."))
-        XCTAssertTrue(texts.contains("До 17 кг азот на декар годишно."))
+    /// Each rule in its section: the strip by the water, the zone's slope
+    /// rule, the ceiling; the zone's headline is its section's, not repeated.
+    func testEachRuleGoesToItsSection() async throws {
+        let parts = LandRuleLines(try await rules(body()))
+        XCTAssertEqual(parts.water.map(\.text), ["Ивица без торене до водата: 10 м (0,16 ха от парцела).",
+                                                "В тези 10 м и без препарати за растителна защита (ДЗЕС 4)."])
+        XCTAssertNil(parts.tillage, "under 10%: nothing to say")
+        XCTAssertEqual(parts.nitrateSlope?.text, "Наклон 3–6°: задължителни противоерозионни мерки.")
+        XCTAssertEqual(parts.nitrate.map(\.text), ["До 17 кг азот на декар годишно."])
+        XCTAssertFalse(parts.nitrate.contains { $0.text.contains("в нитратно уязвима зона") })
         // BgDate puts a non-breaking space before «г.», so match around it.
-        XCTAssertTrue(card.footnotes.contains { $0.hasPrefix("По заповедите, действащи към 26 май 2026") && $0.hasSuffix("г.") }, "\(card.footnotes)")
-        XCTAssertFalse(card.footnotes.contains { $0.hasSuffix("..") }, "\(card.footnotes)")
-        XCTAssertTrue(card.footnotes.contains { $0.contains("Copernicus GLO-30") })
+        XCTAssertTrue(parts.asOf?.hasPrefix("По заповедите, действащи към 26 май 2026") == true, "\(String(describing: parts.asOf))")
+    }
+
+    func testOverTenPercentIsTheTillageRule() async throws {
+        let parts = LandRuleLines(try await rules(body(tillage: "yes")))
+        XCTAssertEqual(parts.tillage?.text, "Над 10%: обработвайте напречно на склона, по хоризонталите или без обръщане на пласта (ДЗЕС 5).")
     }
 
     func testOverTwelveDegreesIsASchemeNotABan() async throws {
-        let card = LandRulesCard(try await rules(body(nRule: #""specialist-scheme""#)))
-        XCTAssertTrue(card.lines.contains { $0.text.hasPrefix("Наклон над 12°: торене само по схема") })
+        let parts = LandRuleLines(try await rules(body(nRule: #""specialist-scheme""#)))
+        XCTAssertTrue(parts.nitrateSlope?.text.hasPrefix("Наклон над 12°: торене само по схема") == true)
     }
 
-    /// An unknown slope: the strip and ДЗЕС 5 wait on it, never "does not apply".
-    func testUnknownIsNeverDoesNotApply() async throws {
-        let strip = #"{"applies":"unknown","metres":null,"areaHa":null,"noSprayMetres":null,"setBy":[],"assumedInZone":false,"pending":["slope"],"lowConfidenceSlope":false}"#
-        let slope = #"{"status":"unknown","medianDeg":null,"medianPct":null,"lowConfidence":false}"#
-        let card = LandRulesCard(try await rules(body(strip: strip, tillage: "unknown", slope: slope, copernicus: "null")))
-        let texts = card.lines.map(\.text)
-        XCTAssertTrue(texts.contains("Ширината на ивицата до водата зависи от наклона, а той още не е изчислен."))
-        XCTAssertTrue(texts.contains("Наклонът още не е изчислен."))
-        XCTAssertFalse(texts.contains { $0.contains("не се прилага") || $0.contains("не се изисква") })
-        XCTAssertFalse(card.footnotes.contains { $0.contains("Copernicus") })
+    /// What does not bind is not said: no strip, an unknown one (its section
+    /// says why), outside the zone.
+    func testWhatDoesNotApplyIsLeftOut() async throws {
+        let none = #"{"applies":"no","metres":null,"areaHa":null,"noSprayMetres":null,"setBy":[],"assumedInZone":false,"pending":[],"lowConfidenceSlope":false}"#
+        let noStrip = LandRuleLines(try await rules(body(strip: none)))
+        XCTAssertTrue(noStrip.water.isEmpty)
+        let unknown = #"{"applies":"unknown","metres":null,"areaHa":null,"noSprayMetres":null,"setBy":[],"assumedInZone":false,"pending":["slope"],"lowConfidenceSlope":false}"#
+        let pending = LandRuleLines(try await rules(body(strip: unknown, tillage: "unknown")))
+        XCTAssertTrue(pending.water.isEmpty)
+        XCTAssertNil(pending.tillage)
+        let outside = LandRuleLines(try await rules(body(inZone: "no", nRule: "null", nApplies: "no", winter: winter(half: #""north""#))))
+        XCTAssertTrue(outside.nitrate.isEmpty)
+        XCTAssertNil(outside.nitrateSlope)
+        XCTAssertNil(outside.asOf)
     }
 
-    func testAnAssumedZoneSaysSo() async throws {
+    func testAnAssumedZoneSaysSoUnderTheStrip() async throws {
         let strip = #"{"applies":"yes","metres":50,"areaHa":1.04,"noSprayMetres":50,"setBy":["dzes4","nvz"],"assumedInZone":true,"pending":[],"lowConfidenceSlope":false}"#
-        let card = LandRulesCard(try await rules(body(inZone: "unknown", basis: "unknown", strip: strip, nRule: "null", nApplies: "unknown")))
-        let texts = card.lines.map(\.text)
-        XCTAssertTrue(texts.contains("Не знаем дали парцелът е в нитратно уязвима зона, затова приехме, че е."))
-        XCTAssertTrue(texts.contains("Не знаем дали парцелът е в нитратно уязвима зона."))
-        XCTAssertFalse(texts.contains { $0.contains("кг азот") })
-    }
-
-    func testTheFarmersStatementIsTheirs() async throws {
-        let card = LandRulesCard(try await rules(body(inZone: "no", basis: "statement", nRule: "null", nApplies: "no")))
-        XCTAssertTrue(card.lines.map(\.text).contains("По Ваши думи парцелът не е в нитратно уязвима зона."))
+        let parts = LandRuleLines(try await rules(body(inZone: "unknown", basis: "unknown", strip: strip, nRule: "null", nApplies: "unknown")))
+        XCTAssertTrue(parts.water.map(\.text).contains("Не знаем дали парцелът е в нитратно уязвима зона, затова приехме, че е."))
+        XCTAssertTrue(parts.nitrate.isEmpty)
     }
 
     private func winter(half: String) -> String {
@@ -88,15 +87,14 @@ final class LandRulesTests: XCTestCase {
     /// Flat ground: the liquid-manure width as a condition (agri-saas #3548).
     func testTheLiquidFractionIsACondition() async throws {
         let strip = #"{"applies":"yes","metres":5,"areaHa":0.04,"noSprayMetres":5,"setBy":["dzes4"],"assumedInZone":false,"pending":[],"lowConfidenceSlope":false,"liquidFraction":{"metres":10,"areaHa":0.16}}"#
-        let card = LandRulesCard(try await rules(body(strip: strip)))
-        XCTAssertTrue(card.lines.map(\.text).contains("Ако торите с течна фракция на оборски тор: 10 м (0,16 ха), и в тях без препарати за растителна защита."), "\(card.lines.map(\.text))")
+        let parts = LandRuleLines(try await rules(body(strip: strip)))
+        XCTAssertTrue(parts.water.map(\.text).contains("Ако торите с течна фракция на оборски тор: 10 м (0,16 ха), и в тях без препарати за растителна защита."))
     }
 
-    /// The half's dates and the three exceptions (agri-saas #3547); an
-    /// exception this build does not know is left out, not misworded.
+    /// The half's dates, and only the exceptions that differ from them; one
+    /// this build does not know is left out, not misworded.
     func testTheWinterBanForTheSouth() async throws {
-        let card = LandRulesCard(try await rules(body(winter: winter(half: #""south""#))))
-        let texts = card.lines.map(\.text)
+        let texts = LandRuleLines(try await rules(body(winter: winter(half: #""south""#)))).nitrate.map(\.text)
         XCTAssertTrue(texts.contains("Без азотни торове от 1 ноември до 20 февруари (Южна България)."), "\(texts)")
         XCTAssertTrue(texts.contains("За есенници: от 1 ноември до 5 февруари."))
         XCTAssertTrue(texts.contains("За свободни площи, подготвени за засяване: от 1 ноември до 25 февруари."))
@@ -104,24 +102,17 @@ final class LandRulesTests: XCTestCase {
         XCTAssertFalse(texts.contains { $0.contains("1 януари") })
     }
 
+    /// In the north the bare-land exception has the ban's own dates: dropped.
+    func testAnExceptionWithTheBansOwnDatesIsDropped() async throws {
+        let texts = LandRuleLines(try await rules(body(winter: winter(half: #""north""#)))).nitrate.map(\.text)
+        XCTAssertTrue(texts.contains("Без азотни торове от 1 ноември до 25 февруари (Северна България)."))
+        XCTAssertFalse(texts.contains { $0.hasPrefix("За свободни площи") }, "\(texts)")
+        XCTAssertTrue(texts.contains("За есенници: от 1 ноември до 5 февруари."))
+    }
+
     func testAnUnknownHalfGivesBothDates() async throws {
-        let card = LandRulesCard(try await rules(body(winter: winter(half: "null"))))
-        XCTAssertTrue(card.lines.map(\.text).contains("Без азотни торове от 1 ноември до 20 февруари в Южна България и до 25 февруари в Северна."))
-    }
-
-    /// Outside a zone nothing about the winter ban is said, even if sent.
-    func testNoWinterBanOutsideAZone() async throws {
-        let card = LandRulesCard(try await rules(body(inZone: "no", nRule: "null", nApplies: "no", winter: winter(half: #""north""#))))
-        XCTAssertFalse(card.lines.contains { $0.text.hasPrefix("Без азотни торове") })
-    }
-
-    func testAPendingElevationTileSaysTheSlopeIsComing() async throws {
-        let strip = #"{"applies":"unknown","metres":null,"areaHa":null,"noSprayMetres":null,"setBy":[],"assumedInZone":false,"pending":["slope"],"lowConfidenceSlope":false}"#
-        let slope = #"{"status":"unknown","unknownReason":"elevation-pending","medianDeg":null,"medianPct":null,"lowConfidence":false}"#
-        let card = LandRulesCard(try await rules(body(strip: strip, tillage: "unknown", slope: slope, copernicus: "null")))
-        let texts = card.lines.map(\.text)
-        XCTAssertTrue(texts.contains("Релефът под този парцел още се зарежда — наклонът ще се появи до ден."), "\(texts)")
-        XCTAssertFalse(texts.contains("Наклонът още не е изчислен."))
+        let texts = LandRuleLines(try await rules(body(winter: winter(half: "null")))).nitrate.map(\.text)
+        XCTAssertTrue(texts.contains("Без азотни торове от 1 ноември до 20 февруари в Южна България и до 25 февруари в Северна."))
     }
 
     /// A value this build does not know still reads.
@@ -131,13 +122,17 @@ final class LandRulesTests: XCTestCase {
         XCTAssertEqual(r.nitrogenSlope.rule, .other)
     }
 
-    /// «Какво важи за парцела» lives in the slope sheet behind the map
-    /// label's «i», not on the parcel's page (owner, 2026-12-19).
-    func testTheRulesCardIsInTheSlopeSheetNotOnTheParcelPage() throws {
+    /// No card of its own any more: the lines are in the sections they
+    /// belong to (owner, 2026-12-19).
+    func testTheRulesLiveInTheirSections() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let read = { (path: String) in try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8) }
-        XCTAssertFalse(try read("Agrent/Locations/ParcelHistoryView.swift").contains("LandRulesSection("))
-        XCTAssertTrue(try read("Agrent/Locations/SlopeDetailsSheet.swift").contains("LandRulesSection(store: landRules)"))
-        XCTAssertTrue(try read("Agrent/Locations/ParcelHistoryView.swift").contains("landRules: landRules"))
+        let history = try read("Agrent/Locations/ParcelHistoryView.swift")
+        XCTAssertFalse(history.contains("Какво важи"))
+        XCTAssertTrue(history.contains("NitrateZoneSection(store: nitrateZone, rules: landRules)"))
+        XCTAssertTrue(history.contains("WaterStripsSection(store: waterStrips, rules: landRules)"))
+        let sheet = try read("Agrent/Locations/SlopeDetailsSheet.swift")
+        XCTAssertTrue(sheet.contains("rules?.tillage") && sheet.contains("rules?.nitrateSlope"))
+        XCTAssertFalse(sheet.contains("LandRulesSection"))
     }
 }

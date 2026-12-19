@@ -6,6 +6,8 @@ import SwiftUI
 /// «Коментари»; a failed read says so rather than guessing.
 struct NitrateZoneSection: View {
     let store: NitrateZoneStore
+    /// The nitrogen ceiling and the winter ban, once the rules are read.
+    var rules: LandRulesStore? = nil
 
     var body: some View {
         switch store.state {
@@ -56,6 +58,11 @@ struct NitrateZoneSection: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(card.spoken)
+
+            // The zone's own rules (ceiling, winter ban) under its headline.
+            if let rules = rules?.state.value, case let parts = LandRuleLines(rules), !parts.nitrate.isEmpty {
+                LandRuleLinesView(lines: parts.nitrate, footnote: parts.asOf)
+            }
 
             if card.offersStatement {
                 NitrateZoneStatementControls(store: store, declared: card.declared)
