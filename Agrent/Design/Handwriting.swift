@@ -5,10 +5,13 @@ import SwiftUI
 ///
 /// The idea is the paper ДНЕВНИК itself: a PRINTED form that a farmer FILLS
 /// IN by hand. So the labels stay in the system face and only what was
-/// recorded — the values, the title — is written in Pangolin, a rounded
-/// marker hand with full Cyrillic (SIL OFL, bundled under `Resources/Fonts`).
-/// It replaced Bad Script on 2026-12-19 (owner: «this one is too thin»; chose
-/// Pangolin from eight Cyrillic hands set side by side). Around
+/// recorded — the values, the title — is written in Balsamiq Sans, a solid
+/// face with only a touch of the hand and full Cyrillic (SIL OFL, bundled
+/// under `Resources/Fonts`). Bad Script came first; on 2026-12-19 the owner
+/// found it too thin and chose Pangolin, then, the same day, found Pangolin
+/// «too handwritten — we need a more solid font, with the very slightest of
+/// handwritten note» and chose Balsamiq Sans from six set side by side. On the
+/// journal list only each entry's title is in it (owner, same day). Around
 /// it: ruled paper with the gold margin line, sections in boxes drawn by
 /// hand, a marker over the dates that must be kept, and the status as a
 /// stamp. Each piece is here, not in the journal, so the next hand-written
@@ -25,17 +28,18 @@ import SwiftUI
 ///
 /// The hand follows Dynamic Type (`relativeTo:`) and is set a little larger
 /// than the system face it replaces, so its lowercase stands level with the
-/// label above it (Pangolin's x-height is 555/1000; Bad Script's was 505 and
-/// needed 1.18).
+/// label above it. Balsamiq Sans's x-height is 520/1000, the system face's
+/// own, so it is set at the system size (Pangolin's 555 had 1.05, Bad
+/// Script's 505 needed 1.18).
 enum Handwriting {
-    static let fontName = "Pangolin-Regular"
+    static let fontName = "BalsamiqSans-Regular"
     static let enabledKey = "handwrittenJournal"
     static let switchTitle = "Ръкописен дневник"
     static let switchNote = "Записите в «Дневник» се показват като писани на ръка, на линирана хартия. Изключете, за да са с обикновен шрифт."
 
     /// A value as the hand writes it. The date formatter puts a NARROW
-    /// no-break space (U+202F) before «г.»; neither Pangolin nor Bad Script
-    /// has that glyph, so iOS borrowed it from a fallback face and «2026 г.»
+    /// no-break space (U+202F) before «г.»; neither Balsamiq Sans nor Bad
+    /// Script has that glyph, so iOS borrowed it from a fallback face and «2026 г.»
     /// showed a wide gap (seen on the first cream-paper screenshot,
     /// 2026-12-19). An ordinary no-break space keeps the year and «г.»
     /// together, in the hand's own width.
@@ -44,7 +48,7 @@ enum Handwriting {
     }
 
     /// How much larger the hand is set than the system size of its style.
-    static let scale: CGFloat = 1.05
+    static let scale: CGFloat = 1.0
 
     /// Whether the bundled font registered. Without it `Font.custom` falls
     /// back to the system face silently, which would read as the switch not
