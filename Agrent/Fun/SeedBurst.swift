@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import Observation
-import UIKit
 
 /// The seed burst (owner, 2026-12-19): five quick presses on a bottom-bar
 /// button blow a bubble over it; three to five more, each quicker than the
@@ -125,20 +124,8 @@ final class SeedBurst {
         return pick(choices) ?? T.allCases.first!
     }
 
-    /// A soft tap as it is blown, a firmer one with each swell, a heavy thump
-    /// at the burst; nothing for a slow press or a shrink.
-    static func haptic(_ event: SeedBurstGame.Event) {
-        switch event {
-        case .blown:
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
-        case .swelled(let swell):
-            UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.4 + 0.6 * swell)
-        case .burst:
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1)
-        case .nothing, .tooSlow, .deflated:
-            break
-        }
-    }
+    /// The burst's feel: `SeedBurstHaptics`.
+    static func haptic(_ event: SeedBurstGame.Event) { SeedBurstHaptics.play(event) }
 }
 
 extension SeedBurst.Scene {

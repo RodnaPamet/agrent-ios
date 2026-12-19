@@ -582,6 +582,7 @@ final class SignOutHygieneTests: XCTestCase {
     /// `SessionReset.resetUserState()`.
     private static let notReset: [String: String] = [
         "APIClient.shared": "no user data; its in-flight refresh is guarded by mayCommitRefresh",
+        "SeedBurst.shared": "no user data; an animation in flight and the last crop and charge drawn",
         "ResponseCache.shared": "purged by endSession and keyed on CacheScope",
         "PendingOperations.shared": "parked by owner, never cleared",
         "SessionIdentity.shared": "cleared by endSession and TokenStore.clear",
