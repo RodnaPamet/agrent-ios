@@ -83,6 +83,9 @@ struct ParcelMapView: View {
         let id = UUID()
         let blocks: [OrthoBlock]
     }
+    /// The map over the whole screen, list and bars hidden; the same map view,
+    /// so the camera stays where it was (owner, 2026-12-19).
+    @State private var mapFullScreen = false
     /// The orthophoto's source, shown from the «i» (#731).
     @State private var orthoInfoOpen = false
 
@@ -145,6 +148,9 @@ struct ParcelMapView: View {
         // large-title defect does not touch.
         .toolbarBackground(Palette.Surface.page, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        // Full screen: the bar and the tabs go with the list.
+        .toolbar(mapFullScreen ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(mapFullScreen ? .hidden : .automatic, for: .tabBar)
         // IN THE ☰ MENU, top left, and kept there (owner, 2026-12-03, #712)
         // when the import also went onto «Карта»'s bar. This bar's trailing
         // side already holds «Времето» and the map mode, and each glyph there
@@ -289,16 +295,19 @@ struct ParcelMapView: View {
                     CadastreSearchBar(text: $searchText, search: runSearch, close: closeSearch)
                 }
                 map(response, drawable: drawable)
-                    .frame(maxHeight: .infinity)
+                    .mapFrame(fullScreen: mapFullScreen || drawable.isEmpty)
                 // Select mode's one row, under the map (owner, 2026-12-19:
                 // «the whole pop up is not needed, just have a new row
-                // beneath the map appear with two buttons»).
+                // beneath the map appear with two buttons») — in full screen
+                // too, or a selection there could not be exported.
                 if let selection = fbSelection { selectionRow(selection) }
-                if mode.showsSownFallow && !drawable.isEmpty { legend }
-                // The vegetation indices are the precise map's: the photo
-                // has no index tiles over it.
-                if mode == .precise && !drawable.isEmpty { indexControls }
-                parcelList(response, drawable: drawable)
+                if !mapFullScreen {
+                    if mode.showsSownFallow && !drawable.isEmpty { legend }
+                    // The vegetation indices are the precise map's: the photo
+                    // has no index tiles over it.
+                    if mode == .precise && !drawable.isEmpty { indexControls }
+                    parcelList(response, drawable: drawable)
+                }
             }
         }
     }
@@ -424,6 +433,7 @@ struct ParcelMapView: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 VStack(spacing: 0) {
+                    fullScreenToggle
                     windToggle
                     MapLocationButton { centre(on: $0) }
                     targetButton(drawable)
@@ -533,6 +543,25 @@ struct ParcelMapView: View {
         storedMode = mode.next(in: modes)
         cameraTick += 1
         camera = .init(tick: cameraTick, region: focusedResult?.region ?? mapRegion(for: mode))
+    }
+
+    // MARK: - Full screen (owner, 2026-12-19)
+
+    /// «Цял екран» and back: the map over the whole screen, then into its
+    /// framed place in the page again. Top of the column of discs.
+    private var fullScreenToggle: some View {
+        Button {
+            withAnimation(.snappy) { mapFullScreen.toggle() }
+        } label: {
+            Image(systemName: mapFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .foregroundStyle(Palette.Field.text)
+                .mapDisc()
+        }
+        .buttonStyle(.plain)
+        .padding([.horizontal, .top], 16)
+        .accessibilityLabel(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen)
+        .accessibilityInputLabels(A11y.spokenNames(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen,
+                                                   "Цял екран", "Full screen"))
     }
 
     // MARK: - The wind on the map (owner, 2026-11-07)
@@ -1366,4 +1395,50 @@ struct ParcelMapView: View {
 /// The orthophoto's «i» (#731).
 private enum OrthoInfoWords {
     static let label = "Източник на картата"
+}
+
+/// The block map's words for its own controls.
+enum ParcelMapWords {
+    static let fullScreen = "Цял екран"
+    static let exitFullScreen = "Обратно в страницата"
+}
+
+extension View {
+    /// The block map's place (owner, 2026-12-19: «it needs to have a frame
+    /// always»): in the page, a framed card a little over half the screen
+    /// tall; full screen, edge to edge.
+    func mapFrame(fullScreen: Bool) -> some View {
+        modifier(MapFrame(fullScreen: fullScreen))
+    }
+}
+
+private struct MapFrame: ViewModifier {
+    let fullScreen: Bool
+
+    func body(content: Content) -> some View {
+        if fullScreen {
+            content
+                .frame(maxHeight: .infinity)
+                .ignoresSafeArea(edges: .bottom)
+        } else {
+            // An old thin picture frame (owner, 2026-12-19: «A thin map frame,
+            // nothing flashy, but still classy»): a fine antique-gold line and
+            // a hairline liner just inside it, near-square corners, no glow.
+            content
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.55 }
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .strokeBorder(Palette.accent.opacity(0.75), lineWidth: 1.5)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .strokeBorder(Palette.accent.opacity(0.35), lineWidth: 0.5)
+                        .padding(3.5)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+        }
+    }
 }
