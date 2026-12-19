@@ -363,6 +363,11 @@ struct ParcelHistoryView: View {
             // this is the genuinely empty-handed case — the only one that
             // gets the error treatment and a way out. The risk is its own
             // read, so it stays above the failure rather than going with it.
+            // Scrolls, as the loaded page does (#787): with the parcel's
+            // sections above it the stack outgrew the screen, and «Назад»
+            // and «Опитай отново» sat below its bottom edge, unreachable —
+            // exactly when there is no signal on the field.
+            ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // The outline comes with the route, not the archive: shown
                 // whether or not the archive could be read.
@@ -397,6 +402,9 @@ struct ParcelHistoryView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
                 ErrorState(message: message) { await store.load() }
+            }
+            // Room for the floating «Назад» under the retry.
+            .padding(.bottom, 80)
             }
 
         case .loaded(let archive, _):

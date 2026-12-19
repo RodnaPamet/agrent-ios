@@ -1832,6 +1832,17 @@ final class A11yShotsTests: XCTestCase {
         return false
     }
 
+    /// Whether `element` became hittable within `timeout` — on screen and
+    /// not covered, which `exists` does not promise.
+    private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if element.isHittable { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return element.isHittable
+    }
+
     /// Pop one screen by the back button, found by the title it returns to.
     ///
     /// NOT `navigationBars.buttons.firstMatch`: the conversation's bar also
@@ -1849,12 +1860,11 @@ final class A11yShotsTests: XCTestCase {
         let bar = app.navigationBars.buttons
             .matching(NSPredicate(format: "label == %@ OR label == %@", title, "Back"))
             .firstMatch
-        if !floating.waitForExistence(timeout: 2) && !bar.exists {
-            let window = app.windows.firstMatch
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
-        }
-        let back = floating.waitForExistence(timeout: 3) ? floating : bar
+        // Stepped aside, the floating button still EXISTS — off-screen,
+        // below the bottom edge (#786) — so present means hittable.
+        let floatingShown = floating.waitForExistence(timeout: 2) && floating.isHittable
+        if !floatingShown && !bar.exists { revealCornerButtons(app) }
+        let back = floating.waitForExistence(timeout: 3) && waitUntilHittable(floating, timeout: 3) ? floating : bar
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to «\(title)»")
         back.tap()
         Thread.sleep(forTimeInterval: 1)
@@ -1868,12 +1878,28 @@ final class A11yShotsTests: XCTestCase {
     /// first-button taps also reached, so it is the fallback.
     private func goBack(_ app: XCUIApplication) {
         let floating = app.buttons.matching(NSPredicate(format: "label == %@", "Назад")).firstMatch
-        if !floating.waitForExistence(timeout: 2), let close = sheetClose(app) {
-            close.tap()
-            Thread.sleep(forTimeInterval: 1)
-            return
+        // A pushed screen UNDER an open sheet keeps its «Назад», off-screen
+        // when stepped aside — it exists, so only a hittable one says that
+        // this screen is the pushed one (#786). Otherwise it is the sheet's
+        // «Затвори», brought back by the drag if a scroll tucked it away.
+        if !(floating.waitForExistence(timeout: 2) && floating.isHittable) {
+            if sheetClose(app) == nil { revealCornerButtons(app) }
+            if let close = sheetClose(app) {
+                close.tap()
+                Thread.sleep(forTimeInterval: 1)
+                return
+            }
         }
         goBack(app, to: "Back")
+    }
+
+    /// The short drag up a person makes to bring back the corner buttons a
+    /// scroll down tucked away (#704).
+    private func revealCornerButtons(_ app: XCUIApplication) {
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+        Thread.sleep(forTimeInterval: 0.5)
     }
 
     /// The sheet's own «Затвори», lower left (`floatingClose`): the lowest
