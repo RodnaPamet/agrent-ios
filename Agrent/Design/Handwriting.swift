@@ -103,12 +103,16 @@ extension Palette {
 private struct HandText: ViewModifier {
     @AppStorage(Handwriting.enabledKey) private var enabled = true
     let style: Font.TextStyle
+    /// A value to keep (`keyValue`): the warning ink, and semibold in the
+    /// system face. Set here, not around the text: the ink set inside would
+    /// win over any colour set outside it.
+    var key = false
 
     func body(content: Content) -> some View {
         if enabled && Handwriting.isAvailable {
-            content.font(Handwriting.font(style)).foregroundStyle(Palette.Journal.ink)
+            content.font(Handwriting.font(style)).foregroundStyle(key ? Palette.warning : Palette.Journal.ink)
         } else {
-            content.font(.system(style)).foregroundStyle(.primary)
+            content.font(.system(style, weight: key ? .semibold : .regular)).foregroundStyle(key ? Palette.warning : .primary)
         }
     }
 }
@@ -121,11 +125,12 @@ extension View {
     }
 
     /// A value that must be kept — the quarantine, the earliest harvest —
-    /// set apart as a formal document does: heavier, in the warning ink.
+    /// set apart as a formal document does: in the warning ink (semibold too
+    /// in the system face).
     /// (A highlighter's stroke until 2026-12-19; owner: «more like a formal
     /// document and not like a scribbled notebook».)
-    func keyValue() -> some View {
-        fontWeight(.semibold).foregroundStyle(Palette.warning)
+    func keyValue(_ style: Font.TextStyle = .body) -> some View {
+        modifier(HandText(style: style, key: true))
     }
 }
 

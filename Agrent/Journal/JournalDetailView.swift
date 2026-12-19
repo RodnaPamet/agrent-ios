@@ -369,7 +369,7 @@ private struct LabelledFact: View {
             // Filled in; the dates to keep set apart.
             Group {
                 if fact.marked {
-                    Text(Handwriting.written(fact.value)).handwritten(.body).keyValue()
+                    Text(Handwriting.written(fact.value)).keyValue(.body)
                 } else {
                     Text(Handwriting.written(fact.value)).handwritten(.body)
                 }
