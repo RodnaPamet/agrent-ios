@@ -5,6 +5,8 @@ struct JournalListView: View {
     @State private var composing = false
     /// «Дневник (PDF)» is up (#246).
     @State private var exportingRecord = false
+    /// ЕПОРД open in Safari's view (owner, 2026-12-19).
+    @State private var epordOpen: InAppPage?
     /// «Филтри» is up (#252).
     @State private var filtering = false
     /// The blocks and crops the filter offers, read once for this screen.
@@ -67,8 +69,23 @@ struct JournalListView: View {
                     if let undoable = removal.undoable { undoBar(undoable) }
                 }
             .navigationTitle("Земеделски дневник")
+            .sheet(item: $epordOpen) { InAppBrowser(url: $0.url).ignoresSafeArea() }
             .appMenu()
             .toolbar {
+                // ЕПОРД, БАБХ's beekeepers' portal (owner, 2026-12-19): a
+                // spraying is announced there before it is done. First in the
+                // bar — «Нов запис» keeps the rightmost place. Every role: a
+                // reader may be the one who phones the beekeepers.
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        epordOpen = InAppPage(url: Epord.url)
+                    } label: {
+                        Label(Epord.title, systemImage: Epord.symbol)
+                    }
+                    .accessibilityLabel(Epord.title)
+                    .accessibilityHint(Epord.hint)
+                    .accessibilityInputLabels(A11y.Spoken.epord)
+                }
                 // Type, crop, block and period (#252). The state is the
                 // icon's fill and the summary row above the entries; the
                 // name stays «Филтри» either way, as on Борса.
