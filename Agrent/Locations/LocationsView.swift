@@ -8,6 +8,8 @@ struct LocationsView: View {
     @State private var importing = false
     /// «Наклон на улица» is open (agri-saas #3597).
     @State private var streetSlope = false
+    /// «Файлове за СЕУ и GPS» for the whole farm is open (agrent-ios #782).
+    @State private var exporting = false
     /// Whose farm this is: «Наклон на улица» is the platform farm's only.
     @State private var farms = FarmStore.shared
 
@@ -47,6 +49,12 @@ struct LocationsView: View {
             // is made from them, and an unknown list would read as a farm
             // with none.
             .toolbar {
+                // The whole farm's packs (agrent-ios #782), in the overflow.
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { exporting = true } label: {
+                        Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
+                    }
+                }
                 // «Наклон на улица» (agri-saas #3597): a tool rather than this
                 // screen's main action, so it sits left of «Импорт на граници»
                 // and reads the same for every role there.
@@ -73,6 +81,7 @@ struct LocationsView: View {
             // Cheap the rest of the time: an unchanged list is a 304
             // (#329), and a failed read leaves the list on screen.
             .sheet(isPresented: $streetSlope) { StreetSlopeSheet() }
+            .sheet(isPresented: $exporting) { ExportsSheet(locationID: nil) }
             .sheet(isPresented: $importing, onDismiss: refreshBlocks) {
                 SpatialImportView(blocks: store.state.value ?? [], onFinished: refreshBlocks)
             }

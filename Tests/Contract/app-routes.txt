@@ -85,9 +85,15 @@
 /api/t/{tenantSlug}/admin/promotions/{id}
 /api/t/{tenantSlug}/admin/promotions/{id}/image
 /api/t/{tenantSlug}/admin/promotions/{id}/leads
+/api/t/{tenantSlug}/agro/exports/seu
+/api/t/{tenantSlug}/agro/exports/seu/preview
+/api/t/{tenantSlug}/agro/exports/terminal
 /api/t/{tenantSlug}/agro/landscape-features/{featureId}
 /api/t/{tenantSlug}/agro/landscape-features/{featureId}/geometry
 /api/t/{tenantSlug}/agro/locations/{locationId}/evi-tiles
+/api/t/{tenantSlug}/agro/locations/{locationId}/exports/seu
+/api/t/{tenantSlug}/agro/locations/{locationId}/exports/seu/preview
+/api/t/{tenantSlug}/agro/locations/{locationId}/exports/terminal
 /api/t/{tenantSlug}/agro/locations/{locationId}/gndvi-tiles
 /api/t/{tenantSlug}/agro/locations/{locationId}/ndmi-tiles
 /api/t/{tenantSlug}/agro/locations/{locationId}/ndre-tiles
