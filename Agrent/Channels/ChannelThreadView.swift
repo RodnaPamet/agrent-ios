@@ -93,6 +93,7 @@ struct ChannelThreadView: View {
         }
         .refreshable { await PullToRefresh.bounded { await loadFirst() } }
         .task { await loadFirst() }
+        .onAppear { UsageEvents.shared.screen(.channelThread) }
         // A frame names the channel, not the post, so any channel frame reads
         // this thread's replies again (#605).
         .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in

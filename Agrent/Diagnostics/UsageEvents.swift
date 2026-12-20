@@ -70,20 +70,9 @@ final class UsageEvents {
         case parcelLocated = "parcel_located"
     }
 
-    /// A screen, by its static route: never one with an id in it.
-    enum Surface: Equatable, Sendable {
-        case app(AppSurface)
-        case mechanisatorHome
-        case profile
-
-        var wire: String {
-            switch self {
-            case .app(let surface): surface.rawValue
-            case .mechanisatorHome: "mechanisator_home"
-            case .profile: "profile"
-            }
-        }
-    }
+    // `Surface` lives in UsageSurface.swift: its values are web routes,
+    // which the route guard reads as API paths unless the file is exempt,
+    // and exempting this file would stop it checking `/usage-events`.
 
     struct Event: Encodable, Equatable, Sendable {
         let name: String

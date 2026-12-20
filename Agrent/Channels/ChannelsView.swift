@@ -35,6 +35,7 @@ struct ChannelsView: View {
                 }
                 .floatingClose { dismiss() }
                 .task { if state.value == nil { await load() } }
+                .onAppear { UsageEvents.shared.screen(.channels) }
         }
     }
 
@@ -270,6 +271,7 @@ struct ChannelFeedView: View {
         }
         .refreshable { await PullToRefresh.bounded { await loadNewest() } }
         .task { await loadNewest() }
+        .onAppear { UsageEvents.shared.screen(.channelFeed) }
         // A mention or reply here, said by the live stream (#605).
         .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
             guard let frame = note.object as? LiveUpdates.Frame, frame.kind == .channel, frame.id == channel.id else { return }

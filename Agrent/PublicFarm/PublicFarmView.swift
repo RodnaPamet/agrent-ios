@@ -24,7 +24,10 @@ struct PublicFarmView: View {
             .inlineTitle(PublicFarmText.title)
             .pageBackground()
             .task { if state.value == nil { await load() } }
-            .onAppear { isShown = true }
+            .onAppear {
+                isShown = true
+                UsageEvents.shared.screen(.publicFarm)
+            }
             .onDisappear { isShown = false }
             .refreshable { await PullToRefresh.bounded { await load() } }
             .toolbar {

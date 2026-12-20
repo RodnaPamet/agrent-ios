@@ -51,12 +51,20 @@ final class UsageEventsTests: XCTestCase {
     func testTheSurfacesAreStatic() {
         let server: Set = ["/journal", "/grain/calculator", "/exchange", "/locations", "/farm-tasks", "/trends",
                            "/news", "/farm-risk", "/dashboard", "/notifications", "/documents", "/offers",
+                           "/channels", "/channels/for-you", "channel_feed", "channel_thread",
+                           "/exchange/threads", "exchange_conversation", "dm_conversation",
+                           "/admin/public-profile", "public_farm",
                            "mechanisator_home", "profile", "menu"]
         var sent = AppSurface.allCases.map { UsageEvents.Surface.app($0).wire }
-        sent += [UsageEvents.Surface.mechanisatorHome.wire, UsageEvents.Surface.profile.wire]
+        sent += UsageEvents.Surface.screens.map(\.wire)
+        // The list is complete: a case added to `Surface` and left out of
+        // `screens` would never be checked here.
+        XCTAssertEqual(UsageEvents.Surface.screens.count, 11)
+        XCTAssertEqual(Set(sent).count, sent.count, "two screens share a value")
         for surface in sent {
             XCTAssertTrue(server.contains(surface), surface)
             XCTAssertFalse(surface.contains("{") || surface.contains("["), surface)
+            XCTAssertNil(surface.rangeOfCharacter(from: .decimalDigits), surface)
         }
     }
 

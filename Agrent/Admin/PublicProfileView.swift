@@ -79,6 +79,7 @@ struct PublicProfileView: View {
                 }
             }
         }
+        .onAppear { UsageEvents.shared.screen(.publicProfile) }
         .task { await load() }
         .sheet(isPresented: $editing) {
             PublicProfileEditView(saved: draft) {

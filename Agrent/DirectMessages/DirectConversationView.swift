@@ -51,6 +51,7 @@ struct DirectConversationView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockable)
         .sheet(item: $reporting, content: ReportSheet.init)
         .writeFeedback(store.sendFeedback)
+        .onAppear { UsageEvents.shared.screen(.directConversation) }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
             await store.run()

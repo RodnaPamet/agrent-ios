@@ -218,6 +218,9 @@ final class RouteContractTests: XCTestCase {
         // The web app's page routes the bottom tabs map onto, compared with
         // `/api/account/bottom-tabs` values. Never requested.
         "AppSurface.swift": "web page routes, not API paths",
+        // The usage page's screen names (#493): the web's page routes as
+        // `surface` values, sent in a body. Never requested.
+        "UsageSurface.swift": "web page routes as usage-event surfaces, not API paths",
         // The web's privacy notice, opened in Safari from «Изтрий профила».
         "DeleteAccountView.swift": "the web's /privacy page, not an API path",
         // The same notice, beside the consent «Поискай оферта» asks for (#528).
