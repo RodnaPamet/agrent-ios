@@ -395,9 +395,11 @@ final class A11yShotsTests: XCTestCase {
         // and «Ново мероприятие» is there.
         XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10),
                       "the parcel row opened no history")
-        // Its risk, at the top (owner, 2026-10-29): the reading Риск shows.
+        // Its risk (owner, 2026-10-29), in «Какво» under «Къде» since the page
+        // took the journal's questions (owner, 2026-12-20, #801): scrolled to.
         let risk = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Риск, зеленина")).firstMatch
+        for _ in 0..<5 where !risk.exists { app.swipeUp() }
         XCTAssertTrue(risk.waitForExistence(timeout: 10), "the parcel from Карта shows no «Риск»\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("18a-parcel-history-from-map", app: app)
@@ -1519,20 +1521,46 @@ final class A11yShotsTests: XCTestCase {
         // below the floor cannot carry it past the top.
         var swipes = 0
         while element.frame.minY > floor, swipes < 12 {
-            app.swipeUp()
+            // Not `app.swipeUp()`: that starts at the screen's centre, and
+            // since #801 a task's tractor map can sit there — the swipe pans
+            // that map and the page never moves.
+            let from = pageDragPoint(in: app, floor: floor)
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -420)))
             Thread.sleep(forTimeInterval: 0.5)
             swipes += 1
         }
         var drags = 0
         while element.frame.maxY > floor, drags < 8 {
-            let from = element.frame.minY < floor - 40
-                ? element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
-                : app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            // From just ABOVE the element when there is room: a drag that
+            // starts on a map pans the map, not the page — and since #801
+            // the task's parcels map sits in a box with its edge right
+            // above it, so the room is there.
+            let window = app.windows.firstMatch.frame
+            let above = element.frame.minY - 24
+            let from = above > window.minY + 140 && above < floor - 40
+                && !Self.onAMap(CGPoint(x: window.midX, y: above), in: app)
+                ? app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: above))
+                : pageDragPoint(in: app, floor: floor)
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -220)))
             Thread.sleep(forTimeInterval: 0.5)
             drags += 1
         }
         return element.frame.maxY <= floor
+    }
+
+    /// Where a drag moves the PAGE: the left margin, 18 pt in, low on the
+    /// screen. A drag that starts on a map pans the map, and since #801 the
+    /// maps sit inside boxes that keep them clear of the screen's edges — so
+    /// the margin is page wherever a map is. (Map elements are not reliably
+    /// typed for the test runner, so they cannot be looked up and avoided.)
+    private func pageDragPoint(in app: XCUIApplication, floor: CGFloat) -> XCUICoordinate {
+        let window = app.windows.firstMatch.frame
+        let y = min(window.minY + window.height * 0.75, floor - 40)
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.minX + 18, dy: y))
+    }
+
+    private static func onAMap(_ point: CGPoint, in app: XCUIApplication) -> Bool {
+        app.maps.allElementsBoundByIndex.contains { $0.exists && $0.frame.contains(point) }
     }
 
     // MARK: - Борса and messaging (agrent-ios#115)
@@ -2786,6 +2814,9 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no SYNTH-1 row")
         row.tap()
         let risk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Риск,'")).firstMatch
+        // In «Какво», under «Къде» (#801).
+        _ = app.navigationBars["История"].waitForExistence(timeout: 15)
+        for _ in 0..<5 where !risk.exists { app.swipeUp() }
         XCTAssertTrue(risk.waitForExistence(timeout: 15), "«Риск» is not a button\n\(app.debugDescription)")
         // The app's own words under the readings (owner, 2026-11-07).
         XCTAssertTrue(risk.label.contains("Културата е зелена"), "no app explanation: \(risk.label)")

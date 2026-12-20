@@ -114,6 +114,8 @@ enum SoilWords {
     static let intro = "Почвата по теми: образуване, състав, свойства, плодородие и торене, почвите на България, опазване и оценка на земята. Обобщения на официалните правила, ръководства и учебника «Почвознание», с източника към всяка тема."
     static let disclaimer = "Обобщения от Agrent. Преди да действате по дата, отстояние или норма, проверете пълния документ и изискванията за текущата година."
     static let sources = "Източници"
+    /// A topic's box of points (#801).
+    static let points = "Основното"
 
     /// «Министерство на земеделието и храните, 2024».
     static func sourceMeta(_ source: SoilGuide.Source) -> String {
@@ -145,21 +147,23 @@ struct SoilGuideView: View {
                     ErrorState(message: message) { await store.reload() }
                         .pageRow()
                 case .loaded(let guide, _):
+                    // Each subject group in a box of its own, as the journal's
+                    // record (#801): its title, what it covers, its topics.
                     ForEach(guide.blocks) { entry in
-                        if let group = entry.group {
-                            Section {
-                                rows(entry.sections)
-                            } header: {
-                                SectionHeader(group.title)
-                            } footer: {
-                                SectionFooter(group.intro)
+                        FormListSection(entry.group?.title) {
+                            if let intro = entry.group?.intro {
+                                Text(intro)
+                                    .font(.footnote)
+                                    .foregroundStyle(Palette.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                        } else {
-                            Section { rows(entry.sections) }
+                            rows(entry.sections)
                         }
                     }
                 }
             }
+            // The boxes' List (#801): plain, rows as short as their content.
+            .formList()
             .pageBackground()
             .inlineTitle(SoilWords.title)
             .navigationDestination(for: SoilGuide.Section.self) { SoilSectionView(section: $0).floatingBack() }
@@ -171,7 +175,6 @@ struct SoilGuideView: View {
     private func rows(_ sections: [SoilGuide.Section]) -> some View {
         ForEach(sections) { section in
             NavigationLink(value: section) { row(section) }
-                .pageRow()
         }
     }
 
@@ -207,25 +210,26 @@ struct SoilSectionView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .pageRow()
-            Section {
+            // What to know, then where it comes from: two boxes (#801).
+            FormListSection(SoilWords.points) {
                 ForEach(Array(section.points.enumerated()), id: \.offset) { _, point in
                     Text(point)
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
-                        .pageRow()
                 }
             }
-            Section(titled: SoilWords.sources) {
+            FormListSection(SoilWords.sources) {
                 ForEach(section.sources, id: \.self) { source in
-                    sourceRow(source).pageRow()
+                    sourceRow(source)
                 }
                 Text(SoilWords.disclaimer)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                    .pageRow()
             }
         }
+        // The boxes' List (#801): plain, rows as short as their content.
+        .formList()
         .pageBackground()
         .inlineTitle(section.title)
         .sheet(item: $page) { InAppBrowser(url: $0.url).ignoresSafeArea() }

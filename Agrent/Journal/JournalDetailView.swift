@@ -117,7 +117,7 @@ struct JournalDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 ForEach(sections.sections) { section in
-                    HandSection(section.title) {
+                    FormSection(section.title) {
                         ForEach(Array(section.facts.enumerated()), id: \.element.id) { index, fact in
                             if index > 0 { FormRule() }
                             LabelledFact(fact: fact)
@@ -315,7 +315,7 @@ struct JournalDetailView: View {
             .map(RichText.plainText)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        HandSection(JournalSections.notes) {
+        FormSection(JournalSections.notes) {
             if let text, !text.isEmpty {
                 Text(Handwriting.written(text))
                     .handwritten(.body)

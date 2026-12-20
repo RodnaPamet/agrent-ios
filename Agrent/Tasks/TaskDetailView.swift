@@ -199,7 +199,7 @@ struct TaskDetailView: View {
 
         case .loaded(let item, _):
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 16) {
                     header(title: item.title, status: item.status)
                     if store.saving {
                         HStack(spacing: 8) {
@@ -219,30 +219,48 @@ struct TaskDetailView: View {
                             .foregroundStyle(Palette.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    // FIRST after the header, as the web puts its panel at
-                    // the top of the overview: on a field operation the lines
-                    // ARE the work, and the facts below describe it.
-                    if let lines {
-                        FieldOperationSection(store: lines)
+                    // Only the record's questions, each in a box, as the
+                    // journal's (owner, 2026-12-20: «only those» — what, when,
+                    // where — «add Who»). Comments close «Какво».
+                    FormSection(TaskDetailWords.what) {
+                        what(item)
+                        TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
+                        related(item)
+                        TaskCommentsSection(
+                            comments: item.comments,
+                            mayComment: TaskCommentRules.mayComment(people.user),
+                            draft: $commentDraft,
+                            sending: store.commenting,
+                            failure: store.commentError
+                        ) { text in
+                            if await store.addComment(text) { commentDraft = "" }
+                        }
                     }
-                    // In the same place for every other task, so a task's
-                    // parcels are where they are on a field operation.
-                    if let parcels {
-                        TaskParcelsSection(store: parcels)
+                    let when = whenRows(item)
+                    if !when.isEmpty || item.sla?.isBreached == true {
+                        FormSection(TaskDetailWords.when) {
+                            factRows(when)
+                            // The server sends an `sla.label` too. It is not
+                            // rendered — it is a server-authored string and
+                            // nothing establishes it is Bulgarian. The breach
+                            // is stated in words this app owns.
+                            if item.sla?.isBreached == true {
+                                RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
+                            }
+                        }
                     }
-                    TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
-                    facts(item)
-                    text("Описание", item.description)
-                    text("Решение", item.resolution)
-                    related(item)
-                    TaskCommentsSection(
-                        comments: item.comments,
-                        mayComment: TaskCommentRules.mayComment(people.user),
-                        draft: $commentDraft,
-                        sending: store.commenting,
-                        failure: store.commentError
-                    ) { text in
-                        if await store.addComment(text) { commentDraft = "" }
+                    // A field operation's lines are its parcels, each with
+                    // what is done on it; every other task lists its parcels
+                    // on their map.
+                    if lines != nil || parcels != nil {
+                        FormSection(TaskDetailWords.whereTitle) {
+                            if let lines { FieldOperationSection(store: lines) }
+                            if let parcels { TaskParcelsSection(store: parcels) }
+                        }
+                    }
+                    let who = whoRows(item)
+                    if !who.isEmpty {
+                        FormSection(TaskDetailWords.who) { factRows(who) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,36 +294,47 @@ struct TaskDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// What the task is: its kind, importance and operation, then what it
+    /// says — description and resolution, each under a small heading.
     @ViewBuilder
-    private func facts(_ item: WorkItem) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            fact("Вид", item.type.label)
-            // Importance only: priority overlapped it (owner, 2026-10-09, #236).
-            fact("Важност", item.severity.label)
-            if let op = item.operationType { fact("Операция", op.label) }
-            if let due = item.dueAt {
-                fact(
-                    "Срок",
-                    BgDate.full(due),
-                    // Colour is not the only channel: the word is in the
-                    // accessibility label too, via `fact`.
-                    emphasised: item.isOverdue
-                )
-            }
-            if let done = item.completedAt {
-                fact("Завършена", BgDate.full(done))
-            }
-            if let who = item.assignee?.displayName { fact("Възложена на", who) }
-            if let who = item.reviewer?.displayName { fact("Проверява", who) }
-            if let who = item.createdBy?.displayName { fact("Създадена от", who) }
-            if let created = item.createdAt { fact("Създадена", BgDate.full(created)) }
+    private func what(_ item: WorkItem) -> some View {
+        factRows(whatRows(item))
+        text("Описание", item.description)
+        text("Решение", item.resolution)
+    }
 
-            // The server sends an `sla.label` too. It is not rendered — it is
-            // a server-authored string and nothing establishes it is
-            // Bulgarian. The breach is stated in words this app owns.
-            if item.sla?.isBreached == true {
-                RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
-            }
+    private func whatRows(_ item: WorkItem) -> [FactRow] {
+        var rows: [FactRow] = [FactRow(label: "Вид", value: item.type.label)]
+        // Importance only: priority overlapped it (owner, 2026-10-09, #236).
+        rows.append(FactRow(label: "Важност", value: item.severity.label))
+        if let op = item.operationType { rows.append(FactRow(label: "Операция", value: op.label)) }
+        return rows
+    }
+
+    private func whenRows(_ item: WorkItem) -> [FactRow] {
+        var rows: [FactRow] = []
+        if let due = item.dueAt { rows.append(FactRow(label: "Срок", value: BgDate.full(due), overdue: item.isOverdue)) }
+        if let done = item.completedAt { rows.append(FactRow(label: "Завършена", value: BgDate.full(done))) }
+        if let created = item.createdAt { rows.append(FactRow(label: "Създадена", value: BgDate.full(created))) }
+        return rows
+    }
+
+    private func whoRows(_ item: WorkItem) -> [FactRow] {
+        var rows: [FactRow] = []
+        if let who = item.assignee?.displayName { rows.append(FactRow(label: "Възложена на", value: who)) }
+        if let who = item.reviewer?.displayName { rows.append(FactRow(label: "Проверява", value: who)) }
+        if let who = item.createdBy?.displayName { rows.append(FactRow(label: "Създадена от", value: who)) }
+        return rows
+    }
+
+    /// Label and value down a box, a hairline between them.
+    @ViewBuilder
+    private func factRows(_ rows: [FactRow]) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+            if index > 0 { FormRule() }
+            // Colour is not the only channel: the word is spoken too.
+            FormFact(label: row.label, value: row.value, emphasis: row.overdue,
+                     emphasisColor: Palette.error, spokenEmphasis: "просрочена")
         }
     }
 
@@ -317,16 +346,13 @@ struct TaskDetailView: View {
         // through the converter would strip a `<` an agronomist typed.
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let trimmed, !trimmed.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(label)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.secondaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(label)
                 Text(trimmed)
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -346,10 +372,8 @@ struct TaskDetailView: View {
         ]
         let present = parts.compactMap { $0 }
         if !present.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Свързани")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.secondaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle("Свързани")
                 // Stated, and stated as unavailable here. An operator who
                 // can see "3 коментара" and cannot open them should be told
                 // which it is, rather than tapping a number that does
@@ -359,24 +383,24 @@ struct TaskDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func fact(_ label: String, _ value: String, emphasised: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.secondaryText)
-            Text(value)
-                .font(.body)
-                .foregroundStyle(emphasised ? Palette.error : .primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // One stop per fact, and the emphasis said in words — colour is not
-        // a channel everyone has.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(A11y.sentence([label, value, emphasised ? "просрочена" : nil]))
-    }
+}
+
+/// One label and value in a task's box.
+private struct FactRow {
+    let label: String
+    let value: String
+    var overdue = false
+}
+
+/// The task page's boxes (owner, 2026-12-20): the journal's three questions
+/// and who.
+enum TaskDetailWords {
+    static let what = JournalSections.what
+    static let when = JournalSections.when
+    static let whereTitle = JournalSections.whereTitle
+    static let who = "Кой"
+    static let noParcels = "Няма посочени парцели."
 }
