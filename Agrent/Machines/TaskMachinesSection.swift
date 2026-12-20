@@ -141,6 +141,7 @@ struct TaskMachinesSection: View {
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            // A part of the task's «Какво» (#801), under its own small heading.
             SectionTitle("Машини")
             content()
         }

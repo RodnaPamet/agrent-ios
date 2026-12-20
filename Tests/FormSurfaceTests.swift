@@ -121,7 +121,7 @@ final class FormSurfaceTests: XCTestCase {
 
     /// A row background, as `pageRow()` / `cardRow()` set it.
     private static func hasRowBackground(_ rows: String) -> Bool {
-        rows.range(of: #"\.(pageRow|cardRow)\(\)|\.listRowBackground\("#, options: .regularExpression) != nil
+        rows.range(of: #"\.(pageRow|cardRow)\(\)|\.formRow\(|FormListHeading\(|FormListSection\(|\.listRowBackground\("#, options: .regularExpression) != nil
     }
 
     /// `List {` or `List(…) {` — not `ParcelHistorySectionList(`.

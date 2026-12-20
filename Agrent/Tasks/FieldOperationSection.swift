@@ -27,8 +27,9 @@ struct FieldOperationSection: View {
     @State private var people = CurrentUserStore.shared
 
     var body: some View {
+        // Inside the task's «Къде» (#801): each line is a parcel and what is
+        // done on it, so no heading and no box of its own.
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(FieldOperationText.title)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -136,51 +136,6 @@ extension View {
 
 // MARK: - Sections, status
 
-/// A section of the record, as a formal document sets one (owner,
-/// 2026-12-19: «the what when where is a very good structure — just make it
-/// a bit more like a formal document and not like a scribbled notebook»): a
-/// straight box with a hairline edge, the heading in the headers' gold small
-/// capitals above a rule, the facts below.
-struct HandSection<Content: View>: View {
-    let title: String
-    let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // The house heading (`SectionTitle`): the headers' gold and the
-            // header trait.
-            SectionTitle(title.uppercased(), font: .caption.weight(.bold))
-                .tracking(1.2)
-                .padding(.bottom, 8)
-            FormRule()
-            VStack(alignment: .leading, spacing: 10) {
-                content
-            }
-            .padding(.top, 10)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background {
-            RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.Journal.box, lineWidth: 1)
-        }
-    }
-}
-
-/// The hairline between a section's heading and its facts, and between facts.
-struct FormRule: View {
-    var body: some View {
-        Rectangle()
-            .fill(Palette.Journal.box.opacity(0.5))
-            .frame(height: 1)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The status, as a document's status field: upright bordered capitals.
 struct Stamp: View {
     let text: String

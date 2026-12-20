@@ -128,7 +128,7 @@ struct CalculatorView: View {
                 // gives it a row's height instead, which clipped the icon
                 // to a grey sliver. A component that assumes the whole
                 // screen does not become a section by being put in one.
-                Section(titled: "Стойност") {
+                FormListSection(CalculatorWords.what) {
                     Text("Няма какво да се изчисли")
                         .font(.headline)
                     Text("Калкулаторът показва стойност само когато има сезон със засети площи. За това стопанство още няма такива.")
@@ -136,11 +136,12 @@ struct CalculatorView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .pageRow()
-                costsSection.pageRow()
+                costsSection
             }
             // On the page, as every list is (#164); both of this screen's
             // lists were the system's grouped grey until then.
+            // The boxes' List (#801): plain, rows as short as their content.
+            .formList()
             .pageBackground()
             .refreshable {
                 await PullToRefresh.bounded {
@@ -160,20 +161,28 @@ struct CalculatorView: View {
                 }
                 switch scope {
                 case .all:
-                    farmSection(payload).pageRow()
-                    ForEach(payload.rows) { row in
-                        foldedCropSection(row).pageRow()
+                    // The journal's questions, each a box (owner, 2026-12-20):
+                    // what the farm grows and what it is worth; how much it
+                    // costs; when the money went out (`costsSection`). What
+                    // is left out of the sums is a footnote under them.
+                    FormListSection(CalculatorWords.what) {
+                        farmRows(payload)
+                        ForEach(payload.rows) { row in
+                            cropFold(row)
+                        }
                     }
-                    costsSection.pageRow()
-                    footnotes(payload).pageRow()
+                    costsSection
+                    footnotes(payload)
                 case .crop(let commodity):
                     if let row = payload.rows.first(where: { $0.commodity == commodity }) {
                         // The dropdown above already names it.
-                        rowSection(row, named: false).pageRow()
+                        FormListSection(CalculatorWords.what) { cropRows(row) }
                     }
-                    costsSection.pageRow()
+                    costsSection
                 }
             }
+            // The boxes' List (#801): plain, rows as short as their content.
+            .formList()
             .pageBackground()
             .refreshable {
                 await PullToRefresh.bounded {
@@ -209,15 +218,15 @@ struct CalculatorView: View {
     private var costsSection: some View {
         switch costs.state {
         case .loading:
-            Section(titled: "Разходи") { ProgressView() }
+            FormListSection(CalculatorWords.howMuch) { ProgressView() }
 
         case .failed(let message):
-            Section(titled: "Разходи") {
+            FormListSection(CalculatorWords.howMuch) {
                 Text(message).font(.footnote).foregroundStyle(Palette.error)
             }
 
         case .loaded(let page, _) where page.items.isEmpty || reset.hidesCosts:
-            Section(titled: "Разходи") {
+            FormListSection(CalculatorWords.howMuch) {
                 Text("Още няма въведени разходи.")
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -226,7 +235,7 @@ struct CalculatorView: View {
         case .loaded(let page, _):
             switch costs.summary {
             case .loading:
-                Section(titled: "Разходи") { ProgressView() }
+                FormListSection(CalculatorWords.howMuch) { ProgressView() }
             case .failed:
                 plainCosts(page)
             case .loaded(let summary, _):
@@ -248,33 +257,28 @@ struct CalculatorView: View {
     /// a total would be a second total.
     @ViewBuilder
     private func plainCosts(_ page: CostPage) -> some View {
-        Section {
+        FormListSection(CalculatorWords.howMuch) {
             ForEach(removal.visible(page.items).sorted { $0.incurredOn > $1.incurredOn }) { cost in
                 CostRow(cost: cost)
                     .costRemovalSwipe(me: people.user) {
                         askingCost = cost
                         confirmingCost = true
                     }
-                    .pageRow()
             }
-        } header: {
-            SectionHeader("Разходи")
-        } footer: {
-            SectionFooter {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Сборовете не можаха да се заредят. Дръпнете надолу, за да опитате пак.")
-                    costsFooter(page)
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Сборовете не можаха да се заредят. Дръпнете надолу, за да опитате пак.")
+                costsFooter(page)
             }
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
         }
     }
 
     @ViewBuilder
     private func foldedCosts(_ breakdown: CostBreakdown) -> some View {
-        Section {
+        FormListSection(CalculatorWords.howMuch) {
             if breakdown.available.count > 1 {
                 CostTypeFilter(available: breakdown.available, chosen: $chosenTypes)
-                    .pageRow()
             }
             // «Общо» folds the types (owner, 2026-11-01: "folded into the
             // General row with an expander"), and each type folds its
@@ -291,7 +295,6 @@ struct CalculatorView: View {
                                     askingCost = cost
                                     confirmingCost = true
                                 }
-                                .pageRow()
                         }
                         // The totals count every one; the list holds
                         // the newest 500.
@@ -299,21 +302,17 @@ struct CalculatorView: View {
                             Text(note)
                                 .font(.footnote)
                                 .foregroundStyle(Palette.secondaryText)
-                                .pageRow()
                         }
                     } label: {
                         CostTypeRow(group: group)
                     }
-                    .pageRow()
                 }
             } label: {
                 CostTotalRow(count: breakdown.count, totals: breakdown.totals)
             }
-            .pageRow()
-        } header: {
-            SectionHeader("Разходи")
+            typesChart(breakdown)
         }
-        costCharts(breakdown)
+        monthsChart(breakdown)
     }
 
     /// Whether a type is unfolded, as a binding for its `DisclosureGroup`.
@@ -330,24 +329,28 @@ struct CalculatorView: View {
     /// 2026-11-01: "a dropdown to select a specific month and default to all
     /// months"). No note under them: the owner, the same day, "the text at
     /// the bottom is not needed".
+    /// By type, in «Колко», when there is more than one.
     @ViewBuilder
-    private func costCharts(_ breakdown: CostBreakdown) -> some View {
-        let order = breakdown.groups.map(\.category)
+    private func typesChart(_ breakdown: CostBreakdown) -> some View {
         let types = breakdown.groups.filter { $0.chartAmount > 0 }
         if types.count > 1 {
-            Section(titled: "Разходи по вид") {
-                CostTypeTotalsChart(bars: types.map { .init(category: $0.category, amount: $0.chartAmount) },
-                                    order: order)
-                    .pageRow()
-            }
+            SectionTitle(CalculatorWords.byType)
+            CostTypeTotalsChart(bars: types.map { .init(category: $0.category, amount: $0.chartAmount) },
+                                order: breakdown.groups.map(\.category))
         }
+    }
+
+    /// By month, the box «Кога».
+    @ViewBuilder
+    private func monthsChart(_ breakdown: CostBreakdown) -> some View {
+        let order = breakdown.groups.map(\.category)
         if !breakdown.months.isEmpty {
             let monthsShown = Array(Set(breakdown.months.map(\.month))).sorted(by: >)
             // A month the chips have since emptied falls back to all of them.
             let month = chartMonth.flatMap { monthsShown.contains($0) ? $0 : nil }
-            Section {
+            FormListSection(CalculatorWords.when) {
+                SectionTitle(CalculatorWords.byMonth)
                 monthPicker(monthsShown, showing: month, total: breakdown.chartTotal(in: month))
-                    .pageRow()
                 if let month {
                     CostTypeTotalsChart(
                         bars: breakdown.months.filter { $0.month == month }
@@ -355,14 +358,10 @@ struct CalculatorView: View {
                         order: order,
                         spokenTitle: "Разходи за \(BgDate.monthYear(month)), в евро")
                         .padding(.vertical, 6)
-                        .pageRow()
                 } else {
                     CostMonthsChart(months: breakdown.months, order: order)
                         .padding(.vertical, 6)
-                        .pageRow()
                 }
-            } header: {
-                SectionHeader("Разходи по месеци")
             }
         }
     }
@@ -468,7 +467,7 @@ struct CalculatorView: View {
     /// area, and value, cost and margin per decare weighted by area. Each
     /// figure names the crops it leaves out.
     @ViewBuilder
-    private func farmSection(_ payload: CalculatorPayload) -> some View {
+    private func farmRows(_ payload: CalculatorPayload) -> some View {
         let figures = FarmFigures(rows: payload.rows)
         let currencies = payload.farm.totals.count
         // When every figure leaves out the same crops — the usual case, a crop
@@ -476,7 +475,9 @@ struct CalculatorView: View {
         // each of four lines.
         let common = FarmFigures.commonOmission(netWorth: payload.farm.totals.map(\.refusedCommodities),
                                                 figures: [figures.value, figures.cost, figures.margin])
-        Section(titled: "Общо за стопанството") {
+        // Rows of «Какво», under their own heading.
+        SectionTitle(CalculatorWords.farmTotal)
+        Group {
             ForEach(payload.farm.totals) { total in
                 ValueRow(currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност") {
                     Text(Money.text(total.netWorth, total.currency))
@@ -542,38 +543,30 @@ struct CalculatorView: View {
 
     // MARK: - One commodity
 
+    /// One crop chosen in the dropdown: its figures, open, as it is the
+    /// whole page; how sure they are first, when they are not exact.
     @ViewBuilder
-    private func rowSection(_ row: CalculatorRow, named: Bool = true) -> some View {
-        Section {
-            cropFacts(row)
-        } header: {
-            SectionHeader {
-                HStack {
-                    // Gold (owner, 2026-10-24): the crop's name is what the
-                    // eye looks for in a list of crops, and in the header grey
-                    // it read as one more label.
-                    if named {
-                        Text(CommodityName.canonical(row.commodity) ?? row.commodity)
-                            .foregroundStyle(Palette.Gold.text)
-                    }
-                    Spacer()
-                    UncertaintyBadge(row.netUncertainty)
-                }
+    private func cropRows(_ row: CalculatorRow) -> some View {
+        if row.netUncertainty != .exact {
+            HStack {
+                Spacer()
+                UncertaintyBadge(row.netUncertainty)
             }
         }
+        cropFacts(row)
     }
 
     /// A crop under «Всички», folded (owner, 2026-11-06): one line, its
     /// name in gold, its net value and how sure it is; a tap shows the rest.
     /// One crop chosen in the dropdown is `rowSection`, open, as it is the
     /// whole page.
-    private func foldedCropSection(_ row: CalculatorRow) -> some View {
-        Section {
-            DisclosureGroup(isExpanded: cropBinding(row.commodity)) {
-                cropFacts(row, includingNet: false)
-            } label: {
-                CropFoldRow(row: row)
-            }
+    private func cropFold(_ row: CalculatorRow) -> some View {
+        DisclosureGroup(isExpanded: cropBinding(row.commodity)) {
+            // The fold's rows are rows of the List: each draws the box's
+            // sides itself.
+            Group { cropFacts(row, includingNet: false) }.formRow(.middle)
+        } label: {
+            CropFoldRow(row: row)
         }
     }
 
@@ -707,20 +700,25 @@ struct CalculatorView: View {
     @ViewBuilder
     private func footnotes(_ payload: CalculatorPayload) -> some View {
         if !payload.exclusions.isEmpty || !payload.unvalued.isClean || payload.truncated {
-            Section(titled: "Извън изчислението") {
+            // A footnote under the boxes, not one of them (owner, 2026-12-20).
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(CalculatorWords.leftOut)
                 ForEach(payload.exclusions.all) { item in
-                    Text(item.label).font(.footnote)
+                    Text(item.label)
                 }
                 if payload.unvalued.noUnitCost > 0 {
-                    Text("\(payload.unvalued.noUnitCost) без единична цена").font(.footnote)
+                    Text("\(payload.unvalued.noUnitCost) без единична цена")
                 }
                 if payload.unvalued.unitMismatch > 0 {
-                    Text("\(payload.unvalued.unitMismatch) с несъвпадаща мерна единица").font(.footnote)
+                    Text("\(payload.unvalued.unitMismatch) с несъвпадаща мерна единица")
                 }
                 if payload.truncated {
                     RefusalNote(text: "Списъкът е съкратен.", icon: "ellipsis.circle")
                 }
             }
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .pageRow()
         }
     }
 }
@@ -924,4 +922,15 @@ struct CropFoldRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// The calculator's boxes (owner, 2026-12-20): what, how much, when.
+enum CalculatorWords {
+    static let what = JournalSections.what
+    static let howMuch = "Колко"
+    static let when = JournalSections.when
+    static let farmTotal = "Общо за стопанството"
+    static let byType = "Разходи по вид"
+    static let byMonth = "Разходи по месеци"
+    static let leftOut = "Извън изчислението"
 }

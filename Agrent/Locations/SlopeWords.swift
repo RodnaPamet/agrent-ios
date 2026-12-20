@@ -71,7 +71,9 @@ struct SlopeWords: Equatable {
         credit = "Наклон по Copernicus GLO-30 (\(s.attribution))"
     }
 
+    static let measuredTitle = "Измерено"
     static let dzesTitle = "Дял от площта по ДЗЕС"
+    static let sourceTitle = "Източник"
     static let programmeTitle = "Дял от площта по нитратната програма"
 
     static func decimal(_ value: Double) -> String {

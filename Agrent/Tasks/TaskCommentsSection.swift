@@ -35,6 +35,7 @@ struct TaskCommentsSection: View {
                 composer
             }
         }
+        // The end of the task's «Какво» (owner, 2026-12-20), not a box.
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -37,7 +37,10 @@ struct TaskParcelsSection: View {
             }
 
         case .loaded(let parcels, _) where parcels.isEmpty:
-            EmptyView()
+            // The task's «Къде» says so rather than stand empty (#801).
+            Text(TaskDetailWords.noParcels)
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
 
         case .loaded(let parcels, _):
             section {
@@ -56,9 +59,8 @@ struct TaskParcelsSection: View {
     }
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        // Inside the task's «Къде» (#801), which is its heading and its box.
         VStack(alignment: .leading, spacing: 12) {
-            // The field operation's heading, so the two sections read alike.
-            SectionTitle("Парцели")
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

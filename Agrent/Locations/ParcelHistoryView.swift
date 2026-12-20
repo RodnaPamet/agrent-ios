@@ -410,10 +410,10 @@ struct ParcelHistoryView: View {
 
         case .loaded(let archive, _):
             List {
-                // Each helper below puts its own rows on the page; this
-                // `Group` does it once more for the whole list, so a row
-                // added here later is on the page too, and the per-list
-                // check in `FormSurfaceTests` can see it from the list (#164).
+                // Every row says how it sits on the page: the header and the
+                // map plainly (`pageRow`), the rest in the boxes below. Nothing
+                // wraps them all, so a box is never painted over from outside;
+                // the per-list check in `FormSurfaceTests` sees each (#164).
                 Group {
                     header(archive)
                     if let outline, outline.geometry?.hasDrawableRing == true {
@@ -423,27 +423,41 @@ struct ParcelHistoryView: View {
                                      landscape: landscape.features)
                             .padding(.vertical, 4)
                             .listRowSeparator(.hidden)
+                            .pageRow()
                     }
+                }
+                // The journal's questions, each a box (owner, 2026-12-20):
+                // where the field is and the land rules on it; what is on it
+                // and done to it; when it was harvested. The sections are
+                // rows inside, under their own headings. The cards even for an
+                // empty archive (owner, 2026-11-06): each opens onto its «+».
+                FormListSection(ParcelHistoryCopy.whereTitle) {
                     if let fieldCadastre {
                         NavigationLink(value: fieldCadastre) {
                             Label(FieldCadastreWords.row, systemImage: "square.grid.3x3")
                         }
                         .accessibilityHint(FieldCadastreWords.rowHint)
                     }
-                    if let risk { riskSection(risk) }
-                    if let tasks { tasksCard(tasks, inList: true) }
-                    commentsCard(inList: true)
                     NitrateZoneSection(store: nitrateZone, rules: landRules)
                     WaterStripsSection(store: waterStrips, rules: landRules)
                     LandscapeFeaturesSection(store: landscape, parcel: outline)
-                    // The three cards even for an empty archive (owner,
-                    // 2026-11-06): each opens onto its «+». It was one line,
-                    // «Няма записана история…», with nothing to tap.
-                    cards(archive)
                 }
-                .pageRow()
+                FormListSection(ParcelHistoryCopy.whatTitle) {
+                    if let risk { riskSection(risk) }
+                    if let tasks { tasksCard(tasks, inList: true) }
+                    commentsCard(inList: true)
+                    cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.operations, section: archive.operations,
+                                              line: { $0.historyLine }), opens: .operations)
+                    cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.weeds, section: archive.weeds,
+                                              line: { $0.historyLine }), opens: .weeds)
+                }
+                FormListSection(ParcelHistoryCopy.whenTitle) {
+                    cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.seasons, section: archive.seasons,
+                                              line: { $0.historyLine }), opens: .seasons)
+                }
             }
-            .listStyle(.plain)
+            // The boxes' List (#801): plain, rows as short as their content.
+            .formList()
             .pageBackground()
             // REFRESH LIVES HERE AND NOWHERE DEEPER.
             //
@@ -737,36 +751,6 @@ struct ParcelHistoryView: View {
         let on: DrillIn?
     }
 
-    @ViewBuilder
-    private func cards(_ archive: ParcelHistoryStore.Archive) -> some View {
-        cardRow(
-            ParcelHistoryCard(
-                title: ParcelHistoryCopy.seasons,
-                section: archive.seasons,
-                line: { $0.historyLine }
-            ),
-            opens: .seasons
-        )
-
-        cardRow(
-            ParcelHistoryCard(
-                title: ParcelHistoryCopy.operations,
-                section: archive.operations,
-                line: { $0.historyLine }
-            ),
-            opens: .operations
-        )
-
-        cardRow(
-            ParcelHistoryCard(
-                title: ParcelHistoryCopy.weeds,
-                section: archive.weeds,
-                line: { $0.historyLine }
-            ),
-            opens: .weeds
-        )
-    }
-
     /// The list a card opens, over the same store the cards read, with its
     /// section's «+».
     private func list(_ drillIn: DrillIn) -> some View {
@@ -938,10 +922,8 @@ struct ParcelHistoryView: View {
     private func cardRow(_ card: ParcelHistoryCard, opens drillIn: DrillIn) -> some View {
         if card.isTappable {
             NavigationLink(value: drillIn) { cardBody(card) }
-                .pageRow()
         } else {
             cardBody(card)
-                .pageRow()
         }
     }
 

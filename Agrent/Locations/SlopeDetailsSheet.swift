@@ -16,29 +16,37 @@ struct SlopeDetailsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(words.summary, id: \.self) { Text($0).pageRow() }
-                }
-                if !words.dzes.isEmpty {
-                    Section(titled: SlopeWords.dzesTitle) {
-                        if let line = rules?.tillage { LandRuleLinesView(lines: [line]).pageRow() }
-                        ForEach(words.dzes, id: \.self) { Text($0).pageRow() }
+            // In boxes, as the journal's record (#801): what was measured,
+            // then each order's bands with the rule the slope sets there,
+            // then what it rests on.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    FormSection(SlopeWords.measuredTitle) {
+                        rows(words.summary)
+                    }
+                    if !words.dzes.isEmpty {
+                        FormSection(SlopeWords.dzesTitle) {
+                            if let line = rules?.tillage { LandRuleLinesView(lines: [line]); FormRule() }
+                            rows(words.dzes)
+                        }
+                    }
+                    if !words.programme.isEmpty {
+                        FormSection(SlopeWords.programmeTitle) {
+                            if let line = rules?.nitrateSlope { LandRuleLinesView(lines: [line]); FormRule() }
+                            rows(words.programme)
+                        }
+                    }
+                    FormSection(SlopeWords.sourceTitle) {
+                        ForEach(words.notes, id: \.self) {
+                            Text($0).font(.footnote).foregroundStyle(Palette.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(words.credit).font(.caption).foregroundStyle(Palette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if !words.programme.isEmpty {
-                    Section(titled: SlopeWords.programmeTitle) {
-                        if let line = rules?.nitrateSlope { LandRuleLinesView(lines: [line]).pageRow() }
-                        ForEach(words.programme, id: \.self) { Text($0).pageRow() }
-                    }
-                }
-                Section {
-                    ForEach(words.notes, id: \.self) {
-                        Text($0).font(.footnote).foregroundStyle(Palette.secondaryText).pageRow()
-                    }
-                } footer: {
-                    SectionFooter { Text(words.credit) }
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
             .pageBackground()
             .inlineTitle(SlopeWords.title)
@@ -46,5 +54,14 @@ struct SlopeDetailsSheet: View {
         }
         // A link or a notification closes it to show where it leads (#714).
         .closesForRoutes()
+    }
+
+    /// Lines with a hairline between them, as a record's facts.
+    @ViewBuilder
+    private func rows(_ lines: [String]) -> some View {
+        ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+            if index > 0 { FormRule() }
+            Text(line).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
