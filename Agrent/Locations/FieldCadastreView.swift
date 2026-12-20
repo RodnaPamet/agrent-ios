@@ -197,7 +197,7 @@ struct FieldCadastreView: View {
         let tint = Palette.Map.TaskParcels.marked
         ForEach(polygons.indices, id: \.self) { index in
             MapPolygon(polygons[index])
-                .foregroundStyle(tint.opacity(chosen ? 0.45 : 0.12))
+                .foregroundStyle(tint.opacity(chosen ? 0.45 : 0.06))
                 .stroke(tint.opacity(0.8), lineWidth: chosen ? 2 : 1)
         }
     }

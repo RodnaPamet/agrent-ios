@@ -290,6 +290,9 @@ final class RouteContractTests: XCTestCase {
             ("PushAPI.swift", [PushAPI.subscriptionsPath(in: "{tenantSlug}")]),
             // Who a farm's work can be given to (#371, #372).
             ("AssignableUsersAPI.swift", [AssignableUsersAPI.path]),
+            // The beekeepers' notices prepared for ЕПОРД (#780, agri-saas #3638).
+            ("EpordAPI.swift", [EpordAPI.listPath, EpordAPI.previewPath, EpordAPI.noticePath(id),
+                                EpordAPI.blockPath(id, "{blockId}")]),
             // «Документи» (#468): the list, settings, a document, its bytes,
             // a Drive retry, and the farm's Google connect for the copy.
             ("DocumentsAPI.swift", [

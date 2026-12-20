@@ -428,9 +428,11 @@ struct SatelliteParcelMap: UIViewRepresentable {
         func style(_ renderer: MKPolygonRenderer, for polygon: MKPolygon) {
             switch shape {
             case .outlines:
+                // A thin line and next to no fill (#804): the photo is what
+                // the operator reads, the outline only says where it ends.
                 renderer.fillColor = hasOverlay
                     ? .clear
-                    : UIColor.systemGreen.withAlphaComponent(0.35)
+                    : UIColor.systemGreen.withAlphaComponent(contrast == .increased ? 0.2 : 0.06)
                 renderer.strokeColor = .systemGreen
                 renderer.lineWidth = Palette.Map.outlineWidth(contrast)
                 renderer.lineDashPattern = nil

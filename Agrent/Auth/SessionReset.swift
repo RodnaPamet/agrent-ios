@@ -178,6 +178,9 @@ enum SessionReset {
         AccountAvatarStore.shared.reset()
         FarmLogoStore.shared.reset()
         HomeRingPress.shared.down = false
+        // ЕПОРД's session in the in-app web view (#780): the farmer's, on
+        // this phone, and not the next person's.
+        Task { await EpordWebView.forget() }
         FarmStore.shared.reset()
         PushRegistrar.shared.reset()
         PushInbox.shared.reset()

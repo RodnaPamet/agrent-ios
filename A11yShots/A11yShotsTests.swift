@@ -4334,23 +4334,51 @@ final class A11yShotsTests: XCTestCase {
     /// the occurrence of overlapping buttons», after ✨ landed on the block
     /// map's column of buttons).
     ///
-    /// The population is the floating, icon-sized controls — a map's discs,
-    /// ✨, a close or back button over content, the tab bar's items: buttons
-    /// no wider or taller than `OverlapCheck.iconSize`. A list row is a
-    /// button too, and a floating control over a scrolling row is the design
-    /// rather than a fault (#790 clears the last one), so wide buttons are
-    /// not compared. Both must be hittable: a control fully covered by
-    /// another is not hittable, and is caught through the one on top.
+    /// The population is the icon-sized controls — a map's discs, ✨, a close
+    /// or back button over content: buttons no wider or taller than
+    /// `OverlapCheck.iconSize`, and enabled. A control fully covered by
+    /// another is caught through the one on top, and one under a sheet is out
+    /// of the tree (a modal hides what is behind it). Three things are NOT a
+    /// clash, each by design:
+    ///
+    /// - A list row: a wide button, so not compared at all.
+    /// - The tab bar's own items: iOS lays the bar out, and its glass
+    ///   highlight of the selected item («Дом» in the middle, #808) is wider
+    ///   than the item, so neighbours' frames overlap with nothing wrong.
+    /// - A control in the SCROLLING page under a floating one: ✨ and the
+    ///   corner buttons float over the page and step aside while it scrolls
+    ///   down, and hide at its end (owner, 2026-12-20) — the page passes
+    ///   under them. Two floating controls on each other (✨ on the map's
+    ///   discs, which started this), or two controls inside the page, still
+    ///   fail.
+    ///
+    /// ONE SNAPSHOT, read in memory. The first version asked every button for
+    /// its frame and hittability over the wire — seconds per screen — and a
+    /// capture taken inside a timed window (the 5 s «Отмени» bar) ran past it:
+    /// the delete went through, the fixtures answered it with a server
+    /// error, and its dialog hid the very button the next step tapped.
     private func assertNoOverlappingControls(_ app: XCUIApplication, on screen: String) {
+        guard let root = try? app.snapshot() else { return }
         let window = app.windows.firstMatch.frame
-        let controls = app.buttons.allElementsBoundByIndex.compactMap { element -> (String, CGRect)? in
-            guard element.exists else { return nil }
-            let frame = element.frame
-            guard OverlapCheck.isIconSized(frame), window.intersects(frame), element.isHittable else { return nil }
-            return (element.label.isEmpty ? element.identifier : element.label, frame)
+        var controls: [OverlapCheck.Control] = []
+        func walk(_ node: XCUIElementSnapshot, inPage: Bool, inBar: Bool) {
+            let page = inPage || [.collectionView, .table, .scrollView].contains(node.elementType)
+            let bar = inBar || node.elementType == .tabBar
+            if node.elementType == .button, !bar, node.isEnabled,
+               OverlapCheck.isIconSized(node.frame), window.intersects(node.frame) {
+                controls.append(OverlapCheck.Control(name: node.label.isEmpty ? node.identifier : node.label,
+                                                     frame: node.frame, inPage: page))
+            }
+            for child in node.children { walk(child, inPage: page, inBar: bar) }
         }
+        walk(root, inPage: false, inBar: false)
+        // The snapshot can hold one element twice (a button and its own
+        // button child, measured on the map's ФБ labels and «Диктовка»): the
+        // same name in the same frame is one control, not a clash.
+        var seen = Set<String>()
+        controls = controls.filter { seen.insert("\($0.name)|\($0.frame)").inserted }
         for clash in OverlapCheck.clashes(controls) {
-            XCTFail("«\(screen)»: «\(clash.0)» and «\(clash.1)» overlap — move one; floating controls must not share a spot.")
+            XCTFail("«\(screen)»: «\(clash.0.name)» \(clash.0.frame) and «\(clash.1.name)» \(clash.1.frame) overlap — move one; floating controls must not share a spot.")
         }
     }
 }
@@ -4367,13 +4395,22 @@ enum OverlapCheck {
         frame.width > 0 && frame.height > 0 && frame.width <= iconSize && frame.height <= iconSize
     }
 
-    static func clashes(_ controls: [(String, CGRect)]) -> [(String, String)] {
-        var out: [(String, String)] = []
+    struct Control {
+        let name: String
+        let frame: CGRect
+        /// In the scrolling page rather than floating over it.
+        let inPage: Bool
+    }
+
+    static func clashes(_ controls: [Control]) -> [(Control, Control)] {
+        var out: [(Control, Control)] = []
         for i in controls.indices {
             for j in controls.indices where j > i {
-                let overlap = controls[i].1.intersection(controls[j].1)
+                // The page under a floating control is the design.
+                if controls[i].inPage != controls[j].inPage { continue }
+                let overlap = controls[i].frame.intersection(controls[j].frame)
                 if !overlap.isNull, overlap.width > tolerance, overlap.height > tolerance {
-                    out.append((controls[i].0, controls[j].0))
+                    out.append((controls[i], controls[j]))
                 }
             }
         }

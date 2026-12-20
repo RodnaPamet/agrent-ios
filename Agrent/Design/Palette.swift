@@ -671,9 +671,17 @@ enum Palette {
         /// Finer than a schematic border at rest, so it does not hide the
         /// field edge it traces; under Increase Contrast it is the same
         /// heavy line as on the other two maps.
+        /// A field's outline over a photo: a THIN line (owner, 2026-12-20,
+        /// #804: «I like how clean the parcel drawing in the map looks»), so
+        /// the photo reads through it; Increase Contrast keeps the heavy one.
         static func outlineWidth(_ contrast: ColorSchemeContrast) -> CGFloat {
-            contrast == .increased ? strokeWidth(contrast) : 2
+            contrast == .increased ? strokeWidth(contrast) : 1.25
         }
+
+        /// A number on the map: small yellow type on a dark halo, no box
+        /// behind it (#804). Yellow on the halo holds over the orthophoto,
+        /// Apple's imagery and the index tiles alike.
+        static let number = Color(hex: 0xFFE066)
 
         /// A TASK'S parcels on the task map (agrent-ios#177), over Apple's
         /// hybrid imagery.

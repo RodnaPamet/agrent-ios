@@ -189,6 +189,15 @@ final class PaletteTokenTests: XCTestCase {
     /// The map's index chips: `Chip.neutralFill` is translucent, and it sits
     /// on the BAR, not the page — so it is composited over the bar here,
     /// which the generic helper (fill over page) would get wrong.
+    /// The map's numbers (#804): small yellow type on the label halo, with no
+    /// box behind them, hold text contrast on the halo — which is what
+    /// separates them from the photo — in every arm.
+    func testTheMapNumbersReadOnTheirHalo() {
+        for traits in [Self.dark, Self.light, Self.sunlight] {
+            XCTAssertGreaterThanOrEqual(Self.contrast(Palette.Map.number, on: Palette.Map.labelHalo, traits), 4.5)
+        }
+    }
+
     func testIndexChipOnTheBar() {
         for (traits, expected) in zip([Self.dark, Self.light, Self.sunlight], [11.71, 18.12, 19.26]) {
             let bar = Self.over(Self.rgba(Palette.Surface.bar, traits), Self.rgba(Palette.Surface.page, traits))
