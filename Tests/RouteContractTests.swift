@@ -210,7 +210,8 @@ final class RouteContractTests: XCTestCase {
         // off with agri-saas main fd72bcc, once #3622 had merged (2026-12-19).
         // The СЕУ pack for selected ФБ (#796) came off with agri-saas main
         // 7618b63, once #3632 had merged (2026-12-19).
-        "/api/t/{tenantSlug}/farm-logo": "agri-saas #3634: the farm's own logo, for the gold «Дом» button (#802)",
+        // The farm's own logo for the gold «Дом» button (#802) came off with
+        // agri-saas main f4395dd, once #3634 had merged (2026-12-20).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -495,6 +496,8 @@ final class RouteContractTests: XCTestCase {
             ]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
+            // The bottom-bar trial's layout switch, agri-saas #3649 (ADR 0003).
+            ("NavTrial.swift", [NavTrialAPI.path]),
             // #611: «Лунен календар», agri-saas #3073.
             ("LunarAPI.swift", [LunarAPI.path(from: Date(), to: Date())]),
             ("AgroCalendarAPI.swift", [AgroCalendarAPI.path(region: .north)]),

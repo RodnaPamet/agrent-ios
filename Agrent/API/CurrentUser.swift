@@ -80,6 +80,13 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// nil is a server from before the field, and the switch is not drawn.
     let channelDigestOptIn: Bool?
 
+    /// The bottom-bar trial (agri-saas ADR 0003, `nav.hub-trial`): which of
+    /// the two layouts this person is trying. The server resolves it against
+    /// the flag, so it is nil for everyone outside the cohort — and nil from a
+    /// server before the field. Lenient: an unknown value is nil, never a
+    /// failed `/me`. Never touches `bottomTabOrder` (`BottomTabsStore`).
+    let navTrialLayout: NavTrialLayout?
+
     /// Runtime feature flags as the server resolved them for this caller
     /// (agri-saas#1209) — at the ENVELOPE root, beside `user`, not inside it.
     ///
@@ -166,6 +173,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     private enum Outer: String, CodingKey { case user, featureFlags, tenant }
     private enum Inner: String, CodingKey {
         case id, name, email, role, bottomTabOrder, avatarUrl, deletion, permissions, channelDigestOptIn
+        case navTrialLayout
     }
 
     init(from decoder: Decoder) throws {
@@ -180,6 +188,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.deletion = (try? user.decodeIfPresent(Deletion.self, forKey: .deletion)) ?? nil
         self.permissions = (try? user.decodeIfPresent(Permissions.self, forKey: .permissions)) ?? nil
         self.channelDigestOptIn = (try? user.decodeIfPresent(Bool.self, forKey: .channelDigestOptIn)) ?? nil
+        self.navTrialLayout = (try? user.decodeIfPresent(NavTrialLayout.self, forKey: .navTrialLayout)) ?? nil
         self.featureFlags = (try? outer.decodeIfPresent([String: Bool].self, forKey: .featureFlags)) ?? nil
         // Lenient like the flags: a tenant block that will not decode costs a
         // first sign-in its starting farm (it is asked to choose), never the
@@ -260,13 +269,15 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         return CurrentUser(id: id, name: name, email: email, role: roleHere,
                            bottomTabOrder: bottomTabOrder, featureFlags: featureFlags,
                            avatarUrl: avatarUrl, tenant: tenant, deletion: deletion,
-                           permissions: tierHere, channelDigestOptIn: channelDigestOptIn)
+                           permissions: tierHere, channelDigestOptIn: channelDigestOptIn,
+                           navTrialLayout: navTrialLayout)
     }
 
     init(id: String, name: String?, email: String?, role: String?,
          bottomTabOrder: [String]? = nil, featureFlags: [String: Bool]? = nil,
          avatarUrl: String? = nil, tenant: Tenant? = nil, deletion: Deletion? = nil,
-         permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil) {
+         permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil,
+         navTrialLayout: NavTrialLayout? = nil) {
         self.id = id
         self.name = name
         self.email = email
@@ -278,6 +289,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.deletion = deletion
         self.permissions = permissions
         self.channelDigestOptIn = channelDigestOptIn
+        self.navTrialLayout = navTrialLayout
     }
 }
 
@@ -388,7 +400,8 @@ final class CurrentUserStore {
         // `FeatureFlags.shared` is main-actor state.
         flags: FeatureFlags? = nil,
         adoptTabs: @escaping @MainActor (CurrentUser) -> Void = {
-            BottomTabsStore.shared.adopt($0.bottomTabOrder, isOperator: $0.isOperator)
+            BottomTabsStore.shared.adopt($0.bottomTabOrder, isOperator: $0.isOperator,
+                                         trial: $0.navTrialLayout)
         },
         adoptOperator: @escaping @MainActor (Bool) -> Void = {
             BottomTabsStore.shared.adoptOperator($0)
@@ -563,7 +576,8 @@ final class CurrentUserStore {
         answered = CurrentUser(id: held.id, name: held.name, email: held.email, role: held.role,
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: nil,
-                               permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn)
+                               permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
+                               navTrialLayout: held.navTrialLayout)
         guard let scope = CacheScope.current(for: MeAPI.path, identity: identity) else { return }
         let key = ResponseCache.key(scope: scope, pathAndQuery: MeAPI.path)
         Task { await ResponseCache.shared.remove(key) }
@@ -582,7 +596,8 @@ final class CurrentUserStore {
         answered = CurrentUser(id: held.id, name: held.name, email: held.email, role: held.role,
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: avatarURL, tenant: held.tenant, deletion: held.deletion,
-                               permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn)
+                               permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
+                               navTrialLayout: held.navTrialLayout)
     }
 
     /// The one place a resolved `/me` is adopted, by both paths, and only

@@ -55,6 +55,14 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// in the menu by default, choosable for the bar. `/offers` is the
     /// web's page, and its word is «Промоции» there too (owner's choice).
     case promotions = "/offers"
+    /// The four hubs of the bottom-bar trial's layout B (agri-saas ADR 0003,
+    /// `nav.hub-trial`): launchers over the screens each holds. On the bar
+    /// ONLY while that layout is in force, never in the menu, never
+    /// choosable (`isHub`). The paths are the web's hub pages, verbatim.
+    case hubHome = "/hubs/home"
+    case hubField = "/hubs/field"
+    case hubConversations = "/hubs/conversations"
+    case hubProfile = "/hubs/profile"
 
     var id: String { rawValue }
 
@@ -75,6 +83,12 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "Известия"
         case .documents: "Документи"
         case .promotions: "Промоции"
+        // The hub nouns are `docs/nav-vocabulary.md`'s rows in agri-saas.
+        // «Начало» is the hub; the dashboard inside it stays «Дом».
+        case .hubHome: "Начало"
+        case .hubField: "Поле"
+        case .hubConversations: "Разговори"
+        case .hubProfile: "Профил"
         }
     }
 
@@ -94,6 +108,10 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "bell"
         case .documents: "doc.on.doc"
         case .promotions: "tag"
+        case .hubHome: "square.grid.2x2"
+        case .hubField: "mappin.and.ellipse"
+        case .hubConversations: "bubble.left.and.bubble.right"
+        case .hubProfile: "person.crop.circle"
         }
     }
 
@@ -152,6 +170,17 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         // Not on a mechanisator's one screen (owner, 2026-11-02), and
         // `/offers` is outside the server's operator allowlist besides.
         case .promotions: false
+        // The trial never changes a mechanisator's one screen.
+        case .hubHome, .hubField, .hubConversations, .hubProfile: false
+        }
+    }
+
+    /// A hub of the trial's layout B: a tab only while that layout is in
+    /// force (`BottomTabsStore.permitted`), never in the menu, never saved.
+    var isHub: Bool {
+        switch self {
+        case .hubHome, .hubField, .hubConversations, .hubProfile: true
+        default: false
         }
     }
 
@@ -165,7 +194,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// which is pinned first, and «Задачи», which the phone keeps in the menu
     /// (owner, 2026-12-03, #714). Both stay in the stored order, which is the
     /// web's bar too (`BottomTabsStore.savedOrder`).
-    var isChoosable: Bool { self != Self.start && self != .tasks }
+    var isChoosable: Bool { self != Self.start && self != .tasks && !isHub }
 
     /// The bar of a person who never arranged theirs: «Начало», then the
     /// four that were the default before it (#714), «Задачи» gone to the
@@ -210,7 +239,9 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// `screen_opened` for the usage page (#493), by this static route.
     @MainActor
     var screen: some View {
-        surfaceScreen.onAppear { UsageEvents.shared.screen(.app(self)) }
+        // Not a hub's: the server's surfaces list has no `/hubs/*`, and the
+        // screens a hub opens are counted as themselves.
+        surfaceScreen.onAppear { if !isHub { UsageEvents.shared.screen(.app(self)) } }
     }
 
     @MainActor @ViewBuilder
@@ -228,6 +259,10 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: NotificationsView()
         case .documents: DocumentsView()
         case .promotions: PromotionsView()
+        case .hubHome: HomeHubView()
+        case .hubField: FieldHubView()
+        case .hubConversations: ConversationsHubView()
+        case .hubProfile: ProfileHubView()
         }
     }
 }

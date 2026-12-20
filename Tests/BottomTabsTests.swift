@@ -36,7 +36,12 @@ final class BottomTabsTests: XCTestCase {
     func testTheDashboardIsCalledHomeUnderTheSamePath() {
         XCTAssertEqual(AppSurface.start, .dashboard)
         XCTAssertEqual(AppSurface.dashboard.label, "Дом")
-        XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Начало" }, "the old word is still on a tab")
+        // Not the dashboard's word any more — but the trial's home HUB is
+        // «Начало» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
+        // which holds «Дом», on the bar only in the trial's layout B.
+        XCTAssertFalse(AppSurface.allCases.contains { !$0.isHub && $0.label == "Начало" },
+                       "the old word is still on a tab")
+        XCTAssertEqual(AppSurface.hubHome.label, "Начало", "positive control: the hub's own noun")
         XCTAssertEqual(AppSurface(rawValue: "/dashboard"), .start)
         XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Табло" }, "the old word is still on a tab")
     }
@@ -119,7 +124,8 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertFalse(AppSurface.start.isChoosable)
         XCTAssertFalse(AppSurface.tasks.isChoosable)
         XCTAssertEqual(Set(AppSurface.allCases.filter(\.isChoosable)),
-                       Set(AppSurface.allCases).subtracting([.dashboard, .tasks]))
+                       Set(AppSurface.allCases).subtracting([.dashboard, .tasks, .hubHome, .hubField,
+                                                             .hubConversations, .hubProfile]))
     }
 
     /// An order saved on the web will contain surfaces this app does not
@@ -520,7 +526,9 @@ final class OperatorTabsTests: XCTestCase {
     /// the more damaging bug and would pass every test above.
     func testAnOwnerKeepsEverything() {
         let s = store(nil, isOperator: false)
-        XCTAssertEqual(s.permitted.count, AppSurface.allCases.count)
+        // Everything but the trial's four hubs, which are screens only while
+        // its hub layout is in force (agri-saas ADR 0003).
+        XCTAssertEqual(s.permitted, Set(AppSurface.allCases.filter { !$0.isHub }))
         XCTAssertEqual(s.bottomTabs, AppSurface.fallback(isOperator: false))
     }
 }

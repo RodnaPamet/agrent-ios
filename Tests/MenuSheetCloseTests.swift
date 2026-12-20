@@ -35,6 +35,10 @@ final class MenuSheetCloseTests: XCTestCase {
         case .notifications: "Agrent/Notifications/NotificationsView.swift"
         case .documents: "Agrent/Documents/DocumentsView.swift"
         case .promotions: "Agrent/Promotions/PromotionsView.swift"
+        case .hubHome: "Agrent/Tabs/Hubs/HomeHubView.swift"
+        case .hubField: "Agrent/Tabs/Hubs/FieldHubView.swift"
+        case .hubConversations: "Agrent/Tabs/Hubs/ConversationsHubView.swift"
+        case .hubProfile: "Agrent/Tabs/Hubs/ProfileHubView.swift"
         }
     }
 
@@ -99,7 +103,7 @@ final class MenuSheetCloseTests: XCTestCase {
     /// an unconditional «Затвори» of its own, which as a tab root is a button
     /// that does nothing.
     func testEverySurfaceHasAWayOutFromTheMenu() throws {
-        XCTAssertEqual(AppSurface.allCases.count, 12, "positive control: the twelve surfaces")
+        XCTAssertEqual(AppSurface.allCases.count, 16, "positive control: the twelve surfaces and the trial's four hubs")
         for surface in AppSurface.allCases {
             let path = file(for: surface)
             let text = try source(path)
@@ -128,6 +132,10 @@ final class MenuSheetCloseTests: XCTestCase {
         case .notifications: NotificationsView.self
         case .documents: DocumentsView.self
         case .promotions: PromotionsView.self
+        case .hubHome: HomeHubView.self
+        case .hubField: FieldHubView.self
+        case .hubConversations: ConversationsHubView.self
+        case .hubProfile: ProfileHubView.self
         }
     }
 }

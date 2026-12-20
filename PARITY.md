@@ -1806,6 +1806,33 @@ The owner's rule (2026-12-03): open it in the open sheet, or close the open shee
 - **Checked on a simulator** (A11yShots): a task's link delivered while Админ is up closes Админ and opens «Задачи» with the task; delivered while «Нова задача» is up, it waits until «Отказ» and then opens on «Задачи», with what was typed intact. A DEBUG-only seam hands the link to the app each time it comes back from Home (`UITestSeam.linkOnReturnPrefix`), as a person taps a banner.
 - **Known gap, not the router's (#722):** a form inside a sheet the ☰ menu opened loses what was typed when the app goes to the background, with no notification involved. Since #714 that includes «Нова задача». The same form in the router's own menu sheet keeps it, so the loss follows the menu's presentation from its toolbar item.
 
+### Trial — two bottom-bar layouts for the cohort (agri-saas ADR 0003, owner 2026-12-20)
+
+Behind the runtime flag `nav.hub-trial`, default OFF, cohort-gated to the
+owner's farm and the test farm. `/me` carries `user.navTrialLayout`, already
+resolved against the flag (`USAGE` / `HUBS`, null outside the cohort); the
+phone needs nothing else. The switch is on Профил and on the «Профил» hub, and
+writes `PUT /api/account/nav-trial`.
+
+- **Layout A, «По употреба»** — the five most-opened screens: Карта, Дневник,
+  **Дом**, Борса, Калкулатор. The web puts «Табло» FIFTH; the phone keeps «Дом»
+  in the middle under the gold ring (#802), as it does for any saved order.
+  Same five screens, the phone's own rule for where «Дом» sits.
+- **Layout B, «Центрове»** — Начало, Поле, Борса, Разговори, Профил. Each hub is
+  a tab whose page opens the screens it holds (`Agrent/Tabs/Hubs/`),
+  the web's `/hubs/*` pages mirrored. A hub opens its screens as the menu does
+  rather than embedding them: every screen is a stack of its own. «Съобщения»
+  goes on the hub's own stack (`AppRoute.exchangeInbox`). «Профил» holds Админ
+  (the phone's way to Профил, the farm's settings and Изход) and «Известия»,
+  where the web's lists profile, security and farm settings.
+- **The saved order is not the trial's.** While a layout is in force it
+  REPLACES the bar; `bottomTabOrder` is neither applied nor written, so `/me`
+  saying null gives the person's own bar back as it was. «Долна лента» still
+  edits the saved order during the trial and says it applies afterwards.
+- A mechanisator's one screen is never changed. Hub surfaces are not
+  choosable, are in the menu never, and send no `screen_opened` (the server's
+  surface list has no `/hubs/*`; the screens a hub opens count as themselves).
+
 ## «Начало»'s blocks (#715)
 
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)

@@ -466,6 +466,9 @@ extension AppSurface {
         case .journal, .tasks, .locations, .farmRisk, .dashboard, .calculator, .documents: .farm
         case .exchange, .trends, .promotions: .market
         case .news, .notifications: .contact
+        // Never in the menu (`BottomTabsStore.permitted`); named for the switch.
+        case .hubHome, .hubField, .hubProfile: .farm
+        case .hubConversations: .contact
         }
     }
 }
