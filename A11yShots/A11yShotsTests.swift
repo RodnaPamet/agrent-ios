@@ -4292,5 +4292,58 @@ final class A11yShotsTests: XCTestCase {
         attachment.name = "\(name)__\(size)__\(contrast)__\(appearance)"
         attachment.lifetime = .keepAlways
         add(attachment)
+
+        assertNoOverlappingControls(app, on: name)
+    }
+
+    /// NO TWO BUTTONS ON TOP OF EACH OTHER, on every screen this walk
+    /// captures (owner, 2026-12-20: «add an app-wide ratchet for preventing
+    /// the occurrence of overlapping buttons», after ✨ landed on the block
+    /// map's column of buttons).
+    ///
+    /// The population is the floating, icon-sized controls — a map's discs,
+    /// ✨, a close or back button over content, the tab bar's items: buttons
+    /// no wider or taller than `OverlapCheck.iconSize`. A list row is a
+    /// button too, and a floating control over a scrolling row is the design
+    /// rather than a fault (#790 clears the last one), so wide buttons are
+    /// not compared. Both must be hittable: a control fully covered by
+    /// another is not hittable, and is caught through the one on top.
+    private func assertNoOverlappingControls(_ app: XCUIApplication, on screen: String) {
+        let window = app.windows.firstMatch.frame
+        let controls = app.buttons.allElementsBoundByIndex.compactMap { element -> (String, CGRect)? in
+            guard element.exists else { return nil }
+            let frame = element.frame
+            guard OverlapCheck.isIconSized(frame), window.intersects(frame), element.isHittable else { return nil }
+            return (element.label.isEmpty ? element.identifier : element.label, frame)
+        }
+        for clash in OverlapCheck.clashes(controls) {
+            XCTFail("«\(screen)»: «\(clash.0)» and «\(clash.1)» overlap — move one; floating controls must not share a spot.")
+        }
+    }
+}
+
+/// The overlap rule, pure, so `OverlapCheckTests`-style reasoning is in one
+/// place: what counts as an icon-sized control and what counts as touching.
+enum OverlapCheck {
+    /// The largest floating control: ✨ is 52, a map disc 44, «Дом» 56.
+    static let iconSize: CGFloat = 80
+    /// Edges that meet are fine; an overlap this small is rounding.
+    static let tolerance: CGFloat = 1
+
+    static func isIconSized(_ frame: CGRect) -> Bool {
+        frame.width > 0 && frame.height > 0 && frame.width <= iconSize && frame.height <= iconSize
+    }
+
+    static func clashes(_ controls: [(String, CGRect)]) -> [(String, String)] {
+        var out: [(String, String)] = []
+        for i in controls.indices {
+            for j in controls.indices where j > i {
+                let overlap = controls[i].1.intersection(controls[j].1)
+                if !overlap.isNull, overlap.width > tolerance, overlap.height > tolerance {
+                    out.append((controls[i].0, controls[j].0))
+                }
+            }
+        }
+        return out
     }
 }
