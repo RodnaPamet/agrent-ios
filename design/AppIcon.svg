@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
   <!-- Agrent's app icon = the website's header logo (owner, 2026-12-20, option C):
-       the gold tile, the field furrows in the dark ink, and the seedling in a green
+       the gold tile, the field furrows in dark green, and the seedling in a green
        gradient from the dark field green at the stem to a mid green at the leaves.
        Colours are the agri-saas logo-tile and logo-seedling tokens. -->
   <defs>
@@ -15,7 +15,7 @@
     </linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#tile)"/>
-  <g fill="none" stroke="#0A3327" stroke-opacity=".55" stroke-width="22" stroke-linecap="round">
+  <g fill="none" stroke="#1B4D36" stroke-width="22" stroke-linecap="round">
     <path d="M104 360 C 180 300, 332 300, 408 360"/>
     <path d="M104 300 C 180 240, 332 240, 408 300"/>
     <path d="M104 240 C 180 180, 332 180, 408 240"/>
