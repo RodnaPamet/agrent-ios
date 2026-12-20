@@ -77,6 +77,82 @@ final class ScrollChromeTests: XCTestCase {
         XCTAssertFalse(c.hidden)
     }
 
+    // MARK: - The end of a page (owner, 2026-12-20)
+
+    /// A page 1 000 pt long on a 700 pt screen ends at offset 300.
+    private let end: CGFloat = 300
+
+    func testReachingTheEndHidesThem() throws {
+        try XCTSkipIf(ScrollChrome.assistiveTechnologyRunning)
+        let c = chrome()
+        // Arriving slowly, in steps too small to count as a direction.
+        c.scrolled(to: 100, topInset: 0, byUser: true, end: end)
+        c.scrolled(to: 105, topInset: 0, byUser: true, end: end)
+        XCTAssertFalse(c.hidden)
+        c.scrolled(to: 296, topInset: 0, byUser: true, end: end)
+        XCTAssertTrue(c.hidden, "within the end zone")
+    }
+
+    /// The defect this replaces: the bounce back from past the end is an
+    /// UPWARD movement, and it brought the corners back over the last row.
+    func testTheBounceAtTheEndKeepsThemAway() throws {
+        try XCTSkipIf(ScrollChrome.assistiveTechnologyRunning)
+        let c = chrome()
+        for y in stride(from: 100.0, through: 360.0, by: 10) {
+            c.scrolled(to: y, topInset: 0, byUser: true, end: end)
+        }
+        XCTAssertTrue(c.hidden)
+        for y in stride(from: 360.0, through: 300.0, by: -10) {
+            c.scrolled(to: y, topInset: 0, byUser: true, end: end)
+        }
+        XCTAssertTrue(c.hidden, "60 pt of bounce back is not the reader scrolling up")
+        // Control: without knowing the end, the same bounce shows them —
+        // which is what the page's blank 76 pt used to make harmless.
+        let d = chrome()
+        for y in stride(from: 100.0, through: 360.0, by: 10) { d.scrolled(to: y, topInset: 0, byUser: true) }
+        for y in stride(from: 360.0, through: 300.0, by: -10) { d.scrolled(to: y, topInset: 0, byUser: true) }
+        XCTAssertFalse(d.hidden)
+    }
+
+    func testScrollingUpFromTheEndShowsThem() throws {
+        try XCTSkipIf(ScrollChrome.assistiveTechnologyRunning)
+        let c = chrome()
+        for y in stride(from: 100.0, through: 300.0, by: 10) {
+            c.scrolled(to: y, topInset: 0, byUser: true, end: end)
+        }
+        XCTAssertTrue(c.hidden)
+        c.scrolled(to: 288, topInset: 0, byUser: true, end: end)
+        XCTAssertTrue(c.hidden, "4 pt out of the end zone is not yet a direction")
+        c.scrolled(to: 280, topInset: 0, byUser: true, end: end)
+        XCTAssertFalse(c.hidden, "20 pt up from the end")
+    }
+
+    /// A page that barely scrolls has no end zone apart from its top: the
+    /// corners keep the top's rule and show.
+    func testAPageThatBarelyScrollsKeepsThem() throws {
+        try XCTSkipIf(ScrollChrome.assistiveTechnologyRunning)
+        let c = chrome()
+        c.scrolled(to: 20, topInset: 0, byUser: true, end: 30)
+        c.scrolled(to: 30, topInset: 0, byUser: true, end: 30)
+        XCTAssertFalse(c.hidden)
+    }
+
+    /// No page keeps blank room at its end for the corners any more.
+    func testNoPageEndsWithRoomForTheCorners() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let base = root.appendingPathComponent("Agrent")
+        let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+        XCTAssertGreaterThan(files.count, 100, "positive control: the app's sources were found")
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertFalse(text.contains("contentMargins(.bottom"),
+                           "\(file.lastPathComponent): blank room at a page's end — the corners hide there instead")
+        }
+        let probe = try String(contentsOf: base.appendingPathComponent("Design/ScrollChrome.swift"), encoding: .utf8)
+        XCTAssertTrue(probe.contains("end: scrollView.contentSize.height"), "the probe reports where the page ends")
+    }
+
     /// Every corner button and every screen is wired, read from the source:
     /// the behaviour lives in one modifier, so the call sites are the risk.
     func testTheCornersAndTheScreensAreWired() throws {

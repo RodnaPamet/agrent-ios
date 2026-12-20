@@ -495,7 +495,6 @@ struct ExchangeSectionPicker: View {
                 }
                 .padding(.vertical, 2)
             }
-            .clearsNoCorner()
             .onAppear { reveal(selection, proxy, animated: false) }
             .onChange(of: selection) { _, new in reveal(new, proxy, animated: true) }
         }

@@ -118,8 +118,6 @@ extension View {
     /// under the control a screen names with `placesAssistantBelow()`.
     func assistantLauncher(surface: AppSurface?, chrome: BottomChrome) -> some View {
         environment(chrome)
-            // The last row above ✨ when the page ends (#790).
-            .clearsFloatingCorner()
             .overlayPreferenceValue(AssistantSpotKey.self) { spot in
                 GeometryReader { proxy in
                     // ONE launcher in both places, moved rather than swapped:

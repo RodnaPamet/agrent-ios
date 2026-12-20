@@ -63,7 +63,6 @@ struct FloatingBack<Screen: View>: View {
             .environment(chrome)
             .navigationBarBackButtonHidden(true)
             .reportsScrollDirection()
-            .clearsFloatingCorner()
             .overlay(alignment: .bottomLeading) {
                 if !disabled {
                     FloatingCornerButton(title: FloatingCornerButton.back, systemImage: "arrow.left",
@@ -136,26 +135,6 @@ enum FloatingCorner {
     /// attribution puts the control: the logo sits 8 pt in and about 20 pt
     /// tall, and it must stay visible (`ParcelTargetButton`).
     static let mapAttributionLift: CGFloat = 28
-    /// The room a scrolling page leaves at its end, so its last row is clear
-    /// of the corner buttons that come back there (52 + 12 above the bar,
-    /// and a little air).
-    static let clearance: CGFloat = 76
-}
-
-extension View {
-    /// Room at the end of every page under a floating corner button, so the
-    /// last row stops above it when it comes back (owner, 2026-12-19: «the
-    /// last row is never clean for reading»; #790). Content margins reach
-    /// every scroll view below — so a sideways strip, and a text editor,
-    /// set their own bottom margin back to zero (`clearsNoCorner`).
-    func clearsFloatingCorner() -> some View {
-        contentMargins(.bottom, FloatingCorner.clearance, for: .scrollContent)
-    }
-
-    /// A sideways strip or a text editor inside a page: none of that room.
-    func clearsNoCorner() -> some View {
-        contentMargins(.bottom, 0, for: .scrollContent)
-    }
 }
 
 extension View {
@@ -191,7 +170,6 @@ struct FloatingClose<Screen: View>: View {
         screen
             .environment(chrome)
             .reportsScrollDirection()
-            .clearsFloatingCorner()
             .overlay(alignment: .bottomLeading) {
                 if shown {
                     FloatingCornerButton(title: FloatingCornerButton.close, systemImage: "xmark",

@@ -167,8 +167,6 @@ struct TasksListView: View {
             }
             .listStyle(.plain)
             .pageBackground()
-            // The last row scrolls clear of the + rather than under it.
-            .contentMargins(.bottom, 96, for: .scrollContent)
             .refreshable { await PullToRefresh.bounded { await store.load() } }
         }
     }
