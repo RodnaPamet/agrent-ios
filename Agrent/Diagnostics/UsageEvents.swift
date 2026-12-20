@@ -68,6 +68,10 @@ final class UsageEvents {
         case assistantEntryOpened = "assistant_entry_opened"
         case notificationOpened = "notification_opened"
         case parcelLocated = "parcel_located"
+        /// «Подсказка по снимка» (agri-saas P10.8): asked, and an answer shown.
+        /// Counts only — never the photo or a word of the answer.
+        case photoHintRequested = "photo_hint_requested"
+        case photoHintShown = "photo_hint_shown"
     }
 
     // `Surface` lives in UsageSurface.swift: its values are web routes,
