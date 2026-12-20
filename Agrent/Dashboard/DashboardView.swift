@@ -73,7 +73,14 @@ struct DashboardView: View {
             // and the blocks' titles are rows that scroll away with their
             // blocks (`blockSection`), so the two never stack.
             .safeAreaInset(edge: .top, spacing: 0) { newsBand }
-            .navigationTitle(AppSurface.dashboard.label)
+            // A SMALL TITLE IN THE BAR, NOT A LARGE ONE (owner, 2026-12-20).
+            // A large title over a list with a band inset at its top never
+            // showed: iOS read the inset as the page already scrolled and
+            // kept the title collapsed, so «Начало» appeared only on a pull
+            // to refresh. The owner chose the band staying pinned over the
+            // large title; the title keeps the bar's system face, as
+            // «Земеделски дневник».
+            .inlineTitle(AppSurface.dashboard.label)
             .appMenu()
             .toolbar {
                 // «ЗАТВОРИ» IS NOT HERE ANY MORE, AND THAT IS NOT #108 AGAIN.
