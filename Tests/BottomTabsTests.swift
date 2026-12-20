@@ -616,4 +616,38 @@ final class TabOrderRefusalTests: XCTestCase {
         XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 100), 0)
         XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 90), 0)
     }
+
+    // MARK: - Above the bar's glass (owner, 2026-12-20)
+
+    /// «the home button gets darkened by the Liquid Glass on click»: the ring
+    /// is the bar's sibling, above it, so the lens the bar swells on a press
+    /// cannot draw over it — and it is hidden whenever the bar is.
+    @MainActor
+    func testTheRingSitsAboveTheBarAndHidesWithIt() {
+        let screen = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let bar = UITabBar(frame: CGRect(x: 0, y: 700, width: 400, height: 100))
+        screen.addSubview(bar)
+        let label = UILabel(frame: CGRect(x: 180, y: 40, width: 40, height: 14))
+        label.text = AppSurface.start.label
+        bar.addSubview(label)
+
+        let ring = HomeRingHost()
+        ring.pin(over: label, diameter: 54, in: bar)
+        XCTAssertTrue(ring.superview === screen, "the ring is in the bar's superview, not the bar")
+        let order = screen.subviews
+        XCTAssertGreaterThan(try XCTUnwrap(order.firstIndex(of: ring)), try XCTUnwrap(order.firstIndex(of: bar)),
+                             "above the bar, where its glass cannot reach")
+        XCTAssertFalse(ring.isHidden)
+
+        bar.isHidden = true
+        XCTAssertTrue(ring.isHidden, "a hidden bar hides the ring (the full-screen map)")
+        bar.isHidden = false
+        XCTAssertFalse(ring.isHidden)
+
+        // Laid out over «Дом»: centred on the label, ending just above it.
+        screen.layoutIfNeeded()
+        let labelFrame = label.convert(label.bounds, to: screen)
+        XCTAssertEqual(ring.frame.midX, labelFrame.midX, accuracy: 0.5)
+        XCTAssertEqual(ring.frame.maxY, labelFrame.minY - HomeRingGeometry.labelGap, accuracy: 0.5)
+    }
 }

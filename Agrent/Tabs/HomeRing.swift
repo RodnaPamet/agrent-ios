@@ -101,10 +101,19 @@ struct HomeRingFace: View {
     }
 }
 
-/// Puts the ring on the tab bar the tabs are in, over «Дом»'s item, and keeps
+/// Puts the ring over «Дом»'s item on the tab bar the tabs are in, and keeps
 /// it there as the bar changes — `MainTabView` passes the bar, so a new
-/// arrangement re-pins it. On the bar itself, so it hides when the bar hides
-/// (the full-screen map) and moves when the bar moves.
+/// arrangement re-pins it.
+///
+/// ── Above the bar, not in it (owner, 2026-12-20) ──
+///
+/// The ring was a subview of the bar, and on a press the bar's Liquid Glass
+/// lens — which swells over the pressed item and past the bar's top — drew
+/// over it, so the gold went dark under the finger («the home button gets
+/// darkened by the Liquid Glass on click»). It is now the bar's SIBLING, just
+/// above it, so nothing the bar draws can cover it. It still follows the bar:
+/// pinned to «Дом»'s label, and hidden whenever the bar is (the full-screen
+/// map), read from the bar itself.
 struct HomeRingInstaller: UIViewRepresentable {
     let bar: [AppSurface]
 
@@ -228,17 +237,39 @@ final class HomeRingHost: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
+    /// What the ring's visibility follows: the bar's own.
+    private var watching: [NSKeyValueObservation] = []
+    private weak var tabBar: UITabBar?
+
     /// Over `label`, `diameter` across, its bottom `labelGap` above the
-    /// label's top. Re-pinned only when either changes.
+    /// label's top, in the bar's superview just above the bar — out of reach
+    /// of the bar's glass. Re-pinned only when something changed.
     func pin(over label: UIView, diameter: CGFloat, in tabBar: UITabBar) {
-        guard label !== self.label || diameter != self.diameter || superview !== tabBar else { return }
+        let parent = tabBar.superview ?? tabBar
+        let placed = superview === parent && self.tabBar === tabBar
+            && (parent === tabBar || parent.subviews.firstIndex(of: self).map { $0 > (parent.subviews.firstIndex(of: tabBar) ?? 0) } == true)
+        guard label !== self.label || diameter != self.diameter || !placed else { return }
         NSLayoutConstraint.deactivate(pins)
-        if superview !== tabBar {
+        if superview !== parent {
             removeFromSuperview()
+        }
+        if parent === tabBar {
             tabBar.addSubview(self)
         } else {
-            tabBar.bringSubviewToFront(self)
+            parent.insertSubview(self, aboveSubview: tabBar)
         }
+        if self.tabBar !== tabBar {
+            self.tabBar = tabBar
+            watching = [
+                tabBar.observe(\.isHidden, options: [.initial, .new]) { [weak self] bar, _ in
+                    MainActor.assumeIsolated { self?.follow(bar) }
+                },
+                tabBar.observe(\.alpha, options: [.new]) { [weak self] bar, _ in
+                    MainActor.assumeIsolated { self?.follow(bar) }
+                },
+            ]
+        }
+        follow(tabBar)
         pins = [
             centerXAnchor.constraint(equalTo: label.centerXAnchor),
             bottomAnchor.constraint(equalTo: label.topAnchor, constant: -HomeRingGeometry.labelGap),
@@ -248,5 +279,12 @@ final class HomeRingHost: UIView {
         NSLayoutConstraint.activate(pins)
         self.label = label
         self.diameter = diameter
+    }
+
+    /// Shown exactly when the bar is: a ring over a hidden bar would float on
+    /// the full-screen map.
+    private func follow(_ bar: UITabBar) {
+        isHidden = bar.isHidden
+        alpha = bar.alpha
     }
 }
