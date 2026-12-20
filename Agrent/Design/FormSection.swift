@@ -69,7 +69,7 @@ enum FormSectionStyle {
     static let inner: CGFloat = 14
     /// From the box's edge to its legend: past the open corner and the
     /// rule's curl, so the legend sits on the straight part of the rule.
-    static let legendInset: CGFloat = OpenCornerEdge.gap + 2 * OpenCornerEdge.curl + 2
+    static let legendInset: CGFloat = OpenCornerEdge.gap + OpenCornerEdge.curlRun + 2
 }
 
 /// The hairline between a section's heading and its contents, and between rows.
@@ -251,8 +251,11 @@ struct FormListClose: View {
 }
 
 /// The box's edge with its CORNERS LEFT OPEN (owner, 2026-12-20): each side
-/// stops short of the corner, and the top and bottom rules curl a little way
-/// into it, as a print frame's do. Every boxed section draws its edge with
+/// stops short of the corner, and the top and bottom rules run nearly
+/// straight to a soft end — the calculator as first drawn, which the owner
+/// chose for every box («the calculator not closed borders in the corners»,
+/// and on 2026-12-21 the sample's corners over the tighter hooks that
+/// followed: wide gaps, no bracket). Every boxed section draws its edge with
 /// this and nothing else; `FormBoxTests` holds that, and that the corners
 /// stay open.
 struct OpenCornerEdge: Shape {
@@ -262,27 +265,30 @@ struct OpenCornerEdge: Shape {
     /// heading row, whose legend sits on the rule.
     var topAtMiddle = false
 
-    /// How far each rule stops short of the corner, both ways.
-    static let gap: CGFloat = 16
-    /// How far the top and bottom rules turn into the corner.
-    static let curl: CGFloat = 5
+    /// How far each rule stops short of the corner, both ways — wide, as in
+    /// the sample, so the corner reads as open rather than as a bracket.
+    static let gap: CGFloat = 20
+    /// How far the top and bottom rules' ends drop toward the corner…
+    static let curl: CGFloat = 2
+    /// …and over how long a stretch: a soft taper, not a hook.
+    static let curlRun: CGFloat = 12
 
     func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: 0.5, dy: 0.5)
-        let g = Self.gap, c = Self.curl
+        let g = Self.gap, c = Self.curl, run = Self.curlRun
         let topY = topAtMiddle ? rect.midY : r.minY
         var p = Path()
         if top {
             p.move(to: CGPoint(x: r.minX + g, y: topY + c))
-            p.addQuadCurve(to: CGPoint(x: r.minX + g + 2 * c, y: topY), control: CGPoint(x: r.minX + g, y: topY))
-            p.addLine(to: CGPoint(x: r.maxX - g - 2 * c, y: topY))
-            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: topY + c), control: CGPoint(x: r.maxX - g, y: topY))
+            p.addQuadCurve(to: CGPoint(x: r.minX + g + run, y: topY), control: CGPoint(x: r.minX + g + run / 2, y: topY))
+            p.addLine(to: CGPoint(x: r.maxX - g - run, y: topY))
+            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: topY + c), control: CGPoint(x: r.maxX - g - run / 2, y: topY))
         }
         if bottom {
             p.move(to: CGPoint(x: r.minX + g, y: r.maxY - c))
-            p.addQuadCurve(to: CGPoint(x: r.minX + g + 2 * c, y: r.maxY), control: CGPoint(x: r.minX + g, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.maxX - g - 2 * c, y: r.maxY))
-            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: r.maxY - c), control: CGPoint(x: r.maxX - g, y: r.maxY))
+            p.addQuadCurve(to: CGPoint(x: r.minX + g + run, y: r.maxY), control: CGPoint(x: r.minX + g + run / 2, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.maxX - g - run, y: r.maxY))
+            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: r.maxY - c), control: CGPoint(x: r.maxX - g - run / 2, y: r.maxY))
         }
         // The sides, from below the top corner to above the bottom one. A row
         // that neither starts nor ends the box runs them its whole height; one

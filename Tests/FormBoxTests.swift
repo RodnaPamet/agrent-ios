@@ -41,6 +41,15 @@ final class FormBoxTests: XCTestCase {
         return out
     }
 
+    /// The sample's corners (owner, 2026-12-21): a wide gap, and rule ends
+    /// that taper softly rather than hook — a drop of at most a quarter of
+    /// the stretch it happens over.
+    func testTheCornersAreTheSamplesWideAndSoft() {
+        XCTAssertGreaterThanOrEqual(OpenCornerEdge.gap, 20, "the corner gap is narrower than the sample's")
+        XCTAssertLessThanOrEqual(OpenCornerEdge.curl / OpenCornerEdge.curlRun, 0.25, "the rule ends hook instead of tapering")
+        XCTAssertGreaterThan(OpenCornerEdge.curl, 0, "the rule ends are cut square, not softened")
+    }
+
     func testTheCornersAreOpenAndTheSidesAreThere() {
         let rect = CGRect(x: 0, y: 0, width: 320, height: 200)
         let pts = points(of: OpenCornerEdge().path(in: rect))
