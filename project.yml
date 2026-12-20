@@ -99,7 +99,7 @@ targets:
         # Xcode → Signing & Capabilities → Team, then it persists locally.
         CODE_SIGN_STYLE: Automatic
         # The website's header logo (owner, 2026-12-20, option C): the gold tile
-        # (agri-saas `--logo-tile-*`), the field furrows in dark green (`--logo-furrow`), and the
+        # (agri-saas `--logo-tile-*`), the field furrows in `--logo-seedling`, solid, and the
         # seedling in a green gradient, `--logo-seedling` at the stem to
         # `--logo-seedling-top` at the leaves. The source is
         # design/AppIcon.svg, rendered at 1024 px with no alpha — iOS applies
