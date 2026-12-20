@@ -86,6 +86,10 @@
 /api/t/{tenantSlug}/admin/promotions/{id}
 /api/t/{tenantSlug}/admin/promotions/{id}/image
 /api/t/{tenantSlug}/admin/promotions/{id}/leads
+/api/t/{tenantSlug}/agro/epord-notices
+/api/t/{tenantSlug}/agro/epord-notices/preview
+/api/t/{tenantSlug}/agro/epord-notices/{id}
+/api/t/{tenantSlug}/agro/epord-notices/{id}/blocks/{blockId}
 /api/t/{tenantSlug}/agro/exports/seu
 /api/t/{tenantSlug}/agro/exports/seu/blocks
 /api/t/{tenantSlug}/agro/exports/seu/blocks/preview

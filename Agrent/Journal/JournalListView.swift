@@ -6,7 +6,7 @@ struct JournalListView: View {
     /// «Дневник (PDF)» is up (#246).
     @State private var exportingRecord = false
     /// ЕПОРД open in Safari's view (owner, 2026-12-19).
-    @State private var epordOpen: InAppPage?
+    @State private var epordOpen = false
     /// «Филтри» is up (#252).
     @State private var filtering = false
     /// The blocks and crops the filter offers, read once for this screen.
@@ -69,7 +69,8 @@ struct JournalListView: View {
                     if let undoable = removal.undoable { undoBar(undoable) }
                 }
             .navigationTitle("Земеделски дневник")
-            .sheet(item: $epordOpen) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+            // The prepared notices and ЕПОРД itself (#780).
+            .sheet(isPresented: $epordOpen) { EpordHubView() }
             .appMenu()
             .toolbar {
                 // ЕПОРД, БАБХ's beekeepers' portal (owner, 2026-12-19): a
@@ -78,7 +79,7 @@ struct JournalListView: View {
                 // reader may be the one who phones the beekeepers.
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        epordOpen = InAppPage(url: Epord.url)
+                        epordOpen = true
                     } label: {
                         Label(Epord.title, systemImage: Epord.symbol)
                     }
