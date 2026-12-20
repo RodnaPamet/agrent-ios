@@ -240,7 +240,7 @@ struct NewListingView: View {
                 }
 
                 Section(titled: "Описание") {
-                    TextEditor(text: $descriptionText).frame(minHeight: 90).clearsNoCorner()
+                    TextEditor(text: $descriptionText).frame(minHeight: 90)
                 }
 
                 Section {

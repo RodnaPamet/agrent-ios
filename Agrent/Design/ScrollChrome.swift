@@ -35,6 +35,12 @@ final class ScrollChrome {
     static let showAfter: CGFloat = 8
     /// Near the top of a page the buttons always show.
     static let topZone: CGFloat = 40
+    /// At the END of a page the buttons stay away (owner, 2026-12-20: «make
+    /// it disappear when scrolled all the way down and appear on upward
+    /// scroll, not add extra blank space at the bottom of each page»). Within
+    /// this distance of the end, and in the bounce past it, they are hidden;
+    /// they come back only once a finger has carried the page up out of it.
+    static let endZone: CGFloat = 8
 
     /// Where the current direction started. A drag reports a few points per
     /// frame, so the distance that counts is from this turning point, not
@@ -52,7 +58,10 @@ final class ScrollChrome {
     /// One offset reading from the visible screen's scroll view. Only a
     /// person's own drag or its fling counts — a page loading its content
     /// moves the offset too, and must not hide anything.
-    func scrolled(to offset: CGFloat, topInset: CGFloat, byUser: Bool) {
+    ///
+    /// `end` is the furthest the page scrolls, in the same coordinates as
+    /// `offset`; nil when it is not known.
+    func scrolled(to offset: CGFloat, topInset: CGFloat, byUser: Bool, end: CGFloat? = nil) {
         let y = offset + topInset
         guard !Self.assistiveTechnologyRunning else { return reset() }
         if y <= Self.topZone {
@@ -62,6 +71,21 @@ final class ScrollChrome {
         }
         guard byUser, let start = turn else {
             turn = y
+            return
+        }
+        // THE END OF THE PAGE. The last row is under the corners, and the
+        // page used to end with 76 pt of blank space so it would not be (#790).
+        // Instead the corners stay away there: reaching the end hides them,
+        // and the bounce back from past the end — an upward movement — does
+        // not bring them back. Only a page long enough to have both a top and
+        // an end zone counts; a page that barely scrolls keeps them.
+        if let end, end + topInset > Self.topZone + Self.endZone,
+           y >= end + topInset - Self.endZone {
+            if !hidden { hidden = true }
+            // The way back is measured from the zone's EDGE, so coming back
+            // takes `showAfter` of real scrolling once out of it, however far
+            // the bounce went.
+            turn = end + topInset - Self.endZone
             return
         }
         if hidden {
@@ -162,7 +186,9 @@ private struct ScrollDirectionProbe: UIViewRepresentable {
                     ScrollChrome.shared.scrolled(
                         to: scrollView.contentOffset.y,
                         topInset: scrollView.adjustedContentInset.top,
-                        byUser: scrollView.isDragging || scrollView.isDecelerating)
+                        byUser: scrollView.isDragging || scrollView.isDecelerating,
+                        end: scrollView.contentSize.height + scrollView.adjustedContentInset.bottom
+                            - scrollView.bounds.height)
                 }
             }
         }
