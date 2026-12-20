@@ -1257,5 +1257,8 @@ enum UserMessage {
         // too large are told apart: the remedy here is to record less.
         "VOICE_NOTE_TOO_LONG": "Гласовото съобщение е твърде дълго. Запишете до 2 минути.",
         "VOICE_NOTE_DURATION_REQUIRED": "Записът не беше приет. Запишете го отново.",
+        // «Подсказка по снимка» on an installation with no vision backend
+        // (agri-saas P10.8). The server's own catalogue wording.
+        "PHOTO_HINT_UNAVAILABLE": "Подсказките по снимка не са настроени в тази инсталация.",
     ]
 }
