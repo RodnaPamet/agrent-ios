@@ -38,6 +38,7 @@ final class UsageEventsTests: XCTestCase {
             "listing_created", "listing_edited", "inquiry_sent", "message_sent",
             "assistant_asked", "assistant_entry_opened",
             "notification_opened", "parcel_located",
+            "referral_share_native", "referral_share_viber", "referral_share_copied",
         ]
         let asked: Set = ["listing_fulfilled", "listing_withdrawn"]
         XCTAssertEqual(Set(UsageEvents.Name.allCases.map(\.rawValue)), frozen.union(asked))
