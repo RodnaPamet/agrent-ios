@@ -605,24 +605,24 @@ final class TabOrderRefusalTests: XCTestCase {
             "Нещо конкретно се обърка.")
     }
 
-    // MARK: - The gold «Дом» ring's size (owner, 2026-12-20, #802)
+    // MARK: - The gold «Дом» ring's size and place (owner, 2026-12-21)
 
-    /// At most a third of the ring above the bar, its bottom just above
-    /// «Дом»: with 38 pt between the bar's top and the label, 2 of them the
-    /// gap, 36 inside and 18 above — the largest ring that keeps the rule.
-    func testTheRingRisesAtMostAThirdAboveTheBar() {
-        let d = HomeRingGeometry.diameter(barTop: 100, labelTop: 138)
-        let inside = 138 - HomeRingGeometry.labelGap - 100
-        XCTAssertEqual(d, 54)
-        XCTAssertLessThanOrEqual(d - inside, d / 3, "more than a third above the bar")
+    /// Centred on the item's icon-and-word block, as the other buttons are,
+    /// and the block's height plus a margin: a 28 pt icon over a word ending
+    /// 46 pt below its top makes a 54 pt ring centred 23 pt above the word's
+    /// bottom.
+    func testTheRingIsCentredOnTheItemsBlock() throws {
+        let place = try XCTUnwrap(HomeRingGeometry.placement(iconTop: 100, labelBottom: 146))
+        XCTAssertEqual(place.diameter, 46 + HomeRingGeometry.margin)
+        XCTAssertEqual(place.aboveLabelBottom, 23)
     }
 
-    /// Capped for a tall bar, and no ring at all where the label is not below
-    /// the bar's top.
-    func testTheRingIsCappedAndNeedsALabelBelow() {
-        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 0, labelTop: 200), HomeRingGeometry.maxDiameter)
-        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 100), 0)
-        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 90), 0)
+    /// Capped for a tall block, and no ring where the word is not below the
+    /// icon.
+    func testTheRingIsCappedAndNeedsTheWordBelowTheIcon() {
+        XCTAssertEqual(HomeRingGeometry.placement(iconTop: 0, labelBottom: 200)?.diameter, HomeRingGeometry.maxDiameter)
+        XCTAssertNil(HomeRingGeometry.placement(iconTop: 100, labelBottom: 100))
+        XCTAssertNil(HomeRingGeometry.placement(iconTop: 100, labelBottom: 90))
     }
 
     // MARK: - Above the bar's glass (owner, 2026-12-20)
@@ -640,7 +640,7 @@ final class TabOrderRefusalTests: XCTestCase {
         bar.addSubview(label)
 
         let ring = HomeRingHost()
-        ring.pin(over: label, diameter: 54, in: bar)
+        ring.pin(over: label, diameter: 54, centreAboveLabelBottom: 23, in: bar)
         XCTAssertTrue(ring.superview === screen, "the ring is in the bar's superview, not the bar")
         let order = screen.subviews
         XCTAssertGreaterThan(try XCTUnwrap(order.firstIndex(of: ring)), try XCTUnwrap(order.firstIndex(of: bar)),
@@ -652,10 +652,10 @@ final class TabOrderRefusalTests: XCTestCase {
         bar.isHidden = false
         XCTAssertFalse(ring.isHidden)
 
-        // Laid out over «Дом»: centred on the label, ending just above it.
+        // Laid out over «Дом»: centred on its icon-and-word block.
         screen.layoutIfNeeded()
         let labelFrame = label.convert(label.bounds, to: screen)
         XCTAssertEqual(ring.frame.midX, labelFrame.midX, accuracy: 0.5)
-        XCTAssertEqual(ring.frame.maxY, labelFrame.minY - HomeRingGeometry.labelGap, accuracy: 0.5)
+        XCTAssertEqual(ring.frame.midY, labelFrame.maxY - 23, accuracy: 0.5)
     }
 }

@@ -12,16 +12,16 @@ import UIKit
 /// selection, a re-tap popping to the root, the press that iOS 27 drops and
 /// `TabBarPressObserver` finishes, the seed burst, VoiceOver's «Дом» and
 /// every A11yShots step that drives `tabBars` all keep working. The item's
-/// own icon is a clear placeholder of an icon's size, so its label sits where
-/// every other label does; the ring is drawn over the icon's place, raised
-/// above the bar, and touches pass through it.
+/// own icon is a clear placeholder of an icon's size and its title is drawn
+/// clear, so the item keeps every other item's layout; the ring is drawn over
+/// that icon-and-word block, centred on it, and touches pass through it.
 ///
-/// ── Its size (owner, 2026-12-20) ──
+/// ── Its size and place (owner, 2026-12-20, then 2026-12-21) ──
 ///
-/// «make sure the word beneath the ring is readable and that the ring does
-/// not go out of the row bounds by more than 1/3 of the circle»: the ring ends
-/// just above «Дом», and is no larger than lets at most a third of it rise
-/// above the bar (`HomeRingGeometry`).
+/// First the ring sat above a readable «Дом», rising at most a third of itself
+/// out of the bar. Then: «remove the 'дом' from beneath the golden ring … and
+/// align the ring with the rest of the buttons» — so no word shows, and the
+/// ring is centred on the row with the other buttons (`HomeRingGeometry`).
 enum HomeRing {
     /// The tab item's icon: clear, an icon's size, so the label below it sits
     /// on the same line as the others'.
@@ -30,22 +30,30 @@ enum HomeRing {
         .withRenderingMode(.alwaysOriginal)
 }
 
-/// The ring's size from where the bar and the label are.
+/// The ring's size and place from the item's own icon-and-word block.
+///
+/// ── Without «Дом» under it (owner, 2026-12-21) ──
+///
+/// «remove the 'дом' from beneath the golden ring … and align the ring with
+/// the rest of the buttons». The word stays the item's name — VoiceOver,
+/// Voice Control and every test that presses «Дом» still find it — but is
+/// drawn in a clear colour, so the item keeps the other items' layout. The
+/// ring is centred where the other items' icon-and-word blocks are centred,
+/// and is about that block's height: it lines up with the row instead of
+/// rising out of it.
 enum HomeRingGeometry {
     /// Large enough to read a logo, small enough to stay a bar button.
     static let maxDiameter: CGFloat = 56
-    /// Between the ring and the top of «Дом».
-    static let labelGap: CGFloat = 2
+    /// How much larger than the icon-and-word block the ring is drawn.
+    static let margin: CGFloat = 8
 
-    /// The largest ring that ends `labelGap` above the label with at most a
-    /// third of itself above the bar's top edge: with `inside` points between
-    /// the bar's top and that line, a ring of 1.5 × `inside` has exactly half
-    /// of `inside` — a third of itself — above the bar. Zero when the label is
-    /// not below the bar's top, which is no layout to draw on.
-    static func diameter(barTop: CGFloat, labelTop: CGFloat) -> CGFloat {
-        let inside = labelTop - labelGap - barTop
-        guard inside > 0 else { return 0 }
-        return min(maxDiameter, (inside * 1.5).rounded(.down))
+    /// The ring's diameter and its centre's height above the word's bottom,
+    /// from the top of the item's icon and the bottom of its word. Nil when
+    /// the two are not in that order, which is no layout to draw on.
+    static func placement(iconTop: CGFloat, labelBottom: CGFloat) -> (diameter: CGFloat, aboveLabelBottom: CGFloat)? {
+        let block = labelBottom - iconTop
+        guard block > 0 else { return nil }
+        return (min(maxDiameter, (block + margin).rounded(.down)), block / 2)
     }
 }
 
@@ -163,14 +171,45 @@ struct HomeRingInstaller: UIViewRepresentable {
             guard let window, let tabBar = Self.tabBar(in: window),
                   let label = Self.label(AppSurface.start.label, in: tabBar),
                   let item = Self.item(holding: label, among: bar.count) else { return false }
-            let barTop = item.convert(item.bounds, to: tabBar).minY
-            let labelTop = label.convert(label.bounds, to: tabBar).minY
-            let diameter = HomeRingGeometry.diameter(barTop: barTop, labelTop: labelTop)
-            guard diameter > 0 else { return false }
+            let labelFrame = label.convert(label.bounds, to: tabBar)
+            let iconTop = Self.iconTop(in: item, above: labelFrame, of: tabBar) ?? labelFrame.minY - 30
+            guard let place = HomeRingGeometry.placement(iconTop: iconTop, labelBottom: labelFrame.maxY) else { return false }
+            Self.hideTitle(of: AppSurface.start.label, in: tabBar)
             let ring = host ?? HomeRingHost()
-            ring.pin(over: label, diameter: diameter, in: tabBar)
+            ring.pin(over: label, diameter: place.diameter, centreAboveLabelBottom: place.aboveLabelBottom, in: tabBar)
             host = ring
             return true
+        }
+
+        /// The top of the item's icon: the highest image in the item above
+        /// its word.
+        private static func iconTop(in item: UIView, above label: CGRect, of tabBar: UITabBar) -> CGFloat? {
+            var top: CGFloat?
+            var queue = [item]
+            while let view = queue.popLast() {
+                if view is UIImageView, !view.isHidden {
+                    let frame = view.convert(view.bounds, to: tabBar)
+                    if frame.height > 0, frame.maxY <= label.minY + 2 { top = min(top ?? frame.minY, frame.minY) }
+                }
+                queue.append(contentsOf: view.subviews)
+            }
+            return top
+        }
+
+        /// «Дом» stays the item's title — its accessible name — drawn in a
+        /// clear colour on every state, so the item keeps its place and its
+        /// name while the ring stands alone (owner, 2026-12-21).
+        private static func hideTitle(of title: String, in tabBar: UITabBar) {
+            guard let item = tabBar.items?.first(where: { $0.title == title }) else { return }
+            let appearance = UITabBarAppearance(barAppearance: tabBar.standardAppearance)
+            for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+                           appearance.compactInlineLayoutAppearance] {
+                for state in [layout.normal, layout.selected, layout.focused, layout.disabled] {
+                    state.titleTextAttributes[.foregroundColor] = UIColor.clear
+                }
+            }
+            item.standardAppearance = appearance
+            item.scrollEdgeAppearance = appearance
         }
 
         private static func tabBar(in view: UIView) -> UITabBar? {
@@ -241,14 +280,18 @@ final class HomeRingHost: UIView {
     private var watching: [NSKeyValueObservation] = []
     private weak var tabBar: UITabBar?
 
-    /// Over `label`, `diameter` across, its bottom `labelGap` above the
-    /// label's top, in the bar's superview just above the bar — out of reach
-    /// of the bar's glass. Re-pinned only when something changed.
-    func pin(over label: UIView, diameter: CGFloat, in tabBar: UITabBar) {
+    private var centre: CGFloat = 0
+
+    /// Over the item whose (clear) title is `label`, `diameter` across, its
+    /// centre `centreAboveLabelBottom` above the title's bottom — the middle
+    /// of the item's icon-and-word block — in the bar's superview just above
+    /// the bar, out of reach of the bar's glass. Re-pinned only when
+    /// something changed.
+    func pin(over label: UIView, diameter: CGFloat, centreAboveLabelBottom: CGFloat, in tabBar: UITabBar) {
         let parent = tabBar.superview ?? tabBar
         let placed = superview === parent && self.tabBar === tabBar
             && (parent === tabBar || parent.subviews.firstIndex(of: self).map { $0 > (parent.subviews.firstIndex(of: tabBar) ?? 0) } == true)
-        guard label !== self.label || diameter != self.diameter || !placed else { return }
+        guard label !== self.label || diameter != self.diameter || centre != centreAboveLabelBottom || !placed else { return }
         NSLayoutConstraint.deactivate(pins)
         if superview !== parent {
             removeFromSuperview()
@@ -272,13 +315,14 @@ final class HomeRingHost: UIView {
         follow(tabBar)
         pins = [
             centerXAnchor.constraint(equalTo: label.centerXAnchor),
-            bottomAnchor.constraint(equalTo: label.topAnchor, constant: -HomeRingGeometry.labelGap),
+            centerYAnchor.constraint(equalTo: label.bottomAnchor, constant: -centreAboveLabelBottom),
             widthAnchor.constraint(equalToConstant: diameter),
             heightAnchor.constraint(equalToConstant: diameter),
         ]
         NSLayoutConstraint.activate(pins)
         self.label = label
         self.diameter = diameter
+        self.centre = centreAboveLabelBottom
     }
 
     /// Shown exactly when the bar is: a ring over a hidden bar would float on
