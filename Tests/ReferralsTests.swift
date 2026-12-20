@@ -52,3 +52,42 @@ final class ReferralsTests: XCTestCase {
         XCTAssertEqual(ReferralsAPI.flag, "social.referrals")
     }
 }
+
+/// The ruling-driven halves (2026-12-20): referred farms, and the personal
+/// mechanisator invitation. Synthetic values; nothing is created or sent.
+final class ReferralRulingsTests: XCTestCase {
+    func testDecodesReferredFarmsAndToleratesTheirAbsence() throws {
+        let json = #"{"code":"abcdefghjk","url":"https://example.test/r/abcdefghjk","opened":2,"registered":2,"farms":[{"name":"ЗК Тест","registeredAt":"2026-12-20T10:00:00.000Z"},{"name":null,"registeredAt":"2026-12-19T10:00:00.000Z"}]}"#
+        let own = try JSONDecoder().decode(OwnReferral.self, from: Data(json.utf8))
+        XCTAssertEqual(own.farms.map(\.name), ["ЗК Тест", nil])
+        let older = try JSONDecoder().decode(OwnReferral.self, from: Data(#"{"code":"x","url":null,"opened":0,"registered":0}"#.utf8))
+        XCTAssertEqual(older.farms, [])
+    }
+
+    func testTheMechanisatorInviteIsTheStaffInviteAsMechanisator() throws {
+        XCTAssertTrue(MechanisatorInviteAPI.path.hasSuffix("/admin/members"))
+        XCTAssertTrue(MechanisatorInviteAPI.path.hasPrefix(FarmPath.prefix))
+    }
+
+    func testTheLinkIsTheServersInvitePathOnItsOrigin() {
+        let base = URL(string: "https://example.test")!
+        let ok = MechanisatorInviteAPI.Created(url: "/invite/tok123", emailSent: true)
+        XCTAssertEqual(MechanisatorInviteAPI.link(from: ok, base: base)?.absoluteString, "https://example.test/invite/tok123")
+        // Anything but an invite path is refused rather than forwarded.
+        XCTAssertNil(MechanisatorInviteAPI.link(from: .init(url: "https://evil.test/x", emailSent: true), base: base))
+        XCTAssertNil(MechanisatorInviteAPI.link(from: .init(url: nil, emailSent: false), base: base))
+    }
+
+    func testEmailCheck() {
+        XCTAssertTrue(MechanisatorInviteAPI.isValidEmail("ivan@example.test"))
+        for bad in ["", "ivan", "@example.test", "ivan@example", "iv an@example.test", "ivan@.test"] {
+            XCTAssertFalse(MechanisatorInviteAPI.isValidEmail(bad), bad)
+        }
+    }
+
+    func testThePersonalMessageNamesTheAddressAndSaysItIsPersonal() {
+        let text = MechanisatorInviteAPI.message(email: "ivan@example.test")
+        XCTAssertTrue(text.contains("ivan@example.test"))
+        XCTAssertTrue(text.contains("лична"))
+    }
+}

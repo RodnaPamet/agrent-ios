@@ -284,7 +284,10 @@ struct AppMenuButton<Extra: View>: View {
             ChannelsView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingInvite) {
-            InviteFarmerView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
+            // The personal mechanisator invitation only for whoever may manage
+            // members; the server refuses anybody else regardless.
+            InviteFarmerView(canInviteMechanisator: people.user?.permissions?.canAdmin == true)
+                .environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingLibrary) { InspirationView() }
         .sheet(isPresented: $showingSupport) {
