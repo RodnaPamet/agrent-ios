@@ -25,6 +25,7 @@ struct ExchangeInboxView: View {
         VStack(spacing: 0) {
             content
         }
+        .onAppear { UsageEvents.shared.screen(.inbox) }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
             await store.run()

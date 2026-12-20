@@ -27,6 +27,7 @@ struct ForYouView: View {
                     .floatingBack()
             }
             .task { if state.value == nil { await load() } }
+            .onAppear { UsageEvents.shared.screen(.channelsForYou) }
             .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
                 guard (note.object as? LiveUpdates.Frame)?.kind == .channel else { return }
                 Task { await load() }
