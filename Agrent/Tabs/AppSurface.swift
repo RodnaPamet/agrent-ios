@@ -259,10 +259,10 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: NotificationsView()
         case .documents: DocumentsView()
         case .promotions: PromotionsView()
-        case .hubHome: HubHomeView()
-        case .hubField: HubFieldView()
-        case .hubConversations: HubConversationsView()
-        case .hubProfile: HubProfileView()
+        case .hubHome: HomeHubView()
+        case .hubField: FieldHubView()
+        case .hubConversations: ConversationsHubView()
+        case .hubProfile: ProfileHubView()
         }
     }
 }

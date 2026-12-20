@@ -1819,7 +1819,7 @@ writes `PUT /api/account/nav-trial`.
   in the middle under the gold ring (#802), as it does for any saved order.
   Same five screens, the phone's own rule for where «Дом» sits.
 - **Layout B, «Центрове»** — Начало, Поле, Борса, Разговори, Профил. Each hub is
-  a tab whose page opens the screens it holds (`Agrent/Tabs/HubViews.swift`),
+  a tab whose page opens the screens it holds (`Agrent/Tabs/Hubs/`),
   the web's `/hubs/*` pages mirrored. A hub opens its screens as the menu does
   rather than embedding them: every screen is a stack of its own. «Съобщения»
   goes on the hub's own stack (`AppRoute.exchangeInbox`). «Профил» holds Админ

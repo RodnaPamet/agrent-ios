@@ -36,7 +36,12 @@ final class BottomTabsTests: XCTestCase {
     func testTheDashboardIsCalledHomeUnderTheSamePath() {
         XCTAssertEqual(AppSurface.start, .dashboard)
         XCTAssertEqual(AppSurface.dashboard.label, "Дом")
-        XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Начало" }, "the old word is still on a tab")
+        // Not the dashboard's word any more — but the trial's home HUB is
+        // «Начало» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
+        // which holds «Дом», on the bar only in the trial's layout B.
+        XCTAssertFalse(AppSurface.allCases.contains { !$0.isHub && $0.label == "Начало" },
+                       "the old word is still on a tab")
+        XCTAssertEqual(AppSurface.hubHome.label, "Начало", "positive control: the hub's own noun")
         XCTAssertEqual(AppSurface(rawValue: "/dashboard"), .start)
         XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Табло" }, "the old word is still on a tab")
     }
