@@ -139,6 +139,11 @@ struct ParcelMapView: View {
         // loading and failure states have no list to carry it, and round the
         // framed map the gaps by the bars showed black (#800).
         .background { Palette.Surface.page.ignoresSafeArea() }
+        // …and on the UIKit view hosting this page, which is what showed: the
+        // background above stops at the safe area on this page (measured
+        // 0,0,0 in both strips, the page 1,45,35), and the host is the
+        // system's black (#800).
+        .background(HostingBackground(color: UIColor(Palette.Surface.page)).accessibilityHidden(true))
         .inlineTitle(location.name)
         // The bar is the house's again (`SolidChrome`). It was opaque here
         // alone while the map ran up under it, the orthophoto's olive ground
@@ -1457,6 +1462,45 @@ private struct MapFrame: ViewModifier {
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
+        }
+    }
+}
+
+/// Paints the UIKit view hosting a pushed page, under its bars and safe areas,
+/// in `color` — where a SwiftUI background did not reach on the block map.
+private struct HostingBackground: UIViewRepresentable {
+    let color: UIColor
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        probe.color = color
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.color = color
+        probe.paint()
+    }
+
+    final class Probe: UIView {
+        var color: UIColor = .clear
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            paint()
+        }
+
+        /// The nearest view a view controller owns: the page's host.
+        func paint() {
+            var view = superview
+            while let current = view {
+                if current.next is UIViewController {
+                    current.backgroundColor = color
+                    return
+                }
+                view = current.superview
+            }
         }
     }
 }
