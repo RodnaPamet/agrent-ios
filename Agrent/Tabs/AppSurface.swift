@@ -68,8 +68,10 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .trends: "Тенденции"
         case .news: "Новини"
         case .farmRisk: "Риск"
-        // «Табло» until 2026-12-03 (owner, #714). The web keeps «Табло».
-        case .dashboard: "Начало"
+        // «Табло» until 2026-12-03 (owner, #714), «Начало» until 2026-12-20
+        // (owner, #802: «Дом» on the gold button, the page and the menu). The
+        // web keeps «Табло».
+        case .dashboard: "Дом"
         case .notifications: "Известия"
         case .documents: "Документи"
         case .promotions: "Промоции"
@@ -183,15 +185,21 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// day it left everyone else's bar.
     static let operatorFallback: [AppSurface] = [.locations, .tasks]
 
+    /// The bar drawn when nothing was chosen: a mechanisator's as written,
+    /// everyone else's laid out as a chosen one is (`phoneBar`).
     static func fallback(isOperator: Bool) -> [AppSurface] {
-        isOperator ? operatorFallback : fallback
+        isOperator ? operatorFallback : phoneBar(fallback)
     }
 
     /// The bar the phone draws from an order that resolved to `resolved`, for
-    /// everyone but a mechanisator: «Начало», then what the person chose
-    /// that may sit on the bar, up to the bar's five.
+    /// everyone but a mechanisator: what the person chose that may sit on the
+    /// bar, up to four, with «Дом» in the MIDDLE — the gold button (owner,
+    /// 2026-12-20, #802: Дневник, Калкулатор, Дом, Борса, Карта). With an odd
+    /// number of others it sits just left of the middle.
     static func phoneBar(_ resolved: [AppSurface]) -> [AppSurface] {
-        [start] + resolved.filter(\.isChoosable).prefix(capacity - 1)
+        var bar = Array(resolved.filter(\.isChoosable).prefix(capacity - 1))
+        bar.insert(start, at: bar.count / 2)
+        return bar
     }
 
     /// iOS collapses a sixth tab and everything after it into "More",

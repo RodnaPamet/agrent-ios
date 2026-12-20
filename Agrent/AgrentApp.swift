@@ -185,7 +185,15 @@ struct MainTabView: View {
                     // The root's `RoutedStack` keeps its path in the
                     // router under this surface.
                     .environment(\.routedSurface, surface)
-                    .tabItem { Label(surface.label, systemImage: surface.icon) }
+                    .tabItem {
+                        if surface == AppSurface.start {
+                            // A clear icon under the gold ring (#802), so «Дом»
+                            // sits on the other labels' line.
+                            Label { Text(surface.label) } icon: { Image(uiImage: HomeRing.placeholder) }
+                        } else {
+                            Label(surface.label, systemImage: surface.icon)
+                        }
+                    }
                     // How many conversations have something unread
                     // (PARITY GAP 7) — THREADS, not messages; 0 draws no
                     // badge. The web has none; the owner asked for one.
@@ -203,6 +211,14 @@ struct MainTabView: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
+        // The gold «Дом» ring over the bar's middle item (owner, 2026-12-20,
+        // #802), and the farm's logo in it.
+        .background {
+            HomeRingInstaller(bar: tabs.bottomTabs)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+        .task(priority: .utility) { await FarmLogoStore.shared.load() }
         // Five quick presses on one bar button: the seed burst (owner,
         // 2026-12-19), when «Функции» has it on.
         .overlay { SeedBurstOverlay() }
@@ -279,6 +295,8 @@ struct MainTabView: View {
                 LiveUpdates.shared.stop()
             }
             if phase == .active {
+                // Another admin may have changed the farm's logo (#802).
+                Task { await FarmLogoStore.shared.load() }
                 Task {
                     await outbox.flush()
                     Task.detached { await OfflinePrefetch.warm() }

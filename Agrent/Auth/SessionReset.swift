@@ -176,6 +176,8 @@ enum SessionReset {
         TrendsFocus.shared.reset()
         FeatureFlags.shared.reset()
         AccountAvatarStore.shared.reset()
+        FarmLogoStore.shared.reset()
+        HomeRingPress.shared.down = false
         FarmStore.shared.reset()
         PushRegistrar.shared.reset()
         PushInbox.shared.reset()

@@ -73,7 +73,7 @@ struct DashboardView: View {
             // and the blocks' titles are rows that scroll away with their
             // blocks (`blockSection`), so the two never stack.
             .safeAreaInset(edge: .top, spacing: 0) { newsBand }
-            .navigationTitle("Начало")
+            .navigationTitle(AppSurface.dashboard.label)
             .appMenu()
             .toolbar {
                 // «ЗАТВОРИ» IS NOT HERE ANY MORE, AND THAT IS NOT #108 AGAIN.
@@ -804,7 +804,7 @@ struct DashboardBlockPicker: View {
             // Always arranging: the handles are the sheet's purpose, not a
             // mode to find first.
             .environment(\.editMode, .constant(.active))
-            .inlineTitle("Начало")
+            .inlineTitle(AppSurface.dashboard.label)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") { dismiss() }

@@ -210,6 +210,7 @@ final class RouteContractTests: XCTestCase {
         // off with agri-saas main fd72bcc, once #3622 had merged (2026-12-19).
         // The СЕУ pack for selected ФБ (#796) came off with agri-saas main
         // 7618b63, once #3632 had merged (2026-12-19).
+        "/api/t/{tenantSlug}/farm-logo": "agri-saas #3634: the farm's own logo, for the gold «Дом» button (#802)",
     ]
 
     /// Files whose `/x` literals are not API paths at all.
@@ -276,6 +277,8 @@ final class RouteContractTests: XCTestCase {
             ("AccountAvatar.swift", ["/api/account/avatar/{userId}"]),
             // Changing or removing that picture from Профил (#333).
             ("AccountPicture.swift", [AccountPicture.path]),
+            // The farm's own logo, for the gold «Дом» button (#802).
+            ("FarmLogo.swift", [FarmLogoStore.path(for: "{tenantSlug}")]),
             ("SessionReset.swift", [SessionRevocation.path]),
             // A farm's second factor, asked for in the app (#689).
             ("FarmSecondFactor.swift", [FarmSecondFactorAPI.verifyPath(in: "{tenantSlug}")]),

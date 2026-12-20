@@ -158,7 +158,7 @@ final class A11yShotsTests: XCTestCase {
             // «Начало», the first tab and the screen the app opens on since
             // #714 (owner, 2026-12-03); «Табло» before. «Задачи» is a menu
             // screen now, and the loop below finds it there.
-            ("AS-1-nachalo", "Начало", nil),
+            ("AS-1-nachalo", "Дом", nil),
             ("AS-2-karta", "Карта", "Synthetic Land"),
             ("AS-3-dnevnik", "Дневник", nil),
             ("AS-4-zadachi", "Задачи", nil),
@@ -1164,7 +1164,7 @@ final class A11yShotsTests: XCTestCase {
     /// Which group a menu row sits in (`MenuGroup`, `AppSurface.menuGroup`).
     private static let menuGroup: [String: String] = [
         "Дневник": "Стопанство", "Задачи": "Стопанство", "Карта": "Стопанство", "Риск": "Стопанство",
-        "Начало": "Стопанство", "Калкулатор": "Стопанство", "Документи": "Стопанство", "Машини": "Стопанство",
+        "Дом": "Стопанство", "Калкулатор": "Стопанство", "Документи": "Стопанство", "Машини": "Стопанство",
         "Борса": "Пазар", "Тенденции": "Пазар", "Промоции": "Пазар",
         "Новини": "Връзка", "Известия": "Връзка", "Канали": "Връзка",
         "Календари": "Знания", "Вдъхновение": "Знания",
@@ -1288,10 +1288,10 @@ final class A11yShotsTests: XCTestCase {
     /// The drag runs down the strip of margin at the right, away from the
     /// rows a touch could open: a МЗХ document opens МЗХ's site in Safari.
     private func captureStart(_ app: XCUIApplication) {
-        let tab = labelled("Начало", in: app.tabBars.buttons)
+        let tab = labelled("Дом", in: app.tabBars.buttons)
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Начало» in the tab bar")
         tab.tap()
-        XCTAssertTrue(app.navigationBars["Начало"].waitForExistence(timeout: 20), "the «Начало» tab showed nothing")
+        XCTAssertTrue(app.navigationBars["Дом"].waitForExistence(timeout: 20), "the «Дом» tab showed nothing")
         // The set's first block, and the one read last (topics, then the feed).
         // At the accessibility sizes the notifications card above it can fill
         // the first screen, and the lazy list makes no strip below it until
@@ -1347,16 +1347,18 @@ final class A11yShotsTests: XCTestCase {
         tab.tap()
     }
 
-    /// The owner's rule for the bar (#714), as the person meets it at launch:
-    /// «Начало» is the leftmost tab and the selected one, and «Задачи» is not
-    /// on the bar at all. Read only — nothing is tapped.
+    /// The owner's rule for the bar (#714, #802), as the person meets it at
+    /// launch: «Дом» is the MIDDLE tab — the gold button — and the selected
+    /// one, and «Задачи» is not on the bar at all. Read only — nothing is
+    /// tapped.
     private func assertOpensOnStart(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let start = app.tabBars.buttons["Начало"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15), "no «Начало» in the tab bar\n\(app.debugDescription)",
+        let start = app.tabBars.buttons["Дом"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "no «Дом» in the tab bar\n\(app.debugDescription)",
                       file: file, line: line)
-        XCTAssertTrue(start.isSelected, "the app did not open on «Начало»", file: file, line: line)
-        let leftmost = app.tabBars.buttons.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX }
-        XCTAssertEqual(leftmost?.label, "Начало", "«Начало» is not the first tab", file: file, line: line)
+        XCTAssertTrue(start.isSelected, "the app did not open on «Дом»", file: file, line: line)
+        let tabs = app.tabBars.buttons.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+        XCTAssertEqual(tabs.map(\.label), ["Дневник", "Калкулатор", "Дом", "Борса", "Карта"],
+                       "the bar is not Дневник, Калкулатор, Дом, Борса, Карта", file: file, line: line)
         XCTAssertFalse(labelled("Задачи", in: app.tabBars.buttons).exists, "«Задачи» is on the bar",
                        file: file, line: line)
     }
@@ -3649,7 +3651,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         assertOpensOnStart(app)
-        XCTAssertTrue(app.navigationBars["Начало"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.navigationBars["Дом"].waitForExistence(timeout: 15),
                       "the first screen is not «Начало»\n\(app.debugDescription)")
         // The card at the top of «Начало» (#714) — shown while this
         // simulator has never answered iOS's question for the app.
@@ -3689,7 +3691,7 @@ final class A11yShotsTests: XCTestCase {
         let pinned = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Винаги първо")).firstMatch
         XCTAssertTrue(pinned.waitForExistence(timeout: 5), "no fixed row\n\(app.debugDescription)")
-        XCTAssertTrue(pinned.label.hasPrefix("Начало"), "the fixed row is not «Начало»: \(pinned.label)")
+        XCTAssertTrue(pinned.label.hasPrefix("Дом"), "the fixed row is not «Дом»: \(pinned.label)")
         XCTAssertFalse(app.buttons["Премахни Начало от долната лента"].exists, "«Начало» can be removed")
         XCTAssertTrue(app.buttons["Премахни Дневник от долната лента"].exists,
                       "positive control: a chosen tab can be removed")

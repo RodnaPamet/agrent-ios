@@ -81,6 +81,19 @@ struct AdminView: View {
 
             case .allowed:
                 Section { farmRow }.pageRow()
+                // The farm's logo for the gold «Дом» button (owner,
+                // 2026-12-20, #802), with the farm: owner and admins, as the
+                // server allows, and the same pair this branch is for.
+                if let slug = FarmPath.openSlug {
+                    Section {
+                        FarmLogoRows(slug: slug)
+                    } header: {
+                        SectionHeader(FarmLogoWords.title)
+                    } footer: {
+                        SectionFooter { Text(FarmLogoWords.note) }
+                    }
+                    .pageRow()
+                }
                 // The farm's public page (#323), right after the farm it
                 // presents. Only where the server would answer: behind
                 // `social.public-profile`, off by default (agri-saas #1888).
