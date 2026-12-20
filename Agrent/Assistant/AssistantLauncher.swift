@@ -95,18 +95,64 @@ final class BottomChrome {
     }
 }
 
+/// Where a screen wants ✨ instead of the bottom-right corner: the bounds of
+/// the control it should sit under. The block map's bottom-right corner is
+/// its own column of buttons, and ✨ landed on them (owner, 2026-12-20:
+/// «move the assistant below the search button here»).
+struct AssistantSpotKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
 extension View {
+    /// ✨ goes just under this view, right-aligned with it, while it is on
+    /// screen; back in the bottom-right corner when it goes.
+    func placesAssistantBelow() -> some View {
+        anchorPreference(key: AssistantSpotKey.self, value: .bounds) { $0 }
+    }
+
     /// A stack's assistant button, lower right, above its screens' bottom
-    /// bars (`BottomChrome`), and staying put while the keyboard is up.
+    /// bars (`BottomChrome`), and staying put while the keyboard is up — or
+    /// under the control a screen names with `placesAssistantBelow()`.
     func assistantLauncher(surface: AppSurface?, chrome: BottomChrome) -> some View {
         environment(chrome)
             // The last row above ✨ when the page ends (#790).
             .clearsFloatingCorner()
-            .overlay(alignment: .bottomTrailing) {
-                AssistantLauncher(surface: surface)
-                    .padding(.trailing, 16)
-                    .padding(.bottom, chrome.height + 12)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
+            .overlayPreferenceValue(AssistantSpotKey.self) { spot in
+                GeometryReader { proxy in
+                    // ONE launcher in both places, moved rather than swapped:
+                    // it holds the conversation and both sheets, and an `if`
+                    // between two copies would drop them on every navigation.
+                    AssistantLauncher(surface: surface)
+                        .position(AssistantSpot.centre(under: spot.map { proxy[$0] },
+                                                       in: proxy.size, bottomChrome: chrome.height))
+                }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
+    }
+}
+
+/// Where ✨'s centre goes. Pure, so the placement is tested without a screen.
+enum AssistantSpot {
+    static let diameter: CGFloat = 52
+    /// From the screen's trailing edge, and above the bars, as before.
+    static let edgeInset: CGFloat = 16
+    static let bottomGap: CGFloat = 12
+    /// Below the control it is placed under.
+    static let gapBelow: CGFloat = 4
+
+    static func centre(under spot: CGRect?, in size: CGSize, bottomChrome: CGFloat) -> CGPoint {
+        let r = diameter / 2
+        if let spot {
+            // Right-aligned with the control's disc, inside its 10-point
+            // padding — the magnifier sits 10 points in, so the corner's
+            // 16 would put ✨ out of line with it — and never closer than
+            // 8 points to the screen's edge.
+            return CGPoint(x: min(spot.maxX - 10 - r, size.width - 8 - r),
+                           y: spot.maxY + gapBelow + r)
+        }
+        return CGPoint(x: size.width - edgeInset - r, y: size.height - bottomChrome - bottomGap - r)
     }
 }

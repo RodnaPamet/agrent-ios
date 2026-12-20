@@ -459,7 +459,16 @@ struct ParcelMapView: View {
                         StandingInLabel(parcels: drawable)
                     }
                     Spacer(minLength: 0)
-                    if !searchOpen { searchToggle }
+                    // The magnifier's footprint, there with or without it:
+                    // ✨ sits under it, clear of the bottom-right column of
+                    // map buttons (owner, 2026-12-20).
+                    ZStack(alignment: .topTrailing) {
+                        Color.clear
+                            .frame(width: 64, height: 64)
+                            .placesAssistantBelow()
+                            .accessibilityHidden(true)
+                        if !searchOpen { searchToggle }
+                    }
                 }
             }
             .showsDeviceLocation()
