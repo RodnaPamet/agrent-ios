@@ -119,7 +119,8 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertFalse(AppSurface.start.isChoosable)
         XCTAssertFalse(AppSurface.tasks.isChoosable)
         XCTAssertEqual(Set(AppSurface.allCases.filter(\.isChoosable)),
-                       Set(AppSurface.allCases).subtracting([.dashboard, .tasks]))
+                       Set(AppSurface.allCases).subtracting([.dashboard, .tasks, .hubHome, .hubField,
+                                                             .hubConversations, .hubProfile]))
     }
 
     /// An order saved on the web will contain surfaces this app does not
@@ -520,7 +521,9 @@ final class OperatorTabsTests: XCTestCase {
     /// the more damaging bug and would pass every test above.
     func testAnOwnerKeepsEverything() {
         let s = store(nil, isOperator: false)
-        XCTAssertEqual(s.permitted.count, AppSurface.allCases.count)
+        // Everything but the trial's four hubs, which are screens only while
+        // its hub layout is in force (agri-saas ADR 0003).
+        XCTAssertEqual(s.permitted, Set(AppSurface.allCases.filter { !$0.isHub }))
         XCTAssertEqual(s.bottomTabs, AppSurface.fallback(isOperator: false))
     }
 }
