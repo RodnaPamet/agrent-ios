@@ -82,7 +82,7 @@ struct LunarCalendarView: View {
             .accessibilityInputLabels(A11y.spokenNames("Следващ месец", "Напред", "Next month"))
         }
         .padding(.horizontal, 12)
-        .foregroundStyle(Palette.accent)
+        .foregroundStyle(Palette.Gold.text)
     }
 
     private func row(_ day: LunarDay) -> some View {

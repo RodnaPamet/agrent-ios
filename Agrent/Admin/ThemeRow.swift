@@ -15,7 +15,7 @@ struct ThemeRow: View {
             // section titles' gold, as it titles this block (owner,
             // 2026-10-29).
             Text("Тема")
-                .foregroundStyle(Palette.ListChrome.header)
+                .foregroundStyle(Palette.Gold.text)
                 .accessibilityHidden(true)
             Picker("Тема", selection: $theme) {
                 ForEach(AppTheme.allCases) { Text($0.label).tag($0) }

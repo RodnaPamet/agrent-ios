@@ -198,7 +198,7 @@ extension TasksListView {
             HStack(spacing: 12) {
                 Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(ticked ? Palette.accent : Palette.secondaryText)
+                    .foregroundStyle(ticked ? Palette.Gold.text : AnyShapeStyle(Palette.secondaryText))
                     .opacity(offered ? 1 : 0)
                     .accessibilityHidden(true)
                 TaskRow(item: item)

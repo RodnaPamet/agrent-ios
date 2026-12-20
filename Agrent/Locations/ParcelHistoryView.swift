@@ -575,7 +575,7 @@ struct ParcelHistoryView: View {
                             Image(systemName: "chevron.right").font(.caption2)
                         }
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityInputLabels(A11y.spokenNames("Прагове", "Вредители", "Thresholds"))
@@ -588,7 +588,7 @@ struct ParcelHistoryView: View {
                             Image(systemName: "chevron.right").font(.caption2)
                         }
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityInputLabels(A11y.spokenNames("Кратък анализ", "Анализ", "Analysis"))

@@ -84,7 +84,7 @@ struct MachineDayView: View {
         let line = track.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
         return Map(position: $camera, interactionModes: [.pan, .zoom]) {
             MapPolyline(coordinates: line)
-                .stroke(Palette.accent, lineWidth: 4)
+                .stroke(Palette.Gold.text, lineWidth: 4)
             if let first = line.first {
                 Annotation("Начало", coordinate: first) {
                     Image(systemName: "circle.fill").foregroundStyle(Palette.success)
@@ -92,7 +92,7 @@ struct MachineDayView: View {
             }
             if let last = line.last, line.count > 1 {
                 Annotation("Край", coordinate: last) {
-                    Image(systemName: "flag.checkered.circle.fill").font(.title3).foregroundStyle(Palette.accent)
+                    Image(systemName: "flag.checkered.circle.fill").font(.title3).foregroundStyle(Palette.Gold.text)
                 }
             }
         }

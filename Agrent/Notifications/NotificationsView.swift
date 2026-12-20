@@ -100,7 +100,7 @@ private struct NotificationRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Circle()
-                .fill(item.read ? Color.clear : Palette.accent)
+                .fill(item.read ? AnyShapeStyle(Color.clear) : Palette.Gold.fill)
                 .frame(width: 9, height: 9)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {

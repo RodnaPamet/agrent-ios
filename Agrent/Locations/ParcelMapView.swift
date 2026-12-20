@@ -241,7 +241,7 @@ struct ParcelMapView: View {
                         } label: {
                             Label(FbSelectionWords.start, systemImage: "square.dashed").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .prominentButton()
                         .accessibilityHint(FbSelectionWords.startHint)
                         .padding()
                     }
@@ -585,7 +585,7 @@ struct ParcelMapView: View {
                 if windOnMap { Task { await loadWind() } }
             } label: {
                 Image(systemName: windOnMap ? "wind.circle.fill" : "wind")
-                    .foregroundStyle(windOnMap ? Palette.accent : Palette.Field.text)
+                    .foregroundStyle(windOnMap ? Palette.Gold.text : AnyShapeStyle(Palette.Field.text))
                     .mapDisc()
             }
             .buttonStyle(.plain)
@@ -967,7 +967,7 @@ struct ParcelMapView: View {
             } label: {
                 Text(FbSelectionWords.export(selection.count)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             .disabled(selection.isEmpty)
             .accessibilityHint(selection.isFull ? FbSelectionWords.full : FbSelectionWords.hint)
             Button(FbSelectionWords.cancel) { endSelection() }
@@ -1070,7 +1070,7 @@ struct ParcelMapView: View {
                 // than `secondarySystemFill`: it sits on `Surface.bar`, which
                 // is solid now, so the composite is one measured colour
                 // (`PaletteTokenTests`) instead of a system grey at 16%.
-                .background(isSelected ? Palette.accent : Palette.Chip.neutralFill,
+                .background(isSelected ? Palette.Gold.fill : AnyShapeStyle(Palette.Chip.neutralFill),
                             in: Capsule())
                 // White on the DARK accent is 2.10:1. A selected index chip
                 // in dark mode was the least readable text on a screen used
@@ -1177,7 +1177,7 @@ struct ParcelMapView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .accessibilityLabel("Какво означава \(selected.name)")
                 .accessibilityHint("Отваря обяснение на индекса")
             }

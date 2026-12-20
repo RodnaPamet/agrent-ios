@@ -181,7 +181,7 @@ struct NewsStrip: View {
             Label(NewsStripWords.next, systemImage: "chevron.forward")
                 .labelStyle(.iconOnly)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -246,7 +246,7 @@ private struct NewsGlyph: View {
     private var glyph: some View {
         Image(systemName: DashboardBlock.news.icon)
             .font(.body)
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
     }
 }
 

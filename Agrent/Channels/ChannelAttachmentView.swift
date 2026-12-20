@@ -51,7 +51,7 @@ struct ChannelAttachmentView: View {
             } label: {
                 Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill")
                     .font(.title)
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(player.playing ? "Пауза" : "Пусни гласовото съобщение")

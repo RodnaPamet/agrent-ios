@@ -194,7 +194,7 @@ private struct CropPriceTileView: View {
                 }
                 Chart(points, id: \.date) { point in
                     LineMark(x: .value("Ден", point.date), y: .value("Цена", point.price))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                         .interpolationMethod(.monotone)
                 }
                 .chartXAxis(.hidden)

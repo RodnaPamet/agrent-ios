@@ -384,7 +384,7 @@ struct CalculatorView: View {
                     Text(label).font(.subheadline.weight(.semibold))
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
                 }
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .frame(minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
@@ -430,7 +430,7 @@ struct CalculatorView: View {
                 Text(label).font(.title3.weight(.semibold))
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
             }
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
             // The whole row, not the label's glyphs: it is the control that
             // decides what the whole screen shows, and a tap beside the word
             // used to do nothing.
@@ -554,7 +554,7 @@ struct CalculatorView: View {
                     // it read as one more label.
                     if named {
                         Text(CommodityName.canonical(row.commodity) ?? row.commodity)
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.Gold.text)
                     }
                     Spacer()
                     UncertaintyBadge(row.netUncertainty)
@@ -912,7 +912,7 @@ struct CropFoldRow: View {
         HStack(alignment: .firstTextBaseline) {
             Text(name)
                 .font(.headline)
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(value)

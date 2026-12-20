@@ -73,7 +73,7 @@ struct AssistantPromotionView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(AssistantPromotionText.from(promotion.company))
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .fixedSize(horizontal: false, vertical: true)
             Text(promotion.product)
                 .font(.subheadline.weight(.semibold))

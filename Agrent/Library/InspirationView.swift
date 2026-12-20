@@ -123,7 +123,7 @@ struct BookView: View {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Text("\(chapter.number)")
                                     .font(.body.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(Palette.accent)
+                                    .foregroundStyle(Palette.Gold.text)
                                     .frame(minWidth: 24, alignment: .trailing)
                                 Text(chapter.title)
                             }

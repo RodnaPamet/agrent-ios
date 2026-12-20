@@ -172,7 +172,7 @@ private struct AssistantTurnView: View {
                 .foregroundStyle(Palette.onAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16))
+                .background(Palette.Gold.fill, in: RoundedRectangle(cornerRadius: 16))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Вие: \(turn.question)")

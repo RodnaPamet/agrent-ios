@@ -174,7 +174,7 @@ struct ActivityCorrectionForm: View {
                 if picked {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                         .accessibilityHidden(true)
                 }
             }

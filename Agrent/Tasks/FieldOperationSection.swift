@@ -279,15 +279,15 @@ struct MarkButtonStyle: ButtonStyle {
         configuration.label
             .font(.body.weight(.medium))
             .multilineTextAlignment(.center)
-            .foregroundStyle(prominent ? Palette.onAccent : Palette.accent)
+            .foregroundStyle(prominent ? AnyShapeStyle(Palette.onAccent) : Palette.Gold.text)
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
             .frame(minHeight: 50)
             .background {
                 if prominent {
-                    Capsule().fill(Palette.accent)
+                    Capsule().fill(Palette.Gold.fill)
                 } else {
-                    Capsule().strokeBorder(Palette.accent, lineWidth: 1.5)
+                    Capsule().strokeBorder(Palette.Gold.text, lineWidth: 1.5)
                 }
             }
             .contentShape(Capsule())

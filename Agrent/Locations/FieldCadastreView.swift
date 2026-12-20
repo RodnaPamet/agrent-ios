@@ -94,7 +94,7 @@ struct FieldCadastreView: View {
                         // Marked, not only tinted on the map: the row says
                         // it is picked by shape as well as by colour.
                         Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(chosen ? Palette.accent : Palette.secondaryText)
+                            .foregroundStyle(chosen ? Palette.Gold.text : AnyShapeStyle(Palette.secondaryText))
                             .accessibilityHidden(true)
                         Text(found.upi)
                             .font(.body.monospacedDigit().weight(chosen ? .semibold : .regular))
@@ -123,7 +123,7 @@ struct FieldCadastreView: View {
                 } label: {
                     Label(ParcelOwnersText.infoLabel, systemImage: "info.circle")
                         .labelStyle(.iconOnly)
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }

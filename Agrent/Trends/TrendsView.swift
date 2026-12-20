@@ -187,7 +187,7 @@ struct TrendsView: View {
                     x: .value("Дата", points[index].day),
                     y: .value("Цена", points[index].price)
                 )
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .interpolationMethod(.monotone)
                 // A line through one point draws nothing: the owner's
                 // screenshot (2026-11-15) showed «1 мес.» for wheat as bare
@@ -198,7 +198,7 @@ struct TrendsView: View {
                         x: .value("Дата", points[index].day),
                         y: .value("Цена", points[index].price)
                     )
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                 }
             }
         }

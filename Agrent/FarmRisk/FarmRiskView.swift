@@ -461,7 +461,7 @@ private struct RiskHistoryButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Palette.accent)
+        .foregroundStyle(Palette.Gold.text)
         .accessibilityLabel("История на парцел \(parcel.name)")
         .accessibilityHint("Отваря записаните реколти, дейности и плевели за този парцел")
     }

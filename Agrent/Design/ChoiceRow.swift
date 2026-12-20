@@ -20,7 +20,7 @@ struct ChoiceRow: View {
                 if chosen {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                         .accessibilityHidden(true)
                 }
             }

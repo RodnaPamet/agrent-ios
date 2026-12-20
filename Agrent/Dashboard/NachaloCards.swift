@@ -168,7 +168,7 @@ struct MzhDocumentRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Label(MzhWords.summaryLabel, systemImage: "sparkles")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                 ForEach(Array(list.enumerated()), id: \.offset) { _, point in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("•").accessibilityHidden(true)

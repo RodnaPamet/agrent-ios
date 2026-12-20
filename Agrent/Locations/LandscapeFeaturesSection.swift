@@ -100,7 +100,7 @@ private struct LandscapeFeatureRow: View {
                 Spacer(minLength: 8)
                 Text(feature.isConfirmed ? LandscapeWords.confirmed : LandscapeWords.suggested)
                     .font(.footnote)
-                    .foregroundStyle(feature.isConfirmed ? Palette.accent : Palette.secondaryText)
+                    .foregroundStyle(feature.isConfirmed ? Palette.Gold.text : AnyShapeStyle(Palette.secondaryText))
             }
             MetaRow {
                 Text(LandscapeWords.measures(feature))

@@ -131,7 +131,7 @@ struct WeatherSheet: View {
     private func windArrow(_ fromDegrees: Double) -> some View {
         Image(systemName: "arrow.up")
             .font(.title2)
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
             .rotationEffect(.degrees(fromDegrees + 180))
             .accessibilityHidden(true)
     }
@@ -220,7 +220,7 @@ struct WeatherSheet: View {
         Chart {
             ForEach(hours) { hour in
                 LineMark(x: .value("Дата", hour.date), y: .value("hPa", hour.pressureHPa))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .interpolationMethod(.monotone)
             }
         }

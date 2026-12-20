@@ -37,7 +37,7 @@ struct NitrateZoneStatementControls: View {
     private func choice(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
         if chosen {
             Button(title, action: action)
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
                 .accessibilityAddTraits(.isSelected)
         } else {
             Button(title, action: action)
