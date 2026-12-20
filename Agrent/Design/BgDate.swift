@@ -156,6 +156,17 @@ enum BgDate {
         date.formatted(.dateTime.hour().minute().locale(locale))
     }
 
+    /// «24.12.2026 07:00» on the farm's clock (Europe/Sofia): ЕПОРД's own
+    /// date-time format (`nzFormat`), typed into its pickers by «Попълни»
+    /// (#780). Fixed digits, not the locale's, because it is a field's value.
+    static func epordDateTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Europe/Sofia")
+        formatter.dateFormat = "dd.MM.yyyy HH:mm"
+        return formatter.string(from: date)
+    }
+
     /// 14:20 in a given calendar's zone: a lunar sign change (#611) is read
     /// on the farm's clock, Europe/Sofia, whatever zone the phone is in.
     static func time(_ date: Date, in calendar: Calendar) -> String {
