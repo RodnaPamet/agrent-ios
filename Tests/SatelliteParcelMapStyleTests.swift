@@ -39,7 +39,8 @@ final class SatelliteParcelMapStyleTests: XCTestCase {
     func testIncreaseContrastDrawsThePreciseOutlineHeavier() {
         let standard = styled(.outlines, contrast: .standard).lineWidth
         let increased = styled(.outlines, contrast: .increased).lineWidth
-        XCTAssertEqual(standard, 2)
+        // Thin over the photo since #804 (owner: «how clean the parcel drawing looks»).
+        XCTAssertEqual(standard, 1.25)
         XCTAssertGreaterThan(increased, standard, "«Точни очертания» looks the same with Increase Contrast on")
         // The same heavy line as the other two maps draw.
         XCTAssertEqual(increased, styled(.boundingBoxes, contrast: .increased).lineWidth)
