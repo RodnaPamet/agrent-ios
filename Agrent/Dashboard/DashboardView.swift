@@ -729,7 +729,7 @@ struct DashboardView: View {
                 ForEach(achievements.milestones.filter(\.earned)) { milestone in
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.Gold.text)
                         Text(milestone.label).font(.subheadline)
                     }
                     .pageRow()

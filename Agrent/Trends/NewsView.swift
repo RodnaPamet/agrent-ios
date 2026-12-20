@@ -95,7 +95,7 @@ struct NewsView: View {
             .font(.footnote.weight(.medium))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(isSelected ? Palette.accent : Palette.Chip.neutralFill, in: Capsule())
+            .background(isSelected ? Palette.Gold.fill : AnyShapeStyle(Palette.Chip.neutralFill), in: Capsule())
             .foregroundStyle(isSelected ? Palette.onAccent : Color.primary)
             .frame(minHeight: 44)
             .contentShape(Capsule())

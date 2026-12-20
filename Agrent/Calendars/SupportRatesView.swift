@@ -50,7 +50,7 @@ struct SupportRatesView: View {
             if let cents = rate.perDaEurCents {
                 Text(BenchmarkWords.perDa(cents))
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .monospacedDigit()
             }
             if let over = rate.perDaOver30EurCents {

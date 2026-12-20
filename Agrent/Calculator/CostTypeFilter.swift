@@ -32,7 +32,7 @@ struct CostTypeFilter: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
             }
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

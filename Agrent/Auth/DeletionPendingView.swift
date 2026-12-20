@@ -46,7 +46,7 @@ struct DeletionPendingView: View {
             VStack(spacing: 20) {
                 Image(systemName: "person.crop.circle.badge.exclamationmark")
                     .font(.system(size: 56))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .accessibilityHidden(true)
                 Text(Words.pendingTitle)
                     .font(.title2.bold())

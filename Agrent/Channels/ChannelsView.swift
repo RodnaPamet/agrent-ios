@@ -59,7 +59,7 @@ struct ChannelsView: View {
                                 Text(ChannelWords.forYouHint).font(.caption).foregroundStyle(Palette.secondaryText)
                             }
                         } icon: {
-                            Image(systemName: "at").foregroundStyle(Palette.accent)
+                            Image(systemName: "at").foregroundStyle(Palette.Gold.text)
                         }
                     }
                     .accessibilityInputLabels(A11y.Spoken.forYou)
@@ -109,7 +109,7 @@ struct ChannelsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(hit.channelNameBg)
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Palette.accent)
+                                    .foregroundStyle(Palette.Gold.text)
                                 ChannelPostRow(post: hit.post)
                             }
                             .accessibilityElement(children: .combine)
@@ -146,7 +146,7 @@ struct ChannelsView: View {
                     .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Palette.accent))
+                    .background(Capsule().fill(Palette.Gold.fill))
                     .accessibilityLabel(Plural.bg(unread, "непрочетена", "непрочетени"))
             }
         }
@@ -314,8 +314,7 @@ struct ChannelFeedView: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Присъедини се") { Task { await setJoined(true) } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Palette.accent)
+                    .prominentButton()
                     .disabled(changing)
                     .accessibilityInputLabels(A11y.spokenNames("Присъедини се", "Join"))
             }
@@ -435,7 +434,7 @@ struct ChannelPostRow: View {
             if let badge = ChannelWords.badge(post) {
                 Text(badge)
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(post.resolvedAt == nil ? Palette.accent : Palette.success)
+                    .foregroundStyle(post.resolvedAt == nil ? Palette.Gold.text : AnyShapeStyle(Palette.success))
             }
             if post.deleted {
                 Text(ChannelWords.deleted).font(.subheadline).italic().foregroundStyle(Palette.secondaryText)
@@ -453,12 +452,12 @@ struct ChannelPostRow: View {
                         Label(ChannelWords.attachment(attachment),
                               systemImage: attachment.isVoice ? "waveform" : "photo")
                             .font(.subheadline)
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.Gold.text)
                     }
                 }
             }
             if let replies = ChannelWords.replies(post.replyCount) {
-                Text(replies).font(.caption).foregroundStyle(Palette.accent)
+                Text(replies).font(.caption).foregroundStyle(Palette.Gold.text)
             }
         }
         .padding(.vertical, 3)
@@ -473,7 +472,7 @@ struct ChannelPostRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(face.heading)
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
             Text(face.line).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             ForEach(face.details, id: \.self) { detail in
                 Text(detail).font(.caption).foregroundStyle(Palette.secondaryText)

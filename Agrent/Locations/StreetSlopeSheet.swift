@@ -27,7 +27,7 @@ struct StreetSlopeSheet: View {
                             .submitLabel(.search)
                             .onSubmit(find)
                         Button(StreetSlopeWords.search, action: find)
-                            .buttonStyle(.borderedProminent)
+                            .prominentButton()
                             .disabled(!StreetSlopeStore.canSearch(query) || store.search == .searching)
                     }
                 }
@@ -156,7 +156,7 @@ struct StreetSlopeSheet: View {
         Map(position: $camera, interactionModes: [.pan, .zoom]) {
             ForEach(Array(s.lines.enumerated()), id: \.offset) { _, line in
                 MapPolyline(coordinates: coordinates(line))
-                    .stroke(Palette.accent, lineWidth: 5)
+                    .stroke(Palette.Gold.text, lineWidth: 5)
             }
             if let steepest = s.steepest, steepest.line.count > 1 {
                 MapPolyline(coordinates: coordinates(steepest.line))

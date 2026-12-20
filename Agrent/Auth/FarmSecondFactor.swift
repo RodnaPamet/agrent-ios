@@ -158,7 +158,7 @@ struct FarmSecondFactorView: View {
             VStack(spacing: 20) {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 56))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .accessibilityHidden(true)
                 Text(Words.title)
                     .font(.title2.bold())

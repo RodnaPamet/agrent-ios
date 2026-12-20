@@ -41,7 +41,7 @@ struct PressureLayer: View {
                     guard at.x > -40, at.y > -40, at.x < size.width + 40, at.y < size.height + 40 else { continue }
                     let letter = Text(centre.kind == .low ? "Н" : "В")
                         .font(.title2.weight(.heavy))
-                        .foregroundStyle(centre.kind == .low ? Palette.error : Palette.accent)
+                        .foregroundStyle(centre.kind == .low ? AnyShapeStyle(Palette.error) : Palette.Gold.text)
                     let value = Text(WeatherWords.number(centre.hPa, places: 0))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Palette.Map.label)

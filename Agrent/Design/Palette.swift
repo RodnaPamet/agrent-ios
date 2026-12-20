@@ -60,6 +60,66 @@ enum Palette {
     /// web's own measured link colour on the same cream page.
     static let accent = Color(token: AgrentColor.brandDefault)
 
+    /// THE LOGO'S GOLD, AS A GRADIENT (owner, 2026-12-20): «apply its gold
+    /// colour gradient to the mobile app styling as well … everywhere gold
+    /// is». The web's `--grad-gold` runs the same way (142°, light at the
+    /// top left to deep at the bottom right); its stops are NOT used as they
+    /// are, because the web paints it on a dashboard number only and two of
+    /// them fail as text here — `#A9760B` under the dark ink is 4.47, and the
+    /// light theme's `#B98A22` on the cream page is 2.9. So each arm keeps
+    /// the web's direction and hue with stops that hold, and
+    /// `PaletteTokenTests` measures every stop.
+    ///
+    /// Two of them, for the two jobs gold does:
+    ///
+    ///     text  — words, glyphs, strokes on the page (`Surface.page` and a
+    ///             form's `--bg-muted`): every stop ≥ 4.5
+    ///                 dark   #E4C55C → #D4AF37 → #B8860B   4.79 lowest
+    ///                 light  #8A6200 → #7A5800 → #6E4E08   4.70
+    ///                 Слънце #7A5800 → #6E4E08 → #5E4300   5.32
+    ///     fill  — a shape with `onAccent` written on it (a button, a chip,
+    ///             a badge): every stop ≥ 4.5 under `onAccent`
+    ///                 dark   #F6E7AC → #D4AF37 → #B8860B   5.46 lowest
+    ///                 light  #8A6200 → #7A5800 → #6E4E08   5.21
+    ///
+    /// `AnyShapeStyle`, so a state can pick between gold and a flat colour
+    /// (`ticked ? Palette.Gold.text : AnyShapeStyle(Palette.secondaryText)`).
+    /// Where a single COLOUR is required — `.tint`, a UIKit colour, a chart
+    /// series, a map overlay — `accent` stays: a gradient has no one value,
+    /// and the map's colours are data. `GoldStyleTests` keeps every other
+    /// gold through these two.
+    enum Gold {
+        static func textStops(_ theme: AgrentTheme) -> [Color] {
+            switch theme {
+            case .dark: [hex(0xE4C55C), hex(0xD4AF37), hex(0xB8860B)]
+            case .light: [hex(0x8A6200), hex(0x7A5800), hex(0x6E4E08)]
+            case .highContrast: [hex(0x7A5800), hex(0x6E4E08), hex(0x5E4300)]
+            }
+        }
+        static func fillStops(_ theme: AgrentTheme) -> [Color] {
+            switch theme {
+            case .dark: [hex(0xF6E7AC), hex(0xD4AF37), hex(0xB8860B)]
+            case .light, .highContrast: [hex(0x8A6200), hex(0x7A5800), hex(0x6E4E08)]
+            }
+        }
+
+        static var text: AnyShapeStyle { AnyShapeStyle(gradient(textStops)) }
+        static var fill: AnyShapeStyle { AnyShapeStyle(gradient(fillStops)) }
+
+        /// One themed colour per stop, so the gradient follows the theme the
+        /// way every token colour does.
+        private static func gradient(_ stops: (AgrentTheme) -> [Color]) -> LinearGradient {
+            let colours = (0..<3).map { i in Color(token: { theme in stops(theme)[i] }) }
+            return LinearGradient(colors: colours, startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+
+        private static func hex(_ value: UInt32) -> Color {
+            Color(red: Double((value >> 16) & 0xFF) / 255,
+                  green: Double((value >> 8) & 0xFF) / 255,
+                  blue: Double(value & 0xFF) / 255)
+        }
+    }
+
     /// Pressed, and the stronger brand ink. `--brand-emphasis`.
     ///
     ///     on Surface.page    5.11   5.82   6.51

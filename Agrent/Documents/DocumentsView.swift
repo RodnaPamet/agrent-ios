@@ -469,7 +469,7 @@ private struct DocumentRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: purged ? "doc.badge.ellipsis" : kind.icon)
                 .font(.title3)
-                .foregroundStyle(purged ? Palette.secondaryText : Palette.accent)
+                .foregroundStyle(purged ? AnyShapeStyle(Palette.secondaryText) : Palette.Gold.text)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {

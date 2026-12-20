@@ -125,7 +125,7 @@ private struct AccessKeyRow: View {
                 Spacer()
                 Text(statusText)
                     .font(.footnote)
-                    .foregroundStyle(key.status == .free ? Palette.accent : Palette.secondaryText)
+                    .foregroundStyle(key.status == .free ? Palette.Gold.text : AnyShapeStyle(Palette.secondaryText))
             }
             if let usedAt = key.usedAt {
                 Text(AccessKeysText.usedBy(key.usedByEmail, on: usedAt))

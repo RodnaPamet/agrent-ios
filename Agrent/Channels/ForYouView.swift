@@ -65,7 +65,7 @@ struct ForYouView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(ChannelWords.reason(item))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .fixedSize(horizontal: false, vertical: true)
             ChannelPostRow(post: item.post)
         }

@@ -58,8 +58,34 @@ extension View {
     /// performs standing in a field, on the bars P2.8 made solid — plus
     /// «Вход», «Опитай пак» and «Към обявите». `onAccent` on `accent` is
     /// 8.45 / 5.21 / 5.21, measured in `PaletteTokenTests`.
+    ///
+    /// The fill is the logo's gold gradient (owner, 2026-12-20), so it is
+    /// the app's own style rather than `.borderedProminent`, whose fill is the
+    /// tint — a single colour.
     func prominentButton() -> some View {
-        buttonStyle(.borderedProminent)
-            .foregroundStyle(Palette.onAccent)
+        buttonStyle(GoldButtonStyle())
+    }
+}
+
+/// The main action: `onAccent` on `Palette.Gold.fill`, in the shape and
+/// size `.borderedProminent` draws, so swapping it in moved nothing. Pressed
+/// dims it as the system does; disabled is the neutral chip fill and muted
+/// ink, because a gold that does nothing would still read as the action.
+struct GoldButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(isEnabled ? Palette.onAccent : Palette.secondaryText)
+            .padding(.horizontal, controlSize == .large ? 20 : 14)
+            .padding(.vertical, controlSize == .large ? 14 : 7)
+            .background(
+                isEnabled ? Palette.Gold.fill : AnyShapeStyle(Palette.Chip.neutralFill),
+                in: Capsule()
+            )
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(Capsule())
     }
 }

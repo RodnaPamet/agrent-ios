@@ -36,7 +36,7 @@ struct PushInviteRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: "bell.badge")
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 Text(PushText.invite)

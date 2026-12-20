@@ -28,7 +28,7 @@ struct SecondFactorView: View {
             VStack(spacing: 20) {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 56))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .accessibilityHidden(true)
                 Text(Words.codeTitle)
                     .font(.title2.bold())

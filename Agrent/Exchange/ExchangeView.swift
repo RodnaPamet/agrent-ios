@@ -532,7 +532,7 @@ struct ExchangeSectionPicker: View {
             .padding(.vertical, 7)
             // The parcel map's chip, pair for pair: `onAccent` on `accent`,
             // measured in `Palette`.
-            .background(isSelected ? Palette.accent : Palette.Chip.neutralFill, in: Capsule())
+            .background(isSelected ? Palette.Gold.fill : AnyShapeStyle(Palette.Chip.neutralFill), in: Capsule())
             .foregroundStyle(isSelected ? Palette.onAccent : Color.primary)
             .frame(minHeight: 44)
             .contentShape(Capsule())

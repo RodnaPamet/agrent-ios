@@ -149,7 +149,7 @@ struct LandscapeDrawSheet: View {
             } label: {
                 Text(LandscapeWords.save).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             .disabled(!draft.canSave || saving)
         }
         .padding(16)

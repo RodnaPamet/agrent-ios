@@ -36,19 +36,20 @@ final class AppThemeTests: XCTestCase {
     }
 
     /// The SECTION titles are gold (owner, 2026-10-29: «Разходи», not the
-    /// rows under it), through the house views' one token; the cost names
-    /// stay in the row's own colour.
+    /// rows under it), through the house views' one style — the logo's gold
+    /// gradient since 2026-12-20 (`Palette.Gold.text`); the cost names stay
+    /// in the row's own colour.
     func testSectionTitlesAreGoldNotTheCostNames() throws {
         let chrome = try source("Agrent/Design/FormChrome.swift")
         XCTAssertTrue(chrome.contains("struct SectionHeader"), "positive control: the house header is read")
         let header = try XCTUnwrap(chrome.range(of: "struct SectionHeader"))
         let footer = try XCTUnwrap(chrome.range(of: "struct SectionFooter"))
-        XCTAssertTrue(chrome[header.upperBound..<footer.lowerBound].contains("Palette.ListChrome.header"))
+        XCTAssertTrue(chrome[header.upperBound..<footer.lowerBound].contains("Palette.Gold.text"))
         XCTAssertTrue(chrome[footer.upperBound...].contains("Palette.ListChrome.footer"), "footers stay muted")
         // A heading a screen draws itself, in the same gold (owner, 2026-10-31).
         let heading = try XCTUnwrap(chrome.range(of: "struct SectionTitle"))
         let headingEnd = try XCTUnwrap(chrome.range(of: "// MARK:", range: heading.upperBound..<chrome.endIndex))
-        XCTAssertTrue(chrome[heading.upperBound..<headingEnd.lowerBound].contains("Palette.ListChrome.header"))
+        XCTAssertTrue(chrome[heading.upperBound..<headingEnd.lowerBound].contains("Palette.Gold.text"))
 
         let calculator = try source("Agrent/Calculator/CalculatorView.swift")
         let row = try XCTUnwrap(calculator.range(of: "struct CostRow"))

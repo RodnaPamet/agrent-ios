@@ -25,7 +25,7 @@ struct TemperatureChart: View {
             }
             ForEach(hours) { hour in
                 LineMark(x: .value("Дата", hour.date), y: .value("°C", hour.temperatureC))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .interpolationMethod(.monotone)
             }
         }

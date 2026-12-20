@@ -260,7 +260,7 @@ private struct MechanisatorHome: View {
             if let tasksText {
                 Text(tasksText)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
             }
         }
         .padding(.vertical, 4)

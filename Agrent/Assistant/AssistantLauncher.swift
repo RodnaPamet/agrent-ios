@@ -30,7 +30,7 @@ struct AssistantLauncher: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Palette.onAccent)
                     .frame(width: 52, height: 52)
-                    .background(Palette.accent, in: Circle())
+                    .background(Palette.Gold.fill, in: Circle())
                     .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             }
             .buttonStyle(.plain)

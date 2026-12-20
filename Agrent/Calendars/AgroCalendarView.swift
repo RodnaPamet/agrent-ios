@@ -86,7 +86,7 @@ struct AgroCalendarView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(crop.title).font(.body)
             if let now = AgroWords.now(crop, in: region) {
-                Text(now).font(.caption).foregroundStyle(Palette.accent)
+                Text(now).font(.caption).foregroundStyle(Palette.Gold.text)
             }
         }
         .accessibilityElement(children: .combine)
@@ -149,7 +149,7 @@ struct AgroCropView: View {
                     if AgroWords.isNow(window.from, window.to) {
                         Text(AgroWords.nowBadge)
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.Gold.text)
                     }
                 }
             }
@@ -169,7 +169,7 @@ struct AgroCropView: View {
             if let basis = window.basis?.bg {
                 Text(AgroWords.corrected(basis))
                     .font(.caption2)
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

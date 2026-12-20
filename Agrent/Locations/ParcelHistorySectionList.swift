@@ -262,7 +262,7 @@ where Item.ID == String {
                     Task { await store.loadOlder(part) }
                 }
                 .font(.body.weight(.medium))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.text)
 
             case .end:
                 Text(ParcelHistoryCopy.noOlder)

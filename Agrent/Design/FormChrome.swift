@@ -31,7 +31,7 @@ struct SectionHeader<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        content.foregroundStyle(Palette.ListChrome.header)
+        content.foregroundStyle(Palette.Gold.text)
     }
 }
 
@@ -66,7 +66,7 @@ extension Section where Parent == Text, Content: View, Footer == EmptyView {
     /// text (UIKit draws those, and ignores the colour).
     init(titled title: String, @ViewBuilder content: () -> Content) {
         self.init(content: content) {
-            Text(title).foregroundStyle(Palette.ListChrome.header)
+            Text(title).foregroundStyle(Palette.Gold.text)
         }
     }
 }
@@ -97,7 +97,7 @@ struct SectionLinkHeader: View {
                     .font(.caption2.weight(.semibold))
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(Palette.ListChrome.header)
+            .foregroundStyle(Palette.Gold.text)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -129,7 +129,7 @@ struct SectionTitle: View {
     var body: some View {
         Text(text)
             .font(font)
-            .foregroundStyle(Palette.ListChrome.header)
+            .foregroundStyle(Palette.Gold.text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -562,7 +562,7 @@ private struct PagePickerList<Selection: Hashable>: View {
                     if chosen {
                         Image(systemName: "checkmark")
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.Gold.text)
                             .accessibilityHidden(true)
                     }
                 }

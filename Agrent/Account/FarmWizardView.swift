@@ -280,7 +280,7 @@ private struct KindChoice: View {
     private var symbol: some View {
         Image(systemName: icon)
             .font(.title3)
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
             .accessibilityHidden(true)
     }
 

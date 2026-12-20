@@ -392,7 +392,7 @@ private struct FarmRow: View {
                 if isOpen {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.Gold.text)
                         .accessibilityHidden(true)
                 }
             }

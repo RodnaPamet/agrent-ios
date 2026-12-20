@@ -35,7 +35,7 @@ struct CadastreSearchBar: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(Palette.Gold.text)
             .fixedSize()
             // Says what it closes; Voice Control also takes the word on
             // screen, and English on a phone that listens in English.
@@ -137,7 +137,7 @@ struct CadastreSearchRows: View {
                     .labelStyle(.iconOnly)
                     .foregroundStyle(Palette.secondaryText)
             } else if result.id == focusedID {
-                Image(systemName: "dot.viewfinder").foregroundStyle(Palette.accent)
+                Image(systemName: "dot.viewfinder").foregroundStyle(Palette.Gold.text)
             }
         }
         .contentShape(Rectangle())

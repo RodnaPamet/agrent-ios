@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <!-- Agrent's app icon = the website's header logo (owner, 2026-12-20, option C):
+       the gold tile, the field furrows in the page gradient first green, and the seedling in a green
+       gradient from the dark field green at the stem to a mid green at the leaves.
+       Colours are the agri-saas logo-tile and logo-seedling tokens. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B8860B"/>
+      <stop offset=".55" stop-color="#D4AF37"/>
+      <stop offset="1" stop-color="#E4C55C"/>
+    </linearGradient>
+    <linearGradient id="seedling" gradientUnits="userSpaceOnUse" x1="0" y1="244" x2="0" y2="116">
+      <stop offset="0" stop-color="#0A3327"/>
+      <stop offset="1" stop-color="#2F7A4C"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#tile)"/>
+  <g fill="none" stroke="#0A3327" stroke-width="22" stroke-linecap="round">
+    <path d="M104 360 C 180 300, 332 300, 408 360"/>
+    <path d="M104 300 C 180 240, 332 240, 408 300"/>
+    <path d="M104 240 C 180 180, 332 180, 408 240"/>
+  </g>
+  <g fill="url(#seedling)">
+    <path d="M256 196 C 256 150, 232 120, 196 116 C 200 156, 224 184, 256 196 Z"/>
+    <path d="M256 196 C 256 150, 280 120, 316 116 C 312 156, 288 184, 256 196 Z"/>
+    <rect x="248" y="188" width="16" height="56" rx="8"/>
+  </g>
+</svg>

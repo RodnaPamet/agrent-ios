@@ -388,7 +388,7 @@ struct SpatialImportView: View {
 
             case .done(let details):
                 Label("Импортът завърши.", systemImage: "checkmark.circle")
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(Palette.Gold.text)
 
                 // THE NUMBERS COME FROM THE JOB, not from the sheet's guess.
                 //

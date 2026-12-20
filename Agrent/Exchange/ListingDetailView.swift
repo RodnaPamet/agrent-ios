@@ -257,7 +257,7 @@ private struct ListingCustodyButton: View {
         } label: {
             HStack(spacing: 8) {
                 Text(action.title)
-                    .foregroundStyle(action == .withdraw ? Palette.destructive : Palette.accent)
+                    .foregroundStyle(action == .withdraw ? AnyShapeStyle(Palette.destructive) : Palette.Gold.text)
                 if custody.sending == action {
                     Spacer()
                     ProgressView()
