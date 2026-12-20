@@ -71,12 +71,17 @@ final class TabBarPressObserver: UIGestureRecognizer {
         }
         press = TabPress(index: index, writesBefore: router.selectionWrites,
                          began: touch.timestamp, start: touch.location(in: nil))
+        // The gold «Дом» ring sinks while its item is held (#802).
+        if router.bar.indices.contains(index), router.bar[index] == AppSurface.start {
+            HomeRingPress.shared.down = true
+        }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         defer {
             press = nil
             state = .failed
+            HomeRingPress.shared.down = false
         }
         guard let press, let touch = touches.first,
               press.isTap(endingAt: touch.location(in: nil), time: touch.timestamp) else { return }
@@ -93,6 +98,7 @@ final class TabBarPressObserver: UIGestureRecognizer {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         press = nil
         state = .failed
+        HomeRingPress.shared.down = false
     }
 
     /// The place on the bar of the icon `view` is, or is part of — nil for a

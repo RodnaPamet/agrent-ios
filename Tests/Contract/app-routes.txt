@@ -147,6 +147,7 @@
 /api/t/{tenantSlug}/farm-brand/handle
 /api/t/{tenantSlug}/farm-brand/publication
 /api/t/{tenantSlug}/farm-brand/share-card
+/api/t/{tenantSlug}/farm-logo
 /api/t/{tenantSlug}/farm-tasks
 /api/t/{tenantSlug}/farm-tasks/tracked-machines
 /api/t/{tenantSlug}/farm-tasks/{taskId}/assets

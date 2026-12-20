@@ -68,7 +68,7 @@ struct TabCustomiserView: View {
                             // Says the constraint rather than letting a farmer
                             // discover it by having a tap do nothing — and where
                             // «Задачи» went, which this list no longer offers.
-                            Text("iOS показва най-много \(AppSurface.capacity) раздела. «Начало» е винаги първо. "
+                            Text("iOS показва най-много \(AppSurface.capacity) раздела. «Дом» е винаги в средата, в златния бутон. "
                                + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
                             // And, only where it can happen, why a removal
                             // brings a screen up: the person's web bar has more.

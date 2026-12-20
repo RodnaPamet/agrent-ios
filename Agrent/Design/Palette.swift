@@ -510,6 +510,29 @@ enum Palette {
         static let cloudOnImagery = Color(hex: 0xE6EAF0)
     }
 
+    /// The gold «Дом» button in the middle of the bar (owner, 2026-12-20,
+    /// #802; design C from the samples): a polished gold ring round the
+    /// farm's logo on the page's green. The same in every theme — it is a
+    /// piece of metal, not a surface — and never the only sign of anything:
+    /// «Дом» is written under it.
+    enum HomeRing {
+        /// Round the ring, so the light catches it twice, as on turned metal.
+        static let gold: [Color] = [
+            Color(hex: 0xF6DD8C), Color(hex: 0xB98D1C), Color(hex: 0xE8C35A), Color(hex: 0x8F6A10),
+            Color(hex: 0xF6DD8C), Color(hex: 0xB98D1C), Color(hex: 0xE8C35A), Color(hex: 0x8F6A10),
+            Color(hex: 0xF6DD8C),
+        ]
+        /// The dark line that sets the ring off the bar's glass.
+        static let rim = Color(hex: 0x120E05)
+        /// The polished edge's highlight.
+        static let highlight = Color(hex: 0xFFF0BE).opacity(0.55)
+        /// The step down from the ring to the face.
+        static let faceEdge = Color(hex: 0x3C2800).opacity(0.8)
+        /// The face behind the logo: the app's dark page green, in every theme.
+        static let face = Color(hex: 0x05231B)
+        static let shadow = Color(hex: 0x000000).opacity(0.45)
+    }
+
     enum Map {
         static let ground = Color(hex: 0x6E6A52)
         static let pathMajor = Color(hex: 0x8C8770)

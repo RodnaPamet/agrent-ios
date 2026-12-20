@@ -58,7 +58,7 @@ enum AccountPicture {
     /// `nonisolated async`: under this target's nonisolated default it runs
     /// off the main actor, so a full camera frame decodes without stalling
     /// the screen.
-    static func jpeg(from data: Data) async throws -> Data {
+    static func jpeg(from data: Data, side: Int = side) async throws -> Data {
         guard let source = CGImageSourceCreateWithData(
                   data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(source) > 0,
@@ -89,13 +89,13 @@ enum AccountPicture {
               decoded.width > 0, decoded.height > 0
         else { throw Failure.unreadable }
 
-        return try encode(square(decoded))
+        return try encode(square(decoded, side: side))
     }
 
     /// Cover-cropped to the centre, at `side`×`side`. White under the photo:
     /// JPEG has no transparency, and a transparent PNG would otherwise turn
     /// black.
-    static func square(_ image: CGImage) throws -> CGImage {
+    static func square(_ image: CGImage, side: Int = side) throws -> CGImage {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                   data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,

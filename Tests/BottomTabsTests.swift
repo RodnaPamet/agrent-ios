@@ -30,12 +30,13 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(AppSurface.dashboard.rawValue, "/dashboard")
     }
 
-    /// «Табло» is «Начало» on the phone (owner, 2026-12-03, #714), under the
-    /// SAME path: the stored order is the web's too, and the web kept both
-    /// the path and its word.
-    func testTheDashboardIsCalledStartUnderTheSamePath() {
+    /// «Табло» is «Дом» on the phone (owner, 2026-12-03, #714; «Начало»
+    /// until 2026-12-20, #802), under the SAME path: the stored order is the
+    /// web's too, and the web kept both the path and its word.
+    func testTheDashboardIsCalledHomeUnderTheSamePath() {
         XCTAssertEqual(AppSurface.start, .dashboard)
-        XCTAssertEqual(AppSurface.dashboard.label, "Начало")
+        XCTAssertEqual(AppSurface.dashboard.label, "Дом")
+        XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Начало" }, "the old word is still on a tab")
         XCTAssertEqual(AppSurface(rawValue: "/dashboard"), .start)
         XCTAssertFalse(AppSurface.allCases.contains { $0.label == "Табло" }, "the old word is still on a tab")
     }
@@ -47,11 +48,12 @@ final class BottomTabsTests: XCTestCase {
     }
 
     /// nil is "never chosen" and draws the phone's default — NOT the web's,
-    /// which has «Задачи» second. «Начало» first, then the four that were
-    /// the default before it (#714).
+    /// which has «Задачи» second: Дневник, Калкулатор, the gold «Дом» in the
+    /// middle, Борса, Карта (owner, 2026-12-20, #802).
     func testNeverChosenDrawsTheDefaultBar() {
         let never = store(nil)
-        XCTAssertEqual(never.bottomTabs, AppSurface.fallback)
+        XCTAssertEqual(never.bottomTabs, [.journal, .calculator, .dashboard, .exchange, .locations])
+        XCTAssertEqual(never.bottomTabs, AppSurface.fallback(isOperator: false))
         XCTAssertEqual(AppSurface.fallback, [.dashboard, .journal, .calculator, .exchange, .locations])
         XCTAssertEqual(AppSurface.fallback.count, AppSurface.capacity)
         XCTAssertTrue(never.overflow.contains(.tasks), "«Задачи» must be in the menu")
@@ -60,18 +62,23 @@ final class BottomTabsTests: XCTestCase {
 
     func testASavedOrderIsHonouredInOrder() {
         let tabs = store(["/trends", "/journal", "/news"]).bottomTabs
-        XCTAssertEqual(tabs, [.dashboard, .trends, .journal, .news])
+        XCTAssertEqual(tabs, [.trends, .dashboard, .journal, .news])
     }
 
-    // MARK: - «Начало» pinned, «Задачи» in the menu (owner, 2026-12-03, #714)
+    // MARK: - «Дом» pinned in the middle, «Задачи» in the menu (#714, #802)
 
-    /// First wherever the order put it, and there when the order left it
-    /// out: the web's bar may have «Табло» anywhere, or not at all.
-    func testStartIsFirstWhateverTheOrderSays() {
+    /// In the middle wherever the order put it, and there when the order left
+    /// it out: the web's bar may have «Табло» anywhere, or not at all. With
+    /// an odd number of others, just left of the middle.
+    func testHomeIsInTheMiddleWhateverTheOrderSays() {
         XCTAssertEqual(store(["/journal", "/exchange", "/dashboard"]).bottomTabs,
-                       [.dashboard, .journal, .exchange])
+                       [.journal, .dashboard, .exchange])
         XCTAssertEqual(store(["/journal", "/exchange"]).bottomTabs,
-                       [.dashboard, .journal, .exchange])
+                       [.journal, .dashboard, .exchange])
+        XCTAssertEqual(store(["/journal", "/grain/calculator", "/exchange", "/locations"]).bottomTabs,
+                       [.journal, .calculator, .dashboard, .exchange, .locations])
+        XCTAssertEqual(store(["/journal", "/grain/calculator", "/exchange"]).bottomTabs,
+                       [.journal, .dashboard, .calculator, .exchange])
     }
 
     /// Never on the phone's bar, wherever the order put it — and so in the
@@ -88,13 +95,13 @@ final class BottomTabsTests: XCTestCase {
     /// The web's default order, as an account saved from a laptop holds it.
     func testTheWebsDefaultOrderDrawsWithoutTasks() {
         XCTAssertEqual(store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"]).bottomTabs,
-                       [.dashboard, .locations, .journal, .exchange])
+                       [.locations, .dashboard, .journal, .exchange])
     }
 
-    /// Five in all, «Начало» one of them: the fifth choice goes to the menu.
+    /// Five in all, «Дом» one of them: the fifth choice goes to the menu.
     func testStartTakesOneOfTheFive() {
         let tabs = store(["/journal", "/exchange", "/locations", "/trends", "/news"]).bottomTabs
-        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange, .locations, .trends])
+        XCTAssertEqual(tabs, [.journal, .exchange, .dashboard, .locations, .trends])
         XCTAssertTrue(store(["/journal", "/exchange", "/locations", "/trends", "/news"]).overflow.contains(.news))
     }
 
@@ -125,14 +132,14 @@ final class BottomTabsTests: XCTestCase {
     /// nine, so there is no shortage of genuinely undrawable suffixes.
     func testUnknownSurfacesFromTheWebAreIgnored() {
         let tabs = store(["/inventory", "/journal", "/rent", "/exchange"]).bottomTabs
-        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange])
+        XCTAssertEqual(tabs, [.journal, .dashboard, .exchange])
     }
 
     /// …but an order containing ONLY surfaces this app lacks would leave
     /// an empty tab bar, which is not a preference anyone expressed.
     func testAnOrderThisAppCannotDrawFallsBack() {
         XCTAssertEqual(store(["/inventory", "/rent", "/schemes"]).bottomTabs,
-                       AppSurface.fallback)
+                       AppSurface.fallback(isOperator: false))
     }
 
     /// AND `/dashboard` IS NO LONGER ONE OF THEM.
@@ -156,7 +163,7 @@ final class BottomTabsTests: XCTestCase {
         let tabs = store(["/journal", "/exchange", "/locations",
                           "/farm-tasks", "/trends", "/news", "/documents"]).bottomTabs
         XCTAssertEqual(tabs.count, AppSurface.capacity)
-        XCTAssertEqual(tabs, [.dashboard, .journal, .exchange, .locations, .trends])
+        XCTAssertEqual(tabs, [.journal, .exchange, .dashboard, .locations, .trends])
         XCTAssertFalse(tabs.contains(.news))
     }
 
@@ -193,7 +200,7 @@ final class BottomTabsTests: XCTestCase {
     /// it is the server that keeps it.
     func testEmptyIsNotTheSameValueAsNever() {
         let cleared = store([])
-        XCTAssertEqual(cleared.bottomTabs, AppSurface.fallback)
+        XCTAssertEqual(cleared.bottomTabs, AppSurface.fallback(isOperator: false))
         XCTAssertNotNil(cleared.storedForTesting, "[] must not be stored as nil")
         XCTAssertEqual(cleared.storedForTesting?.isEmpty, true)
 
@@ -223,7 +230,7 @@ final class BottomTabsSaveTests: XCTestCase {
     /// phone. «Задачи» stays second, so the web's bar keeps it.
     func testASwapOnThePhoneKeepsTasksWhereItWas() {
         let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
-        XCTAssertEqual(s.bottomTabs, [.dashboard, .locations, .journal, .exchange], "positive control: what the phone shows")
+        XCTAssertEqual(s.bottomTabs, [.locations, .dashboard, .journal, .exchange], "positive control: what the phone shows")
         let saved = s.savedOrder(for: [.dashboard, .journal, .locations, .exchange])
         XCTAssertEqual(saved, ["/dashboard", "/farm-tasks", "/journal", "/locations", "/exchange"])
         XCTAssertEqual(saved.firstIndex(of: "/farm-tasks"), 1)
@@ -234,7 +241,8 @@ final class BottomTabsSaveTests: XCTestCase {
         let s = store(["/dashboard", "/farm-tasks", "/locations", "/journal", "/exchange"])
         let arranged: [AppSurface] = [.dashboard, .exchange, .locations, .journal]
         s.adopt(s.savedOrder(for: arranged))
-        XCTAssertEqual(s.bottomTabs, arranged)
+        // As arranged, «Дом» in the middle wherever the list had it (#802).
+        XCTAssertEqual(s.bottomTabs, [.exchange, .dashboard, .locations, .journal])
     }
 
     /// An id this app does not know is the web's, at its own index.
@@ -275,11 +283,11 @@ final class BottomTabsSaveTests: XCTestCase {
     /// person never saw it on this bar, so it keeps its place on the web's.
     func testAChoicePastThePhonesFiveKeepsItsPlace() {
         let s = store(["/journal", "/exchange", "/locations", "/trends", "/news"])
-        XCTAssertEqual(s.bottomTabs, [.dashboard, .journal, .exchange, .locations, .trends], "positive control")
+        XCTAssertEqual(s.bottomTabs, [.journal, .exchange, .dashboard, .locations, .trends], "positive control")
         let saved = s.savedOrder(for: [.dashboard, .exchange, .journal, .locations, .trends])
         XCTAssertEqual(saved, ["/exchange", "/journal", "/locations", "/trends", "/news"])
         s.adopt(saved)
-        XCTAssertEqual(s.bottomTabs, [.dashboard, .exchange, .journal, .locations, .trends])
+        XCTAssertEqual(s.bottomTabs, [.exchange, .journal, .dashboard, .locations, .trends])
     }
 
     /// Never `[]`, which is the web's «no bar»: the editor cannot save
@@ -294,7 +302,7 @@ final class BottomTabsSaveTests: XCTestCase {
     func testTheServersTwelveAreKeptToAndTheChoicesKept() {
         let web = (1...12).map { "/web-only-\($0)" }
         let s = store(web)
-        XCTAssertEqual(s.bottomTabs, AppSurface.fallback, "positive control: nothing here resolves")
+        XCTAssertEqual(s.bottomTabs, AppSurface.fallback(isOperator: false), "positive control: nothing here resolves")
         let saved = s.savedOrder(for: AppSurface.fallback)
         XCTAssertEqual(saved.count, BottomTabsStore.serverLimit)
         for surface in AppSurface.fallback where surface.isChoosable {
@@ -325,7 +333,7 @@ final class BottomTabsSaveTests: XCTestCase {
     /// «Запази», not on the bar after it — and the web keeps it.
     func testARemovalBringsUpTheNextOfTheWebsBar() {
         let s = store(["/journal", "/grain/calculator", "/exchange", "/locations", "/documents"])
-        XCTAssertEqual(s.bottomTabs, [.dashboard, .journal, .calculator, .exchange, .locations], "positive control")
+        XCTAssertEqual(s.bottomTabs, [.journal, .calculator, .dashboard, .exchange, .locations], "positive control")
         XCTAssertEqual(s.pastTheBar, [.documents])
         let opened = s.bottomTabs.filter(\.isChoosable)
         let shown = Set(opened)
@@ -335,7 +343,7 @@ final class BottomTabsSaveTests: XCTestCase {
         let saved = s.savedOrder(for: [.dashboard] + arranged, shown: shown.union(arranged))
         XCTAssertEqual(saved, ["/journal", "/grain/calculator", "/exchange", "/documents"])
         s.adopt(saved)
-        XCTAssertEqual(s.bottomTabs, [.dashboard] + arranged, "the bar is not what the editor showed")
+        XCTAssertEqual(s.bottomTabs, AppSurface.phoneBar(arranged), "the bar is not what the editor showed")
     }
 
     /// A screen that came up and is then removed is the person's change: it
@@ -501,9 +509,9 @@ final class OperatorTabsTests: XCTestCase {
     /// different bars for the two roles with nothing migrated.
     func testTheSameSavedOrderResolvesDifferentlyPerRole() {
         let order = ["/journal", "/locations", "/exchange", "/farm-tasks"]
-        // Everyone else: «Начало» first, «Задачи» in the menu (#714).
+        // Everyone else: «Дом» in the middle, «Задачи» in the menu (#714, #802).
         XCTAssertEqual(store(order, isOperator: false).bottomTabs,
-                       [.dashboard, .journal, .locations, .exchange])
+                       [.journal, .dashboard, .locations, .exchange])
         XCTAssertEqual(store(order, isOperator: true).bottomTabs,
                        [.locations, .tasks])
     }
@@ -513,7 +521,7 @@ final class OperatorTabsTests: XCTestCase {
     func testAnOwnerKeepsEverything() {
         let s = store(nil, isOperator: false)
         XCTAssertEqual(s.permitted.count, AppSurface.allCases.count)
-        XCTAssertEqual(s.bottomTabs, AppSurface.fallback)
+        XCTAssertEqual(s.bottomTabs, AppSurface.fallback(isOperator: false))
     }
 }
 
@@ -587,5 +595,25 @@ final class TabOrderRefusalTests: XCTestCase {
             UserMessage.httpText(status: 400, code: "SOME_FUTURE_CODE",
                                  message: "Нещо конкретно се обърка."),
             "Нещо конкретно се обърка.")
+    }
+
+    // MARK: - The gold «Дом» ring's size (owner, 2026-12-20, #802)
+
+    /// At most a third of the ring above the bar, its bottom just above
+    /// «Дом»: with 38 pt between the bar's top and the label, 2 of them the
+    /// gap, 36 inside and 18 above — the largest ring that keeps the rule.
+    func testTheRingRisesAtMostAThirdAboveTheBar() {
+        let d = HomeRingGeometry.diameter(barTop: 100, labelTop: 138)
+        let inside = 138 - HomeRingGeometry.labelGap - 100
+        XCTAssertEqual(d, 54)
+        XCTAssertLessThanOrEqual(d - inside, d / 3, "more than a third above the bar")
+    }
+
+    /// Capped for a tall bar, and no ring at all where the label is not below
+    /// the bar's top.
+    func testTheRingIsCappedAndNeedsALabelBelow() {
+        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 0, labelTop: 200), HomeRingGeometry.maxDiameter)
+        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 100), 0)
+        XCTAssertEqual(HomeRingGeometry.diameter(barTop: 100, labelTop: 90), 0)
     }
 }
