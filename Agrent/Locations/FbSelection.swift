@@ -65,9 +65,10 @@ extension OrthoBlock {
 /// What select mode says. Values only.
 enum FbSelectionWords {
     static func count(_ n: Int) -> String { n == 1 ? "Избран: 1 ФБ" : "Избрани: \(n) ФБ" }
-    static let clear = "Изчисти"
-    static let done = "Готово"
     static let export = "Изтегли за СЕУ"
+    /// The row's button, with how many are picked.
+    static func export(_ n: Int) -> String { "Изтегли за СЕУ (\(n))" }
+    static let cancel = "Отказ"
     static let start = "Избери за СЕУ"
     static let startHint = "Започва избор на физически блокове за файл за СЕУ. Добавяйте още с докосване или търсене."
     static let hint = "Докоснете блок, за да го добавите или махнете. Търсете по номер на ФБ, парцел или кадастрален номер."

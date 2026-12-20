@@ -668,6 +668,18 @@ final class A11yShotsTests: XCTestCase {
         // Away from the popover, on the bar.
         app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
+        // Holding a ФБ opens select mode: one row under the map, «Изтегли за
+        // СЕУ (N)» and «Отказ» (owner, 2026-12-19). Held in the lower-left
+        // corner of the large fixture ФБ round SYNTH-1, outside the parcel —
+        // inside that block with the map framed or not.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.48)).press(forDuration: 1.2)
+        let seu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Изтегли за СЕУ")).firstMatch
+        XCTAssertTrue(seu.waitForExistence(timeout: 10), "holding a ФБ did not open select mode\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("04c-parcel-map-fb-select", app: app)
+        app.buttons["Отказ"].tap()
+        XCTAssertTrue(seu.waitForNonExistence(timeout: 5), "«Отказ» did not end select mode")
+
         app.navigationBars.buttons[orthophotoIsOn].tap()
     }
 

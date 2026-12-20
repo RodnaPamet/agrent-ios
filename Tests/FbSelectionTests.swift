@@ -57,5 +57,8 @@ final class FbSelectionTests: XCTestCase {
         XCTAssertEqual(FbSelectionWords.count(1), "Избран: 1 ФБ")
         XCTAssertEqual(FbSelectionWords.count(3), "Избрани: 3 ФБ")
         XCTAssertEqual(FbSelectionWords.export, "Изтегли за СЕУ")
+        // The row under the map: two buttons, the count in the first (owner, 2026-12-19).
+        XCTAssertEqual(FbSelectionWords.export(3), "Изтегли за СЕУ (3)")
+        XCTAssertEqual(FbSelectionWords.cancel, "Отказ")
     }
 }
