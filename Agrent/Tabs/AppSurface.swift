@@ -239,9 +239,10 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// `screen_opened` for the usage page (#493), by this static route.
     @MainActor
     var screen: some View {
-        // Not a hub's: the server's surfaces list has no `/hubs/*`, and the
-        // screens a hub opens are counted as themselves.
-        surfaceScreen.onAppear { if !isHub { UsageEvents.shared.screen(.app(self)) } }
+        // A hub's too (agri-saas #3648 accepts `/hubs/*`): which hub a trial
+        // tab opens is the trial's evidence, and the screens a hub opens
+        // count as themselves besides.
+        surfaceScreen.onAppear { UsageEvents.shared.screen(.app(self)) }
     }
 
     @MainActor @ViewBuilder

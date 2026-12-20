@@ -1830,8 +1830,9 @@ writes `PUT /api/account/nav-trial`.
   saying null gives the person's own bar back as it was. «Долна лента» still
   edits the saved order during the trial and says it applies afterwards.
 - A mechanisator's one screen is never changed. Hub surfaces are not
-  choosable, are in the menu never, and send no `screen_opened` (the server's
-  surface list has no `/hubs/*`; the screens a hub opens count as themselves).
+  choosable, are in the menu never, and send `screen_opened` under their `/hubs/*`
+  path (agri-saas #3648) — the trial's evidence — while the screens a hub
+  opens count as themselves.
 
 ## «Начало»'s blocks (#715)
 
