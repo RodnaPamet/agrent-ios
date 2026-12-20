@@ -135,19 +135,16 @@ struct ParcelMapView: View {
         VStack(spacing: 0) {
             content
         }
-        // The loading and failure states have no list to carry the page
-        // colour, and would otherwise show the system background.
-        .background(Palette.Surface.page)
+        // The page's colour under the bars too, as every page has it: the
+        // loading and failure states have no list to carry it, and round the
+        // framed map the gaps by the bars showed black (#800).
+        .background { Palette.Surface.page.ignoresSafeArea() }
         .inlineTitle(location.name)
-        // OPAQUE EVEN AT THE SCROLL EDGE, here and only here. `SolidChrome`
-        // leaves the bar clear at the scroll edge because elsewhere the page
-        // is all that is beneath it — but a map runs up under this bar, and
-        // the orthophoto's plain ground (#6E6A52 olive, with no signal) put
-        // black on 3.85:1, in light and «Слънце». The page behind the title
-        // instead. iOS 16 API, and an inline title, which the iOS 26
-        // large-title defect does not touch.
-        .toolbarBackground(Palette.Surface.page, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        // The bar is the house's again (`SolidChrome`). It was opaque here
+        // alone while the map ran up under it, the orthophoto's olive ground
+        // putting the title at 3.85:1; framed, the map stays below the bar,
+        // and full screen the bar is hidden. Kept opaque, it left a black
+        // strip between itself and the page on iOS 26 (#800).
         // Full screen: the bar and the tabs go with the list.
         .toolbar(mapFullScreen ? .hidden : .automatic, for: .navigationBar)
         .toolbar(mapFullScreen ? .hidden : .automatic, for: .tabBar)
