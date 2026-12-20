@@ -83,6 +83,9 @@ struct ParcelMapView: View {
         let id = UUID()
         let blocks: [OrthoBlock]
     }
+    /// The map over the whole screen, list and bars hidden; the same map view,
+    /// so the camera stays where it was (owner, 2026-12-19).
+    @State private var mapFullScreen = false
     /// The orthophoto's source, shown from the «i» (#731).
     @State private var orthoInfoOpen = false
 
@@ -132,19 +135,27 @@ struct ParcelMapView: View {
         VStack(spacing: 0) {
             content
         }
-        // The loading and failure states have no list to carry the page
-        // colour, and would otherwise show the system background.
-        .background(Palette.Surface.page)
+        // The page's colour under the bars too, as every page has it: the
+        // loading and failure states have no list to carry it, and round the
+        // framed map the gaps by the bars showed black (#800).
+        .background { Palette.Surface.page.ignoresSafeArea() }
+        // …and on the UIKit view hosting this page, which is what showed: the
+        // background above stops at the safe area on this page (measured
+        // 0,0,0 in both strips, the page 1,45,35), and the host is the
+        // system's black (#800).
+        .background(HostingBackground(color: UIColor(Palette.Surface.page)).accessibilityHidden(true))
         .inlineTitle(location.name)
-        // OPAQUE EVEN AT THE SCROLL EDGE, here and only here. `SolidChrome`
-        // leaves the bar clear at the scroll edge because elsewhere the page
-        // is all that is beneath it — but a map runs up under this bar, and
-        // the orthophoto's plain ground (#6E6A52 olive, with no signal) put
-        // black on 3.85:1, in light and «Слънце». The page behind the title
-        // instead. iOS 16 API, and an inline title, which the iOS 26
-        // large-title defect does not touch.
-        .toolbarBackground(Palette.Surface.page, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        // The bar is the house's again (`SolidChrome`). It was opaque here
+        // alone while the map ran up under it, the orthophoto's olive ground
+        // putting the title at 3.85:1; framed, the map stays below the bar,
+        // and full screen the bar is hidden. Kept opaque, it left a black
+        // strip between itself and the page on iOS 26 (#800).
+        // Full screen: the bar and the tabs go with the list.
+        .toolbar(mapFullScreen ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(mapFullScreen ? .hidden : .automatic, for: .tabBar)
+        // The orthophoto's tiles held in memory are let go on leaving the
+        // map (owner, 2026-12-19); coming back reads them from the disk copy.
+        .onDisappear { Task { await OrthoTileCache.shared.releaseMemory() } }
         // IN THE ☰ MENU, top left, and kept there (owner, 2026-12-03, #712)
         // when the import also went onto «Карта»'s bar. This bar's trailing
         // side already holds «Времето» and the map mode, and each glyph there
@@ -289,17 +300,23 @@ struct ParcelMapView: View {
                     CadastreSearchBar(text: $searchText, search: runSearch, close: closeSearch)
                 }
                 map(response, drawable: drawable)
-                    .frame(maxHeight: .infinity)
+                    .mapFrame(fullScreen: mapFullScreen || drawable.isEmpty)
                 // Select mode's one row, under the map (owner, 2026-12-19:
                 // «the whole pop up is not needed, just have a new row
-                // beneath the map appear with two buttons»).
+                // beneath the map appear with two buttons») — in full screen
+                // too, or a selection there could not be exported.
                 if let selection = fbSelection { selectionRow(selection) }
-                if mode.showsSownFallow && !drawable.isEmpty { legend }
-                // The vegetation indices are the precise map's: the photo
-                // has no index tiles over it.
-                if mode == .precise && !drawable.isEmpty { indexControls }
-                parcelList(response, drawable: drawable)
+                if !mapFullScreen {
+                    if mode.showsSownFallow && !drawable.isEmpty { legend }
+                    // The vegetation indices are the precise map's: the photo
+                    // has no index tiles over it.
+                    if mode == .precise && !drawable.isEmpty { indexControls }
+                    parcelList(response, drawable: drawable)
+                }
             }
+            // The page's own colour behind the framed map: the gap round the
+            // frame showed the window's black.
+            .background(Palette.Surface.page)
         }
     }
 
@@ -424,6 +441,7 @@ struct ParcelMapView: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 VStack(spacing: 0) {
+                    fullScreenToggle
                     windToggle
                     MapLocationButton { centre(on: $0) }
                     targetButton(drawable)
@@ -533,6 +551,25 @@ struct ParcelMapView: View {
         storedMode = mode.next(in: modes)
         cameraTick += 1
         camera = .init(tick: cameraTick, region: focusedResult?.region ?? mapRegion(for: mode))
+    }
+
+    // MARK: - Full screen (owner, 2026-12-19)
+
+    /// «Цял екран» and back: the map over the whole screen, then into its
+    /// framed place in the page again. Top of the column of discs.
+    private var fullScreenToggle: some View {
+        Button {
+            withAnimation(.snappy) { mapFullScreen.toggle() }
+        } label: {
+            Image(systemName: mapFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .foregroundStyle(Palette.Field.text)
+                .mapDisc()
+        }
+        .buttonStyle(.plain)
+        .padding([.horizontal, .top], 16)
+        .accessibilityLabel(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen)
+        .accessibilityInputLabels(A11y.spokenNames(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen,
+                                                   "Цял екран", "Full screen"))
     }
 
     // MARK: - The wind on the map (owner, 2026-11-07)
@@ -1350,6 +1387,11 @@ struct ParcelMapView: View {
             }
         }
         .pageBackground()
+        // No scroll-edge shading (iOS 26): this list is the page's only
+        // scroll view, so both bars drew their edge effect from it — a black
+        // strip under the title bar and over the tab bar, round the framed
+        // map, where the page colour should run on (#800).
+        .noScrollEdgeEffect()
         // THE WINDOW SCALES WITH THE TEXT IN IT. 260 points was measured
         // against rows at the default size — about four parcels — and it was
         // a constant, so at accessibility5 the same window showed ONE row of
@@ -1366,4 +1408,99 @@ struct ParcelMapView: View {
 /// The orthophoto's «i» (#731).
 private enum OrthoInfoWords {
     static let label = "Източник на картата"
+}
+
+/// The block map's words for its own controls.
+enum ParcelMapWords {
+    static let fullScreen = "Цял екран"
+    static let exitFullScreen = "Обратно в страницата"
+}
+
+extension View {
+    /// No iOS 26 scroll-edge shading on this scroll view; nothing before 26.
+    @ViewBuilder
+    func noScrollEdgeEffect() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
+        }
+    }
+
+    /// The block map's place (owner, 2026-12-19: «it needs to have a frame
+    /// always»): in the page, a framed card a little over half the screen
+    /// tall; full screen, edge to edge.
+    func mapFrame(fullScreen: Bool) -> some View {
+        modifier(MapFrame(fullScreen: fullScreen))
+    }
+}
+
+private struct MapFrame: ViewModifier {
+    let fullScreen: Bool
+
+    func body(content: Content) -> some View {
+        if fullScreen {
+            content
+                .frame(maxHeight: .infinity)
+                .ignoresSafeArea(edges: .bottom)
+        } else {
+            // An old thin picture frame (owner, 2026-12-19: «A thin map frame,
+            // nothing flashy, but still classy»): a fine antique-gold line and
+            // a hairline liner just inside it, near-square corners, no glow.
+            content
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.55 }
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .strokeBorder(Palette.accent.opacity(0.75), lineWidth: 1.5)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .strokeBorder(Palette.accent.opacity(0.35), lineWidth: 0.5)
+                        .padding(3.5)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+        }
+    }
+}
+
+/// Paints the UIKit view hosting a pushed page, under its bars and safe areas,
+/// in `color` — where a SwiftUI background did not reach on the block map.
+private struct HostingBackground: UIViewRepresentable {
+    let color: UIColor
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        probe.color = color
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.color = color
+        probe.paint()
+    }
+
+    final class Probe: UIView {
+        var color: UIColor = .clear
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            paint()
+        }
+
+        /// The nearest view a view controller owns: the page's host.
+        func paint() {
+            var view = superview
+            while let current = view {
+                if current.next is UIViewController {
+                    current.backgroundColor = color
+                    return
+                }
+                view = current.superview
+            }
+        }
+    }
 }

@@ -27,11 +27,18 @@ final class OrthophotoTileOverlay: MKTileOverlay {
     override func loadTile(at path: MKTileOverlayPath) async throws -> Data {
         // Signed in and stamped like every other read (`APIClient`), never
         // MapKit's own loader.
+        // Kept on the phone once fetched (`OrthoTileCache`): a zoom out and
+        // back in is answered here, not by another round of downloads.
+        let key = OrthoTileCache.key(z: path.z, x: path.x, y: path.y)
+        if let kept = await OrthoTileCache.shared.tile(key) { return kept }
         do {
             let data = try await APIClient.shared.data(for: OrthophotoAPI.tilePath(path))
             // A 204 (no year has a photo here) or anything that isn't an
             // image: the ground, for good, as there is nothing to wait for.
-            return !data.isEmpty && UIImage(data: data) != nil ? data : Self.groundTile
+            // Only a real photo is kept: the ground is cheap to make again.
+            guard !data.isEmpty, UIImage(data: data) != nil else { return Self.groundTile }
+            await OrthoTileCache.shared.store(data, for: key)
+            return data
         } catch {
             // THROWN, not ground, unless the answer is final. MapKit keeps a
             // tile it was given for the rest of the session and asks again for
