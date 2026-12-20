@@ -134,13 +134,12 @@ struct PhotoHintResult: View {
             SectionHeader {
                 Label(PhotoHintText.label, systemImage: "sparkles")
             }
-            .accessibilityAddTraits(.isHeader)
         }
 
         if !hint.possibleCauses.isEmpty {
             Section {
                 ForEach(Array(hint.possibleCauses.enumerated()), id: \.offset) { _, cause in
-                    LabeledContent(cause.name, value: cause.likelihood.label)
+                    ValueRow(cause.name) { Text(cause.likelihood.label) }
                 }
             } header: {
                 SectionHeader(PhotoHintText.causesHeading)

@@ -356,6 +356,8 @@ final class RouteContractTests: XCTestCase {
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
             ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id)]),
+            // «Подсказка по снимка» (agri-saas P10.8, #3652).
+            ("PhotoHintAPI.swift", [PhotoHintAPI.path]),
             // «Ново мероприятие»'s save and its read by handle (#293).
             // #661: the block register the assistant may offer, agri-saas #3158.
             ("AssistantDocument.swift", [AssistantDocumentAPI.blockRegisterPath("{locationId}")]),
