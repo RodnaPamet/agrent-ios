@@ -228,6 +228,9 @@ final class RouteContractTests: XCTestCase {
         "PromotionLeadSheet.swift": "the web's /privacy page, not an API path",
         // A farm's public page (#323), opened in Safari and shared.
         "PublicProfileLink.swift": "the public page /f/{handle}, not an API path",
+        // The mechanisator invitation (P10.5): the server answers a root-relative
+        // `/invite/{token}` page link, and the app accepts only that prefix.
+        "ReferralsAPI.swift": "the web's /invite/{token} page, not an API path",
         // An assistant link (#483) read as a web page link, the way a
         // notification's is (`PushLink`). Never requested.
         "AssistantModels.swift": "a web page link for PushLink, not an API path",
@@ -290,6 +293,9 @@ final class RouteContractTests: XCTestCase {
             ("PushAPI.swift", [PushAPI.subscriptionsPath(in: "{tenantSlug}")]),
             // Who a farm's work can be given to (#371, #372).
             ("AssignableUsersAPI.swift", [AssignableUsersAPI.path]),
+            // «Покани земеделец» (P10.5): the referral read/ensure, and the
+            // mechanisator invitation, which is the staff invite (agri-saas #3651).
+            ("ReferralsAPI.swift", [ReferralsAPI.path, MechanisatorInviteAPI.path]),
             // The beekeepers' notices prepared for ЕПОРД (#780, agri-saas #3638).
             ("EpordAPI.swift", [EpordAPI.listPath, EpordAPI.previewPath, EpordAPI.noticePath(id),
                                 EpordAPI.blockPath(id, "{blockId}")]),

@@ -107,7 +107,9 @@ struct InviteFarmerView: View {
             }
             .accessibilityInputLabels(A11y.spokenNames(ReferralWords.copy, "Копирай", "Copy link"))
         } footer: {
-            if viberMissing { SectionFooter(ReferralWords.viberMissing) }
+            SectionFooter {
+                if viberMissing { Text(ReferralWords.viberMissing) }
+            }
         }
         Section {
             HStack(spacing: 6) {
@@ -141,7 +143,7 @@ struct InviteFarmerView: View {
             Label(ReferralWords.mechPersonal, systemImage: "person.badge.key")
                 .font(.footnote)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(ReferralWords.mechEmail, text: $mechEmail)
+            TextField(ReferralWords.mechEmail, text: $mechEmail, prompt: .fieldPrompt("name@example.com"))
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
                 .textInputAutocapitalization(.never)
