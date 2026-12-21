@@ -397,6 +397,7 @@ final class RouteContractTests: XCTestCase {
                 ExchangeAPI.threadPath("{threadId}"),
                 ExchangeAPI.threadPath("{threadId}", before: "b", limit: 10),
                 ExchangeAPI.openThreadPath(listingID: "{listingId}"),
+                ExchangeAPI.sharePath(listingID: "{listingId}"),
                 ExchangeAPI.messagesPath(threadID: "{threadId}"),
                 ExchangeAPI.readPath(threadID: "{threadId}"),
                 ExchangeAPI.closePath(threadID: "{threadId}"),

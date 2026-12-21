@@ -163,6 +163,13 @@ targets:
         # not; the processed Info.plist of an Xcode 26.6 archive lacked it.
         # Declared so an App Store validator never has to infer it.
         LSRequiresIPhoneOS: true
+        # The share kit hides «Изпрати във Viber» when Viber is not installed
+        # (P6.9, agri-saas #2774). `canOpenURL` answers only for the schemes
+        # listed here and says "no" for every other, so without this entry
+        # the button would be hidden on every phone. WhatsApp needs no entry:
+        # its link is https (`wa.me`) and opens its web page without the app.
+        LSApplicationQueriesSchemes:
+          - viber
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         # Read by `CrashReporting`; see AGRENT_SENTRY_DSN above.

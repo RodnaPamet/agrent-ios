@@ -35,7 +35,14 @@ struct PublicFarmView: View {
             .toolbar {
                 if let url = PublicProfileLink.url(handle: handle) {
                     ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: url) {
+                        // The share kit, as `/f/{handle}` offers it on the web
+                        // (P6.9). Uncounted (`subject: nil`), as the web's
+                        // public page is: sharing ANOTHER farm's page is not
+                        // this farm's share, and the names would say it was.
+                        Menu {
+                            ShareKitButtons(kit: ShareKit(text: state.value?.displayName ?? "", url: url),
+                                            subject: nil)
+                        } label: {
                             Label(PublicFarmText.share, systemImage: "square.and.arrow.up")
                         }
                         .accessibilityInputLabels(A11y.spokenNames(PublicFarmText.share, "Share"))

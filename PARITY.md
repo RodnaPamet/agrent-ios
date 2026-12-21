@@ -2394,6 +2394,25 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
+### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
+
+- **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).
+- **The channels (`ShareKitButtons`):**
+  - «Изпрати във Viber» (`viber://forward?text=`), shown only when `canOpenURL` says Viber is installed (`viber` in `LSApplicationQueriesSchemes`);
+  - «Изпрати в WhatsApp» (`https://wa.me/?text=`), always, as it opens WhatsApp's web page without the app;
+  - «Сподели…» (the share sheet: the link with the words beside it, or the words alone);
+  - «Копирай връзката», or «Копирай текста» when there is no link.
+  
+  Each only opens a picker or the sheet; the farmer chooses the recipient. Nothing is sent from the phone.
+- **Where:**
+  - «Публичен профил», once published: the kit beside the A6 card, the farm's name then `/f/{handle}`;
+  - a farm's public page: the kit in the toolbar's «Сподели» menu, uncounted as on the web (sharing another farm's page is not this farm's share);
+  - an open listing: «Сподели обявата» asks `GET /exchange/listings/{listingId}/share` on the tap, never deriving it from the screen. It shares the SELLER's `/f/{handle}`, or the line alone when the seller has no page. The line is the web's `listingMessage`: «Продава: Пшеница, 100 т, 200,50 €/т», «Пазарна / по договаряне» without a price.
+- **Refusals on a listing:** `PAST_DUE_RESTRICTED` is a statement, no payment route (App Store 3.1.1). `LISTING_NOT_FOUND` (any hidden state) says the listing is no longer active. Either way the control goes. Any other failure keeps it, to try again.
+- **Usage:** `profile_share_native` / `_viber` / `_whatsapp` / `_copied`, `profile_card_downloaded`, and the four `listing_share_*`. Never the handle, the listing or the recipient. The share sheet is counted on the tap, as `ShareLink` reports no completion.
+- **Not mirrored:** the web's on-screen QR. The phone's QR is the server's A6 card, one encoder for the one address, and a listing has none.
+- **Held for the server:** the publish prompt («Публикувайте стопанството си», agri-saas #2782). `PUT /farm-brand/prompt` records the decline, but nothing tells a client whether to ask (`shouldPromptPublicProfile` is read only by the web's dashboard page). Asked of the coordinator 2026-12-21; the phone adds the card once a read exists.
+
 ### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
 
 - **✨ (#868):** under the magnifier only while the map is full screen. In the page it keeps the page's bottom-right corner, below the map (`placesAssistantBelow(mapFullScreen)`).

@@ -114,6 +114,13 @@ struct ListingDetailView: View {
                     }
                 }
 
+                // An open listing only, as on the web: a closed one is
+                // refused by the route anyway (`LISTING_NOT_FOUND`), so the
+                // button would only ever say it can't.
+                if custody.status == .active {
+                    ListingShareSection(listing: shown)
+                }
+
                 if shown.isOwn {
                     Section {
                         Text("Това е обява на Вашето стопанство.")

@@ -189,6 +189,16 @@ enum ExchangeAPI {
         "\(base)/listings/\(segment(listingID))/thread"
     }
 
+    /// Where a shared listing points (agri-saas #2772): the seller's public
+    /// page or none. Asked when the share kit opens; see `ListingShareSection`.
+    static func sharePath(listingID: String) -> String {
+        "\(base)/listings/\(segment(listingID))/share"
+    }
+
+    static func shareTarget(listingID: String) async throws -> ListingShareTarget {
+        try await APIClient.shared.get(sharePath(listingID: listingID), as: ListingShareTarget.self)
+    }
+
     static func messagesPath(threadID: String) -> String {
         "\(threadPath(threadID))/messages"
     }
