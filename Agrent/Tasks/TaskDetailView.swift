@@ -52,6 +52,10 @@ struct TaskDetailView: View {
     /// The machines the task uses, and where its machine was last heard
     /// from (#574).
     @State private var machines: TaskMachinesStore
+    /// «Нужно ли е уведомление в ЕПОРД?» (#822): its prefilled notice, while
+    /// open, and whether the farmer answered it on this page.
+    @State private var epordNotice: EpordReminder.Prefill?
+    @State private var epordAnswered = false
 
     init(summary: WorkItemSummary) {
         self.summary = summary
@@ -73,6 +77,13 @@ struct TaskDetailView: View {
         // content underneath, and a navigation bar repeating it says nothing
         // while costing the width that made `inlineTitle` necessary.
         .inlineTitle(summary.key ?? "Задача")
+        .sheet(item: $epordNotice) { prefill in
+            EpordNewNoticeView(prefill: prefill) { _ in
+                // Prepared: this task does not ask again.
+                EpordReminder.putOff(summary.id)
+                epordAnswered = true
+            }
+        }
         .toolbar {
             if let item = store.state.value, TaskEdit.mayEdit(item, me: people.user) {
                 ToolbarItem(placement: .primaryAction) { editButton(item) }
@@ -177,6 +188,24 @@ struct TaskDetailView: View {
         }
     }
 
+    /// A planned spraying in ЕПОРД's window asks whether a notice is needed
+    /// (#822); «Да» opens one filled from the task's lines.
+    @ViewBuilder
+    private func epordReminder(_ item: WorkItem) -> some View {
+        if !epordAnswered, let due = item.dueAt,
+           EpordReminder.shows(taskID: item.id, operation: item.operationType, status: item.status, dueAt: due) {
+            EpordReminderCard(due: due) {
+                epordNotice = EpordReminder.prefill(due: due, lines: lines?.state.value?.lines ?? [])
+            } later: {
+                EpordReminder.putOff(item.id)
+                epordAnswered = true
+            } never: {
+                UserDefaults.standard.set(true, forKey: EpordReminder.offKey)
+                epordAnswered = true
+            }
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch store.state {
@@ -219,6 +248,7 @@ struct TaskDetailView: View {
                             .foregroundStyle(Palette.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    epordReminder(item)
                     // Only the record's questions, each in a box, as the
                     // journal's (owner, 2026-12-20: «only those» — what, when,
                     // where — «add Who»). Comments close «Какво».

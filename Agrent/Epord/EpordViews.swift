@@ -123,6 +123,22 @@ struct EpordHubView: View {
 /// then the cards per ФБ to keep.
 struct EpordNewNoticeView: View {
     let onSaved: (EpordAPI.Notice) -> Void
+    /// From a planned spraying (#822): its day, products and parcels. With
+    /// parcels given, «Напред» goes straight to the preview.
+    private let prefilledParcels: [String]
+
+    init(prefill: EpordReminder.Prefill? = nil, onSaved: @escaping (EpordAPI.Notice) -> Void) {
+        self.onSaved = onSaved
+        prefilledParcels = prefill?.parcelIds ?? []
+        if let prefill {
+            _day = State(initialValue: prefill.day)
+            if !prefill.products.isEmpty {
+                _products = State(initialValue: prefill.products)
+                _doses = State(initialValue: prefill.products.map { $0.dosePerDka > 0 ? EpordFill.number($0.dosePerDka) : "" })
+            }
+            _chosen = State(initialValue: Set(prefill.parcelIds))
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var day = Calendar.current.date(byAdding: .day, value: 4, to: .now) ?? .now
@@ -220,7 +236,10 @@ struct EpordNewNoticeView: View {
                         .accessibilityInputLabels(A11y.Spoken.cancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(EpordWords.next) { path.append(.place) }
+                    Button(EpordWords.next) {
+                        // The task's parcels are already chosen: to the preview.
+                        if prefilledParcels.isEmpty { path.append(.place) } else { Task { await runPreview() } }
+                    }
                         .disabled(!whenWhatReady)
                         .accessibilityInputLabels(A11y.spokenNames(EpordWords.next, "Next"))
                 }

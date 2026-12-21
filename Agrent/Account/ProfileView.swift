@@ -182,6 +182,15 @@ struct ProfileView: View {
             }
             .pageRow()
 
+            // «Напомняне за ЕПОРД» (#822, owner 2026-12-21): the question on
+            // a planned spraying, back on after «Не питай повече».
+            Section {
+                EpordReminderSwitch()
+            } footer: {
+                SectionFooter { Text(EpordReminder.switchNote) }
+            }
+            .pageRow()
+
             // What the assistant has learned about this person, across farms
             // (#507, owner 2026-11-01: "see and delete"). Here and not on a
             // farm's page, because it is the person's, as the account is.
