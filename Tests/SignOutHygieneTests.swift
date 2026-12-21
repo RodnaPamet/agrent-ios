@@ -257,6 +257,16 @@ final class SignOutHygieneTests: XCTestCase {
             .contains("private let url = VoiceNoteRecorder.directory"))
     }
 
+    /// The in-app web view's store goes whole, not one host's part of it.
+    func testTheWebViewIsClearedWhateverTheHost() {
+        let web = Self.code(read("Agrent/Epord/EpordWebView.swift"))
+        XCTAssertTrue(web.contains("modifiedSince: .distantPast"))
+        XCTAssertFalse(web.contains("displayName"), "sign-out clears only some hosts")
+        XCTAssertTrue(Self.code(read("Agrent/Auth/SessionReset.swift")).contains("EpordWebView.forget()"))
+        // «The only web view», as the clearing assumes.
+        XCTAssertEqual(appSources().filter { Self.code($0.text).contains("WKWebView(") }.count, 1)
+    }
+
     // MARK: - the outbox's ownership rule
 
     /// Pure, and the whole rule. Unknown fails CLOSED — the web's

@@ -46,6 +46,22 @@ final class EpordFillTests: XCTestCase {
         XCTAssertFalse(script.contains("A\"); alert(1)"), "the quote reached the script unescaped")
     }
 
+    /// Only ЕПОРД's own page is filled, and the script checks it first too.
+    func testOnlyEpordsPageIsFilled() async throws {
+        XCTAssertTrue(EpordFill.mayFill(URL(string: "https://epord.bfsa.bg/events/add")), "positive control")
+        for other in ["http://epord.bfsa.bg/", "https://epord.bfsa.bg.example.com/", "https://bfsa.bg/",
+                      "https://example.com/?epord.bfsa.bg", "about:blank"] {
+            XCTAssertFalse(EpordFill.mayFill(URL(string: other)), other)
+        }
+        XCTAssertFalse(EpordFill.mayFill(nil))
+
+        let (n, b) = try await notice(products: [])
+        let script = EpordFill.script(notice: n, block: b)
+        let host = try XCTUnwrap(script.range(of: "location.hostname !== \"epord.bfsa.bg\""))
+        let form = try XCTUnwrap(script.range(of: "document.querySelector"), "positive control")
+        XCTAssertLessThan(host.lowerBound, form.lowerBound, "the page is touched before it is checked")
+    }
+
     func testNumbers() {
         XCTAssertEqual(EpordFill.number(107.909), "107.91")
         XCTAssertEqual(EpordFill.number(12), "12")

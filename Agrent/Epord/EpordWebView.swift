@@ -58,13 +58,15 @@ struct EpordWebView: View {
 
     /// Sign-out from Agrent: ЕПОРД's session on this phone goes too — the
     /// next person to sign in must not find the last one's ЕПОРД open.
+    ///
+    /// Everything the view stored, whatever host it came from: the view
+    /// follows links, so a sign-in that passes through another host leaves
+    /// that host's session here too. This is the app's only web view with a
+    /// store, so nothing else is lost.
     @MainActor
     static func forget() async {
-        let store = WKWebsiteDataStore.default()
-        let types = WKWebsiteDataStore.allWebsiteDataTypes()
-        let records = await store.dataRecords(ofTypes: types)
-        let epord = records.filter { $0.displayName.contains("bfsa.bg") }
-        await store.removeData(ofTypes: types, for: epord)
+        await WKWebsiteDataStore.default().removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     }
 }
 
@@ -84,9 +86,11 @@ final class EpordWeb {
         view.load(request)
     }
 
-    /// Runs `script` in ЕПОРД's page; its `Result`, or nil when it could not run.
+    /// Runs `script` in ЕПОРД's page; its `Result`, or nil when it could not
+    /// run, or the page open is not ЕПОРД's (`EpordFill.mayFill`).
     func fill(_ script: String) async -> EpordFill.Result? {
-        guard let value = try? await view.callAsyncJavaScript("return await \(script);", contentWorld: .page),
+        guard EpordFill.mayFill(view.url),
+              let value = try? await view.callAsyncJavaScript("return await \(script);", contentWorld: .page),
               let json = value as? String,
               let result = try? JSONDecoder().decode(EpordFill.Result.self, from: Data(json.utf8)) else { return nil }
         return result
