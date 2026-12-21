@@ -1155,3 +1155,75 @@ final class CadastreLocalitySearchTests: XCTestCase {
         XCTAssertNil(store.outcome?.localityNoSettlement)
     }
 }
+
+// MARK: - «Имоти тук» (#806; owner 2026-12-21: the visible map area)
+
+@MainActor
+final class CadastreAreaSearchTests: XCTestCase {
+
+    private actor Asked {
+        private(set) var areas: [CadastreArea] = []
+        func record(_ area: CadastreArea) -> Int { areas.append(area); return areas.count }
+    }
+
+    func testTheSquareIsTheMapsMiddleAndNeverWiderThanTheServerReads() throws {
+        let small = CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.02)
+        let ring = try XCTUnwrap(small.polygons.first?.first)
+        XCTAssertEqual(ring.first, ring.last, "a closed ring")
+        XCTAssertEqual(ring.map { $0[0] }.min()!, 25.09, accuracy: 1e-9, "[lon, lat], as GeoJSON")
+        XCTAssertEqual(ring.map { $0[1] }.max()!, 42.505, accuracy: 1e-9)
+
+        let wide = CadastreArea(centre: 42.5, 25.1, latitudeSpan: 2, longitudeSpan: 3)
+        let points = try XCTUnwrap(wide.polygons.first?.first)
+        let lons = points.map { $0[0] }, lats = points.map { $0[1] }
+        XCTAssertLessThan(lons.max()! - lons.min()!, 0.05, "wider than agri-saas WITHIN_MAX_SPAN_DEG")
+        XCTAssertLessThan(lats.max()! - lats.min()!, 0.05)
+        XCTAssertEqual((lons.max()! + lons.min()!) / 2, 25.1, accuracy: 1e-9, "centred on the map")
+        XCTAssertTrue(CadastreArea.isCut(latitudeSpan: 2, longitudeSpan: 3))
+        XCTAssertFalse(CadastreArea.isCut(latitudeSpan: 0.01, longitudeSpan: 0.02))
+    }
+
+    func testTheBodyCarriesTheOutlineAndNoBlock() throws {
+        let body = CadastreAPI.WithinBody(area: CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.01))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        XCTAssertNil(json["block"], "no ФБ to hint with: the key is left out")
+        let geometry = try XCTUnwrap(json["geometry"] as? [String: Any])
+        XCTAssertEqual(geometry["type"] as? String, "MultiPolygon")
+    }
+
+    func testItShowsTheCadastresImotiAndAsksAgainWhileTheSettlementLoads() async throws {
+        let asked = Asked()
+        let store = CadastreSearchStore(
+            areaSearch: { area in
+                let round = await asked.record(area)
+                return round == 1
+                    ? CadastrePrefixAnswer(state: .pending, retryAfterSeconds: 2)
+                    : CadastrePrefixAnswer(parcels: [national("00000.13.2"), national("00000.13.3")])
+            },
+            retryDelay: { _ in .milliseconds(1) })
+        await store.searchArea(CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.01), cut: false)
+        let rounds = await asked.areas.count
+        XCTAssertEqual(rounds, 2, "asked again once the settlement was read")
+        XCTAssertEqual(store.results.map(\.id), ["upi:00000.13.2", "upi:00000.13.3"])
+        XCTAssertTrue(store.isActive, "the target button walks them")
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertEqual(CadastreSearchWords.summary(outcome), "Намерени са 2 парцела. Бутонът долу вдясно ги показва един по един.")
+    }
+
+    func testNothingThereAndACutViewAreSaid() async throws {
+        let store = CadastreSearchStore(areaSearch: { _ in CadastrePrefixAnswer() })
+        await store.searchArea(CadastreArea(centre: 42.5, 25.1, latitudeSpan: 1, longitudeSpan: 1), cut: true)
+        let notes = CadastreSearchWords.notes(try XCTUnwrap(store.outcome))
+        XCTAssertTrue(notes.contains("Кадастърът няма имоти в тази част от картата."))
+        XCTAssertTrue(notes.contains { $0.hasPrefix("Картата показва голяма площ") })
+    }
+
+    func testAFailureIsNeverNothingThere() async throws {
+        let store = CadastreSearchStore(areaSearch: { _ in throw URLError(.notConnectedToInternet) })
+        await store.searchArea(CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.01), cut: false)
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertFalse(outcome.areaEmpty)
+        XCTAssertNotNil(outcome.areaProblem)
+        XCTAssertFalse(CadastreSearchWords.notes(outcome).contains("Кадастърът няма имоти в тази част от картата."))
+    }
+}

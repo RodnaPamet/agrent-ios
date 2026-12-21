@@ -397,6 +397,31 @@ struct NationalAnswer: Equatable, Sendable {
     }
 }
 
+extension CadastreOutcome {
+    /// What «Имоти тук» found (#806): the cadastre's имоти in the piece of
+    /// the map, in the order sent. Not one of them is the farm's by number,
+    /// so all are «от кадастъра» — the farm's own fields are on the map.
+    static func area(_ result: PrefixResult, cut: Bool) -> CadastreOutcome {
+        var outcome = CadastreOutcome()
+        outcome.areaCut = cut
+        switch result.state {
+        case .ok:
+            outcome.results = ParcelFocus.unique(result.parcels.map {
+                CadastreResult(source: .national($0), typed: CadastreSearchWords.here)
+            })
+            outcome.areaTruncated = result.truncated
+            outcome.areaEmpty = result.parcels.isEmpty
+        case .noSettlement:
+            outcome.areaEmpty = true
+        case .pending:
+            outcome.areaProblem = .stillLoading
+        case .unavailable:
+            outcome.areaProblem = result.problem ?? .unavailable
+        }
+        return outcome
+    }
+}
+
 /// Everything one search has to show: the parcels in the typed order, each
 /// once, and the numbers that found none, sorted by why.
 struct CadastreOutcome: Equatable, Sendable {
@@ -425,6 +450,15 @@ struct CadastreOutcome: Equatable, Sendable {
     /// The phrase could not be searched as a местност: no field of the farm
     /// names its settlement, and the search reads the farm's settlements.
     var localityNoSettlement: String?
+    /// «Имоти тук» (#806): the cadastre has none in the piece of the map…
+    var areaEmpty = false
+    /// …the piece on screen was wider than one search, so its middle was
+    /// searched…
+    var areaCut = false
+    /// …or it could not be asked, and why…
+    var areaProblem: CadastreProblem?
+    /// …and the server sent part of what it found.
+    var areaTruncated = false
 
     /// The results the map can draw and the target button steps through.
     var drawable: [CadastreResult] { results.filter(\.isDrawable) }
@@ -439,6 +473,9 @@ struct CadastreOutcome: Equatable, Sendable {
     /// farm's whatever the cadastre says. A parcel two numbers name counts
     /// once, at the first: the target button finds its place by id
     /// (`ParcelFocus`), and a repeat would trap it.
+    /// Nothing yet: what «Имоти тук» fills in (`area`).
+    init() {}
+
     /// A MЕСТНОСТ (#806) is the typed phrase whole, kept in `national` under
     /// `CadastreQuery.localityKey`: its имоти come after the farm's own
     /// matches for the words, and a word the farm does not have is not
@@ -572,6 +609,8 @@ final class CadastreSearchStore {
     typealias BlockSearch = @Sendable (String) async throws -> OrthoBlockSearch
     /// The server's местност search (#806): the phrase, the settlements.
     typealias LocalitySearch = @Sendable (String, [String]) async throws -> CadastreLocalityAnswer
+    /// The server's имоти inside an outline: «Имоти тук» (#806).
+    typealias AreaSearch = @Sendable (CadastreArea) async throws -> CadastrePrefixAnswer
     /// How long to wait before asking again, from the server's
     /// `retryAfterSeconds`. A parameter so a test does not wait.
     typealias RetryDelay = @Sendable (Int?) -> Duration
@@ -581,6 +620,7 @@ final class CadastreSearchStore {
     @ObservationIgnored private let prefixSearch: PrefixSearch
     @ObservationIgnored private let blockSearch: BlockSearch
     @ObservationIgnored private let localitySearch: LocalitySearch
+    @ObservationIgnored private let areaSearch: AreaSearch
     @ObservationIgnored private let retryDelay: RetryDelay
     /// How long one search keeps asking for numbers still `waiting`. A
     /// settlement's archive is a few megabytes; past this the screen says
@@ -617,6 +657,7 @@ final class CadastreSearchStore {
          prefixSearch: @escaping PrefixSearch = { try await CadastreAPI.search($0) },
          blockSearch: @escaping BlockSearch = { try await OrthophotoAPI.searchBlocks($0) },
          localitySearch: @escaping LocalitySearch = { try await CadastreAPI.byLocality($0, ekattes: $1) },
+         areaSearch: @escaping AreaSearch = { try await CadastreAPI.within(area: $0) },
          retryDelay: @escaping RetryDelay = CadastreSearchStore.serverDelay,
          retryBudget: Duration = .seconds(90)) {
         self.index = index
@@ -624,6 +665,7 @@ final class CadastreSearchStore {
         self.prefixSearch = prefixSearch
         self.blockSearch = blockSearch
         self.localitySearch = localitySearch
+        self.areaSearch = areaSearch
         self.retryDelay = retryDelay
         self.retryBudget = retryBudget
     }
@@ -746,6 +788,41 @@ final class CadastreSearchStore {
                                   localityUnsearchable: pending.localityUnsearchable)
     }
 
+    /// «Имоти тук» (#806): the cadastre's имоти in a piece of the map, in
+    /// one part — there is nothing of the farm's to show first. A settlement
+    /// still downloading is asked again, as a partial number is, until it
+    /// answers or `retryBudget` is spent; then the screen says it is still
+    /// loading. A later search or a clear retires it.
+    func searchArea(_ area: CadastreArea, cut: Bool) async {
+        run += 1
+        let mine = run
+        pending = nil
+        phase = .searching
+        outcome = nil
+        var waited = Duration.zero
+        var result: PrefixResult
+        while true {
+            do {
+                let found = try await areaSearch(area)
+                result = PrefixResult(parcels: found.parcels, truncated: found.truncated,
+                                      state: found.configured ? found.state : .unavailable,
+                                      problem: found.configured ? nil : .notOffered,
+                                      retryAfter: found.retryAfterSeconds)
+            } catch {
+                result = PrefixResult(state: .unavailable, problem: CadastreProblem.from(error))
+            }
+            guard mine == run, !Task.isCancelled else { return }
+            guard result.state == .pending else { break }
+            let delay = retryDelay(result.retryAfter)
+            guard waited + delay <= retryBudget else { break }
+            do { try await Task.sleep(for: delay) } catch { return }
+            waited += delay
+            guard mine == run, !Task.isCancelled else { return }
+        }
+        outcome = .area(result, cut: cut)
+        phase = .done
+    }
+
     func clear() {
         run += 1
         pending = nil
@@ -851,6 +928,10 @@ enum CadastreSearchWords {
     static let prompt = "№ на парцел"
     static let header = "Търсене"
     static let searching = "Търсене…"
+    /// «Имоти тук» (#806): the cadastre's имоти in the part of the map on
+    /// screen — never around the phone's position, which is not sent.
+    static let here = "Имоти тук"
+    static let hereHint = "Търси имотите от кадастъра в частта от картата, която се вижда. За имотите около Вас първо центрирайте картата с бутона за местоположение."
     static let fromCadastre = "от кадастъра"
     /// Under a ФБ found by its number (#743).
     static let physicalBlock = "Физически блок (ФБ)"
@@ -902,6 +983,18 @@ enum CadastreSearchWords {
         }
         if !outcome.withoutOutline.isEmpty {
             notes.append("Без очертание на картата: \(outcome.withoutOutline.joined(separator: ", ")).")
+        }
+        if outcome.areaEmpty {
+            notes.append("Кадастърът няма имоти в тази част от картата.")
+        }
+        if let problem = outcome.areaProblem {
+            notes.append(reason(problem))
+        }
+        if outcome.areaTruncated {
+            notes.append("Показана е само част от имотите. Приближете картата, за да видите всички.")
+        }
+        if outcome.areaCut {
+            notes.append("Картата показва голяма площ, затова са търсени имотите около средата ѝ. Приближете, за да търсите точно тази част.")
         }
         if !outcome.localities.isEmpty {
             notes.append(outcome.localities.count == 1

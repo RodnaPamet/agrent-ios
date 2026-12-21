@@ -13,10 +13,21 @@ struct CadastreSearchBar: View {
     @Binding var text: String
     let search: () -> Void
     let close: () -> Void
+    /// «Имоти тук» (#806): the cadastre's имоти in the part of the map on
+    /// screen. Nil where the cadastre is not offered — a MECHANISATOR.
+    var here: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        VStack(spacing: 0) { bar }
+            // The page under the field, as on Борса: the bar reads as one
+            // surface with the navigation bar above it.
+            .background(Palette.Surface.page)
+    }
+
+    @ViewBuilder
+    private var bar: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
@@ -44,10 +55,21 @@ struct CadastreSearchBar: View {
                                                        CadastreSearchWords.close, "Close search", "Close"))
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        // The page under the field, as on Борса: the bar reads as one surface
-        // with the navigation bar above it.
-        .background(Palette.Surface.page)
+        .padding(.top, 8)
+        .padding(.bottom, here == nil ? 8 : 0)
+        if let here {
+            Button(action: here) {
+                Label(CadastreSearchWords.here, systemImage: "viewfinder")
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(Palette.Gold.text)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHint(CadastreSearchWords.hereHint)
+            .accessibilityInputLabels(A11y.spokenNames(CadastreSearchWords.here, "Имоти", "Parcels here"))
+        }
     }
 }
 
