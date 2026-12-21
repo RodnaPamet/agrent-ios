@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// «Подпомагане» (#638, owner 2026-11-17): the coupled-support rates per дка,
-/// one row per scheme, in euro the server converted under the vine card's
-/// marker. Under «Знания», for every role.
+/// «Подпомагане» (#638, owner 2026-11-17): the support rates per дка, one row
+/// per scheme, in euro the server converted under the vine card's marker —
+/// the area payments every crop gets first (agri-saas #3724), then the
+/// coupled support. Under «Знания», for every role.
 struct SupportRatesView: View {
     @State private var store = AgroBenchmarksStore()
     @Environment(\.dismiss) private var dismiss
@@ -27,11 +28,21 @@ struct SupportRatesView: View {
                         .pageRow()
                 case .loaded(let figures, _):
                     // The source line is per row: one list now holds the 2025
-                    // order in euro and the 2024 protein rate in leva.
-                    Section {
-                        ForEach(figures.shownRates) { rate in
-                            row(rate).pageRow()
+                    // order in euro and the 2024 protein rate in leva. The area
+                    // payments first, under their own heading (#3724).
+                    let area = figures.shownRates.filter(\.isArea)
+                    let coupled = figures.shownRates.filter { !$0.isArea }
+                    if !area.isEmpty {
+                        Section {
+                            ForEach(area) { rate in row(rate).pageRow() }
+                        } header: {
+                            SectionHeader(BenchmarkWords.areaTitle)
                         }
+                    }
+                    Section {
+                        ForEach(coupled) { rate in row(rate).pageRow() }
+                    } header: {
+                        SectionHeader(BenchmarkWords.coupledTitle)
                     }
                 }
             }

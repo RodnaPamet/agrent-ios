@@ -63,6 +63,7 @@ final class AgroBenchmarksTests: XCTestCase {
         XCTAssertEqual(protein.perDaEurCents, 1302)
         XCTAssertEqual(BenchmarkWords.perDa(1302), "13,02 EUR на дка")
         // Control: a crop with no coupled scheme has none.
+        // No area payment in this fixture, so wheat has nothing here.
         XCTAssertTrue(figures.rates(for: "wheat").isEmpty)
         XCTAssertTrue(figures.rates(for: nil).isEmpty)
     }
@@ -88,6 +89,27 @@ final class AgroBenchmarksTests: XCTestCase {
         XCTAssertEqual(figures.supportRates.map(\.scheme), ["a", "b"], "an entry that does not read is left out")
         XCTAssertEqual(figures.rates(for: "peas").map(\.scheme), ["b"])
         XCTAssertTrue(figures.yields.isEmpty)
+    }
+
+    /// Every crop gets the area payments (owner, 2026-12-21, agri-saas #3724):
+    /// wheat showed nothing, because it has no coupled scheme.
+    func testEveryCropGetsTheAreaPaymentsFirst() throws {
+        let json = #"""
+        {"supportRates":[
+          {"scheme":"protein","label":{"bg":"Протеинови"},"campaign":2024,"perDaEurCents":1302,"commodities":["peas"]},
+          {"scheme":"opdu","kind":"area","label":{"bg":"Основно подпомагане на доходите (ОПДУ)"},"campaign":2025,"currency":"EUR","perDaEurCents":1023},
+          {"scheme":"dp-opdu","kind":"area","label":{"bg":"Допълнително преразпределително подпомагане"},"campaign":2025,"currency":"EUR","perDaEurCents":1207}
+        ]}
+        """#
+        let figures = try JSONDecoder().decode(AgroBenchmarks.self, from: Data(json.utf8))
+        XCTAssertEqual(figures.rates(for: "wheat").map(\.scheme), ["opdu", "dp-opdu"])
+        XCTAssertEqual(figures.rates(for: "peas").map(\.scheme), ["opdu", "dp-opdu", "protein"])
+        XCTAssertTrue(figures.rates(for: nil).isEmpty)
+        // An area payment is named for itself, never «Обвързана подкрепа».
+        let opdu = try XCTUnwrap(figures.shownRates.first { $0.scheme == "opdu" })
+        XCTAssertEqual(BenchmarkWords.rateLabel(opdu), "Основно подпомагане на доходите (ОПДУ) (2025)")
+        let protein = try XCTUnwrap(figures.shownRates.first { $0.scheme == "protein" })
+        XCTAssertEqual(BenchmarkWords.rateLabel(protein), "Обвързана подкрепа (2024)")
     }
 
     func testTheCalendarCropCarriesItsCommodity() throws {
