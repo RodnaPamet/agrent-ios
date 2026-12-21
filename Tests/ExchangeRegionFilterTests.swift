@@ -53,7 +53,7 @@ final class ExchangeRegionFilterTests: XCTestCase {
         let scale = min(size.width / map.width, size.height / map.height)
         let dx = (size.width - map.width * scale) / 2, dy = (size.height - map.height * scale) / 2
         let screen = CGPoint(x: dx + point.x * scale, y: dy + point.y * scale)
-        let back = ExchangeMapView<EmptyView>.unplace(screen, in: size, map: map)
+        let back = ExchangeMapView.unplace(screen, in: size, map: map)
         XCTAssertEqual(back.x, point.x, accuracy: 0.001)
         XCTAssertEqual(back.y, point.y, accuracy: 0.001)
     }
