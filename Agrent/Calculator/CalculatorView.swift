@@ -128,7 +128,7 @@ struct CalculatorView: View {
                 // gives it a row's height instead, which clipped the icon
                 // to a grey sliver. A component that assumes the whole
                 // screen does not become a section by being put in one.
-                FormListSection(CalculatorWords.what) {
+                FormListSection(CalculatorWords.income) {
                     Text("Няма какво да се изчисли")
                         .font(.headline)
                     Text("Калкулаторът показва стойност само когато има сезон със засети площи. За това стопанство още няма такива.")
@@ -136,7 +136,7 @@ struct CalculatorView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                costsSection
+                costsSection { EmptyView() }
             }
             // On the page, as every list is (#164); both of this screen's
             // lists were the system's grouped grey until then.
@@ -161,24 +161,31 @@ struct CalculatorView: View {
                 }
                 switch scope {
                 case .all:
-                    // The journal's questions, each a box (owner, 2026-12-20):
-                    // what the farm grows and what it is worth; how much it
-                    // costs; when the money went out (`costsSection`). What
-                    // is left out of the sums is a footnote under them.
-                    FormListSection(CalculatorWords.what) {
-                        farmRows(payload)
+                    // A farm budget's three boxes (owner, 2026-12-21, #844):
+                    // what the farm's crops bring in, each crop folded under
+                    // it; what they cost, by type and by month; what is left.
+                    // What is left out of the sums is a footnote under them.
+                    FormListSection(CalculatorWords.income) {
+                        farmRows(payload, .income)
                         ForEach(payload.rows) { row in
                             cropFold(row)
                         }
                     }
-                    costsSection
+                    costsSection { farmRows(payload, .costs) }
+                    FormListSection(CalculatorWords.result) {
+                        farmRows(payload, .result)
+                        cropResults(payload.rows)
+                    }
                     footnotes(payload)
                 case .crop(let commodity):
                     if let row = payload.rows.first(where: { $0.commodity == commodity }) {
                         // The dropdown above already names it.
-                        FormListSection(CalculatorWords.what) { cropRows(row) }
+                        FormListSection(CalculatorWords.income) { cropRows(row) }
+                        costsSection { cropFacts(row, box: .costs) }
+                        FormListSection(CalculatorWords.result) { cropFacts(row, box: .result) }
+                    } else {
+                        costsSection { EmptyView() }
                     }
-                    costsSection
                 }
             }
             // The boxes' List (#801): plain, rows as short as their content.
@@ -214,19 +221,25 @@ struct CalculatorView: View {
     /// does not remove the need for this list: the key dedupes a REPLAY of
     /// one attempt, while an operator re-typing the cost is a new draft in a
     /// new sheet and writes a second row.
+    ///
+    /// The box «Разходи» (#844): `lead` first — the farm's or the crop's cost
+    /// per decare — then what was entered, by type and by month.
     @ViewBuilder
-    private var costsSection: some View {
+    private func costsSection<Lead: View>(@ViewBuilder lead: () -> Lead) -> some View {
+        let lead = lead()
         switch costs.state {
         case .loading:
-            FormListSection(CalculatorWords.howMuch) { ProgressView() }
+            FormListSection(CalculatorWords.costs) { lead; ProgressView() }
 
         case .failed(let message):
-            FormListSection(CalculatorWords.howMuch) {
+            FormListSection(CalculatorWords.costs) {
+                lead
                 Text(message).font(.footnote).foregroundStyle(Palette.error)
             }
 
         case .loaded(let page, _) where page.items.isEmpty || reset.hidesCosts:
-            FormListSection(CalculatorWords.howMuch) {
+            FormListSection(CalculatorWords.costs) {
+                lead
                 Text("Още няма въведени разходи.")
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -235,9 +248,9 @@ struct CalculatorView: View {
         case .loaded(let page, _):
             switch costs.summary {
             case .loading:
-                FormListSection(CalculatorWords.howMuch) { ProgressView() }
+                FormListSection(CalculatorWords.costs) { lead; ProgressView() }
             case .failed:
-                plainCosts(page)
+                plainCosts(page, lead: lead)
             case .loaded(let summary, _):
                 // Folded by type, filtered by the dropdown, and graphed from
                 // the same value, so the three never disagree (#500, owner
@@ -246,7 +259,7 @@ struct CalculatorView: View {
                 let breakdown = CostBreakdown(summary: summary, entries: removal.visible(page.items),
                                               chosen: chosenTypes,
                                               hidden: page.items.filter { removal.hidden.contains($0.id) })
-                foldedCosts(breakdown)
+                foldedCosts(breakdown, lead: lead)
             }
         }
     }
@@ -256,8 +269,9 @@ struct CalculatorView: View {
     /// the summary. Nothing is summed here instead (#503): a second way to
     /// a total would be a second total.
     @ViewBuilder
-    private func plainCosts(_ page: CostPage) -> some View {
-        FormListSection(CalculatorWords.howMuch) {
+    private func plainCosts<Lead: View>(_ page: CostPage, lead: Lead) -> some View {
+        FormListSection(CalculatorWords.costs) {
+            lead
             ForEach(removal.visible(page.items).sorted { $0.incurredOn > $1.incurredOn }) { cost in
                 CostRow(cost: cost)
                     .costRemovalSwipe(me: people.user) {
@@ -275,8 +289,9 @@ struct CalculatorView: View {
     }
 
     @ViewBuilder
-    private func foldedCosts(_ breakdown: CostBreakdown) -> some View {
-        FormListSection(CalculatorWords.howMuch) {
+    private func foldedCosts<Lead: View>(_ breakdown: CostBreakdown, lead: Lead) -> some View {
+        FormListSection(CalculatorWords.costs) {
+            lead
             if breakdown.available.count > 1 {
                 CostTypeFilter(available: breakdown.available, chosen: $chosenTypes)
             }
@@ -311,8 +326,10 @@ struct CalculatorView: View {
                 CostTotalRow(count: breakdown.count, totals: breakdown.totals)
             }
             typesChart(breakdown)
+            // By month, in the same box (#844): when the money went out is
+            // part of what it cost, not a box of its own.
+            monthsChart(breakdown)
         }
-        monthsChart(breakdown)
     }
 
     /// Whether a type is unfolded, as a binding for its `DisclosureGroup`.
@@ -329,7 +346,7 @@ struct CalculatorView: View {
     /// 2026-11-01: "a dropdown to select a specific month and default to all
     /// months"). No note under them: the owner, the same day, "the text at
     /// the bottom is not needed".
-    /// By type, in «Колко», when there is more than one.
+    /// By type, in «Разходи», when there is more than one.
     @ViewBuilder
     private func typesChart(_ breakdown: CostBreakdown) -> some View {
         let types = breakdown.groups.filter { $0.chartAmount > 0 }
@@ -340,7 +357,7 @@ struct CalculatorView: View {
         }
     }
 
-    /// By month, the box «Кога».
+    /// By month, at the foot of «Разходи».
     @ViewBuilder
     private func monthsChart(_ breakdown: CostBreakdown) -> some View {
         let order = breakdown.groups.map(\.category)
@@ -348,7 +365,7 @@ struct CalculatorView: View {
             let monthsShown = Array(Set(breakdown.months.map(\.month))).sorted(by: >)
             // A month the chips have since emptied falls back to all of them.
             let month = chartMonth.flatMap { monthsShown.contains($0) ? $0 : nil }
-            FormListSection(CalculatorWords.when) {
+            Group {
                 SectionTitle(CalculatorWords.byMonth)
                 monthPicker(monthsShown, showing: month, total: breakdown.chartTotal(in: month))
                 if let month {
@@ -467,7 +484,7 @@ struct CalculatorView: View {
     /// area, and value, cost and margin per decare weighted by area. Each
     /// figure names the crops it leaves out.
     @ViewBuilder
-    private func farmRows(_ payload: CalculatorPayload) -> some View {
+    private func farmRows(_ payload: CalculatorPayload, _ box: CalculatorBox) -> some View {
         let figures = FarmFigures(rows: payload.rows)
         let currencies = payload.farm.totals.count
         // When every figure leaves out the same crops — the usual case, a crop
@@ -475,47 +492,67 @@ struct CalculatorView: View {
         // each of four lines.
         let common = FarmFigures.commonOmission(netWorth: payload.farm.totals.map(\.refusedCommodities),
                                                 figures: [figures.value, figures.cost, figures.margin])
-        // Rows of «Какво», under their own heading.
-        SectionTitle(CalculatorWords.farmTotal)
-        Group {
-            ForEach(payload.farm.totals) { total in
-                ValueRow(currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност") {
-                    Text(Money.text(total.netWorth, total.currency))
-                        .font(.headline)
+        switch box {
+        case .income:
+            // The farm's totals, under their own heading.
+            SectionTitle(CalculatorWords.farmTotal)
+            Group {
+                ForEach(payload.farm.totals) { total in
+                    ValueRow(currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност") {
+                        Text(Money.text(total.netWorth, total.currency))
+                            .font(.headline)
+                    }
+                    if common == nil, !total.refusedCommodities.isEmpty {
+                        // Naming what is NOT in the total matters more than the
+                        // total: a number that silently omits a crop reads as
+                        // complete.
+                        Text("Без: \(Self.cropNames(total.refusedCommodities))")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.secondaryText)
+                    }
                 }
-                if common == nil, !total.refusedCommodities.isEmpty {
-                    // Naming what is NOT in the total matters more than the
-                    // total: a number that silently omits a crop reads as
-                    // complete.
-                    Text("Без: \(Self.cropNames(total.refusedCommodities))")
+                if !payload.farm.refusedWithoutCurrency.isEmpty {
+                    // In no currency's total, so no row above names them —
+                    // the same reasoning, for crops with no price at all.
+                    Text("Без пазарна цена: \(Self.cropNames(payload.farm.refusedWithoutCurrency))")
                         .font(.footnote)
                         .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ValueRow("Площ") {
+                    Text("\(Num.text(figures.areaDca)) дка")
+                }
+                rateRows("Стойност / дка", figures.value, sayWithout: common == nil) { Num.text($0.perDca) }
+                if let common {
+                    Text("Без: \(Self.cropNames(common))")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if !payload.farm.refusedWithoutCurrency.isEmpty {
-                // In no currency's total, so no row above names them —
-                // the same reasoning, for crops with no price at all.
-                Text("Без пазарна цена: \(Self.cropNames(payload.farm.refusedWithoutCurrency))")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ValueRow("Площ") {
-                Text("\(Num.text(figures.areaDca)) дка")
-            }
-            rateRows("Стойност / дка", figures.value, sayWithout: common == nil) { Num.text($0.perDca) }
+        case .costs:
             rateRows("Разход / дка", figures.cost, sayWithout: common == nil) { Money.text($0.perDca, $0.currency) }
+        case .result:
             rateRows("Марж / дка", figures.margin, sayWithout: common == nil) {
                 // As a crop's own line: an upper bound is said to be one.
                 $0.atMost ? "най-много \(Num.text($0.perDca))" : Num.text($0.perDca)
             }
-            if let common {
-                Text("Без: \(Self.cropNames(common))")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
+    }
+
+    /// «Резултат» under «Всички»: each crop's margin and break-even, named,
+    /// where it has any (#844).
+    @ViewBuilder
+    private func cropResults(_ rows: [CalculatorRow]) -> some View {
+        ForEach(rows.filter(Self.hasResult)) { row in
+            SectionTitle(CommodityName.canonical(row.commodity) ?? row.commodity)
+            cropFacts(row, box: .result)
+        }
+    }
+
+    static func hasResult(_ row: CalculatorRow) -> Bool {
+        row.perArea.marginText(priceCurrency: row.priceCurrency) != nil
+            || row.breakEven.breakEvenPricePerTonne != nil || row.breakEven.coverPercent != nil
     }
 
     /// One figure, a line per currency, and the crops it leaves out. Nothing
@@ -553,7 +590,7 @@ struct CalculatorView: View {
                 UncertaintyBadge(row.netUncertainty)
             }
         }
-        cropFacts(row)
+        cropFacts(row, box: .income)
     }
 
     /// A crop under «Всички», folded (owner, 2026-11-06): one line, its
@@ -564,7 +601,7 @@ struct CalculatorView: View {
         DisclosureGroup(isExpanded: cropBinding(row.commodity)) {
             // The fold's rows are rows of the List: each draws the box's
             // sides itself.
-            Group { cropFacts(row, includingNet: false) }.formRow(.middle)
+            Group { cropFacts(row, box: .income, includingNet: false) }.formRow(.middle)
         } label: {
             CropFoldRow(row: row)
         }
@@ -581,7 +618,9 @@ struct CalculatorView: View {
     /// A crop's figures. `includingNet` false where its fold's line already
     /// says the net value.
     @ViewBuilder
-    private func cropFacts(_ row: CalculatorRow, includingNet: Bool = true) -> some View {
+    private func cropFacts(_ row: CalculatorRow, box: CalculatorBox, includingNet: Bool = true) -> some View {
+        switch box {
+        case .income:
             if !includingNet, row.netWorth != nil {
                 // Said on the fold's own line.
             } else if let net = row.netWorth {
@@ -623,11 +662,29 @@ struct CalculatorView: View {
             if let value = row.perArea.standingValuePerDca {
                 ValueRow("Стойност / дка") { Text(Num.text(value)) }
             }
+            if let observed = row.priceObservedAt {
+                // A yyyy-mm-dd STRING, shown verbatim. Parsing it into a Date
+                // to reformat would be the trap this model exists to avoid.
+                ValueRow("Цена от") {
+                    Text(observed).foregroundStyle(Palette.secondaryText)
+                }
+            }
+        case .costs:
             if let cost = row.perArea.costText {
                 ValueRow("Разход / дка") { Text(cost) }
             } else if let refusal = row.perArea.costRefusalText {
                 RefusalNote(text: refusal)
             }
+            if row.showProduceRent {
+                ValueRow("Рента в натура") {
+                    Text("\(Num.text(row.rentCostProduceKg)) кг")
+                }
+            }
+            if row.rentCurrencyUnknown {
+                RefusalNote(text: "Валутата на рентата е неизвестна.",
+                            icon: "questionmark.circle")
+            }
+        case .result:
             if let margin = row.perArea.marginText(priceCurrency: row.priceCurrency) {
                 ValueRow("Марж / дка") { Text(margin) }
             } else if let refusal = row.perArea.marginRefusalText(priceCurrency: row.priceCurrency) {
@@ -651,24 +708,7 @@ struct CalculatorView: View {
                         .foregroundStyle(row.breakEven.covered == true ? Palette.success : Palette.warning)
                 }
             }
-
-            if let observed = row.priceObservedAt {
-                // A yyyy-mm-dd STRING, shown verbatim. Parsing it into a Date
-                // to reformat would be the trap this model exists to avoid.
-                ValueRow("Цена от") {
-                    Text(observed).foregroundStyle(Palette.secondaryText)
-                }
-            }
-
-            if row.showProduceRent {
-                ValueRow("Рента в натура") {
-                    Text("\(Num.text(row.rentCostProduceKg)) кг")
-                }
-            }
-            if row.rentCurrencyUnknown {
-                RefusalNote(text: "Валутата на рентата е неизвестна.",
-                            icon: "questionmark.circle")
-            }
+        }
     }
 
     /// The country's average yield for the crop and the coupled support it
@@ -925,10 +965,16 @@ struct CropFoldRow: View {
 }
 
 /// The calculator's boxes (owner, 2026-12-20): what, how much, when.
+/// The calculator's three boxes (#844).
+enum CalculatorBox { case income, costs, result }
+
 enum CalculatorWords {
-    static let what = JournalSections.what
-    static let howMuch = "Колко"
-    static let when = JournalSections.when
+    /// The calculator's three boxes, a farm budget's own (owner, 2026-12-21,
+    /// #844: financial sections, not «Какво · Колко · Кога»): what the crops
+    /// bring in, what they cost, what is left.
+    static let income = "Приходи"
+    static let costs = "Разходи"
+    static let result = "Резултат"
     static let farmTotal = "Общо за стопанството"
     static let byType = "Разходи по вид"
     static let byMonth = "Разходи по месеци"
