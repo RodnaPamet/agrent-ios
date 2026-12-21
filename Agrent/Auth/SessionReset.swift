@@ -73,7 +73,10 @@ import Foundation
 ///                                      kept; B registers it with B's farms.
 ///                                      The server's rows for A are removed by
 ///                                      the `DELETE`s `AuthClient.signOut`
-///                                      sends ahead of the revoke.
+///                                      sends ahead of the revoke. Its reset
+///                                      also stops iOS accepting this app's
+///                                      notifications and clears those shown,
+///                                      which needs no signal and no bearer.
 ///     · `PushInbox.shared`          — a tapped notification not yet opened
 ///                                      (#368): A's farm and task, never
 ///                                      opened for B.

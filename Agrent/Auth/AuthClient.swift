@@ -718,6 +718,9 @@ final class AuthClient: NSObject {
         // Read BEFORE the local clear, as `signOut` does: after it the farms
         // and the bearer are gone. Every session end tries the push removals,
         // not only «Изход» (#678) — see `SessionRevocation.unregisterThisDevice`.
+        // After a refused refresh there is no bearer left and `farewell` is
+        // nil, so nothing is sent; what stops the notifications then is
+        // `PushRegistrar.reset`, which needs none.
         let farewell = PushRegistrar.shared.farewell(accessToken: TokenStore.load()?.accessToken)
         SessionReset.endSession()
         SessionRevocation.unregisterThisDevice(farewell)
