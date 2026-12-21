@@ -17,9 +17,46 @@ final class SafetyTests: XCTestCase {
         XCTAssertEqual(ReportSubject.channelPost("p").id, "p")
     }
 
+    /// A farm's public page (#853): the server's `PROFILE` kind, named by the
+    /// handle the reporter saw.
+    func testAPublicFarmPageIsAProfileNamedByItsHandle() {
+        let subject = ReportSubject.profile(handle: "primerna-ferma")
+        XCTAssertEqual(subject.kind, "PROFILE")
+        XCTAssertEqual(subject.id, "primerna-ferma")
+    }
+
+    /// Offered on the page itself, never behind a flag: a notice is a legal
+    /// duty (DSA Art 16). Read from the source, as no runtime hook reaches a
+    /// toolbar.
+    func testThePublicFarmPageOffersAReport() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let page = try String(contentsOf: root.appendingPathComponent("Agrent/PublicFarm/PublicFarmView.swift"),
+                              encoding: .utf8)
+        XCTAssertTrue(page.contains("struct PublicFarmView"), "positive control: the page moved")
+        XCTAssertTrue(page.contains("reporting = .profile(handle: handle)"))
+        XCTAssertTrue(page.contains(".sheet(item: $reporting, content: ReportSheet.init)"))
+        XCTAssertFalse(page.contains("flags.isOn(SafetyAPI"), "a report is never gated")
+    }
+
+    // MARK: - The policy pages in Профил (#853)
+
+    func testThePolicyPagesAreTheWebsPublicPages() {
+        XCTAssertEqual(PolicyPage.allCases.map(\.url.absoluteString), [
+            "https://app.agrent.bg/privacy",
+            "https://app.agrent.bg/terms",
+            "https://app.agrent.bg/dsa-contact",
+        ])
+        for page in PolicyPage.allCases {
+            XCTAssertNotNil(page.title.range(of: "\\p{Cyrillic}", options: .regularExpression), page.rawValue)
+            XCTAssertEqual(page.spokenNames.first, page.title, "Cyrillic first: \(page.rawValue)")
+            XCTAssertTrue(page.spokenNames.count >= 2, page.rawValue)
+        }
+    }
+
     func testAMisleadingListingIsOfferedOnAListingOnly() {
         XCTAssertTrue(ReportSubject.listing("l").reasons.contains(.misleadingListing))
-        for other in [ReportSubject.exchangeMessage("m"), .directMessage("d"), .channelPost("p")] {
+        for other in [ReportSubject.exchangeMessage("m"), .directMessage("d"), .channelPost("p"),
+                      .profile(handle: "h")] {
             XCTAssertFalse(other.reasons.contains(.misleadingListing), other.kind)
             XCTAssertEqual(other.reasons.count, ReportReason.allCases.count - 1, other.kind)
         }

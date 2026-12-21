@@ -235,6 +235,13 @@ struct ProfileView: View {
                 .pageRow()
             }
 
+            // The privacy notice, the terms and the contact page (agrent-ios
+            // #853, App Store 1.2 and 5.1.1(i)). Above Изход, so they are
+            // found before the way out, and always drawn: they are public
+            // pages and need nothing from `/me`.
+            PolicyLinks()
+                .pageRow()
+
             // Its own section, so the destructive row never reads as one more
             // fact about the account. ALWAYS drawn — a page that cannot say
             // who you are must still let you leave, and an offline launch with
