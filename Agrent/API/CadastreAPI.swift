@@ -86,25 +86,73 @@ enum CadastreAPI {
         try await APIClient.shared.post(withinPath, body: WithinBody(block: block), as: CadastrePrefixAnswer.self)
     }
 
-    /// The ФБ's outline as МЗХ sent it, and its number, which names the
-    /// settlement the server tries first.
+    /// The имоти in a piece of the map (#806, «Имоти тук»): the same route,
+    /// with an outline the phone drew and no ФБ to hint at the settlement.
+    static func within(area: CadastreArea) async throws -> CadastrePrefixAnswer {
+        try await APIClient.shared.post(withinPath, body: WithinBody(area: area), as: CadastrePrefixAnswer.self)
+    }
+
+    /// The outline, and the ФБ's number when it is a ФБ's — that names the
+    /// settlement the server tries first. Without one the key is left out.
     struct WithinBody: Encodable {
         struct Shape: Encodable {
             let type = "MultiPolygon"
             let coordinates: [[[[Double]]]]
         }
         let geometry: Shape
-        let block: String
+        let block: String?
 
         init(block: OrthoBlock) {
             geometry = Shape(coordinates: block.polygons)
             self.block = block.id
+        }
+
+        init(area: CadastreArea) {
+            geometry = Shape(coordinates: area.polygons)
+            block = nil
         }
     }
 
     static func field(locationID: String, parcelID: String) async throws -> CadastrePrefixAnswer {
         try await APIClient.shared.get(fieldPath(locationID: locationID, parcelID: parcelID),
                                        as: CadastrePrefixAnswer.self)
+    }
+}
+
+/// A square of the map to ask the cadastre about (#806; owner 2026-12-21):
+/// the part on screen, centred where the map is centred and no wider than
+/// the server reads (`maxHalfSpan`, under agri-saas `WITHIN_MAX_SPAN_DEG`
+/// 0.05°). Drawn from the MAP, never from the phone's position: the owner's
+/// choice, so the position still never leaves the phone — a farmer who wants
+/// the имоти around them centres the map on themselves first.
+struct CadastreArea: Equatable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    let halfLatitude: Double
+    let halfLongitude: Double
+
+    /// Half the widest side, in degrees: 0.044° across, against the server's
+    /// 0.05°, so rounding never makes it «too large».
+    static let maxHalfSpan = 0.022
+
+    init(centre latitude: Double, _ longitude: Double, latitudeSpan: Double, longitudeSpan: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+        halfLatitude = min(abs(latitudeSpan) / 2, Self.maxHalfSpan)
+        halfLongitude = min(abs(longitudeSpan) / 2, Self.maxHalfSpan)
+    }
+
+    /// The visible area was wider than one search reads: only its middle
+    /// was searched, and the screen says so.
+    static func isCut(latitudeSpan: Double, longitudeSpan: Double) -> Bool {
+        abs(latitudeSpan) / 2 > maxHalfSpan || abs(longitudeSpan) / 2 > maxHalfSpan
+    }
+
+    /// One closed ring, `[lon, lat]`, as GeoJSON orders a point.
+    var polygons: [[[[Double]]]] {
+        let s = latitude - halfLatitude, n = latitude + halfLatitude
+        let w = longitude - halfLongitude, e = longitude + halfLongitude
+        return [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]]
     }
 }
 

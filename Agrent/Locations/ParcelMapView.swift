@@ -144,6 +144,10 @@ struct ParcelMapView: View {
     private struct SearchAsked: Equatable {
         let text: String
         let press: Int
+        /// «Имоти тук» (#806): the piece of the map asked about, instead of
+        /// the text — and whether the view was wider than one search.
+        var area: CadastreArea?
+        var cut = false
     }
 
     init(location: Location) {
@@ -342,7 +346,8 @@ struct ParcelMapView: View {
                 // search has to say go in the list below (owner, 2026-11-07,
                 // on the wind: below the map, not inside it).
                 if searchOpen && !drawable.isEmpty {
-                    CadastreSearchBar(text: $searchText, search: runSearch, close: closeSearch)
+                    CadastreSearchBar(text: $searchText, search: runSearch, close: closeSearch,
+                                      here: (people.user?.isOperator ?? false) ? nil : { searchHere() })
                 }
                 map(response, drawable: drawable)
                     .mapFrame(fullScreen: mapFullScreen || drawable.isEmpty)
@@ -916,6 +921,18 @@ struct ParcelMapView: View {
         searchAsked = SearchAsked(text: searchText, press: (searchAsked?.press ?? 0) + 1)
     }
 
+    /// «Имоти тук» (#806; owner 2026-12-21): the part of the map on screen,
+    /// as the map last reported it — never the phone's position, which is
+    /// not sent. The text typed stays as it was, unsearched.
+    private func searchHere() {
+        let region = windRegion.region
+        let area = CadastreArea(centre: region.center.latitude, region.center.longitude,
+                                latitudeSpan: region.span.latitudeDelta, longitudeSpan: region.span.longitudeDelta)
+        searchAsked = SearchAsked(text: "", press: (searchAsked?.press ?? 0) + 1, area: area,
+                                  cut: CadastreArea.isCut(latitudeSpan: region.span.latitudeDelta,
+                                                          longitudeSpan: region.span.longitudeDelta))
+    }
+
     /// «Затвори»: the bar goes, and the button walks the parcels again.
     private func closeSearch() {
         searchOpen = false
@@ -935,6 +952,14 @@ struct ParcelMapView: View {
     /// screen, where it searches only for a press not yet answered, and asks
     /// the cadastre only for what it has not answered yet.
     private func answer(_ asked: SearchAsked) async {
+        if asked != searchAnswered, let area = asked.area {
+            focusedResultID = nil
+            await search.searchArea(area, cut: asked.cut)
+            guard !Task.isCancelled, search.phase == .done, let outcome = search.outcome else { return }
+            searchAnswered = asked
+            showFound(outcome)
+            return
+        }
         if asked != searchAnswered {
             focusedResultID = nil
             await search.search(asked.text, in: location, parcels: store.state.value?.parcels ?? [],
