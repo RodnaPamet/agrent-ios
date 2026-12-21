@@ -52,6 +52,7 @@ struct AppMenuButton<Extra: View>: View {
     @State private var showingAdmin = false
     @State private var showingMachines = false
     @State private var showingChannels = false
+    @State private var showingInvite = false
     @State private var showingLibrary = false
     @State private var showingLunar = false
     @State private var showingSupport = false
@@ -129,6 +130,17 @@ struct AppMenuButton<Extra: View>: View {
                 }
                 .accessibilityInputLabels(A11y.spokenNames("Канали", "Channels"))
             }
+            // «Покани земеделец» (P10.5): an invitation to register a farm of
+            // their OWN — it joins nobody to this one. Not for a mechanisator,
+            // whom the server's operator confinement refuses on `/api/social/`.
+            if showsInvite {
+                Button {
+                    showingInvite = true
+                } label: {
+                    Label(ReferralWords.title, systemImage: "person.badge.plus")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(ReferralWords.title, "Покани", "Invite a farmer"))
+            }
         case .knowledge:
             // «Календари» (#633): the agronomic calendar for every role, and
             // «Лунен календар» inside it once the server switches that on.
@@ -166,13 +178,18 @@ struct AppMenuButton<Extra: View>: View {
     }
 
     private var showsMachines: Bool { people.user?.permissions?.canAdmin == true }
+    /// The server's word on the flag, and a person known not to be a
+    /// mechanisator — an unknown role shows nothing, as for «Машини».
+    private var showsInvite: Bool {
+        flags.isOn(ReferralsAPI.flag) && people.user.map { !$0.isOperator } == true
+    }
 
     private func hasRows(_ group: MenuGroup) -> Bool {
         if tabs.overflow.contains(where: { $0.menuGroup == group }) { return true }
         switch group {
         case .farm: return showsMachines
         case .market: return false
-        case .contact: return flags.isOn(ChannelsAPI.flag)
+        case .contact: return flags.isOn(ChannelsAPI.flag) || showsInvite
         case .knowledge: return true
         }
     }
@@ -265,6 +282,12 @@ struct AppMenuButton<Extra: View>: View {
         .sheet(isPresented: $showingChannels) {
             // Its own path (`RoutedStack`), not the tab's this menu sits on.
             ChannelsView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
+        }
+        .sheet(isPresented: $showingInvite) {
+            // The personal mechanisator invitation only for whoever may manage
+            // members; the server refuses anybody else regardless.
+            InviteFarmerView(canInviteMechanisator: people.user?.permissions?.canAdmin == true)
+                .environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingLibrary) { InspirationView() }
         .sheet(isPresented: $showingSupport) {

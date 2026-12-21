@@ -68,6 +68,11 @@ final class UsageEvents {
         case assistantEntryOpened = "assistant_entry_opened"
         case notificationOpened = "notification_opened"
         case parcelLocated = "parcel_located"
+        // «Покани земеделец» (P10.5): which way an invitation left the phone.
+        // The server's `SHARE_EVENT_NAMES.referral`; never who it went to.
+        case referralShareNative = "referral_share_native"
+        case referralShareViber = "referral_share_viber"
+        case referralShareCopied = "referral_share_copied"
         /// «Подсказка по снимка» (agri-saas P10.8): asked, and an answer shown.
         /// Counts only — never the photo or a word of the answer.
         case photoHintRequested = "photo_hint_requested"

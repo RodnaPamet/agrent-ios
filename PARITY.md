@@ -2363,3 +2363,28 @@ be read outdoors fails before any parity gap matters.
   - **A chapter:** in the reader's own text size, with the original title and «Следваща глава».
 - **Offline:** the books are the same for everyone and name nobody. So the shelf and every book go through `ResponseCache`, are revalidated by ETag, and are warmed by `OfflinePrefetch`, giving a copy on every phone.
 - **Only texts we may give away:** the original AND the translation free in the EU. Sun Tzu is Agrent's own translation from the Chinese; Giles 1910 is protected in the EU to the end of 2028. Texts are uploaded to the server by the superuser, never committed, and published after the owner reads them.
+
+### Built, held for the server — «Покани земеделец» (P10.5, owner rulings OD28 and 2026-12-20; agri-saas #1201)
+
+- A menu row under the messaging group when `social.referrals` is on (off by default). It is hidden from a mechanisator and from an unknown role.
+- **Two invitations on one screen, visibly apart:**
+  - **Invite a farmer** (anyone):
+    - an editable Bulgarian message with the person's own `/r/{code}` link appended last;
+    - «Изпрати във Viber» (`viber://forward?text=`; the farmer picks the contact), «Сподели…» or «Копирай връзката».
+    
+    It joins nobody to anything. On the web the invitee leaves a phone number and Agrent staff call about an access key.
+  - **Invite a mechanisator into the farm** (only someone who may manage the farm):
+    - an e-mail, then the EXISTING staff invite with role MECHANISATOR (`POST {farm}/admin/members`);
+    - the server e-mails it, and the personal `/invite/{token}` link can also go out through Viber or the share sheet;
+    - the copy says it is for one person, once, for seven days, and not for a group;
+    - no QR.
+    
+    It is the only invitation that grants, and the only one past the access-key gate.
+- **What the inviter sees:**
+  - link opens, as a count;
+  - the farms that registered, by their PUBLISHED name, else «Стопанство (непубликувано)»;
+  - never who.
+- **Usage:** `referral_share_native`, `_viber` and `_copied`, for the farm-owner invitation only. The native one is counted on the tap, because `ShareLink` reports no completion.
+- **Not mirrored:**
+  - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
+  - the landing page and the staff console, which are web surfaces.
