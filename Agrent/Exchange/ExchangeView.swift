@@ -41,7 +41,7 @@ struct ExchangeView: View {
                 .appMenu()
                 .toolbar {
                     // «Филтри» and «Карта»/«Списък» are on the board itself, the
-                    // map's top right corner (owner, 2026-12-21, #847).
+                    // row of their own above the map or the list (owner, 2026-12-21, #847, #861).
                     //
                     // «Съобщения» (owner, 2026-10-24), where «Ферми» was: on
                     // every section, since a conversation is about trading
@@ -88,16 +88,21 @@ struct ExchangeView: View {
                 // Short enough for one line on a phone: the longer «Търсене по
                 // култура, регион или ферма» wrapped and doubled the field's
                 // height. The magnifier says it is a search.
-                // On the list the board's two controls trail the field; on the
-                // map they sit in its top right corner (#847).
-                HStack(spacing: 8) {
-                    SearchField(text: $listings.query.text, prompt: "Култура, регион или ферма") {
-                        Task { await listings.load() }
-                    }
-                    if !showMap { boardControls }
+                SearchField(text: $listings.query.text, prompt: "Култура, регион или ферма") {
+                    Task { await listings.load() }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
+                // «Филтри» and «Карта»/«Списък» on a short row of their own,
+                // top right above the map or the list (owner, 2026-12-21,
+                // #847 → #861): over the map they covered its north-east, and
+                // beside the field they squeezed its prompt onto two lines.
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    boardControls
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 4)
             }
 
             switch tab {
@@ -214,7 +219,7 @@ struct ExchangeView: View {
             onToggleRegion: { code in Task { await listings.toggleRegion(code) } },
             onClearRegions: { Task { await listings.clearRegions() } },
             farms: farms.hits
-        ) { boardControls }
+        )
         .refreshable { await PullToRefresh.bounded { await listings.load() } }
     }
 
@@ -300,7 +305,7 @@ struct ExchangeView: View {
     /// by rough size — "small lots", "a truckload", "a train" — and two
     /// numeric keyboards on a phone to express that is more precision than
     /// the question has.
-    /// «Филтри» and the map/list switch, as the map's corner discs (#847).
+    /// «Филтри» and the map/list switch, as discs on their own row (#861).
     @ViewBuilder
     private var boardControls: some View {
         filterMenu
