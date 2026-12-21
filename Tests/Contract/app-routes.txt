@@ -15,7 +15,6 @@
 /api/account/channel-digest
 /api/account/deletion
 /api/account/epord-reminder
-/api/account/nav-trial
 /api/account/passkeys
 /api/account/passkeys/options
 /api/account/passkeys/{passkeyId}

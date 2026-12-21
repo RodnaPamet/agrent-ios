@@ -169,10 +169,6 @@ struct ProfileView: View {
                 }
             }
 
-            // The bottom-bar trial (agri-saas ADR 0003): drawn only for the
-            // cohort while a layout is in force.
-            NavTrialSection()
-
             // «Ръкописен дневник» (#770, owner 2026-12-18): the journal written
             // by hand, on by default. This phone's choice, as «Тема» is.
             Section {
