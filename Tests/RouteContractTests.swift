@@ -510,6 +510,8 @@ final class RouteContractTests: XCTestCase {
             ]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
+            // «Напомняне за ЕПОРД», the person's own setting (#831, agri-saas #3654).
+            ("EpordReminder.swift", [EpordReminderAPI.path]),
             // The bottom-bar trial's layout switch, agri-saas #3649 (ADR 0003).
             ("NavTrial.swift", [NavTrialAPI.path]),
             // #611: «Лунен календар», agri-saas #3073.

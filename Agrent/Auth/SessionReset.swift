@@ -194,6 +194,9 @@ enum SessionReset {
         FarmWizardDrafts(defaults: .standard).clear()
         // Which planned sprayings were put off with «Не сега» (#822).
         UserDefaults.standard.removeObject(forKey: EpordReminder.laterKey)
+        // «Напомняне за ЕПОРД» is the PERSON's since #831 — this phone's copy
+        // of their server setting — so the next person starts from their own.
+        UserDefaults.standard.removeObject(forKey: EpordReminder.offKey)
         // Nor a generated ДНЕВНИК, which names the farm's producer (#246) —
         // normally gone with its sheet, but not if the app died under it.
         FarmRecordAPI.removeGenerated()
