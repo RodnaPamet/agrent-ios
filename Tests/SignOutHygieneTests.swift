@@ -226,6 +226,37 @@ final class SignOutHygieneTests: XCTestCase {
         await cache.removeAll()
     }
 
+    // MARK: - files on disk
+
+    /// A СЕУ or GPS pack is the farm's parcel outlines: gone with the session,
+    /// and with the sheet that made it.
+    func testAnExportDoesNotOutliveTheSession() throws {
+        let url = try ExportsAPI.keep(Data("PK\u{3}\u{4}rest".utf8), named: "agrent-seu.zip")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "positive control: the pack was kept")
+        SessionReset.resetUserState()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "the pack survived sign-out")
+
+        let presenters = appSources().map { Self.code($0.text) }.reduce(0) {
+            $0 + $1.components(separatedBy: "onDismiss: ExportsAPI.removeKept").count - 1
+        }
+        XCTAssertEqual(presenters, 3, "every presenter of an export sheet removes the pack when it closes")
+        XCTAssertTrue(Self.code(read("Agrent/API/ExportsAPI.swift")).contains("[.atomic, .completeFileProtection]"))
+    }
+
+    /// A recording the composer never discarded goes with the session.
+    func testAnUnsentRecordingDoesNotOutliveTheSession() throws {
+        let folder = VoiceNoteRecorder.directory
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let left = folder.appendingPathComponent("glasovo-test.m4a")
+        try Data([0]).write(to: left)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: left.path), "positive control")
+        SessionReset.resetUserState()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path), "the recording survived sign-out")
+        // And that folder is where the recorder writes.
+        XCTAssertTrue(Self.code(read("Agrent/Channels/VoiceNote.swift"))
+            .contains("private let url = VoiceNoteRecorder.directory"))
+    }
+
     // MARK: - the outbox's ownership rule
 
     /// Pure, and the whole rule. Unknown fails CLOSED — the web's

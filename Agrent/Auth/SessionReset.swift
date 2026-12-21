@@ -208,6 +208,10 @@ enum SessionReset {
         FarmRecordAPI.removeGenerated()
         // Nor a document preview, for the same reason (#684).
         PreviewFile.removeAll()
+        // Nor the СЕУ and GPS packs, which are the farm's parcel outlines.
+        ExportsAPI.removeKept()
+        // Nor a voice recording that was never sent: it is this person's voice.
+        VoiceNoteRecorder.removeLeftovers()
     }
 }
 

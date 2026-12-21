@@ -229,7 +229,7 @@ struct ParcelMapView: View {
                           hint: mode.next(in: modes).hint) { cycleMode() },
             ])
         }
-        .sheet(isPresented: $exporting) { ExportsSheet(locationID: location.id) }
+        .sheet(isPresented: $exporting, onDismiss: ExportsAPI.removeKept) { ExportsSheet(locationID: location.id) }
         .sheet(item: $weatherAt) { point in
             WeatherSheet(place: point.place, latitude: point.latitude, longitude: point.longitude)
         }
@@ -257,7 +257,7 @@ struct ParcelMapView: View {
                     }
             }
         }
-        .sheet(item: $fbExport) { SeuBlocksSheet(blocks: $0.blocks) }
+        .sheet(item: $fbExport, onDismiss: ExportsAPI.removeKept) { SeuBlocksSheet(blocks: $0.blocks) }
         .sheet(item: $newMarkerAt) { point in
             NewFarmMarkerSheet(coordinate: point.coordinate, store: markers)
         }
