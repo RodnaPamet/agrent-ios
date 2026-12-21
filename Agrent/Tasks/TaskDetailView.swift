@@ -56,6 +56,10 @@ struct TaskDetailView: View {
     /// open, and whether the farmer answered it on this page.
     @State private var epordNotice: EpordReminder.Prefill?
     @State private var epordAnswered = false
+    /// «Запази като шаблон» (#824): saving, and what to say once it answered.
+    @State private var savingTemplate = false
+    @State private var templateMessage = ""
+    @State private var showingTemplateMessage = false
 
     init(summary: WorkItemSummary) {
         self.summary = summary
@@ -91,6 +95,14 @@ struct TaskDetailView: View {
             if let item = store.state.value, TaskCloseRules.mayClose(item, me: people.user) {
                 ToolbarItem(placement: .primaryAction) { closeButton }
             }
+            // «Още», left of the rest, as on «Задачи»: «Запази като шаблон»
+            // for a person who may write in this farm (#824).
+            if let item = store.state.value, people.user?.mayWrite ?? true {
+                ToolbarItem(placement: .primaryAction) { moreMenu(item) }
+            }
+        }
+        .alert(templateMessage, isPresented: $showingTemplateMessage) {
+            Button("Добре", role: .cancel) {}
         }
         .sheet(item: $editing) { item in
             EditTaskView(item: item) { await store.load() }
@@ -145,6 +157,38 @@ struct TaskDetailView: View {
     /// farm's administrators (`TaskEdit.mayEdit`). A pencil beside the tick
     /// rather than a word, so the bar keeps room for both at large sizes.
     /// The name is spoken, and shown in the large content viewer.
+    /// «Още»: «Запази като шаблон» keeps what this task IS — its name, type
+    /// and description — in the farm's task library; its day, assignee and
+    /// parcels stay with the task (#824).
+    private func moreMenu(_ item: WorkItem) -> some View {
+        Menu {
+            Button {
+                Task { await saveTemplate(item) }
+            } label: {
+                Label(TaskLibraryWords.saveTemplate, systemImage: "square.on.square")
+            }
+            .disabled(savingTemplate)
+            .accessibilityInputLabels(A11y.spokenNames(TaskLibraryWords.saveTemplate, "Save as template"))
+        } label: {
+            Label("Още", systemImage: "ellipsis.circle")
+        }
+        .accessibilityLabel("Още")
+        .accessibilityInputLabels(A11y.Spoken.more)
+    }
+
+    private func saveTemplate(_ item: WorkItem) async {
+        guard !savingTemplate else { return }
+        savingTemplate = true
+        defer { savingTemplate = false }
+        do {
+            try await TaskLibraryAPI.save(TaskLibraryAPI.saveBody(for: item))
+            templateMessage = TaskLibraryWords.saved
+        } catch {
+            templateMessage = UserMessage.text(for: error)
+        }
+        showingTemplateMessage = true
+    }
+
     private func editButton(_ item: WorkItem) -> some View {
         Button {
             editing = item

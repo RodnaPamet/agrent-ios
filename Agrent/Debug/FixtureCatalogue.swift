@@ -329,6 +329,9 @@ enum FixtureCatalogue {
         // from `epord-preview.json` by the seam (a read: the server composes
         // the notice and stores nothing).
         (EpordAPI.listPath, "epord-notices"),
+        // The task library (#824): three standard tasks and one invented farm
+        // template. Saving and deleting a template are writes, answered 501.
+        (TaskLibraryAPI.listPath, "task-templates"),
         // No name yet: the composer asks «Как да Ви наричаме?». Saving it is
         // a write, answered 501.
         (ChannelsAPI.profilePath, "channel-profile"),

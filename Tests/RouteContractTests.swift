@@ -299,6 +299,9 @@ final class RouteContractTests: XCTestCase {
             // The beekeepers' notices prepared for ЕПОРД (#780, agri-saas #3638).
             ("EpordAPI.swift", [EpordAPI.listPath, EpordAPI.previewPath, EpordAPI.noticePath(id),
                                 EpordAPI.blockPath(id, "{blockId}")]),
+            // The task library (#824, agri-saas #3656): the library and a
+            // farm template.
+            ("TaskLibraryAPI.swift", [TaskLibraryAPI.listPath, TaskLibraryAPI.templatePath(id)]),
             // «Документи» (#468): the list, settings, a document, its bytes,
             // a Drive retry, and the farm's Google connect for the copy.
             ("DocumentsAPI.swift", [

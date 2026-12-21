@@ -357,6 +357,14 @@ final class A11yShotsTests: XCTestCase {
 
     /// Локации → the fixture world's one location, for a capture run alone
     /// (`ONLY=18-operation-typed-product`); the full walk is already there.
+    /// The + on «Задачи» opens the task library first (#824); «Празна задача»,
+    /// its top row, opens the empty form these flows start from.
+    private func chooseBlankTask(_ app: XCUIApplication) {
+        let blankTask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Празна задача")).firstMatch
+        XCTAssertTrue(blankTask.waitForExistence(timeout: 10), "the + opened no task library")
+        blankTask.tap()
+    }
+
     private func openTheLocation(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.buttons["Карта"].waitForExistence(timeout: 10),
                       "no «Карта» button in the tab bar")
@@ -425,7 +433,20 @@ final class A11yShotsTests: XCTestCase {
         // written.
         assertRightmostInBar("Нова задача", app: app)
         app.navigationBars["Задачи"].buttons["Нова задача"].tap()
-        XCTAssertTrue(app.navigationBars["Нова задача"].waitForExistence(timeout: 10), "the + opened no «Нова задача»")
+        // The task library first (#824): «Празна задача» above the farm's
+        // templates and the standard tasks (task-templates.json).
+        XCTAssertTrue(app.navigationBars["Библиотека със задачи"].waitForExistence(timeout: 10),
+                      "the + opened no task library")
+        let blankTask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Празна задача")).firstMatch
+        XCTAssertTrue(blankTask.waitForExistence(timeout: 10), "the library has no «Празна задача»")
+        XCTAssertTrue(app.staticTexts["Синтетичен шаблон"].waitForExistence(timeout: 10),
+                      "the library shows no farm template — task-templates.json")
+        XCTAssertLessThan(blankTask.frame.minY, app.staticTexts["Синтетичен шаблон"].frame.minY,
+                          "«Празна задача» is not above the farm's templates")
+        Thread.sleep(forTimeInterval: 1)
+        capture("18c1-task-library", app: app)
+        blankTask.tap()
+        XCTAssertTrue(app.navigationBars["Нова задача"].waitForExistence(timeout: 10), "«Празна задача» opened no «Нова задача»")
         let taskTitle = app.textFields.firstMatch
         XCTAssertTrue(taskTitle.waitForExistence(timeout: 10), "no «Заглавие»")
         taskTitle.tap()
@@ -1202,6 +1223,7 @@ final class A11yShotsTests: XCTestCase {
         let add = app.navigationBars["Задачи"].buttons["Нова задача"]
         XCTAssertTrue(add.waitForExistence(timeout: 20), "«Задачи» has no «Нова задача»")
         add.tap()
+        chooseBlankTask(app)
         let title = app.textFields.firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "no «Заглавие»")
         title.tap()
@@ -3185,6 +3207,7 @@ final class A11yShotsTests: XCTestCase {
         let plus = app.buttons["Нова задача"]
         XCTAssertTrue(plus.waitForExistence(timeout: 15), "no + on Задачи")
         plus.tap()
+        chooseBlankTask(app)
         // The sheet has to be IN the accessibility tree, which it wasn't
         // while the + sat in an `.overlay` (#388): this is the assertion
         // that caught it.
@@ -3864,6 +3887,7 @@ final class A11yShotsTests: XCTestCase {
         let plus = app.buttons["Нова задача"]
         XCTAssertTrue(plus.waitForExistence(timeout: 15), "no + on Задачи")
         plus.tap()
+        chooseBlankTask(app)
         let form = app.navigationBars["Нова задача"]
         XCTAssertTrue(form.waitForExistence(timeout: 10), "«Нова задача» did not open")
         let title = app.textFields.firstMatch

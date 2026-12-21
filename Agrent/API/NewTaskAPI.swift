@@ -29,9 +29,38 @@ enum NewTaskAPI {
         let description: String?
         let dueAt: String?
         let assigneeUserId: String?
+        /// `{ farmTaskType }` when the task came from the library (#824), as
+        /// the web's form stores a type; absent otherwise.
+        let metadataJson: Metadata?
+
+        init(title: String, description: String?, dueAt: String?, assigneeUserId: String?,
+             metadataJson: Metadata? = nil) {
+            self.title = title
+            self.description = description
+            self.dueAt = dueAt
+            self.assigneeUserId = assigneeUserId
+            self.metadataJson = metadataJson
+        }
+
+        struct Metadata: Encodable, Equatable, Sendable {
+            let farmTaskType: String
+        }
 
         private enum CodingKeys: String, CodingKey {
-            case title, type, severity, description, dueAt, assigneeUserId
+            case title, type, severity, description, dueAt, assigneeUserId, metadataJson
+        }
+
+        // Written out only to keep every optional ABSENT when nil, exactly as
+        // the synthesized encoder did before `metadataJson` arrived.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(title, forKey: .title)
+            try c.encode(type, forKey: .type)
+            try c.encode(severity, forKey: .severity)
+            try c.encodeIfPresent(description, forKey: .description)
+            try c.encodeIfPresent(dueAt, forKey: .dueAt)
+            try c.encodeIfPresent(assigneeUserId, forKey: .assigneeUserId)
+            try c.encodeIfPresent(metadataJson, forKey: .metadataJson)
         }
     }
 
@@ -55,8 +84,19 @@ struct NewTaskDraft: Equatable, Sendable {
     var due: Date
     /// nil is «Без изпълнител», the web's default.
     var assigneeID: String?
+    /// The library task's type, kept on the task (#824).
+    var farmTaskType: String?
 
     init(due: Date = Date()) { self.due = due }
+
+    /// A draft filled from the task library: its name, description and type.
+    /// The day, the assignee and the parcels are the farmer's, every time.
+    init(seed: TaskSeed, due: Date = Date()) {
+        self.init(due: due)
+        title = seed.title
+        details = seed.details
+        farmTaskType = seed.farmTaskType
+    }
 
     /// The first thing in the way of «Създай», or nil.
     var problem: String? {
@@ -78,7 +118,8 @@ struct NewTaskDraft: Equatable, Sendable {
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             description: details.isEmpty ? nil : details,
             dueAt: hasDue ? BgDate.dueInstant(due) : nil,
-            assigneeUserId: assigneeID
+            assigneeUserId: assigneeID,
+            metadataJson: farmTaskType.map(NewTaskAPI.Body.Metadata.init(farmTaskType:))
         )
     }
 }

@@ -1,0 +1,17 @@
+{
+  "standard": [
+    { "key": "SPRAY", "rank": 1, "farmTaskType": "PEST_CONTROL", "operationType": "SPRAY",
+      "title": { "bg": "Пръскане", "en": "Spraying" },
+      "description": { "bg": "Препарат, доза на декар, парцели.", "en": "Product, dose per decare, parcels." } },
+    { "key": "SPRAYER_WASH", "rank": 2, "farmTaskType": "CLEANING", "operationType": null,
+      "title": { "bg": "Измиване на пръскачката", "en": "Washing the sprayer" },
+      "description": { "bg": "Тройно изплакване на резервоара.", "en": "Triple-rinse the tank." } },
+    { "key": "CROP_SCOUTING", "rank": 3, "farmTaskType": "SCOUTING", "operationType": null,
+      "title": { "bg": "Оглед на посевите", "en": "Crop scouting" },
+      "description": { "bg": "Плевели, болести, неприятели.", "en": "Weeds, diseases, pests." } }
+  ],
+  "own": [
+    { "id": "tt_synth_1", "farmTaskType": "EQUIPMENT_MAINTENANCE", "operationType": null,
+      "title": "Синтетичен шаблон", "description": "Масло и филтри.", "createdAt": "2026-12-21T00:00:00.000Z" }
+  ]
+}
