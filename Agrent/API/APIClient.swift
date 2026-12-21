@@ -1005,7 +1005,48 @@ actor APIClient {
     }
 
     /// `send`, keeping the response — a document's name is in its headers.
+    ///
+    /// A GET that meets a server restarting is asked ONCE more, after
+    /// `getRetryDelay` (#858). Every agri-saas merge restarts the app
+    /// container, and a screen loaded in those seconds showed «Неуспешно
+    /// зареждане» while the same request a second later answered at once
+    /// (owner screenshot, 2026-12-21 21:37). Only a GET: a write is not
+    /// repeated here — the outbox owns retrying those, under its idempotency
+    /// key. Once, so a server that is really down is still said to be.
     private func sendWithResponse(
+        path: String, method: String, body: Data?, idempotencyKey: String?,
+        ifMatch: String? = nil, ifNoneMatch: String? = nil, contentType: String? = nil,
+        session: URLSession
+    ) async throws -> (data: Data, http: HTTPURLResponse) {
+        do {
+            return try await sendWithResponseOnce(
+                path: path, method: method, body: body, idempotencyKey: idempotencyKey,
+                ifMatch: ifMatch, ifNoneMatch: ifNoneMatch, contentType: contentType, session: session)
+        } catch where Self.retriesOnce(method: method, after: error) {
+            try await Task.sleep(for: Self.getRetryDelay)
+            return try await sendWithResponseOnce(
+                path: path, method: method, body: body, idempotencyKey: idempotencyKey,
+                ifMatch: ifMatch, ifNoneMatch: ifNoneMatch, contentType: contentType, session: session)
+        }
+    }
+
+    static let getRetryDelay: Duration = .seconds(2)
+
+    /// What a restart looks like from the phone: the gateway's 502/503/504
+    /// while the app container is replaced, or a connection dropped or
+    /// refused mid-swap. Not a 500 (the app answered, and was wrong), not a
+    /// timeout (the wait has already been long), not «no network» (asking
+    /// again in two seconds changes nothing).
+    nonisolated static func retriesOnce(method: String, after error: any Error) -> Bool {
+        guard method == "GET" else { return false }
+        if case APIError.http(let status, _, _, _, _) = error { return [502, 503, 504].contains(status) }
+        if let url = error as? URLError {
+            return [.networkConnectionLost, .cannotConnectToHost, .badServerResponse].contains(url.code)
+        }
+        return false
+    }
+
+    private func sendWithResponseOnce(
         path: String, method: String, body: Data?, idempotencyKey: String?,
         ifMatch: String? = nil, ifNoneMatch: String? = nil, contentType: String? = nil,
         session: URLSession
