@@ -149,7 +149,7 @@ private struct HidesWhileScrollingDown: ViewModifier {
 /// screen's background, so its nearest view controller is the one hosting
 /// that screen, and the scroll views under that controller's view are the
 /// screen's — not a pushed screen's, which has its own controller.
-private struct ScrollDirectionProbe: UIViewRepresentable {
+struct ScrollDirectionProbe: UIViewRepresentable {
     func makeUIView(context: Context) -> ProbeView { ProbeView() }
     func updateUIView(_ uiView: ProbeView, context: Context) {}
 
@@ -166,15 +166,35 @@ private struct ScrollDirectionProbe: UIViewRepresentable {
             }
             ScrollChrome.shared.reset()
             attach()
-            // Lists and Forms build their rows lazily: look again once the
-            // first layout has happened, in case the scroll view came later.
+            // KEEP LOOKING while the screen is up (owner, 2026-12-21: «the
+            // assistant does not disappear yet all the way down»). The scroll
+            // view is not fixed for a screen's life: a page that loads replaces
+            // its spinner with a List, and «Карта»'s «Блокове | По землища»
+            // swaps one List for another. Looking only in the first second
+            // left the probe on a scroll view no longer on screen, or on none
+            // after a slow load — so nothing was reported and ✨ never hid.
+            // Once a second it checks the one it watches is still there and
+            // takes the screen's current one if not; a scan is a walk over
+            // one screen's views, done only when the old one is gone.
             Task { @MainActor [weak self] in
                 for delay in [300, 700] {
                     try? await Task.sleep(for: .milliseconds(delay))
-                    guard let self, self.window != nil, self.watched == nil else { return }
-                    self.attach()
+                    guard let self, self.window != nil else { return }
+                    if Self.needsAttach(self.watched) { self.attach() }
+                }
+                while true {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, self.window != nil else { return }
+                    if Self.needsAttach(self.watched) { self.attach() }
                 }
             }
+        }
+
+        /// The watched scroll view is gone — never found, or taken off screen
+        /// when the page replaced its content.
+        static func needsAttach(_ watched: UIScrollView?) -> Bool {
+            guard let watched else { return true }
+            return watched.window == nil
         }
 
         private func attach() {

@@ -170,4 +170,26 @@ final class ScrollChromeTests: XCTestCase {
         XCTAssertLessThan(hide.lowerBound, sheet.lowerBound)
         XCTAssertTrue(try read("Agrent/Tabs/RoutedStack.swift").contains("root.reportsScrollDirection()"))
     }
+
+    /// The probe follows the page's scroll view when the page replaces it
+    /// (owner, 2026-12-21: «the assistant does not disappear yet all the way
+    /// down»): one taken off screen, or none found yet, is looked for again.
+    func testTheProbeLooksAgainWhenItsScrollViewIsGone() {
+        XCTAssertTrue(ScrollDirectionProbe.ProbeView.needsAttach(nil), "never found: look again")
+        let gone = UIScrollView()
+        XCTAssertTrue(ScrollDirectionProbe.ProbeView.needsAttach(gone), "off screen — the page swapped it: look again")
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
+        let onScreen = UIScrollView(frame: window.bounds)
+        window.addSubview(onScreen)
+        window.isHidden = false
+        XCTAssertFalse(ScrollDirectionProbe.ProbeView.needsAttach(onScreen), "still on screen: keep it")
+    }
+
+    /// It keeps looking while the screen is up, not only in its first second.
+    func testTheProbeKeepsLookingWhileTheScreenIsUp() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Agrent/Design/ScrollChrome.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains("while true {"), "the probe stops looking after the first second")
+        XCTAssertTrue(source.contains("if Self.needsAttach(self.watched) { self.attach() }"))
+    }
 }
