@@ -14,15 +14,18 @@ struct NewTaskView: View {
     let onCreated: (String?) -> Void
 
     /// A parcel's «Задачи» + (owner, 2026-11-06): its block and the parcel
-    /// chosen on «Парцели» from the start, which can still be changed.
-    init(preset: ParcelInBlock? = nil, onCreated: @escaping (String?) -> Void) {
+    /// chosen on «Парцели» from the start, which can still be changed. The
+    /// seed is what the task library chose (#824): its name, description and
+    /// type, filled in; «Празна задача» is `.blank`.
+    init(preset: ParcelInBlock? = nil, seed: TaskSeed = .blank, onCreated: @escaping (String?) -> Void) {
         self.onCreated = onCreated
         _blockID = State(initialValue: preset?.locationID)
         _chosen = State(initialValue: preset.map { [$0.parcel.id] } ?? [])
+        _draft = State(initialValue: NewTaskDraft(seed: seed))
     }
 
     @Environment(\.dismiss) private var dismiss
-    @State private var draft = NewTaskDraft()
+    @State private var draft: NewTaskDraft
     @State private var people = AssignableUsersStore()
     @State private var me: CurrentUser?
     @State private var path: [Step] = []
@@ -145,8 +148,8 @@ struct NewTaskView: View {
     }
 }
 
-/// «Нова задача»'s sheet, opening the task it makes on the stack it was
-/// presented from: «Задачи»'s + (#372), top right since 2026-11-06
+/// «Нова задача»'s sheet — the task library first since #824 — opening the
+/// task it makes on the stack it was presented from: «Задачи»'s + (#372), top right since 2026-11-06
 /// (`ScreenAction`), and a parcel's «Задачи» (owner, same day), with that
 /// parcel chosen.
 ///
@@ -167,12 +170,29 @@ struct NewTaskComposer: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented) {
-            NewTaskView(preset: preset) { id in
+            NewTaskFlow(preset: preset) { id in
                 Task {
                     await reload()
                     if let id { pushRoute(.taskID(id)) }
                 }
             }
+        }
+    }
+}
+
+/// The + sheet's two faces (#824): the task library first, and «Нова
+/// задача» once something is chosen there — in the same sheet, so «Отказ» on
+/// either closes the whole thing and a parcel's preset survives the choice.
+private struct NewTaskFlow: View {
+    let preset: ParcelInBlock?
+    let onCreated: (String?) -> Void
+    @State private var seed: TaskSeed?
+
+    var body: some View {
+        if let seed {
+            NewTaskView(preset: preset, seed: seed, onCreated: onCreated)
+        } else {
+            TaskLibraryView { seed = $0 }
         }
     }
 }

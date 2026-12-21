@@ -280,6 +280,9 @@ struct WorkItem: Decodable, Identifiable, Equatable, Sendable {
     let reviewerUserId: String?
     let operationType: FieldOperationType?
     let applicationTechnique: String?
+    /// The one key of `metadataJson` the phone reads: the task's catalogue
+    /// type, for «Запази като шаблон» (#824). See `TaskMetadata`.
+    let metadataJson: TaskMetadata?
 
     /// The dedupe key the server stores for a create. Present on the way
     /// back; the app sends it as `Idempotency-Key`, not in the body.
@@ -344,7 +347,7 @@ struct WorkItem: Decodable, Identifiable, Equatable, Sendable {
         case severityRaw = "severity"
         case status, source, key, resolution, dueAt, completedAt
         case createdByUserId, assigneeUserId, reviewerUserId
-        case operationType, applicationTechnique, clientMutationId
+        case operationType, applicationTechnique, clientMutationId, metadataJson
         case createdAt, updatedAt, assignee, createdBy, reviewer, sla
         /// The wire name is `_count`, which is not a legal Swift property
         /// name and would be a poor one anyway.
@@ -352,11 +355,11 @@ struct WorkItem: Decodable, Identifiable, Equatable, Sendable {
         case commentsRaw = "comments"
     }
 
-    /// `metadataJson` is NOT modelled, deliberately, and this is the same
-    /// call as `Parcel.properties`. Arbitrary keys with mixed value types
-    /// mean even `[String: String]` fails the WHOLE payload on one Int — so
-    /// modelling it badly costs the entire list, and modelling it properly
-    /// costs an AnyCodable nothing on screen would read.
+    /// `metadataJson` is modelled for ONE key, and only through
+    /// `TaskMetadata`, whose decode cannot throw. Arbitrary keys with mixed
+    /// value types mean even `[String: String]` fails the WHOLE payload on
+    /// one Int — the same call as `Parcel.properties` — so the whole object is
+    /// still not modelled.
     var isOverdue: Bool {
         guard let dueAt, completedAt == nil else { return false }
         return dueAt < Date()
@@ -606,3 +609,18 @@ where Element: Equatable {
     }
 }
 
+/// The task's catalogue type out of `metadataJson` (#824), read so that
+/// nothing in that object can fail the task: not an object, a missing key, a
+/// number where the type should be — every one of them is `farmTaskType: nil`.
+struct TaskMetadata: Decodable, Equatable, Sendable {
+    let farmTaskType: String?
+
+    private enum CodingKeys: String, CodingKey { case farmTaskType }
+
+    init(farmTaskType: String?) { self.farmTaskType = farmTaskType }
+
+    init(from decoder: Decoder) throws {
+        let container = try? decoder.container(keyedBy: CodingKeys.self)
+        farmTaskType = (try? container?.decodeIfPresent(String.self, forKey: .farmTaskType)) ?? nil
+    }
+}
