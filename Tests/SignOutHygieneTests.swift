@@ -495,6 +495,22 @@ final class SignOutHygieneTests: XCTestCase {
                       "tokens can be cleared and leave their owner behind")
     }
 
+    /// Nothing of a session moves to another phone in a backup: every item is
+    /// stored for this device only. From the source, because the Keychain a
+    /// test would write to may be a signed-in simulator's.
+    func testTheSessionStaysOnThisDevice() {
+        let written = Self.code(read("Agrent/Auth/TokenStore.swift"))
+            .components(separatedBy: "\n")
+            .filter { $0.contains("[kSecAttrAccessible as String] =") }
+        XCTAssertEqual(written.count, 2, "positive control: the pair and its owner")
+        for line in written {
+            XCTAssertTrue(line.hasSuffix("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"), line)
+        }
+        // The one file that writes to the Keychain.
+        let writers = appSources().filter { Self.code($0.text).contains("SecItemAdd(") }
+        XCTAssertEqual(writers.map { ($0.path as NSString).lastPathComponent }, ["TokenStore.swift"])
+    }
+
     // MARK: - sign-out and sign-in, as written
 
     /// Local first, whole, and with no network in front of it; the revoke
