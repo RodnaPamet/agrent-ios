@@ -31,22 +31,42 @@ final class OrthophotoTileOverlay: MKTileOverlay {
         // back in is answered here, not by another round of downloads.
         let key = OrthoTileCache.key(z: path.z, x: path.x, y: path.y)
         if let kept = await OrthoTileCache.shared.tile(key) { return kept }
-        do {
-            let data = try await APIClient.shared.data(for: OrthophotoAPI.tilePath(path))
-            // A 204 (no year has a photo here) or anything that isn't an
-            // image: the ground, for good, as there is nothing to wait for.
-            // Only a real photo is kept: the ground is cheap to make again.
-            guard !data.isEmpty, UIImage(data: data) != nil else { return Self.groundTile }
-            await OrthoTileCache.shared.store(data, for: key)
-            return data
-        } catch {
-            // THROWN, not ground, unless the answer is final. MapKit keeps a
-            // tile it was given for the rest of the session and asks again for
-            // one that failed, so ground for a slow or failing server would
-            // stick long after the server recovered. Ground only where there
-            // is no photo (404) or no network: the offline promise.
-            guard Self.isFinal(error) else { throw error }
-            return Self.groundTile
+        let data = try await Self.fetchRetrying { try await APIClient.shared.data(for: OrthophotoAPI.tilePath(path)) }
+        // A 204 (no year has a photo here) or anything that isn't an image:
+        // the ground, for good, as there is nothing to wait for. Only a real
+        // photo is kept: the ground is cheap to make again.
+        guard !data.isEmpty, UIImage(data: data) != nil else { return Self.groundTile }
+        await OrthoTileCache.shared.store(data, for: key)
+        return data
+    }
+
+    /// The waits before asking again for a tile that failed for a passing
+    /// reason (#845; owner, 2026-12-21: a triangle of the map stayed black).
+    /// The server lets four tile requests to МЗХ run at once for everyone and
+    /// answers «unavailable» to one that waited 10 s, which a zoomed-out view
+    /// of 20–40 tiles can reach. MapKit then drew its empty grid there and did
+    /// NOT ask again until the map moved — so a busy second left a hole for
+    /// good. Two more tries, spaced out, let the queue drain first.
+    nonisolated static let retryDelays: [Duration] = [.milliseconds(1_500), .seconds(4)]
+
+    /// One tile, asked for again after `retryDelays` while the failure is a
+    /// passing one. Ground for a final answer (no photo, no network); thrown
+    /// when the tries run out, so MapKit asks again on the next move rather
+    /// than keeping ground for a server that has since recovered.
+    static func fetchRetrying(
+        delays: [Duration] = retryDelays,
+        sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        _ fetch: @Sendable () async throws -> Data
+    ) async throws -> Data {
+        var waits = delays[...]
+        while true {
+            do {
+                return try await fetch()
+            } catch {
+                if Self.isFinal(error) { return Self.groundTile }
+                guard let wait = waits.popFirst(), !Task.isCancelled else { throw error }
+                try await sleep(wait)
+            }
         }
     }
 

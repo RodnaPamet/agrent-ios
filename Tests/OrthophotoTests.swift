@@ -212,3 +212,54 @@ final class OrthophotoTests: XCTestCase {
         XCTAssertEqual(OrthophotoTileOverlay().maximumZ, 19)
     }
 }
+
+/// A tile that failed for a passing reason is asked for again (#845; owner,
+/// 2026-12-21: a triangle of the map stayed black — MapKit drew its empty grid
+/// and did not ask again until the map moved).
+final class OrthophotoTileRetryTests: XCTestCase {
+
+    private actor Tries {
+        private(set) var count = 0
+        private(set) var waits: [Duration] = []
+        func next() -> Int { count += 1; return count }
+        func waited(_ d: Duration) { waits.append(d) }
+    }
+
+    private static let busy = APIClient.APIError.http(status: 503, code: nil, message: nil)
+
+    func testABusyServerIsAskedAgainAndThePhotoArrives() async throws {
+        let tries = Tries()
+        let photo = Data([0xFF, 0xD8, 0x01])
+        let data = try await OrthophotoTileOverlay.fetchRetrying(
+            sleep: { await tries.waited($0) },
+            { if await tries.next() < 3 { throw Self.busy }; return photo })
+        XCTAssertEqual(data, photo)
+        let count = await tries.count
+        XCTAssertEqual(count, 3, "asked three times in all")
+        let waits = await tries.waits
+        XCTAssertEqual(waits, OrthophotoTileOverlay.retryDelays, "spaced out, not hammered")
+    }
+
+    func testNoPhotoHereIsGroundAtOnce() async throws {
+        let tries = Tries()
+        let data = try await OrthophotoTileOverlay.fetchRetrying(
+            sleep: { await tries.waited($0) },
+            { _ = await tries.next(); throw APIClient.APIError.http(status: 404, code: nil, message: nil) })
+        XCTAssertEqual(data, OrthophotoTileOverlay.groundTile)
+        let count = await tries.count
+        XCTAssertEqual(count, 1, "a final answer is not asked again")
+    }
+
+    func testAServerThatStaysBusyIsGivenUpOnAndLeftForMapKit() async {
+        let tries = Tries()
+        do {
+            _ = try await OrthophotoTileOverlay.fetchRetrying(
+                sleep: { await tries.waited($0) },
+                { _ = await tries.next(); throw Self.busy })
+            XCTFail("a server that never answers must not be drawn as ground")
+        } catch {
+            let count = await tries.count
+            XCTAssertEqual(count, OrthophotoTileOverlay.retryDelays.count + 1)
+        }
+    }
+}
