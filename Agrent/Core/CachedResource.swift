@@ -49,11 +49,14 @@ enum CachedResource {
     ///   the cached copy under the reader's finger re-renders the list
     ///   mid-gesture for no gain. They asked for fresh; give them fresh or
     ///   an error.
+    /// - Parameter keeping: what of the body may be written to disk, for an
+    ///   answer that carries more than that — see `load`.
     static func loadShowingCacheFirst<T: Equatable & Sendable>(
         _ pathAndQuery: String,
         showCachedFirst: Bool = true,
         decode: @Sendable (Data) async throws -> T,
-        publish: @MainActor @Sendable (LoadState<T>) -> Void
+        publish: @MainActor @Sendable (LoadState<T>) -> Void,
+        keeping: (@Sendable (Data) -> Data?)? = nil
     ) async {
         // No known user, no cache — see `CacheScope`. The network answer is
         // still published, so the screen works; it is just not remembered.
@@ -69,7 +72,7 @@ enum CachedResource {
             } else {
             }
         }
-        let fresh = await load(pathAndQuery, decode: decode)
+        let fresh = await load(pathAndQuery, decode: decode, keeping: keeping)
         // A network failure must not replace content already on screen
         // with an error. The cache already answered; the failure is only
         // news if there was nothing to show.
@@ -82,10 +85,15 @@ enum CachedResource {
 
     /// - Parameter conditional: revalidate with the entry's ETag. Off only
     ///   for the second ask after a 304 the entry couldn't answer.
+    /// - Parameter keeping: the part of the body that may be written to disk;
+    ///   nil from it writes nothing. The entry then holds LESS than the server
+    ///   sent, so it carries no ETag and the request sends none: a 304 would
+    ///   hand the shortened copy back as if it were the current answer.
     static func load<T: Equatable & Sendable>(
         _ pathAndQuery: String,
         conditional: Bool = true,
-        decode: @Sendable (Data) async throws -> T
+        decode: @Sendable (Data) async throws -> T,
+        keeping: (@Sendable (Data) -> Data?)? = nil
     ) async -> LoadState<T> {
         // Captured ONCE, before the request. Whoever this request is for is
         // whose cache it reads and writes — not whoever is signed in by the
@@ -101,7 +109,7 @@ enum CachedResource {
         // up to 5000 parcel geometries for one crop in «Нов запис», on the
         // weak connection this cache exists for.
         var tag: String?
-        if conditional, let key { tag = await ResponseCache.shared.etag(key) }
+        if conditional, keeping == nil, let key { tag = await ResponseCache.shared.etag(key) }
 
         do {
             let (data, etag) = try await APIClient.shared.conditionalData(for: pathAndQuery, ifNoneMatch: tag)
@@ -116,7 +124,15 @@ enum CachedResource {
             // read them, but they would be A's data at rest on a phone A has
             // signed out of, which is what the purge is for.
             if let key, CacheScope.current(for: pathAndQuery) == scope {
-                await ResponseCache.shared.write(key, data, etag: etag, scope: scope)
+                if let keeping {
+                    if let kept = keeping(data) {
+                        await ResponseCache.shared.write(key, kept, scope: scope)
+                    } else {
+                        await ResponseCache.shared.remove(key)
+                    }
+                } else {
+                    await ResponseCache.shared.write(key, data, etag: etag, scope: scope)
+                }
             }
             return .loaded(value, .fresh)
         } catch APIClient.APIError.notModified {

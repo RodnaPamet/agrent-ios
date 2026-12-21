@@ -63,6 +63,19 @@ enum ExchangeAPI {
         try await APIClient.shared.decode(data, as: [OwnExchangeListing].self)
     }
 
+    /// `my-listings` as it may be written to disk: the seller's own listings
+    /// without the inquiries nested in them.
+    ///
+    /// Those are other people's messages, and messaging never touches disk.
+    /// The key is REMOVED rather than emptied, so a copy read back says «not
+    /// known» (`OwnExchangeListing.inquiriesKnown`) and never «none».
+    /// nil for any other shape: what cannot be read is not written.
+    static func withoutInquiries(_ data: Data) -> Data? {
+        guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
+        let kept = rows.map { row in row.filter { $0.key != "inquiries" } }
+        return try? JSONSerialization.data(withJSONObject: kept)
+    }
+
     static func decodeInquiries(from data: Data) async throws -> [ExchangeInquiry] {
         try await APIClient.shared.decode(data, as: [ExchangeInquiry].self)
     }

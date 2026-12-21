@@ -466,6 +466,8 @@ which renders both on someone else's listing. The owner then ruled it
 redundant: a conversation does what an inquiry did and goes on, so the
 listing offers one way to contact the other farm, «Съобщение до …».
 Inquiries already sent are still listed under «Моите заявки», read-only.
+They are read live and never cached; «Моите обяви» is kept on the phone
+without the inquiries on it, and says so with no signal.
 The web keeps both; this app does not.
 
 Read out of agri-saas at 11b00118 — the spec, `exchange-messaging.ts`,

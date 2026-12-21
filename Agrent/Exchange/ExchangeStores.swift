@@ -140,6 +140,9 @@ final class ExchangeListingsStore {
     }
 }
 
+/// The seller's own listings, cached WITHOUT the inquiries on them: withdrawing
+/// and checking a listing works from a field, other people's messages are read
+/// live.
 @Observable
 @MainActor
 final class MyListingsStore {
@@ -149,10 +152,16 @@ final class MyListingsStore {
         if state.value == nil { state = .loading }
         await CachedResource.loadShowingCacheFirst(ExchangeAPI.myListingsPath) { data in
             try await ExchangeAPI.decodeMyListings(from: data)
-        } publish: { [weak self] in self?.state = $0 }
+        } publish: { [weak self] in
+            self?.state = $0
+        } keeping: { data in
+            ExchangeAPI.withoutInquiries(data)
+        }
     }
 }
 
+/// Read live, like the inbox: an inquiry is a message between two farms, and
+/// messaging never touches disk.
 @Observable
 @MainActor
 final class MyInquiriesStore {
@@ -160,8 +169,18 @@ final class MyInquiriesStore {
 
     func load() async {
         if state.value == nil { state = .loading }
-        await CachedResource.loadShowingCacheFirst(ExchangeAPI.inquiriesPath) { data in
-            try await ExchangeAPI.decodeInquiries(from: data)
-        } publish: { [weak self] in self?.state = $0 }
+        let path = ExchangeAPI.inquiriesPath
+        // Earlier versions kept this answer; the copy goes on the first read.
+        if let scope = CacheScope.current(for: path) {
+            await ResponseCache.shared.remove(ResponseCache.key(scope: scope, pathAndQuery: path))
+        }
+        do {
+            let data = try await APIClient.shared.data(for: path)
+            state = .loaded(try await ExchangeAPI.decodeInquiries(from: data), .fresh)
+        } catch {
+            // What is on screen outlives a lost connection, not a refusal.
+            guard state.value == nil || CachedResource.refusesTheCachedCopy(error) else { return }
+            state = .failed(UserMessage.text(for: error))
+        }
     }
 }
