@@ -86,6 +86,11 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// setting stands.
     let epordReminder: Bool?
 
+    /// Whether this person has agreed to send AI requests to the provider
+    /// (#852; agri-saas #3728). nil is a server from before the field, and
+    /// `AIConsent` reads `/api/account/ai-consent` itself when it must know.
+    let aiConsent: AIConsentState?
+
     /// The bottom-bar trial (agri-saas ADR 0003, `nav.hub-trial`): which of
     /// the two layouts this person is trying. The server resolves it against
     /// the flag, so it is nil for everyone outside the cohort — and nil from a
@@ -188,7 +193,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     private enum Outer: String, CodingKey { case user, featureFlags, tenant }
     private enum Inner: String, CodingKey {
         case id, name, email, role, bottomTabOrder, avatarUrl, deletion, permissions, channelDigestOptIn, epordReminder
-        case navTrialLayout, ageConfirmedAt
+        case navTrialLayout, ageConfirmedAt, aiConsent
     }
 
     init(from decoder: Decoder) throws {
@@ -205,6 +210,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.channelDigestOptIn = (try? user.decodeIfPresent(Bool.self, forKey: .channelDigestOptIn)) ?? nil
         self.epordReminder = (try? user.decodeIfPresent(Bool.self, forKey: .epordReminder)) ?? nil
         self.navTrialLayout = (try? user.decodeIfPresent(NavTrialLayout.self, forKey: .navTrialLayout)) ?? nil
+        self.aiConsent = (try? user.decodeIfPresent(AIConsentState.self, forKey: .aiConsent)) ?? nil
         if user.contains(.ageConfirmedAt) {
             self.ageConfirmed = (try? user.decodeNil(forKey: .ageConfirmedAt)) == false
         } else {
@@ -292,7 +298,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
                            avatarUrl: avatarUrl, tenant: tenant, deletion: deletion,
                            permissions: tierHere, channelDigestOptIn: channelDigestOptIn,
                            navTrialLayout: navTrialLayout, epordReminder: epordReminder,
-                           ageConfirmed: ageConfirmed)
+                           ageConfirmed: ageConfirmed, aiConsent: aiConsent)
     }
 
     init(id: String, name: String?, email: String?, role: String?,
@@ -300,7 +306,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
          avatarUrl: String? = nil, tenant: Tenant? = nil, deletion: Deletion? = nil,
          permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil,
          navTrialLayout: NavTrialLayout? = nil, epordReminder: Bool? = nil,
-         ageConfirmed: Bool? = nil) {
+         ageConfirmed: Bool? = nil, aiConsent: AIConsentState? = nil) {
         self.id = id
         self.name = name
         self.email = email
@@ -315,6 +321,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.navTrialLayout = navTrialLayout
         self.epordReminder = epordReminder
         self.ageConfirmed = ageConfirmed
+        self.aiConsent = aiConsent
     }
 }
 
@@ -603,7 +610,7 @@ final class CurrentUserStore {
                                avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: nil,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
                                navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
-                               ageConfirmed: held.ageConfirmed)
+                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
         guard let scope = CacheScope.current(for: MeAPI.path, identity: identity) else { return }
         let key = ResponseCache.key(scope: scope, pathAndQuery: MeAPI.path)
         Task { await ResponseCache.shared.remove(key) }
@@ -624,7 +631,7 @@ final class CurrentUserStore {
                                avatarUrl: avatarURL, tenant: held.tenant, deletion: held.deletion,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
                                navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
-                               ageConfirmed: held.ageConfirmed)
+                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
     }
 
     /// The one place a resolved `/me` is adopted, by both paths, and only
@@ -647,7 +654,12 @@ final class CurrentUserStore {
             adoptTabs(resolved.inFarm(role: roleHere, permissions: tierHere))
         }
         answered = resolved
-        if let freshFlags { flags.adopt(freshFlags) }
+        if let freshFlags {
+            flags.adopt(freshFlags)
+            // Only a FRESH answer's AI consent (#852): a cached `/me` may be
+            // from before the person agreed, and would ask them again.
+            AIConsent.shared.adopt(resolved?.aiConsent)
+        }
         // The server's «Напомняне за ЕПОРД» (#831) is the truth; the device
         // setting the card reads is its cache.
         EpordReminder.adoptServer(resolved?.epordReminder)

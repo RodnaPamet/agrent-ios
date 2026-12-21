@@ -300,6 +300,9 @@ enum UserMessage {
     /// means.
     static func interpolated(code: String, params: [String: String]?) -> String? {
         switch code {
+        case "AI_CONSENT_REQUIRED":
+            guard let provider = params?["provider"], !provider.isEmpty else { return nil }
+            return "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ, \(provider)."
         case "MODULE_DISABLED":
             // `params.reason` says which half of AVAILABLE refused (agri-saas
             // #1688): the remedies differ, and only "tenant" has someone who
@@ -1056,6 +1059,15 @@ enum UserMessage {
         // cuts the words to 100 before sending, so this is for an older
         // limit on the server's side. The server catalogue's words.
         "SEARCH_TOO_LONG": "Въведете най-много 100 знака.",
+        // AI-processing consent (#852, agri-saas #3728). The first is the
+        // server catalogue's, with the provider from `params` when it sent
+        // one (`interpolated`); a screen that meets it asks the question
+        // anyway, through `AIConsent`. The version mismatch is the phone's
+        // own: its wording is older than the server's, and re-reading this
+        // build's text would not show the new one.
+        "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
+        "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
+        "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // «Поискай оферта» (#528, agri-saas #2725). The first is the server

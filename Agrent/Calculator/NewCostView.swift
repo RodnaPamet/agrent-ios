@@ -61,6 +61,8 @@ struct NewCostView: View {
     /// An invoice read into its lines (#482): the camera, the read, and
     /// «От фактура» once there is something to check.
     @State private var scanningInvoice = false
+    /// The AI consent, asked before the first invoice is read (#852).
+    @State private var askingAIConsent = false
     @State private var photographingInvoice = false
     @State private var readingInvoice = false
     @State private var invoiceFailure: String?
@@ -250,6 +252,9 @@ struct NewCostView: View {
                 }
             }
             .interactiveDismissDisabled(saving || readingInvoice)
+            // The invoice is read by the AI provider: asked first, and the
+            // scanner opens once the person has agreed.
+            .asksAIConsent(isPresented: $askingAIConsent) { startInvoiceScan() }
             .fullScreenCover(isPresented: $scanningInvoice) {
                 DocumentScanner { pages in
                     scanningInvoice = false
@@ -475,7 +480,9 @@ struct NewCostView: View {
     /// The scanner where the device has it, a photo otherwise.
     private func startInvoiceScan() {
         invoiceFailure = nil
-        if DocumentScanner.isAvailable {
+        if AIConsent.shared.needsConsent {
+            askingAIConsent = true
+        } else if DocumentScanner.isAvailable {
             scanningInvoice = true
         } else if CameraPicker.isAvailable {
             photographingInvoice = true

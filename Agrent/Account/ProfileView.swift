@@ -235,6 +235,13 @@ struct ProfileView: View {
                 .pageRow()
             }
 
+            // Whether this person's AI requests go to the provider (#852):
+            // the way to withdraw the consent, and to give it again. The
+            // person's own, so drawn for every farm and role, once the
+            // server has said where they stand.
+            AIConsentSettings()
+                .pageRow()
+
             // The privacy notice, the terms and the contact page (agrent-ios
             // #853, App Store 1.2 and 5.1.1(i)). Above Изход, so they are
             // found before the way out, and always drawn: they are public

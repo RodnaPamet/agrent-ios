@@ -193,8 +193,16 @@ final class DashboardStore {
         } publish: { [weak self] in self?.taskTrend = $0 }
     }
 
+    /// The briefing alone, once the person has agreed to AI processing on
+    /// its block (#852).
+    func loadBriefingAfterConsent() async {
+        await loadBriefing(if: Set(preferences.shown(in: permitted())), showCachedFirst: false)
+    }
+
+    /// Not asked while the person has not agreed to AI processing (#852):
+    /// the route would refuse, and the block offers the question instead.
     private func loadBriefing(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
-        guard wanted.contains(.briefing) else { return }
+        guard wanted.contains(.briefing), !AIConsent.shared.needsConsent else { return }
         if briefing.value == nil { briefing = .loading }
         await CachedResource.loadShowingCacheFirst(
             DashboardAPI.fieldBriefingPath, showCachedFirst: showCachedFirst
