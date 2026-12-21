@@ -43,6 +43,8 @@ struct AgrentApp: App {
         FarmRecordAPI.removeGenerated()
         ExportsAPI.removeKept()
         VoiceNoteRecorder.removeLeftovers()
+        // The app switcher's picture of a signed-in session.
+        PrivacyCover.shared.install()
     }
 
     /// Which screen the app opens on.

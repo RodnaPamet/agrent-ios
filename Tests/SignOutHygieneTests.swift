@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Agrent
 
@@ -644,6 +645,7 @@ final class SignOutHygieneTests: XCTestCase {
         "OrthoTileCache.shared": "МЗХ's public orthophoto tiles, keyed by z/x/y, the same for every farm",
         "ResponseCache.shared": "purged by endSession and keyed on CacheScope",
         "PendingOperations.shared": "parked by owner, never cleared",
+        "PrivacyCover.shared": "a blank window while the app is in the background; no user data",
         "SessionIdentity.shared": "cleared by endSession and TokenStore.clear",
         "ActiveFarm.shared": "a mirror only FarmStore writes, and FarmStore.reset() clears it",
         "JournalChanges.shared": "a counter that cues the journal to read again; holds no user data",
@@ -745,6 +747,40 @@ final class SignOutHygieneTests: XCTestCase {
         let call = #"let u = URL(string: "https://h/api/auth/logout") // not this"#
         XCTAssertTrue(Self.code(call).contains("/api/auth/logout"), "a real call was stripped as a comment")
         XCTAssertFalse(Self.code("    /// static let shared = X()").contains("shared"))
+    }
+
+    // MARK: - the app switcher
+
+    /// Covered while signed in, never signed out, and always uncovered on the
+    /// way back.
+    func testTheAppSwitcherCoverFollowsTheSession() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let windows = scene.windows.count
+
+        let signedOut = PrivacyCover(signedIn: { false })
+        signedOut.cover(scene)
+        XCTAssertFalse(signedOut.isCovering(scene))
+        XCTAssertEqual(scene.windows.count, windows)
+
+        let cover = PrivacyCover(signedIn: { true })
+        cover.cover(scene)
+        XCTAssertTrue(cover.isCovering(scene))
+        XCTAssertFalse(scene.windows.contains { $0.isKeyWindow && $0.windowLevel.rawValue > UIWindow.Level.alert.rawValue }, "the cover took the keyboard")
+        cover.uncover(scene)
+        XCTAssertFalse(cover.isCovering(scene))
+        XCTAssertEqual(scene.windows.count, windows, "the cover outlived the return")
+    }
+
+    /// On the background only: `inactive` is also Face ID, a passkey and a
+    /// permission alert.
+    func testTheCoverWaitsForTheBackground() {
+        let source = Self.code(read("Agrent/Core/PrivacyCover.swift"))
+        XCTAssertTrue(source.contains("UIScene.didEnterBackgroundNotification"), "positive control")
+        XCTAssertTrue(source.contains("UIScene.willEnterForegroundNotification"))
+        XCTAssertTrue(source.contains("UIScene.didActivateNotification"))
+        XCTAssertFalse(source.contains("willDeactivate"))
+        XCTAssertFalse(source.contains("willResignActive"))
+        XCTAssertTrue(Self.code(read("Agrent/AgrentApp.swift")).contains("PrivacyCover.shared.install()"))
     }
 
     // MARK: - helpers
