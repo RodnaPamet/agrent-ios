@@ -4447,7 +4447,10 @@ final class A11yShotsTests: XCTestCase {
             // A map is page too: its markers and ФБ labels move with it, so
             // one passing under «Цял екран» is content under a floating
             // control — the design — not two controls in one spot.
+            // MapKit does not present the map as a `.map` element, so map
+            // content says so itself, by its identifier (a marker).
             let page = inPage || [.collectionView, .table, .scrollView, .map].contains(node.elementType)
+                || node.identifier.hasPrefix("map-content.")
             let bar = inBar || node.elementType == .tabBar
             if node.elementType == .button, !bar, node.isEnabled,
                OverlapCheck.isIconSized(node.frame), window.intersects(node.frame) {

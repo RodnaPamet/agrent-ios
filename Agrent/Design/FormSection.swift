@@ -152,6 +152,9 @@ struct FormRowEdge: View {
     let position: FormRowPosition
     /// The heading row: the top rule runs through its middle, under the legend.
     var legend = false
+    /// The box's first or last row of content (`OpenCornerEdge.sidesFadeIn`).
+    var fadeIn = false
+    var fadeOut = false
 
     var body: some View {
         ZStack {
@@ -159,7 +162,9 @@ struct FormRowEdge: View {
             OpenCornerEdge(
                 top: position == .first || position == .only,
                 bottom: position == .last || position == .only,
-                topAtMiddle: legend
+                topAtMiddle: legend,
+                sidesFadeIn: fadeIn,
+                sidesFadeOut: fadeOut
             )
             .tapered()
             .fill(FormSectionStyle.edge)
@@ -172,13 +177,19 @@ extension View {
     /// A List row as its part of a boxed section (#801), in a plain list. The
     /// List's own separator stays between a box's rows, kept inside the box
     /// by the trailing guide; the heading and closing rows hide theirs.
-    func formRow(_ position: FormRowPosition, insets: EdgeInsets? = nil, legend: Bool = false) -> some View {
+    func formRow(_ position: FormRowPosition, insets: EdgeInsets? = nil, legend: Bool = false,
+                 fadeIn: Bool = false, fadeOut: Bool = false) -> some View {
         let side = FormSectionStyle.listMargin + FormSectionStyle.inner
         return frame(maxWidth: .infinity, alignment: .leading)
             .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] }
-            .listRowBackground(FormRowEdge(position: position, legend: legend))
+            .listRowBackground(FormRowEdge(position: position, legend: legend, fadeIn: fadeIn, fadeOut: fadeOut))
             .listRowSeparatorTint(FormSectionStyle.edge.opacity(0.5))
-            .listRowSeparator(position == .middle ? .visible : .hidden)
+            // Each edge set ONCE: an all-edges call before a `.bottom` one
+            // wins over it, and the last row's divider stayed on screen. That
+            // divider would run just above the box's bottom rule — a double
+            // line where the sample has one.
+            .listRowSeparator(position == .middle ? .visible : .hidden, edges: .top)
+            .listRowSeparator(position == .middle && !fadeOut ? .visible : .hidden, edges: .bottom)
             .listRowInsets(insets ?? EdgeInsets(top: 10, leading: side, bottom: 10, trailing: side))
     }
 
@@ -245,13 +256,32 @@ struct FormListSection<Content: View>: View {
                     .formRow(.first, insets: EdgeInsets())
                     .accessibilityHidden(true)
             }
-            Group { content }.formRow(.middle)
+            rows
             FormListClose()
         }
         // A plain List also rules a line across the page above and below each
         // SECTION; the box draws its own edge, so those would be lines outside
         // it (see `formPageRow`).
         .listSectionSeparator(.hidden)
+    }
+}
+
+extension FormListSection {
+    /// The rows, each drawing its slice of the box. From iOS 18 the box
+    /// knows which row is its first and which its last, and their sides fade
+    /// in and out as the sample's do; on iOS 17 every row draws its sides at
+    /// full weight, the look before.
+    @ViewBuilder
+    var rows: some View {
+        if #available(iOS 18, *) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    row.formRow(.middle, fadeIn: row.id == rows.first?.id, fadeOut: row.id == rows.last?.id)
+                }
+            }
+        } else {
+            Group { content }.formRow(.middle)
+        }
     }
 }
 
@@ -280,6 +310,12 @@ struct OpenCornerEdge: Shape {
     /// The top rule through the middle of the rect, not its top — a List's
     /// heading row, whose legend sits on the rule.
     var topAtMiddle = false
+    /// A List row that is its box's FIRST below the heading, or its LAST
+    /// above the closing row: its sides fade in at its top, or out at its
+    /// bottom, as the sample's do (owner, 2026-12-21: «borders are still not
+    /// fixed» — the sides started at full weight where the first row began).
+    var sidesFadeIn = false
+    var sidesFadeOut = false
 
     /// How far each rule stops short of the corner, both ways — wide, as in
     /// the sample, so the corner reads as open rather than as a bracket.
@@ -321,7 +357,8 @@ struct OpenCornerEdge: Shape {
         let to = bottom ? r.maxY - g : rect.maxY
         if to > from {
             for x in [r.minX, r.maxX] {
-                out.append(Run(points: [CGPoint(x: x, y: from), CGPoint(x: x, y: to)], openStart: top, openEnd: bottom))
+                out.append(Run(points: [CGPoint(x: x, y: from), CGPoint(x: x, y: to)],
+                               openStart: top || sidesFadeIn, openEnd: bottom || sidesFadeOut))
             }
         }
         return out
