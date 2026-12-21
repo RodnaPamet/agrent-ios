@@ -50,6 +50,11 @@ private struct MechanisatorHome: View {
     /// notice to drivers. Nil until read; nothing shown if none are.
     @State private var tracked: TrackedMachines?
     @State private var camera: SatelliteParcelMap.CameraCommand?
+    /// The farm's map markers, READ-ONLY here (owner, 2026-12-21, #833): a
+    /// driver sees «мокро петно», «камък», «дренаж» on the map and opens
+    /// them; adding, editing and removing stay with the farm's writers.
+    @State private var markers = FarmMarkersStore()
+    @State private var markerOpen: FarmMarkersAPI.Marker?
     @Environment(\.pushRoute) private var pushRoute
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -74,6 +79,10 @@ private struct MechanisatorHome: View {
         .task { if parcels.blocks.value == nil { await parcels.load() } }
         .task { if tasks.state.value == nil { await tasks.load() } }
         .task { tracked = try? await MachinesAPI.tracked() }
+        .task { await markers.load() }
+        .sheet(item: $markerOpen) { marker in
+            FarmMarkerSheet(marker: marker, store: markers, mayEdit: false)
+        }
         // The counts follow the current tasks: a task closed or newly given,
         // or a row now carrying its parcels, changes the numbers.
         .task(id: tasks.current ?? []) { await counts.load(tasks.current ?? []) }
@@ -104,7 +113,9 @@ private struct MechanisatorHome: View {
                     camera: camera,
                     onTap: { tapped($0) },
                     badges: counts.counts,
-                    showsDeviceLocation: location.access == .allowed
+                    showsDeviceLocation: location.access == .allowed,
+                    markers: markers.shown,
+                    onMarkerTap: { markerOpen = $0 }
                 )
                 // The map is a picture to VoiceOver; the parcels list under
                 // the tasks is its way in.
@@ -169,6 +180,7 @@ private struct MechanisatorHome: View {
             Group {
                 taskRows
                 parcelRows
+                markerRows
                 trackedNotice
             }
             .pageRow()
@@ -179,6 +191,25 @@ private struct MechanisatorHome: View {
             await PullToRefresh.bounded {
                 await tasks.load()
                 await parcels.load()
+            }
+        }
+    }
+
+    /// The markers again, as rows: the map is one picture to VoiceOver, so
+    /// this is how a screen-reader user reaches them (#833).
+    @ViewBuilder
+    private var markerRows: some View {
+        if !markers.shown.isEmpty {
+            Section(titled: Plural.bg(markers.shown.count, "маркер", "маркера")) {
+                ForEach(markers.shown) { marker in
+                    Button { markerOpen = marker } label: {
+                        Label(marker.note.isEmpty ? FarmMarkerWords.spoken(marker) : marker.note,
+                              systemImage: marker.hasPhoto ? "camera" : "mappin")
+                            .lineLimit(2)
+                    }
+                    .accessibilityLabel(FarmMarkerWords.spoken(marker))
+                    .accessibilityInputLabels(A11y.spokenNames(marker.note.isEmpty ? FarmMarkerWords.title : marker.note))
+                }
             }
         }
     }
