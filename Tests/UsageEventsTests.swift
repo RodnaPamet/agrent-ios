@@ -41,7 +41,10 @@ final class UsageEventsTests: XCTestCase {
             "referral_share_native", "referral_share_viber", "referral_share_copied",
         ]
         let asked: Set = ["listing_fulfilled", "listing_withdrawn"]
-        XCTAssertEqual(Set(UsageEvents.Name.allCases.map(\.rawValue)), frozen.union(asked))
+        // The photo hint's two counters (agri-saas P10.8, in its
+        // `USAGE_EVENT_NAMES` beside the assistant's).
+        let photoHint: Set = ["photo_hint_requested", "photo_hint_shown"]
+        XCTAssertEqual(Set(UsageEvents.Name.allCases.map(\.rawValue)), frozen.union(asked).union(photoHint))
         for name in UsageEvents.Name.allCases {
             XCTAssertNil(name.rawValue.rangeOfCharacter(from: .decimalDigits), "a number in a name: \(name)")
             XCTAssertEqual(name.rawValue, name.rawValue.lowercased())

@@ -9,6 +9,10 @@ struct JournalListView: View {
     @State private var epordOpen = false
     /// «Филтри» is up (#252).
     @State private var filtering = false
+    /// «Подсказка по снимка» is up (agri-saas P10.8).
+    @State private var hinting = false
+    /// Whether the server's `ai.photo-hint` flag is on for this person.
+    @State private var flags = FeatureFlags.shared
     /// The blocks and crops the filter offers, read once for this screen.
     @State private var filterOptions = JournalFilterOptions()
     /// Whose role decides whether «Нов запис» is offered.
@@ -87,6 +91,23 @@ struct JournalListView: View {
                     .accessibilityHint(Epord.hint)
                     .accessibilityInputLabels(A11y.Spoken.epord)
                 }
+                // «Подсказка по снимка» (agri-saas P10.8, OD28): one photo,
+                // one cautious «Предположение на ИИ». Only while the server's
+                // flag is on for this person — default off, so it is absent
+                // for every farm outside the cohort; the route refuses as
+                // well, which is the real gate. Read-only for the farm, so
+                // every role that sees the journal may ask.
+                if flags.isOn(PhotoHintAPI.flag) {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            hinting = true
+                        } label: {
+                            Label(PhotoHintText.trigger, systemImage: "camera.viewfinder")
+                        }
+                        .accessibilityLabel(PhotoHintText.trigger)
+                        .accessibilityInputLabels(A11y.Spoken.photoHint)
+                    }
+                }
                 // Type, crop, block and period (#252). The state is the
                 // icon's fill and the summary row above the entries; the
                 // name stays «Филтри» either way, as on Борса.
@@ -143,6 +164,7 @@ struct JournalListView: View {
             .sheet(isPresented: $exportingRecord, onDismiss: FarmRecordAPI.removeGenerated) {
                 FarmRecordSheet()
             }
+            .sheet(isPresented: $hinting) { PhotoHintView() }
             .alert(TreatmentRemoval.confirmTitle, isPresented: $confirming, presenting: confirmingRemoval) { entry in
                 Button(TreatmentRemoval.actionTitle, role: .destructive) { remove(entry) }
                     .accessibilityInputLabels(A11y.Spoken.deleteTreatment)

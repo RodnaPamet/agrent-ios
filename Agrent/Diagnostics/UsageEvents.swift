@@ -73,6 +73,10 @@ final class UsageEvents {
         case referralShareNative = "referral_share_native"
         case referralShareViber = "referral_share_viber"
         case referralShareCopied = "referral_share_copied"
+        /// «Подсказка по снимка» (agri-saas P10.8): asked, and an answer shown.
+        /// Counts only — never the photo or a word of the answer.
+        case photoHintRequested = "photo_hint_requested"
+        case photoHintShown = "photo_hint_shown"
     }
 
     // `Surface` lives in UsageSurface.swift: its values are web routes,

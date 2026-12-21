@@ -207,6 +207,7 @@
 /api/t/{tenantSlug}/ortho/coverage
 /api/t/{tenantSlug}/ortho/tiles/{z}/{x}/{y}
 /api/t/{tenantSlug}/parcels/by-crop
+/api/t/{tenantSlug}/photo-hint
 /api/t/{tenantSlug}/push-subscriptions
 /api/t/{tenantSlug}/reports/campaign-diary
 /api/t/{tenantSlug}/reports/field-briefing

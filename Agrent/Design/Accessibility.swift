@@ -245,6 +245,10 @@ enum A11y {
         /// not the journal itself, so not «Дневник» alone: that is a tab.
         static let farmRecord = spokenNames("Дневник (PDF)", "Farm record")
         static let epord = spokenNames("Пчелари", "ЕПОРД", "Beekeepers")
+        /// The Дневник page's «Подсказка по снимка» (agri-saas P10.8).
+        static let photoHint = spokenNames("Подсказка по снимка", "Снимка", "Photo hint")
+        /// Its «Друга снимка», after an answer.
+        static let photoHintAnother = spokenNames("Друга снимка", "Another photo")
         /// A Дневник row's swipe (#395): the WHOLE treatment, every parcel.
         static let deleteTreatment = spokenNames("Изтрий", "Delete")
         /// The bar that follows it, for five seconds before it is sent.

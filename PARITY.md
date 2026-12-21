@@ -1103,6 +1103,25 @@ listing's `occurredOn` had come from a column the treatment write never
 sets, so it was null on every row. It now comes from the entry's day, which
 is the one the journal list prints.
 
+### Matched — «Подсказка по снимка», an «Предположение на ИИ» from one photo (agri-saas P10.8, OD28, 2026-12-20)
+
+The web's journal-header dialog, natively: a camera button on the Дневник's
+bar takes or picks ONE crop photo and shows the server's cautious answer —
+what is visible, up to three possible causes, what to check — under the
+label «Предположение на ИИ», with the web's disclaimer and «Снимката не се
+запазва». Never a dose: the server has no field for one and counts what it
+withheld; the phone says so when the count is non-zero.
+
+- Shown only while `/me` resolves `ai.photo-hint` on (default off). The route
+  refuses as well.
+- The photo is downscaled to 1568 px on the phone and redrawn, so no EXIF
+  leaves it; it lives in memory for the one request and is never cached.
+- An unknown verdict reads as «cannot tell», an unknown likelihood as
+  «възможно» — the cautious reading in both cases.
+- Counted with `photo_hint_requested` / `photo_hint_shown`, no content.
+- Unverified from development: no real photo has been sent from the app; the
+  owner makes the first real request once the flag is on for their farm.
+
 ### Gap 6 — the list is capped at 50 with no paging — CLOSED 2026-09-22
 
 Cursor paging with an explicit "Покажи още", and the header count now
