@@ -78,6 +78,27 @@ struct ParcelMapView: View {
     /// middle is added once the map has the blocks there.
     @State private var fbPending: CLLocationCoordinate2D?
     @State private var fbExport: FbExport?
+    /// The farm's map markers (#805), and what is open of them.
+    @State private var markers = FarmMarkersStore()
+    @State private var newMarkerAt: MarkerPoint?
+    @State private var markerOpen: FarmMarkersAPI.Marker?
+    /// «Добави маркер» / «Избери ФБ», answered once per visit to the map
+    /// (owner, 2026-12-21): the screen's state, so leaving resets it.
+    @State private var holdChoice: MarkerHoldChoice?
+    @State private var holdAsked: HeldBlock?
+    @State private var askingHold = false
+
+    /// A spot held, for the new-marker sheet.
+    struct MarkerPoint: Identifiable {
+        let id = UUID()
+        let coordinate: CLLocationCoordinate2D
+    }
+
+    /// A hold on a ФБ waiting for «Добави маркер» / «Избери ФБ».
+    struct HeldBlock {
+        let coordinate: CLLocationCoordinate2D
+        let block: OrthoBlock
+    }
 
     struct FbExport: Identifiable {
         let id = UUID()
@@ -248,6 +269,30 @@ struct ParcelMapView: View {
             }
         }
         .sheet(item: $fbExport) { SeuBlocksSheet(blocks: $0.blocks) }
+        .sheet(item: $newMarkerAt) { point in
+            NewFarmMarkerSheet(coordinate: point.coordinate, store: markers)
+        }
+        .sheet(item: $markerOpen) { marker in
+            FarmMarkerSheet(marker: marker, store: markers, mayEdit: people.user?.mayWrite ?? true)
+        }
+        .confirmationDialog(
+            FarmMarkerWords.askTitle,
+            isPresented: $askingHold,
+            titleVisibility: .visible,
+            presenting: holdAsked
+        ) { asked in
+            Button(FarmMarkerWords.add) {
+                holdChoice = .marker
+                newMarkerAt = MarkerPoint(coordinate: asked.coordinate)
+            }
+            Button(FarmMarkerWords.pickBlock) {
+                holdChoice = .block
+                startSelection(with: asked.block)
+            }
+            Button("Отказ", role: .cancel) {}
+        } message: { _ in
+            Text(FarmMarkerWords.askNote)
+        }
         .onChange(of: mode) { _, now in if now != .orthophoto { endSelection() } }
         .onChange(of: ortho.blocks) { _, _ in resolvePendingBlock() }
         .sheet(item: $choosing) { choice in
@@ -417,14 +462,21 @@ struct ParcelMapView: View {
                         // In select mode a tap adds or removes it (#796).
                         if fbSelection != nil { fbSelection?.toggle(block) } else { blockShown = block }
                     } : nil,
-                // Holding a ФБ starts select mode for a СЕУ pack (#796).
+                // Holding a ФБ starts select mode for a СЕУ pack (#796);
+                // `onPointLongPress` below decides first, since markers (#805).
                 onBlockLongPress: mode == .orthophoto && !(people.user?.isOperator ?? false)
                     ? { startSelection(with: $0) } : nil,
                 selectedBlocks: fbSelection?.ids ?? [],
                 blocksFirst: fbSelection != nil,
                 showsDeviceLocation: deviceLocation.access == .allowed,
-                found: search.results.compactMap(\.found)
+                found: search.results.compactMap(\.found),
+                markers: markers.shown,
+                onMarkerTap: { markerOpen = $0 },
+                onPointLongPress: { coordinate, block in held(coordinate, on: block) }
             )
+            .overlay(alignment: .bottom) { FarmMarkerUndoBar(store: markers) }
+            .animation(.default, value: markers.pendingRemoval)
+            .task { await markers.load() }
             .overlay {
                 if windOnMap, let field = windField {
                     // Clouds and rain under the wind (owner, 2026-11-07).
@@ -935,6 +987,23 @@ struct ParcelMapView: View {
     /// area — after `leading`, the search's summary, on the jump a search
     /// ends with.
     // MARK: - ФБ select mode (#796)
+
+    /// A hold on the map (#805): a marker, the ФБ selection, or the question
+    /// between them — `MarkerHold` decides.
+    private func held(_ coordinate: CLLocationCoordinate2D, on block: OrthoBlock?) {
+        let blocksOffered = mode == .orthophoto && !(people.user?.isOperator ?? false)
+        let onBlock = blocksOffered && block != nil
+        switch MarkerHold.outcome(onBlock: onBlock, mayAdd: people.user?.mayWrite ?? true, remembered: holdChoice) {
+        case .addMarker: newMarkerAt = MarkerPoint(coordinate: coordinate)
+        case .pickBlock: if let block { startSelection(with: block) }
+        case .ask:
+            if let block {
+                holdAsked = HeldBlock(coordinate: coordinate, block: block)
+                askingHold = true
+            }
+        case .nothing: break
+        }
+    }
 
     private func startSelection(with block: OrthoBlock) {
         if fbSelection == nil { fbSelection = FbSelection(block) } else { fbSelection?.add(block) }
