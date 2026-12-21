@@ -47,8 +47,13 @@ struct AgroBenchmarks: Decodable, Equatable, Sendable {
         /// Above the 300th дка (30 ha), where the order sets a lower rate.
         let perDaOver30EurCents: Int?
         let commodities: [String]?
+        /// «area»: paid on every eligible hectare whatever is grown — ОПДУ and
+        /// the redistributive payment (agri-saas #3724) — so it belongs to
+        /// every crop. Absent or «coupled»: coupled support for `commodities`.
+        let kind: String?
         let cite: AgroCalendar.Citation?
         var id: String { scheme }
+        var isArea: Bool { kind == "area" }
         var title: String { label?.bg ?? scheme }
         /// Whether the euro figure was converted from leva. An order in euro
         /// is only divided per дка, and must not carry the converted marker.
@@ -75,10 +80,12 @@ struct AgroBenchmarks: Decodable, Equatable, Sendable {
     /// A calendar crop's coupled-support schemes.
     func rates(for crop: AgroCalendar.Crop) -> [Rate] { rates(for: crop.commodityCanonical) }
 
-    /// The coupled-support schemes that name the commodity, euro figure known.
+    /// The support a crop gets, euro figure known: the area payments every
+    /// crop gets (owner, 2026-12-21: wheat, barley, maize and sunflower showed
+    /// nothing), then the coupled schemes that name it.
     func rates(for commodity: String?) -> [Rate] {
         guard let commodity else { return [] }
-        return shownRates.filter { $0.commodities?.contains(commodity) == true }
+        return shownRates.filter(\.isArea) + shownRates.filter { !$0.isArea && $0.commodities?.contains(commodity) == true }
     }
 
     /// Every rate the phone can show: the ones the server converted.
@@ -118,7 +125,10 @@ final class AgroBenchmarksStore {
 enum BenchmarkWords {
     static let supportTitle = "Подпомагане"
     static let nationalTitle = "За страната"
-    static let supportIntro = "Обвързана подкрепа за доходи: сума на декар допустима площ, по заповедта на министъра."
+    static let supportIntro = "Сума на декар допустима площ, по заповедите на министъра."
+    /// The area payments, paid whatever is grown (agri-saas #3724).
+    static let areaTitle = "За всички култури"
+    static let coupledTitle = "Обвързана подкрепа за доходи"
 
     /// «Среден добив за страната (2024)».
     static func yieldLabel(_ y: AgroBenchmarks.Yield) -> String {
@@ -130,9 +140,10 @@ enum BenchmarkWords {
         "\(Num.text(y.kgPerDa)) кг/дка"
     }
 
-    /// «Обвързана подкрепа (2024)».
+    /// «Обвързана подкрепа (2024)»; an area payment by its own name,
+    /// «Основно подпомагане на доходите (ОПДУ) (2025)».
     static func rateLabel(_ r: AgroBenchmarks.Rate) -> String {
-        "Обвързана подкрепа (\(r.campaign))"
+        r.isArea ? "\(r.title) (\(r.campaign))" : "Обвързана подкрепа (\(r.campaign))"
     }
 
     /// «13,02 EUR на дка».
