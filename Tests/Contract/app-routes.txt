@@ -216,6 +216,7 @@
 /api/t/{tenantSlug}/push-subscriptions
 /api/t/{tenantSlug}/reports/campaign-diary
 /api/t/{tenantSlug}/reports/field-briefing
+/api/t/{tenantSlug}/reports/fields-by-district
 /api/t/{tenantSlug}/security/mfa/challenge/verify
 /api/t/{tenantSlug}/task-templates
 /api/t/{tenantSlug}/task-templates/{id}

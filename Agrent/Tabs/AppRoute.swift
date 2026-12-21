@@ -67,6 +67,9 @@ enum AppRoute: Hashable, Sendable {
     /// A personal conversation (#593); `title` is the inbox row's name, for
     /// the title before the first page lands.
     case directConversation(id: String, title: String?)
+    /// «Всички на картата» in «По землища» (#807): one землище's fields on
+    /// the map, from every block they are in.
+    case districtMap(title: String, fieldIDs: [String])
 
     func hash(into hasher: inout Hasher) {
         switch self {
@@ -87,6 +90,7 @@ enum AppRoute: Hashable, Sendable {
         case .forYou: hasher.combine("forYou")
         case .machineID(let id): hasher.combine("machineID"); hasher.combine(id)
         case .directConversation(let id, _): hasher.combine("directConversation"); hasher.combine(id)
+        case .districtMap(let title, let ids): hasher.combine("districtMap"); hasher.combine(title); hasher.combine(ids)
         }
     }
 
@@ -112,6 +116,7 @@ enum AppRoute: Hashable, Sendable {
         // The machines live on the farm's map; «Машини» itself is a menu
         // sheet, not a tab.
         case .machineID: .locations
+        case .districtMap: .locations
         }
     }
 
@@ -149,6 +154,7 @@ enum AppRoute: Hashable, Sendable {
         case .forYou: ForYouView()
         case .machineID(let id): MachineLinkView(assetID: id)
         case .directConversation(let id, let title): DirectConversationView(conversationID: id, title: title)
+        case .districtMap(let title, let ids): DistrictFieldsMap(title: title, fieldIDs: Set(ids))
         }
     }
 }
