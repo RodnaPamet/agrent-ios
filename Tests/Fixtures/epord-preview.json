@@ -1,0 +1,12 @@
+{
+  "window": { "state": "open", "opensAt": "2026-10-04T07:00:00.000Z", "closesAt": "2026-10-07T04:00:00.000Z" },
+  "timeProblem": null,
+  "blocks": [
+    { "blockId": "00000-11", "areaDka": 42.0, "crops": ["Пшеница"],
+      "parcels": [ { "id": "par_synthetic_1", "name": "SYNTH-1" }, { "id": "par_synthetic_2", "name": "SYNTH-2" } ],
+      "submittedAt": null }
+  ],
+  "unplaced": [],
+  "blocksUnavailable": false,
+  "products": [ { "productName": "Синтетичен препарат 100 ЕК", "pppRegistrationNo": null, "dosePerDka": 7.5, "doseUnit": "мл" } ]
+}

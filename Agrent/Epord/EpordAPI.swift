@@ -28,7 +28,7 @@ enum EpordAPI {
         let products: [Product]
     }
 
-    struct Window: Decodable, Equatable, Sendable {
+    struct Window: Decodable, Equatable, Sendable, Hashable {
         /// `open`, `tooEarly` (submit from `opensAt`) or `tooLate`.
         let state: String
         let opensAt: Date
@@ -40,7 +40,7 @@ enum EpordAPI {
         let name: String
     }
 
-    struct Block: Decodable, Equatable, Sendable, Identifiable {
+    struct Block: Decodable, Equatable, Sendable, Identifiable, Hashable {
         let blockId: String
         let areaDka: Double
         let crops: [String]
@@ -50,7 +50,7 @@ enum EpordAPI {
         var id: String { blockId }
     }
 
-    struct Preview: Decodable, Equatable, Sendable {
+    struct Preview: Decodable, Equatable, Sendable, Hashable {
         let window: Window
         /// `notWholeHours`, `endNotAfterStart` or `tooLong`, or nil.
         let timeProblem: String?
