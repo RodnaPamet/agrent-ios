@@ -109,6 +109,8 @@ final class FormSurfaceTests: XCTestCase {
         XCTAssertTrue(Self.hasRowBackground(page[0].rows))
         XCTAssertFalse(Self.hasRowBackground(bare[0].rows))
         XCTAssertTrue(Self.hasRowBackground("Text(a).listRowBackground(Palette.Surface.card)"))
+        // A row on a page of boxes that is not in a box: the page colour too.
+        XCTAssertTrue(Self.hasRowBackground("Picker().formPageRow()"))
 
         // The modifiers stop at the first line that is not one, so a later
         // list's `.pageBackground()` cannot vouch for this one.
@@ -121,7 +123,7 @@ final class FormSurfaceTests: XCTestCase {
 
     /// A row background, as `pageRow()` / `cardRow()` set it.
     private static func hasRowBackground(_ rows: String) -> Bool {
-        rows.range(of: #"\.(pageRow|cardRow)\(\)|\.formRow\(|FormListHeading\(|FormListSection\(|\.listRowBackground\("#, options: .regularExpression) != nil
+        rows.range(of: #"\.(pageRow|cardRow|formPageRow)\(\)|\.formRow\(|FormListHeading\(|FormListSection\(|\.listRowBackground\("#, options: .regularExpression) != nil
     }
 
     /// `List {` or `List(…) {` — not `ParcelHistorySectionList(`.

@@ -422,8 +422,7 @@ struct ParcelHistoryView: View {
                                      onSlopeInfo: { showingSlope = true },
                                      landscape: landscape.features)
                             .padding(.vertical, 4)
-                            .listRowSeparator(.hidden)
-                            .pageRow()
+                            .formPageRow()
                     }
                 }
                 // The journal's questions, each a box (owner, 2026-12-20):
@@ -519,8 +518,7 @@ struct ParcelHistoryView: View {
                 .accessibilityInputLabels(A11y.Spoken.rename)
             }
         }
-        .listRowSeparator(.hidden)
-        .pageRow()
+        .formPageRow()
     }
 
     // MARK: - Risk

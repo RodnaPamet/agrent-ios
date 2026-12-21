@@ -137,15 +137,15 @@ struct SoilGuideView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .pageRow()
+                .formPageRow()
                 switch store.state {
                 case .loading:
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 80)
-                        .pageRow()
+                        .formPageRow()
                 case .failed(let message):
                     ErrorState(message: message) { await store.reload() }
-                        .pageRow()
+                        .formPageRow()
                 case .loaded(let guide, _):
                     // Each subject group in a box of its own, as the journal's
                     // record (#801): its title, what it covers, its topics.
@@ -209,7 +209,7 @@ struct SoilSectionView: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .pageRow()
+            .formPageRow()
             // What to know, then where it comes from: two boxes (#801).
             FormListSection(SoilWords.points) {
                 ForEach(Array(section.points.enumerated()), id: \.offset) { _, point in

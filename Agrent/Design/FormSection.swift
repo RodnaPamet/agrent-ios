@@ -28,7 +28,7 @@ struct FormSection<Content: View>: View {
         .padding(FormSectionStyle.inner)
         .padding(.top, title == nil ? 0 : 4)
         .background {
-            OpenCornerEdge().stroke(FormSectionStyle.edge, lineWidth: 1)
+            OpenCornerEdge().tapered().fill(FormSectionStyle.edge)
         }
         .overlay(alignment: .topLeading) {
             if let title {
@@ -161,7 +161,8 @@ struct FormRowEdge: View {
                 bottom: position == .last || position == .only,
                 topAtMiddle: legend
             )
-            .stroke(FormSectionStyle.edge, lineWidth: 1)
+            .tapered()
+            .fill(FormSectionStyle.edge)
             .padding(.horizontal, FormSectionStyle.listMargin)
         }
     }
@@ -187,6 +188,17 @@ extension View {
     func formList() -> some View {
         listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 1)
+    }
+
+    /// A row on a page of boxes that is NOT in a box — the calculator's crop
+    /// picker, a page's lead text. The page colour, and NO divider: a plain
+    /// List draws one above and below such a row, and on «Калкулатор» those
+    /// were two straight full-width lines over the boxes that the sample the
+    /// owner chose does not have (owner, 2026-12-21: «the borders are still
+    /// not changed»). On a page of boxes the only lines are the boxes' own.
+    func formPageRow() -> some View {
+        pageRow()
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -236,6 +248,10 @@ struct FormListSection<Content: View>: View {
             Group { content }.formRow(.middle)
             FormListClose()
         }
+        // A plain List also rules a line across the page above and below each
+        // SECTION; the box draws its own edge, so those would be lines outside
+        // it (see `formPageRow`).
+        .listSectionSeparator(.hidden)
     }
 }
 
@@ -273,34 +289,134 @@ struct OpenCornerEdge: Shape {
     /// …and over how long a stretch: a soft taper, not a hook.
     static let curlRun: CGFloat = 12
 
-    func path(in rect: CGRect) -> Path {
+    /// One rule or side of the edge, as points along its middle, and whether
+    /// each end is a REAL end — at an open corner — or only where a List row
+    /// stops and the next row's side carries on.
+    struct Run {
+        var points: [CGPoint]
+        var openStart: Bool
+        var openEnd: Bool
+    }
+
+    /// The rules and sides, each a run of points: the corner ends' soft drops
+    /// are sampled, so a run can be drawn thinning along its length.
+    func runs(in rect: CGRect) -> [Run] {
         let r = rect.insetBy(dx: 0.5, dy: 0.5)
         let g = Self.gap, c = Self.curl, run = Self.curlRun
         let topY = topAtMiddle ? rect.midY : r.minY
-        var p = Path()
-        if top {
-            p.move(to: CGPoint(x: r.minX + g, y: topY + c))
-            p.addQuadCurve(to: CGPoint(x: r.minX + g + run, y: topY), control: CGPoint(x: r.minX + g + run / 2, y: topY))
-            p.addLine(to: CGPoint(x: r.maxX - g - run, y: topY))
-            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: topY + c), control: CGPoint(x: r.maxX - g - run / 2, y: topY))
+        func rule(at y: CGFloat, dropTo cy: CGFloat) -> Run {
+            var pts = Self.quad(from: CGPoint(x: r.minX + g, y: cy), control: CGPoint(x: r.minX + g + run / 2, y: y),
+                                to: CGPoint(x: r.minX + g + run, y: y))
+            pts += Self.quad(from: CGPoint(x: r.maxX - g - run, y: y), control: CGPoint(x: r.maxX - g - run / 2, y: y),
+                             to: CGPoint(x: r.maxX - g, y: cy))
+            return Run(points: pts, openStart: true, openEnd: true)
         }
-        if bottom {
-            p.move(to: CGPoint(x: r.minX + g, y: r.maxY - c))
-            p.addQuadCurve(to: CGPoint(x: r.minX + g + run, y: r.maxY), control: CGPoint(x: r.minX + g + run / 2, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.maxX - g - run, y: r.maxY))
-            p.addQuadCurve(to: CGPoint(x: r.maxX - g, y: r.maxY - c), control: CGPoint(x: r.maxX - g - run / 2, y: r.maxY))
-        }
+        var out: [Run] = []
+        if top { out.append(rule(at: topY, dropTo: topY + c)) }
+        if bottom { out.append(rule(at: r.maxY, dropTo: r.maxY - c)) }
         // The sides, from below the top corner to above the bottom one. A row
         // that neither starts nor ends the box runs them its whole height; one
         // too short to clear a corner draws none, and the next row carries on.
         let from = top ? topY + g : rect.minY
         let to = bottom ? r.maxY - g : rect.maxY
         if to > from {
-            p.move(to: CGPoint(x: r.minX, y: from))
-            p.addLine(to: CGPoint(x: r.minX, y: to))
-            p.move(to: CGPoint(x: r.maxX, y: from))
-            p.addLine(to: CGPoint(x: r.maxX, y: to))
+            for x in [r.minX, r.maxX] {
+                out.append(Run(points: [CGPoint(x: x, y: from), CGPoint(x: x, y: to)], openStart: top, openEnd: bottom))
+            }
         }
+        return out
+    }
+
+    /// The middle line of every run — what the tests measure the corners on.
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        for run in runs(in: rect) {
+            p.addLines(run.points)
+        }
+        return p
+    }
+
+    private static func quad(from a: CGPoint, control c: CGPoint, to b: CGPoint) -> [CGPoint] {
+        stride(from: 0.0, through: 1.0, by: 1.0 / 8).map { t in
+            let u = 1 - t
+            return CGPoint(x: u * u * a.x + 2 * u * t * c.x + t * t * b.x,
+                           y: u * u * a.y + 2 * u * t * c.y + t * t * b.y)
+        }
+    }
+
+    /// The edge as the sample draws it (owner, 2026-12-21: «the lines become
+    /// thinner at the end in the sample»): full weight along each rule and
+    /// side, thinning to a hair over its last stretch into an open corner.
+    func tapered(width: CGFloat = 1) -> TaperedEdge {
+        TaperedEdge(edge: self, width: width)
+    }
+}
+
+/// `OpenCornerEdge` drawn as filled ribbons rather than a stroke, because a
+/// stroke has one width all along. Fill it with the box colour.
+struct TaperedEdge: Shape {
+    let edge: OpenCornerEdge
+    let width: CGFloat
+    /// How long the thinning runs, back from an open end…
+    static let taperRun: CGFloat = 36
+    /// …and what is left of the width at the very end: a hair, not a point,
+    /// so the end stays visible.
+    static let endWidth: CGFloat = 0.15
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        for run in edge.runs(in: rect) {
+            p.addPath(ribbon(run))
+        }
+        return p
+    }
+
+    /// The width at a distance along a run: eased from `endWidth` up to full
+    /// over `taperRun` at each OPEN end, full everywhere else.
+    func width(along s: CGFloat, of length: CGFloat, run: OpenCornerEdge.Run) -> CGFloat {
+        func ease(_ d: CGFloat) -> CGFloat {
+            let t = min(max(d / Self.taperRun, 0), 1)
+            let smooth = t * t * (3 - 2 * t)
+            return Self.endWidth + (1 - Self.endWidth) * smooth
+        }
+        var f: CGFloat = 1
+        if run.openStart { f = min(f, ease(s)) }
+        if run.openEnd { f = min(f, ease(length - s)) }
+        return width * f
+    }
+
+    private func ribbon(_ run: OpenCornerEdge.Run) -> Path {
+        // Points every couple of points along the run, so the width can change
+        // along a straight stretch as well as along the sampled curves.
+        var pts: [CGPoint] = []
+        for (a, b) in zip(run.points, run.points.dropFirst()) {
+            let n = max(1, Int((hypot(b.x - a.x, b.y - a.y) / 2).rounded(.up)))
+            for i in 0..<n {
+                let t = CGFloat(i) / CGFloat(n)
+                pts.append(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+        }
+        if let last = run.points.last { pts.append(last) }
+        guard pts.count > 1 else { return Path() }
+
+        var along: [CGFloat] = [0]
+        for (a, b) in zip(pts, pts.dropFirst()) {
+            along.append(along[along.count - 1] + hypot(b.x - a.x, b.y - a.y))
+        }
+        let length = along[along.count - 1]
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        for i in pts.indices {
+            let a = pts[max(i - 1, 0)], b = pts[min(i + 1, pts.count - 1)]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let d = max(hypot(dx, dy), 0.0001)
+            let half = width(along: along[i], of: length, run: run) / 2
+            let nx = -dy / d * half, ny = dx / d * half
+            left.append(CGPoint(x: pts[i].x + nx, y: pts[i].y + ny))
+            right.append(CGPoint(x: pts[i].x - nx, y: pts[i].y - ny))
+        }
+        var p = Path()
+        p.addLines(left + right.reversed())
+        p.closeSubpath()
         return p
     }
 }

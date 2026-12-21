@@ -40,21 +40,21 @@ struct InviteFarmerView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .pageRow()
+                .formPageRow()
                 switch referral {
                 case .loading:
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 80)
-                        .pageRow()
+                        .formPageRow()
                 case .failed(let message):
                     ErrorState(message: message) { await reload() }
-                        .pageRow()
+                        .formPageRow()
                 case .loaded(let own, _):
                     if let url = own.url {
                         loaded(own, url: url)
                     } else {
                         ErrorState(message: UserMessage.text(for: URLError(.badServerResponse))) { await reload() }
-                            .pageRow()
+                            .formPageRow()
                     }
                 }
                 if canInviteMechanisator {
