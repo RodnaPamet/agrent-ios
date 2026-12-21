@@ -8,7 +8,9 @@ The app signs in only with **Sign in with Apple**, **Google** or **Microsoft**. 
 
 Fill in ONE of these before submitting (owner's step):
 - **Recommended:** a dedicated **Google** account for review, with no 2-step verification, that is a member of a demo farm with sample data. Put its email and password in "User name" and "Password".
-- **Or:** tick "Sign-in required" and say that the reviewer may use **Sign in with Apple** with their own Apple ID. The app then creates an empty account and walks them through creating a farm (the «Ново стопанство» wizard). Every screen works, but with no data.
+- **Not** the reviewer's own Apple ID with nothing else: a new account is refused until it spends an access key (`403 ACCESS_KEY_REQUIRED`, `Auth/AccessKey.swift`), so the reviewer would stop at the key screen. If you choose this route anyway, put an unused access key in the notes. The reviewer then creates an empty farm, with no data and nothing to report or block.
+
+What the demo account needs (social flags, a second account to report and block): [`privacy-and-review.md`](privacy-and-review.md) → "Demo account".
 
 ## Notes (English, paste as is)
 
@@ -25,6 +27,9 @@ WHAT TO LOOK AT
 
 LOCATION
 The app asks for location "While Using". It is used to (1) show the user's position on the farm map and the parcel they are standing in, which is never sent anywhere, and (2) show the weather and rainfall on Начало (Home). For (2) the position is rounded to about 5 km (at most two decimal places) before it is sent to Apple Weather (WeatherKit) and Open-Meteo. Without permission, the weather is for the centre of the farm's blocks.
+
+USER-GENERATED CONTENT
+Channels («Канали», menu), personal messages («Съобщения») and the exchange («Борса») show content from other users. On any other person's post, message or listing, «Сигнализирай» (Report) files a notice to our moderation queue, which a person reviews within 24 hours. «Блокирай потребителя» (Block user) hides that person's posts and stops them contacting you. Blocked people are listed in Профил → «Блокирани потребители», where you can unblock them. Moderators can remove content, ban a user from a channel and suspend an account. Every user accepts the terms of service, which do not tolerate objectionable content or abuse, before using the app. Contact: https://app.agrent.bg/dsa-contact
 
 ACCOUNT DELETION
 Menu (top left) → «Админ» → the account row at the top (Профил) → «Изтриване на профила» → «Изтрий профила». The account is frozen at once and deleted after a 30-day grace period, during which the user can restore it.

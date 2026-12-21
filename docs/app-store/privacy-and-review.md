@@ -1,0 +1,215 @@
+# App Privacy answers and App Review readiness
+
+P11.6 (agrent-ios #350, agri-saas #1202), written 2026-12-21 from the code:
+this repo at `262bcaf` plus `PrivacyInfo.xcprivacy` as changed in the same PR,
+and agri-saas `master` the same day. Every answer below cites the code that
+justifies it. Where the code doesn't settle a question, the answer is listed
+under **Open questions** with the evidence, and the tables below show the
+recommended answer.
+
+Companion files: [`review-notes.md`](review-notes.md) (the App Review
+Information page), [`listing-bg.md`](listing-bg.md) / [`listing-en.md`](listing-en.md)
+(the store listing).
+
+---
+
+## Open questions for the owner
+
+Each question has a recommended answer. Everything after this section assumes
+the recommendation until the owner rules.
+
+| # | Question | Evidence | Recommendation |
+|---|---|---|---|
+| Q1 | **Third-party AI: does the app need an explicit consent before data goes to the AI provider?** | Guideline **5.1.2(i)** (Nov 2025) requires the app to say when personal data is shared with third-party AI and to get explicit permission first. Production does not run its own model. `deploy/env.prod.example` says the default Ollama endpoint "this VM does not run", so completions go to an external API (`AI_BACKEND=claude` / `ANTHROPIC_API_KEY`, or an OpenAI-compatible `AI_BASE_URL`). Four features send farm data or photos to it: «Агрент» (`AssistantAPI`), «Подсказка по снимка» (`PhotoHintAPI`, photo stripped of metadata first), the invoice reader (`InvoiceScan`) and the risk analysis. The iOS app has no disclosure or consent screen for this. The live `/privacy` page names Sentry and Open-Meteo but says nothing about AI processing. | **Add a one-time consent before the first AI use, and name the provider in `/privacy`.** This is the most likely rejection on this list. Filed as #852. |
+| Q2 | **Is SaaS billing live in production?** (`STRIPE_SECRET_KEY` set) | agri-saas CLAUDE.md "Billing & entitlements": in SaaS mode, plans FREE/TRIAL/PRO/ENTERPRISE limit features, and a past-due farm loses some. iOS shows those refusals as plain statements with no link (`UserMessage.swift` `planLimitReached`, `PAST_DUE_RESTRICTED`), which **3.1.1** allows. But if paid plans unlock features that the iOS app then uses, **3.1.3(b) Multiplatform Services** expects the same items to be offered as in-app purchases too. | If billing is **off**: no change. `review-notes.md` already says "no paid features". If billing is **on**: say so before submitting. The review notes would then need to explain that the plan is a business subscription the farm buys on the web, and that is a rejection risk. |
+| Q3 | **Declare Financial Info → Other Financial Info?** | The app sends farm costs (`CreateCostEntry`, `/grain/costs/batch`), supplier invoices it reads and **stores** (`InvoiceScan`: "the stored invoice's id on every line"), and the insured sum for insurance requests (`InsuranceRequestForm`). For a sole-trader farmer, the farm's finances are the person's own. Apple: "Other Financial Info: such as salary, income, assets, debts, or any other financial information." | **Declare it:** linked, not tracking, App Functionality. It is the safe direction, as the owner ruled for location on 2026-11-26. The manifest does NOT have it yet. If the owner agrees, add `NSPrivacyCollectedDataTypeOtherFinancialInfo` to `PrivacyInfo.xcprivacy` and to `PrivacyManifestTests` in the same PR as the App Store Connect change. |
+| Q4 | **Declare Identifiers → Device ID for the push token?** | `PushAPI.Registration` sends the APNs device token to `push-subscriptions`, where it is stored in `PushSubscription` with the `userId`. Apple's definition ("the device's advertising identifier, or other device-level ID") does not name push tokens, and practice varies. | **Don't declare it.** An APNs token is issued per app and per device for delivery only, and can't identify the device to anyone else. If the owner prefers the safe direction, add Device ID (linked, App Functionality) to App Store Connect and the manifest together. |
+| Q5 | **Personal messages: Other User Content or Emails or Text Messages?** | The owner ruled on 2026-10-20 (#350) that **Борса messages** stay Other User Content. Personal messages (`DirectMessagesAPI`, `/api/social/conversations`) arrived after that ruling. | **Keep the 2026-10-20 ruling for both.** Re-ask only if the owner wants personal messages declared on their own. |
+| Q6 | **Support URL.** | `listing-bg.md` gave `https://app.agrent.bg/support`, which **redirects to the login page** (307 → `/login?next=%2Fsupport`, checked 2026-12-21). App Review needs a public page with a way to reach you. `https://app.agrent.bg/dsa-contact` answers 200 without signing in and shows the contact address (`DSA_CONTACT_EMAIL`). | **Use `https://app.agrent.bg/dsa-contact`.** Fixed in `listing-bg.md` in this PR. The address it shows is a personal mailbox. Think about a role address (support@ / privacy@) before launch. |
+| Q7 | **Safety flags in production.** | Blocking is behind `social.person-blocks` (`SafetyAPI.blockFlag`; the server routes 404 while it's off). Channels, personal messages and the public farm page are behind `social.channels`, `social.direct-messages` and `social.public-profile`. Reporting is never gated. Guideline **1.2** asks for blocking wherever user content is visible. | **Turn `social.person-blocks` on for everyone at the moment any social flag is on for anyone.** At minimum, turn it on for the review account before submitting. |
+| Q8 | **"Timely response" to reports.** | Guideline 1.2 asks for "timely responses to concerns". Notices land in the moderation queue (`/api/admin/moderation`, `/t/{slug}/admin/moderation`, web only). There is no automated content filter: `/dsa-contact` says so, and the code has none. | **The owner commits to a response time** (24 hours is what App Review usually expects). The review notes then say: reports go to a moderation queue that a person reviews within 24 hours, offending content is removed, and the poster can be banned from a channel or the account suspended. |
+| Q9 | **Age rating: is there a control to set 18+?** | The service is 18+ (OD33, 2026-12-21; `AgeConfirmation`). The age-rating questionnaire below calculates a rating from the answers, and the answers alone may come out lower than 18+. | In App Store Connect → Age Rating, **set the rating to 18+** with the "higher age rating" option, if the page offers one. If it doesn't, keep the calculated rating and let the in-app declaration enforce 18+. Check this on the page. |
+
+Issues filed for the code changes App Review needs: see **Gaps that need
+code** at the end.
+
+---
+
+## 1. App Privacy answers (App Store Connect → App Privacy)
+
+### First question
+
+**"Do you or your third-party partners collect data from this app?" → Yes.**
+
+**"Do you or your third-party partners use data for tracking purposes?" → No.**
+
+The code shows no tracking:
+- no `AdSupport`, `ASIdentifierManager`, `AppTrackingTransparency` or `identifierForVendor` anywhere in `Agrent/`;
+- no `NSUserTrackingUsageDescription` in `project.yml`;
+- `NSPrivacyTracking` is false and `NSPrivacyTrackingDomains` is empty;
+- the app's only third-party SDK is Sentry (`project.yml` `packages:`), and it sends nothing about the user (see Diagnostics below);
+- no ad or analytics SDK. Usage analytics go to the app's own server.
+
+### Data types to declare
+
+Paste these. For every row the answers are **Used for tracking: No**, and **Purpose: App Functionality** unless the row says otherwise.
+
+| Category → Data type | Collected | Linked to user | Purposes | Where in the code |
+|---|---|---|---|---|
+| Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google or Microsoft sign-in gives the server (`User.name`, stored encrypted). |
+| Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google and Microsoft sign-in give the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
+| Contact Info → Phone Number | **No** | — | — | Nothing the app sends carries a phone number. The only phone field in the app is `contactPhone` on a supplier company, typed by the platform operator in `AdminCompaniesView` (operator-only). It is a business's number, not the user's. The referral lead form with a phone is web-only. |
+| Contact Info → Physical Address | **No** *(see note)* | — | — | The farm profile has the registered business address (`FarmProfileText.address`). It is the farm's address for the legally required spray diary (БАБХ), so it is declared under Other User Content. |
+| User Content → **Emails or Text Messages** | No (Q5) | — | — | Messages are declared under Other User Content (owner, 2026-10-20). |
+| User Content → **Photos or Videos** | Yes | Yes | App Functionality | Account picture (`AccountPicture`), farm logo (`FarmLogo`), photo on a map marker (`FarmMarkersAPI`), photo on a channel post (`ChannelsAPI.postMedia`), scanned documents (`DocumentsAPI`), invoices (`InvoiceScan`). «Подсказка по снимка» (`PhotoHintAPI`) sends one photo that the server **does not keep** (agri-saas `usecases/photo-hint.ts`, "Nothing is stored"). |
+| User Content → **Audio Data** | Yes | Yes | App Functionality | Voice notes on channel posts (`Channels/VoiceNote.swift`, `ChannelsAPI.postMedia`), sent only when the person posts one. |
+| User Content → **Other User Content** | Yes | Yes | App Functionality | Farm records (journal, treatments, tasks, costs, parcels, crop seasons, drawn landscape features, map markers), the farm profile, the public farm page (`FarmBrandAPI`), channel posts and replies, Борса listings and messages, personal messages, reports filed (`SafetyAPI.report`), conversations with the assistant and what it remembers (`AssistantMemoryAPI`), insurance and supplier enquiries (`CreateLead`, `PromotionsAPI.sendLead`). |
+| User Content → Gameplay Content / Customer Support | **No** | — | — | No games, and no support form in the app. |
+| Identifiers → **User ID** | Yes | Yes | App Functionality | The account id in the session and on every record. |
+| Identifiers → Device ID | No (Q4) | — | — | The APNs token. See Q4. Sentry runs with `sendDefaultPii = false`. |
+| Location → **Precise Location** | Yes | **No** | App Functionality | The weather and rainfall on «Начало». `WeatherPlace.rounded` cuts the position to a 0.05° grid (about 5 km, at most two decimals) **on the phone**, then sends it to Apple Weather and Open-Meteo directly, with no account attached. Strictly this is *Coarse* (fewer than three decimals), but the owner chose to declare it as Precise on 2026-11-26 ("declaring more than is sent is the safe direction"). The precise position never leaves the phone: the map dot, the parcel you're standing in and the treatment place tick are all worked out on the device, and `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` holds the readers to the map files. |
+| Location → Coarse Location | No | — | — | Covered by the Precise answer above. Don't declare both. |
+| Usage Data → **Product Interaction** | Yes | Yes | **Analytics** | `UsageEvents` → `POST /api/t/{slug}/usage-events`. Event names come from a closed list, with no record ids and no typed text. The server stores them as `UsageEvent` with `userId` (agri-saas `telemetry.prisma`) and keeps them 90 days. Sent only while the server's `usage.events` flag is on. |
+| Usage Data → Advertising Data / Other Usage Data | No | — | — | — |
+| Diagnostics → **Crash Data** | Yes | **No** | App Functionality | Sentry (`CrashReporting.swift`). Only builds that carry the DSN send it (TestFlight and App Store builds). |
+| Diagnostics → **Performance Data** | Yes | **No** | App Functionality | Sentry: app hangs of 2 seconds or more, app start, a 2% sample of slow screens. |
+| Diagnostics → **Other Diagnostic Data** | Yes | **No** | App Functionality | Sentry's MetricKit reports, device model and iOS version. No user, IP address, device name, screenshot, view hierarchy, request URL or tap breadcrumb (`CrashReporting.scrub`, pinned by `PrivacyManifestTests`). |
+| Financial Info → Other Financial Info | **Q3: recommend Yes** | Yes | App Functionality | Farm costs, stored invoices, insured sums. See Q3. Not in the manifest yet. |
+| Financial Info → Payment Info / Credit Info | No | — | — | No payments in the app. |
+| Purchases → Purchase History | No | — | — | No in-app purchases. A Борса listing is an offer between farmers, not a purchase made in the app. |
+| Health & Fitness, Sensitive Info, Contacts, Browsing History | No | — | — | No HealthKit and no Contacts framework. Referrals share a link through the system share sheet, and the app never reads the address book. |
+| Search History | No | — | — | Channel and Борса searches go to the server for one request and are not stored (agri-saas `api/social/channel-search` writes nothing). |
+| Other Data | No | — | — | — |
+
+Notes on borderline items:
+
+- **Machines.** For a GPS tracker on a machine (`MachinesAPI.NewTracker`), the user sends the tracker's IMEI and a label. The positions come to the server from the tracker vendor, not from this app. Apple's label covers data the app collects, so tracker positions are not declared. The privacy notice already covers them (`RAW_POSITION_RETENTION_DAYS`).
+- **Viber referrals.** The app builds a link and hands it to the share sheet. Nothing about who it was sent to comes back.
+- **Google Drive copy** («Копие в Google Drive», `GoogleDriveConnect`). The server stores the Google access keys, encrypted. That's an integration credential, not a data type.
+
+### Manifest (`Agrent/Resources/PrivacyInfo.xcprivacy`)
+
+Checked 2026-12-21:
+
+| Check | Result |
+|---|---|
+| File exists, in the app target | Yes (`Agrent/Resources/`, under `sources: - path: Agrent`) |
+| `NSPrivacyTracking` | `false` ✔ |
+| `NSPrivacyTrackingDomains` | empty ✔ |
+| Collected data types match the table above | **Name was missing. Added in this PR**, and `PrivacyManifestTests` now expects it with a positive control on `ChannelsAPI.setDisplayName`. The other ten entries match. Q3 and Q4 are pending. |
+| Required reason: UserDefaults | Declared `CA92.1` ✔. The app uses `@AppStorage` and `UserDefaults.standard` (21 files), standard suite only, with no app group. |
+| Required reason: File timestamp | Declared `C617.1` ✔. `ResponseCache` and `OrthoTileCache` read `.contentModificationDateKey` of their own files under Caches (`OrthoTileCache` was missing from the comment; it is now listed). |
+| Required reason: System boot time | Not used. No `systemUptime` or `mach_absolute_time` in `Agrent/`. `ContinuousClock` in `RateLimit` is a Swift standard-library clock, not one of the listed APIs. Sentry ships its own manifest for its own use. |
+| Required reason: Disk space | Not used. `.fileSizeKey` is a file's size, not free space on the volume. |
+| Required reason: Active keyboards | Not used. |
+| Third-party SDK manifests | Sentry 9.32.0 ships `PrivacyInfo.xcprivacy` inside its xcframework. Xcode merges it into the privacy report. |
+
+**After this PR merges, App Store Connect needs one change:** add **Contact Info → Name** (linked, not tracking, App Functionality). Do it before submitting for review. TestFlight doesn't check the labels.
+
+---
+
+## 2. App Review readiness
+
+### Guideline 1.2: user-generated content
+
+| Requirement | iOS feature | Status |
+|---|---|---|
+| Report offensive content | «Сигнализирай» (`Safety/ReportSheet`, `POST /api/social/reports`, never behind a flag). On a channel post (the post's menu in `ChannelsView` and `ChannelThreadView`), a personal message (`DirectConversationView`), a Борса message (`Exchange/ConversationView`) and a Борса listing (`ListingDetailView` toolbar). | ✔ for posts, messages and listings. **Missing on the public farm page** (`PublicFarmView`): the server accepts `PROFILE` notices, but the app can't file one (#853). |
+| Block abusive users | «Блокирай потребителя» on a channel post, in a personal conversation and in a Борса conversation. «Блокирани потребители» in Профил to unblock. The server hides a blocked person's posts in the feed and refuses contact (`person-blocks.ts`, `channels.ts`). | ✔ in code, **but behind `social.person-blocks`** (Q7). |
+| Filter objectionable material | No automatic filter (Q8). What exists: a moderation queue a person works through (web), hiding a post, banning someone from a channel (`banned` in `ChannelsAPI`), slow mode, suspending an account, and blocking. | Explain this in the review notes (text below). If App Review insists on an automatic filter, that's a server change, not this app. |
+| Published contact information | `https://app.agrent.bg/dsa-contact` (public, shows the address). | ✔ once it is the Support URL (Q6). An in-app link would help (#853). |
+| Terms the user agrees to | `TermsAcceptanceView` (`/api/auth/terms`, the user must accept). | ✔. Check that `/terms` says objectionable content and abusive users aren't tolerated. App Review looks for that sentence. |
+
+Paste into the review notes (added to `review-notes.md` in this PR):
+
+> USER-GENERATED CONTENT
+> Channels («Канали», menu), personal messages («Съобщения») and the exchange («Борса») show content from other users. On any other person's post, message or listing, «Сигнализирай» (Report) files a notice to our moderation queue, which a person reviews within 24 hours. «Блокирай потребителя» (Block user) hides that person's posts and stops them contacting you. Blocked people are listed in Профил → «Блокирани потребители», where you can unblock them. Moderators can remove content, ban a user from a channel and suspend an account. Every user accepts the terms of service, which do not tolerate objectionable content or abuse, before using the app. Contact: https://app.agrent.bg/dsa-contact
+
+(The "24 hours" depends on Q8. Change it in `review-notes.md` too if the owner commits to something else.)
+
+### Guideline 5.1.1(v): account deletion
+
+✔ **The path exists:** Меню (top left) → «Админ» → the account row (Профил) → «Изтриване на профила» → «Изтрий профила». `ProfileView` → `DeleteAccountView` → `AuthClient` → `AccountDeletionAPI`. It's available for every role, mechanisators included («Админ» is in every menu, `AppMenu.swift`), and on the no-farm screens through Профил in the corner (`FarmGate.OutsideAFarm`). The account is frozen at once, can be restored for 30 days, and is then deleted (`DELETION_GRACE_DAYS`). App Review accepts a grace period when the app says so, and `DeleteAccountView` does. `review-notes.md` already documents it.
+
+### Guideline 4.8: Sign in with Apple
+
+✔ Sign in with Apple is offered next to Google and Microsoft (`AppleSignIn.swift`, `AuthClient`). It asks for the email scope only, so the user can hide the address with Apple's private relay (`User.isPrivateRelay` on the server). The button uses the system style and is labelled in Bulgarian (`developmentLanguage: bg`, agrent-ios #201).
+
+### Guideline 3.1.1: payments
+
+✔ No in-app purchase, no StoreKit, and no link or button to pay outside the app. The only payment wording is the server's refusal text, shown with no destination (agri-saas CLAUDE.md "Billing", #1490). External links lead to government services: the Registry Agency portal (`ParcelOwners.registerPortal`, a paid state service, not app content) and ЕПОРД (`EpordWebView`). Neither sells anything from the app. Watch Q2.
+
+### Guideline 5.1.2(i): third-party AI
+
+✘ **Not met** (Q1), #852.
+
+### Guideline 5.1.1(i): privacy policy
+
+- Privacy Policy URL: **`https://app.agrent.bg/privacy`** (public, 200 on 2026-12-21).
+- In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. A link in Профил would make it easy to find (#853).
+- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. **It does not cover the AI processing** (Q1).
+
+### Age rating questionnaire
+
+App Store Connect → the app → App Information → Age Rating. The answers, from the code:
+
+| Question | Answer | Why |
+|---|---|---|
+| Parental Controls | No | — |
+| Age Assurance | No | There is an 18+ **declaration** (`AgeConfirmation`, OD33), not verification. |
+| Unrestricted Web Access | No | The in-app web views open fixed pages: the farm's public page (`InAppBrowser`) and ЕПОРД (`EpordWebView`). Other links open in Safari. |
+| User-Generated Content | **Yes** | Channels, Борса listings, the public farm page. |
+| Messaging and Chat | **Yes** | Personal and Борса messages, channel replies. |
+| Advertising | No | No ads. Supplier offers («Промоции») are content the operator publishes, not an ad network. |
+| Profanity or Crude Humor | None | — |
+| Horror/Fear Themes | None | — |
+| Alcohol, Tobacco, or Drug Use or References | None | Plant-protection products are agrochemicals, not drugs. Answer **Infrequent** only if Apple's help text counts them. |
+| Medical or Treatment Information | None | — |
+| Health or Wellness Topics | No | — |
+| Sexual Content or Nudity / Graphic Sexual Content | None | — |
+| Cartoon, Realistic or Graphic Violence; Guns or Other Weapons | None | — |
+| Simulated Gambling; Contests; Gambling; Loot Boxes | None / No | The lunar calendar («Лунен календар») is folklore, not gambling. |
+| Made for Kids | No | — |
+
+Then set the rating to **18+** (Q9).
+
+### URLs
+
+| Field | Value |
+|---|---|
+| Privacy Policy URL | `https://app.agrent.bg/privacy` |
+| Support URL | `https://app.agrent.bg/dsa-contact` (Q6; `/support` requires sign-in) |
+| Marketing URL (optional) | `https://app.agrent.bg` |
+| Terms (if asked, or as a custom EULA) | `https://app.agrent.bg/terms` |
+
+### Demo account for App Review (owner's step, not done here)
+
+The owner creates it. Nothing here writes to production. A reviewer who signs
+in with their own Apple ID **cannot get in**: a new account with no access key
+or farm invitation is refused everywhere (`403 ACCESS_KEY_REQUIRED`,
+`Auth/AccessKey.swift`). `review-notes.md` offered that route as option B and
+now says so.
+
+What to create:
+
+1. **A Google account just for review** (no 2-step verification). Apple can't use a passkey or an SMS code. Sign it in once on the web, accept the terms, and declare 18+.
+2. **A demo farm** with synthetic data: a few blocks and parcels, crop-protection records, tasks, costs. The account is its **OWNER** (so «Админ» and account deletion are visible). Don't turn on the farm's second factor (`FarmSecondFactor`) for it.
+3. **Flags on for that account:** `social.channels`, `social.direct-messages`, `social.person-blocks`, `social.public-profile`, `usage.events` as production has it, and the AI features you want reviewed (`ai.photo-hint` …). Reporting needs no flag.
+4. **Something to report and block:** a second synthetic account that has posted in a channel the demo account belongs to, has sent it a personal message and has a Борса listing. Otherwise the reviewer can't find «Сигнализирай» or «Блокирай».
+5. A published name for the demo account (Профил), so its posts show a name.
+6. Put the Google address and password in App Review Information → Sign-in. Don't put them in this public repo.
+
+Account deletion: the reviewer may delete the demo account. Restore it within
+the 30 days (`DELETE /api/account/deletion` from the deletion-pending screen),
+or keep a second one ready.
+
+---
+
+## Gaps that need code (filed as issues)
+
+| Issue | Guideline | What |
+|---|---|---|
+| #852 | 5.1.2(i) | Disclose the third-party AI provider and get explicit consent before the assistant, photo hint, invoice reader or risk analysis send data to it. The privacy notice needs a matching paragraph (agri-saas). |
+| #853 | 1.2, 5.1.1(i) | «Сигнализирай» on the public farm page (`PROFILE` notice), and links to the privacy policy and the contact page in Профил. |
+
+Not code, but needed before submitting: Q2, Q7, Q8 and the demo account.

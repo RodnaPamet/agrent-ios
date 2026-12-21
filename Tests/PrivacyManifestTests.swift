@@ -47,6 +47,7 @@ final class PrivacyManifestTests: XCTestCase {
             "NSPrivacyCollectedDataTypeAudioData",
             "NSPrivacyCollectedDataTypeCrashData",
             "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeName",
             "NSPrivacyCollectedDataTypeOtherDiagnosticData",
             "NSPrivacyCollectedDataTypeOtherUserContent",
             "NSPrivacyCollectedDataTypePerformanceData",
@@ -89,7 +90,8 @@ final class PrivacyManifestTests: XCTestCase {
     }
 
     /// The reasons, read from the code: Sign in with Apple asks for the
-    /// email, and Профил uploads a photo.
+    /// email, Профил uploads a photo, a channel post carries a voice note,
+    /// and «Канали» publishes a name.
     func testEachDeclaredTypeHasItsReasonInTheCode() throws {
         let declared = try collectedTypes()
         let auth = try read("Agrent/Auth/AuthClient.swift")
@@ -105,6 +107,11 @@ final class PrivacyManifestTests: XCTestCase {
         let channels = try read("Agrent/Channels/ChannelsAPI.swift")
         XCTAssertTrue(channels.contains("static func postMedia"), "positive control: the media upload moved")
         XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeAudioData"))
+
+        // The name a person publishes for «Канали» and personal messages
+        // (agri-saas #2989): shown to other people, so linked (P11.6).
+        XCTAssertTrue(channels.contains("static func setDisplayName"), "positive control: the name write moved")
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeName"))
     }
 
     /// The device location is read for the farm's maps and NEVER leaves the
