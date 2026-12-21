@@ -1,0 +1,33 @@
+{
+  "year": 2026,
+  "currentYear": 2026,
+  "years": [2026, 2025],
+  "areaIsToday": true,
+  "truncated": false,
+  "districts": [
+    {
+      "ekatte": "00000",
+      "name": "Синтетично (00000)",
+      "areaHa": 34.758,
+      "fields": [
+        { "id": "par_holes", "locationId": "loc_synthetic_1", "name": "SYNTH-1", "displayName": null, "areaHa": 32.478,
+          "locality": "СИНТЕТИЧНА МЕСТНОСТ", "crops": ["Пшеница"], "cropSource": "current" },
+        { "id": "par_simple", "locationId": "loc_synthetic_1", "name": "SYNTH-2", "displayName": null, "areaHa": 2.28,
+          "locality": null, "crops": [], "cropSource": null }
+      ]
+    },
+    {
+      "ekatte": null,
+      "name": null,
+      "areaHa": 5.0,
+      "fields": [
+        { "id": "par_nogeom", "locationId": "loc_synthetic_1", "name": "SYNTH-3", "displayName": null, "areaHa": 5.0,
+          "locality": null, "crops": ["Царевица"], "cropSource": "current" }
+      ]
+    }
+  ],
+  "areasByYear": [
+    { "year": 2026, "areaHa": 37.478, "crops": [{ "crop": "Пшеница", "areaHa": 32.478 }, { "crop": "Царевица", "areaHa": 5.0 }] },
+    { "year": 2025, "areaHa": 0, "crops": [] }
+  ]
+}
