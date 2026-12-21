@@ -2705,6 +2705,39 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Времето"].waitForNonExistence(timeout: 10), "«Затвори» left «Времето» open")
     }
 
+    // MARK: - ✨ on a block's map (owner, 2026-12-21, #868)
+
+    /// In the page ✨ keeps the page's bottom-right corner, below the map;
+    /// in full screen it sits under the magnifier, and back again.
+    func testAssistantOnTheBlockMap() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT"]
+        app.launch()
+        assertSeamActive(app)
+        app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
+        app.cells.firstMatch.tap()
+        let search = app.buttons["Търсене по номер"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20), "no magnifier on the block's map\n\(app.debugDescription)")
+        let assistant = app.buttons["Агрент"]
+        XCTAssertTrue(assistant.waitForExistence(timeout: 10), "no ✨ on the block's page")
+        let fullScreen = app.buttons["Цял екран"]
+        XCTAssertGreaterThan(assistant.frame.minY, app.maps.firstMatch.frame.maxY, "in the page ✨ is on the map")
+        capture("31c-assistant-in-the-page", app: app)
+        fullScreen.tap()
+        let back = app.buttons["Обратно в страницата"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "the map did not go full screen")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThanOrEqual(assistant.frame.minY, search.frame.maxY - 1, "✨ is not under the magnifier")
+        XCTAssertLessThan(assistant.frame.maxY, back.frame.minY, "✨ is not above the map's buttons")
+        capture("31d-assistant-full-screen", app: app)
+        back.tap()
+        XCTAssertTrue(fullScreen.waitForExistence(timeout: 5), "the map did not go back into the page")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(assistant.frame.minY, app.maps.firstMatch.frame.maxY, "✨ stayed on the map")
+    }
+
     // MARK: - The wind and clouds on a block's own map (owner, 2026-11-07)
 
     /// Карта → the first block → the wind disc above «Моето
@@ -4476,7 +4509,7 @@ final class A11yShotsTests: XCTestCase {
         guard let root = try? app.snapshot() else { return }
         let window = app.windows.firstMatch.frame
         var controls: [OverlapCheck.Control] = []
-        func walk(_ node: XCUIElementSnapshot, inPage: Bool, inBar: Bool) {
+        func walk(_ node: XCUIElementSnapshot, inPage: Bool, inBar: Bool, inButton: CGRect?) {
             // A map is page too: its markers and ФБ labels move with it, so
             // one passing under «Цял екран» is content under a floating
             // control — the design — not two controls in one spot.
@@ -4485,14 +4518,18 @@ final class A11yShotsTests: XCTestCase {
             let page = inPage || [.collectionView, .table, .scrollView, .map].contains(node.elementType)
                 || node.identifier.hasPrefix("map-content.")
             let bar = inBar || node.elementType == .tabBar
-            if node.elementType == .button, !bar, node.isEnabled,
+            // A `Menu` in the bar is a button holding a nameless button of the
+            // same size (⋯ «Още», measured on a block's page): one control.
+            let isShell = inButton == node.frame && node.label.isEmpty && node.identifier.isEmpty
+            if node.elementType == .button, !bar, node.isEnabled, !isShell,
                OverlapCheck.isIconSized(node.frame), window.intersects(node.frame) {
                 controls.append(OverlapCheck.Control(name: node.label.isEmpty ? node.identifier : node.label,
                                                      frame: node.frame, inPage: page))
             }
-            for child in node.children { walk(child, inPage: page, inBar: bar) }
+            let button = node.elementType == .button ? node.frame : inButton
+            for child in node.children { walk(child, inPage: page, inBar: bar, inButton: button) }
         }
-        walk(root, inPage: false, inBar: false)
+        walk(root, inPage: false, inBar: false, inButton: nil)
         // The snapshot can hold one element twice (a button and its own
         // button child, measured on the map's ФБ labels and «Диктовка»): the
         // same name in the same frame is one control, not a clash.

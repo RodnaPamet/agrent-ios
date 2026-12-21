@@ -98,7 +98,9 @@ final class BottomChrome {
 /// Where a screen wants ✨ instead of the bottom-right corner: the bounds of
 /// the control it should sit under. The block map's bottom-right corner is
 /// its own column of buttons, and ✨ landed on them (owner, 2026-12-20:
-/// «move the assistant below the search button here»).
+/// «move the assistant below the search button here»). Only in full screen,
+/// where the two corners are one: in the page the map ends above the parcels
+/// list, and ✨ keeps the page's corner (owner, 2026-12-21, #868).
 struct AssistantSpotKey: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
@@ -108,9 +110,9 @@ struct AssistantSpotKey: PreferenceKey {
 
 extension View {
     /// ✨ goes just under this view, right-aligned with it, while it is on
-    /// screen; back in the bottom-right corner when it goes.
-    func placesAssistantBelow() -> some View {
-        anchorPreference(key: AssistantSpotKey.self, value: .bounds) { $0 }
+    /// screen and `active`; back in the bottom-right corner otherwise.
+    func placesAssistantBelow(_ active: Bool = true) -> some View {
+        anchorPreference(key: AssistantSpotKey.self, value: .bounds) { active ? $0 : nil }
     }
 
     /// A stack's assistant button, lower right, above its screens' bottom

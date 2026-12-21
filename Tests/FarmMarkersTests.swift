@@ -15,8 +15,10 @@ final class FarmMarkersTests: XCTestCase {
     /// Waits for `done`, polling, up to `limit` — never a fixed sleep: CI's
     /// runner is slower than this Mac, and a fixed 300 ms read a removal that
     /// had not finished yet as one that never would (#835's first run).
+    /// The limit is only a ceiling, so it is a long one: three seconds was
+    /// passed by the runner's starved main actor on 2026-12-21.
     @MainActor
-    private func until(_ limit: Duration = .seconds(3), _ done: @MainActor () async -> Bool) async {
+    private func until(_ limit: Duration = .seconds(60), _ done: @MainActor () async -> Bool) async {
         let clock = ContinuousClock()
         let deadline = clock.now + limit
         while clock.now < deadline {

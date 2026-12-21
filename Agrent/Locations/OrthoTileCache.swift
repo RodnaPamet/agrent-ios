@@ -23,15 +23,24 @@ actor OrthoTileCache {
     /// A tile older than this is fetched again.
     static let maxAge: TimeInterval = 60 * 24 * 3600
 
+    /// The folder's name carries a version, raised when the server's tiles
+    /// change under the same z/x/y. v2: until #845 a tile straddling two
+    /// years' flights was kept half white, and would have stayed so for
+    /// `maxAge`.
+    static let folderName = "ortho-tiles-v2"
+    /// Folders of earlier versions, deleted on the first write.
+    static let oldFolderNames = ["ortho-tiles-v1"]
+
     private let memory = NSCache<NSString, NSData>()
     private let directory: URL
     private let now: @Sendable () -> Date
     private var writesSinceTrim = 0
+    private var removedOldFolders = false
 
     init(directory: URL? = nil, now: @escaping @Sendable () -> Date = Date.init) {
         self.directory = directory
             ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("ortho-tiles-v1", isDirectory: true)
+                .appendingPathComponent(Self.folderName, isDirectory: true)
         self.now = now
         memory.totalCostLimit = Self.memoryBytes
         memory.countLimit = 6000
@@ -54,12 +63,23 @@ actor OrthoTileCache {
     /// A tile the server sent: kept in both, the disk trimmed now and then.
     func store(_ data: Data, for key: String) {
         memory.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+        removeOldFolders()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: url(key), options: .atomic)
         writesSinceTrim += 1
         if writesSinceTrim >= 200 {
             writesSinceTrim = 0
             trim()
+        }
+    }
+
+    /// Up to `diskBytes` of tiles nothing reads any more, once per launch.
+    private func removeOldFolders() {
+        guard !removedOldFolders else { return }
+        removedOldFolders = true
+        for name in Self.oldFolderNames {
+            try? FileManager.default.removeItem(
+                at: directory.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true))
         }
     }
 
