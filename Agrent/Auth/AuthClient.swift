@@ -900,7 +900,8 @@ final class AuthClient: NSObject {
             expiresAt: Date().addingTimeInterval(TimeInterval(granted.expiresIn)),
             termsPending: granted.termsPending ? true : nil,
             accessPending: granted.accessPending ? true : nil,
-            agePending: granted.agePending ? true : nil
+            agePending: granted.agePending ? true : nil,
+            sessionID: UUID().uuidString
         ))
     }
 
@@ -1037,7 +1038,8 @@ final class AuthClient: NSObject {
         TokenStore.save(Tokens(
             accessToken: payload.accessToken,
             refreshToken: payload.refreshToken,
-            expiresAt: Date().addingTimeInterval(TimeInterval(payload.expiresIn))
+            expiresAt: Date().addingTimeInterval(TimeInterval(payload.expiresIn)),
+            sessionID: UUID().uuidString
         ))
     }
 

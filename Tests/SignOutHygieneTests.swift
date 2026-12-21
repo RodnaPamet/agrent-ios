@@ -582,7 +582,7 @@ final class SignOutHygieneTests: XCTestCase {
     /// is handled instead. Everything else found must be called in
     /// `SessionReset.resetUserState()`.
     private static let notReset: [String: String] = [
-        "APIClient.shared": "no user data; its in-flight refresh is guarded by mayCommitRefresh",
+        "APIClient.shared": "no user data; its in-flight refresh is guarded by mayCommitRefresh and joined only by its own session",
         "SeedBurst.shared": "no user data; an animation in flight and the last crop and charge drawn",
         "OrthoTileCache.shared": "МЗХ's public orthophoto tiles, keyed by z/x/y, the same for every farm",
         "ResponseCache.shared": "purged by endSession and keyed on CacheScope",

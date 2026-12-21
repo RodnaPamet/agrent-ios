@@ -41,6 +41,14 @@ struct Tokens: Codable, Equatable, Sendable {
     /// #1670), so nil is both "none pending" and "not theirs to stop" — and
     /// the suspended screen offers the stop for a date, never without one.
     var suspendedErasesAt: Date? = nil
+    /// Which sign-in on this phone the pair belongs to: minted when a sign-in
+    /// saves its pair, carried by every refresh, never sent anywhere. The
+    /// refresh token cannot say it, because it changes with each rotation, so
+    /// a request still out when another person signed in could not tell their
+    /// pair from its own, rotated (`APIClient.refreshDecision`). Absent on
+    /// every pair stored before it existed; two absent ids are one session,
+    /// and the next sign-in's id differs from it.
+    var sessionID: String? = nil
 
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
 }
