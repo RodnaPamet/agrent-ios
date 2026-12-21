@@ -39,6 +39,25 @@ final class ChannelCardTests: XCTestCase {
         XCTAssertEqual(listing.body, "Новини: Цените на пшеницата растат", "positive control: the body is kept")
     }
 
+    /// An offer that has gone (agri-saas #3720): the server nulls the facts
+    /// and writes «Обявата вече не е налична» as the body, which is what
+    /// shows: never a stale offer, never "null".
+    func testAListingThatHasGoneShowsTheServersBody() async throws {
+        let gone = try await post(#"{"kind":"LISTING","unavailable":true,"payload":{"listingId":null,"commodity":null,"quantityTonnes":null,"pricePerTonne":null,"priceCurrency":null}}"#)
+        XCTAssertEqual(gone.card?.unavailable, true)
+        XCTAssertNil(gone.card?.listing)
+        XCTAssertNil(gone.card.flatMap(CardFace.init), "the body shows")
+
+        // The flag alone decides, should a fact ever be left in place.
+        let flagged = try await post(#"{"kind":"LISTING","unavailable":true,"payload":{"listingId":"l1","commodity":"wheat","quantityTonnes":"25","pricePerTonne":null,"priceCurrency":null}}"#)
+        XCTAssertNotNil(flagged.card?.listing, "positive control: the facts were readable")
+        XCTAssertNil(flagged.card.flatMap(CardFace.init), "an offer that has gone is never drawn")
+
+        let live = try await post(#"{"kind":"LISTING","unavailable":false,"payload":{"listingId":"l1","commodity":"wheat","quantityTonnes":"25","pricePerTonne":null,"priceCurrency":null}}"#)
+        XCTAssertEqual(live.card?.unavailable, false)
+        XCTAssertNotNil(live.card.flatMap(CardFace.init), "a live card is still drawn")
+    }
+
     func testOnlyAWebAddressOpens() async throws {
         let odd = try await post(#"{"kind":"NEWS","payload":{"title":"t","url":"javascript:alert(1)"}}"#)
         XCTAssertNil(odd.card?.news?.link)
