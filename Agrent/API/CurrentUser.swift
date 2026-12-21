@@ -654,12 +654,10 @@ final class CurrentUserStore {
             adoptTabs(resolved.inFarm(role: roleHere, permissions: tierHere))
         }
         answered = resolved
-        if let freshFlags {
-            flags.adopt(freshFlags)
-            // Only a FRESH answer's AI consent (#852): a cached `/me` may be
-            // from before the person agreed, and would ask them again.
-            AIConsent.shared.adopt(resolved?.aiConsent)
-        }
+        if let freshFlags { flags.adopt(freshFlags) }
+        // Only a FRESH answer's AI consent (#852), by the same test: a cached
+        // `/me` may be from before the person agreed, and would ask again.
+        if freshFlags != nil { AIConsent.shared.adopt(resolved?.aiConsent) }
         // The server's «Напомняне за ЕПОРД» (#831) is the truth; the device
         // setting the card reads is its cache.
         EpordReminder.adoptServer(resolved?.epordReminder)

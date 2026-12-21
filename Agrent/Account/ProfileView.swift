@@ -319,6 +319,9 @@ struct ProfileView: View {
         // Read again whenever the page opens — alongside `/me`, not after it:
         // a farm someone was added to on the web an hour ago belongs here now.
         .task { await farms.refreshFarms() }
+        // Where this person stands on AI processing (#852), when no fresh
+        // `/me` has said: «Функции с изкуствен интелект» is drawn once it is.
+        .task { await AIConsent.shared.refreshIfUnknown() }
         // Where iOS stands — again on a return, as the person may have just
         // been to Settings.
         .task { await permission.refresh() }

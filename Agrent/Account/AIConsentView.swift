@@ -156,55 +156,56 @@ extension View {
 /// «Функции с изкуствен интелект» in Профил: where the person stands, and the
 /// way to change it — «Оттегляне на съгласието» is never refused, and turns
 /// every AI feature off for them on the next request.
+///
+/// Draws nothing until the state is known, so it reads nothing itself: a
+/// `.task` on a view that can be empty never runs (`EmptyGroupTaskTests`).
+/// Профил's own `.task` asks (`AIConsent.refreshIfUnknown`).
 struct AIConsentSettings: View {
     @State private var consent = AIConsent.shared
     @State private var asking = false
 
     var body: some View {
-        Group {
-            if let state = consent.state {
-                Section {
-                    if state.required {
-                        Text(AIConsentText.offDescription(state.provider))
-                        Button {
-                            asking = true
-                        } label: {
-                            Label(AIConsentText.enable, systemImage: "sparkles")
-                        }
-                        .accessibilityInputLabels(A11y.Spoken.aiEnable)
-                    } else {
-                        Text(AIConsentText.onDescription(date: state.consentedOn, provider: state.provider))
-                        Button(role: .destructive) {
-                            Task {
-                                if await consent.withdraw() {
-                                    AccessibilityNotification.Announcement(AIConsentText.withdrawn).post()
-                                }
-                            }
-                        } label: {
-                            if consent.saving {
-                                ProgressView()
-                                    .frame(maxWidth: .infinity)
-                                    .accessibilityLabel(AIConsentText.withdraw)
-                            } else {
-                                Label(AIConsentText.withdraw, systemImage: "hand.raised")
-                            }
-                        }
-                        .disabled(consent.saving)
-                        .accessibilityInputLabels(A11y.Spoken.aiWithdraw)
+        if let state = consent.state {
+            Section {
+                if state.required {
+                    Text(AIConsentText.offDescription(state.provider))
+                    Button {
+                        asking = true
+                    } label: {
+                        Label(AIConsentText.enable, systemImage: "sparkles")
                     }
-                } header: {
-                    SectionHeader(AIConsentText.settingsTitle)
-                } footer: {
-                    SectionFooter {
-                        // The sheet says its own failure; this is the switch's.
-                        if !asking, let failure = consent.failure {
-                            Text(failure).foregroundStyle(Palette.error)
+                    .accessibilityInputLabels(A11y.Spoken.aiEnable)
+                } else {
+                    Text(AIConsentText.onDescription(date: state.consentedOn, provider: state.provider))
+                    Button(role: .destructive) {
+                        Task {
+                            if await consent.withdraw() {
+                                AccessibilityNotification.Announcement(AIConsentText.withdrawn).post()
+                            }
                         }
+                    } label: {
+                        if consent.saving {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                                .accessibilityLabel(AIConsentText.withdraw)
+                        } else {
+                            Label(AIConsentText.withdraw, systemImage: "hand.raised")
+                        }
+                    }
+                    .disabled(consent.saving)
+                    .accessibilityInputLabels(A11y.Spoken.aiWithdraw)
+                }
+            } header: {
+                SectionHeader(AIConsentText.settingsTitle)
+            } footer: {
+                SectionFooter {
+                    // The sheet says its own failure; this is the switch's.
+                    if !asking, let failure = consent.failure {
+                        Text(failure).foregroundStyle(Palette.error)
                     }
                 }
-                .asksAIConsent(isPresented: $asking)
             }
+            .asksAIConsent(isPresented: $asking)
         }
-        .task { await consent.refreshIfUnknown() }
     }
 }
