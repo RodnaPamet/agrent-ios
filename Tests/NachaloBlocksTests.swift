@@ -11,7 +11,7 @@ final class NachaloBlocksTests: XCTestCase {
 
     func testTheDefaultSetIsTheOwnersEightInHisOrder() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .weather, .rainfall, .grainPrice, .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
         XCTAssertEqual(Set(DashboardBlock.allCases).subtracting(DashboardBlock.defaultOrder),
@@ -43,10 +43,34 @@ final class NachaloBlocksTests: XCTestCase {
         // From now on the arrangement is the person's: off, moved, kept.
         first.toggle(.mzhDocuments)
         first.move(from: [0], to: 3)
-        let theirs: [DashboardBlock] = [.weather, .rainfall, .news, .grainPrice, .costs, .campaign, .tasks]
+        let theirs: [DashboardBlock] = [.weather, .grainPrice, .news, .rainfall, .costs, .campaign, .tasks]
         XCTAssertEqual(first.blocks, theirs)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs, "reset again at the next launch")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs)
+    }
+
+    /// Prices above the rainfall (owner, 2026-12-21), ONCE on a saved
+    /// arrangement: only the two trade places, the rest stays the person's,
+    /// and a later choice to put the rainfall first again is kept.
+    func testPricesMoveAboveTheRainfallOnceOnASavedArrangement() throws {
+        let saved = ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"]
+        let defaults = try phone(saved: saved, flags: [DashboardPreferences.nachaloSetKey])
+        let first = DashboardPreferences(defaults: defaults)
+        XCTAssertEqual(first.blocks, [.tasks, .weather, .grainPrice, .rainfall, .costs, .news])
+        XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"),
+                       ["tasks", "weather", "grainPrice", "rainfall", "costs", "news"], "written, not only shown")
+        // The person puts the rainfall back on top: kept from now on.
+        first.move(from: [3], to: 2)
+        XCTAssertEqual(first.blocks, [.tasks, .weather, .rainfall, .grainPrice, .costs, .news])
+        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.tasks, .weather, .rainfall, .grainPrice, .costs, .news])
+    }
+
+    func testPricesAlreadyAboveOrAbsentAreLeftAlone() {
+        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.grainPrice, .news, .rainfall]), [.grainPrice, .news, .rainfall])
+        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.rainfall, .news]), [.rainfall, .news])
+        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.news, .grainPrice]), [.news, .grainPrice])
+        // Positive control: the case it exists for.
+        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.rainfall, .news, .grainPrice]), [.grainPrice, .rainfall, .news])
     }
 
     /// The old Табло's blocks are replaced, not added to: the owner chose a
@@ -121,7 +145,7 @@ final class NachaloBlocksTests: XCTestCase {
         let mechanisator = Set(AppSurface.allCases.filter(\.isOperatorAllowed))
         let prefs = DashboardPreferences.ephemeral(blocks: DashboardBlock.defaultOrder)
         XCTAssertEqual(prefs.shown(in: Set(AppSurface.allCases)), DashboardBlock.defaultOrder)
-        XCTAssertEqual(prefs.shown(in: mechanisator), [.weather, .rainfall, .grainPrice, .mzhDocuments, .campaign, .tasks])
+        XCTAssertEqual(prefs.shown(in: mechanisator), [.weather, .grainPrice, .rainfall, .mzhDocuments, .campaign, .tasks])
         XCTAssertTrue(prefs.isOn(.costs))
     }
 
