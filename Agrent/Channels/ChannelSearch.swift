@@ -39,7 +39,7 @@ final class ChannelSearch {
 
     /// Return in the field, or the field cleared.
     func submit() async {
-        let trimmed = needle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = ChannelsAPI.searchCapped(needle.trimmingCharacters(in: .whitespacesAndNewlines))
         submitted = trimmed.isEmpty ? nil : trimmed
         await run()
     }

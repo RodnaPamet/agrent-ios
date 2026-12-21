@@ -1052,6 +1052,10 @@ enum UserMessage {
         // survives leaving, so the membership stays. «Напусни канала» is
         // hidden for a banned member already; this is for a stale screen.
         // The server catalogue's words.
+        // Channel search over 100 characters (agri-saas #3725). The phone
+        // cuts the words to 100 before sending, so this is for an older
+        // limit on the server's side. The server catalogue's words.
+        "SEARCH_TOO_LONG": "Въведете най-много 100 знака.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // «Поискай оферта» (#528, agri-saas #2725). The first is the server
