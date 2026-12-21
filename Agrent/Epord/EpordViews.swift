@@ -135,11 +135,15 @@ struct EpordNewNoticeView: View {
     @State private var chosen: Set<String> = []
     @State private var treatedText: [String: String] = [:]
     @State private var path: [Step] = []
-    @State private var preview: EpordAPI.Preview?
     @State private var working = false
     @State private var failure: String?
 
-    enum Step: Hashable { case place, preview }
+    /// The preview TRAVELS WITH ITS STEP. It was a separate `@State` read by
+    /// the destination, and on the owner's phone (2026-12-21) «Продължи» on
+    /// «Къде» opened a blank page with only the system back arrow — the
+    /// destination built before it saw the preview, and drew nothing. Carried
+    /// in the path, the page has what it shows the moment it exists.
+    enum Step: Hashable { case place, preview(EpordAPI.Preview) }
 
     private var sofia: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -229,15 +233,21 @@ struct EpordNewNoticeView: View {
                                        retryCrops: { await place.load() }) { _ in
                         Task { await runPreview() }
                     }
-                    .task { await place.load() }
-                    .floatingBack()
-                case .preview:
-                    if let preview {
-                        EpordPreviewView(preview: preview, input: input, working: working, failure: failure) {
-                            Task { await save() }
+                    // As the journal's form: a farm that grows one crop has it
+                    // chosen, and its parcels read, on arrival.
+                    .task {
+                        await place.load()
+                        if cropKey == nil, let crops = place.state.value, crops.count == 1 {
+                            cropKey = crops[0].key
+                            await place.loadFields(for: crops[0])
                         }
-                        .floatingBack()
                     }
+                    .floatingBack()
+                case .preview(let preview):
+                    EpordPreviewView(preview: preview, input: input, working: working, failure: failure) {
+                        Task { await save() }
+                    }
+                    .floatingBack()
                 }
             }
         }
@@ -248,8 +258,7 @@ struct EpordNewNoticeView: View {
         failure = nil
         defer { working = false }
         do {
-            preview = try await EpordAPI.preview(input)
-            path.append(.preview)
+            path.append(.preview(try await EpordAPI.preview(input)))
         } catch {
             failure = UserMessage.text(for: error)
         }

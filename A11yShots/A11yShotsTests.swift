@@ -1530,7 +1530,7 @@ final class A11yShotsTests: XCTestCase {
             swipes += 1
         }
         var drags = 0
-        while element.frame.maxY > floor, drags < 8 {
+        while element.frame.maxY > floor + Self.rowPaddingUnderBar, drags < 8 {
             // From just ABOVE the element when there is room: a drag that
             // starts on a map pans the map, not the page — and since #801
             // the task's parcels map sits in a box with its edge right
@@ -1545,8 +1545,14 @@ final class A11yShotsTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
             drags += 1
         }
-        return element.frame.maxY <= floor
+        // A row's frame carries its bottom padding below the last line, and
+        // since #814 a page ends where the bar starts rather than 76 pt
+        // above it: a few points of padding under the bar's top edge is a
+        // row wholly read (measured on Дневник's last row, 2026-12-21).
+        return element.frame.maxY <= floor + Self.rowPaddingUnderBar
     }
+
+    static let rowPaddingUnderBar: CGFloat = 12
 
     /// Where a drag moves the PAGE: the left margin, 18 pt in, low on the
     /// screen. A drag that starts on a map pans the map, and since #801 the
@@ -3270,6 +3276,58 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "«Отмени» did not bring the row back")
 
         XCTAssertFalse(app.buttons["Кошче"].exists, "«Кошче» was removed (#411)")
+    }
+
+    /// «Пчелари (ЕПОРД)» (#780) from the journal: a new notice's «Кога» and
+    /// «Какво», «Напред», «Къде» with the crop's parcels, «Продължи», and the
+    /// PREVIEW — the page that came up blank on the owner's phone
+    /// (2026-12-21). The preview is a read the seam answers; saving it is a
+    /// write and is never pressed.
+    func testEpordNewNoticeReachesItsPreview() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        let epord = app.buttons["Пчелари (ЕПОРД)"].firstMatch
+        XCTAssertTrue(epord.waitForExistence(timeout: 10), "no «Пчелари (ЕПОРД)» on Дневник")
+        epord.tap()
+        let new = app.buttons["Ново уведомление"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "no «Ново уведомление» on the ЕПОРД page")
+        new.tap()
+        let product = app.textFields["Препарат"].firstMatch
+        XCTAssertTrue(product.waitForExistence(timeout: 10), "no «Препарат» on the new notice")
+        product.tap()
+        product.typeText("Синтетичен препарат 100 ЕК")
+        let dose = app.textFields["Доза на декар"].firstMatch
+        dose.tap()
+        dose.typeText("7,5")
+        let next = app.buttons["Напред"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isEnabled, "«Напред» dimmed on a filled notice")
+        next.tap()
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Избери всички'")).firstMatch
+        // A farm with several crops picks one from «Култура» first; one crop
+        // is chosen on arrival.
+        if !all.waitForExistence(timeout: 8) {
+            let crop = app.buttons["Култура"].firstMatch
+            XCTAssertTrue(crop.waitForExistence(timeout: 5), "no «Култура» on «Къде»")
+            crop.tap()
+            let first = app.buttons.matching(NSPredicate(format: "label != 'Култура'")).element(boundBy: 0)
+            let option = app.collectionViews.buttons.firstMatch.exists ? app.collectionViews.buttons.firstMatch : first
+            option.tap()
+        }
+        XCTAssertTrue(all.waitForExistence(timeout: 15), "no parcels on «Къде»\n\(app.debugDescription)")
+        all.tap()
+        let proceed = app.buttons["Продължи"].firstMatch
+        XCTAssertTrue(proceed.waitForExistence(timeout: 5), "no «Продължи» on «Къде»")
+        proceed.tap()
+        // The preview's own content, not merely a page: the blank page had a
+        // back arrow too.
+        let block = app.staticTexts["ФБ 00000-11"].firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: 10),
+                      "«Продължи» did not reach the notice's preview\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("44-epord-preview", app: app)
     }
 
     /// A manual entry's «Изтрий» (owner, 2026-11-02: "add a swipe to delete

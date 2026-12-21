@@ -324,6 +324,11 @@ enum FixtureCatalogue {
         // P9.8: the channel directory. GETs only; posting, replying,
         // resolving and joining are writes, answered 501.
         (ChannelsAPI.listPath, "channels-list"),
+        // «Пчелари (ЕПОРД)» (#780): no notices yet, so the walk starts a new
+        // one. Saving it is a write, answered 501; its PREVIEW is answered
+        // from `epord-preview.json` by the seam (a read: the server composes
+        // the notice and stores nothing).
+        (EpordAPI.listPath, "epord-notices"),
         // No name yet: the composer asks «Как да Ви наричаме?». Saving it is
         // a write, answered 501.
         (ChannelsAPI.profilePath, "channel-profile"),

@@ -108,7 +108,7 @@ final class FixtureURLProtocol: URLProtocol {
             return
         }
 
-        // The ONE post answered (#483): the assistant's question, under its
+        // The first post answered (#483): the assistant's question, under its
         // own seam argument only, from a canned synthetic stream, so the
         // answer's drawing (a table, a list) can be photographed. It is a
         // read of the farm, not a write, and here nothing leaves the process.
@@ -116,6 +116,17 @@ final class FixtureURLProtocol: URLProtocol {
            let file = Self.bundle.url(forResource: "assistant-stream-answer", withExtension: "txt"),
            let data = try? Data(contentsOf: file) {
             finish(status: 200, body: data, contentType: "text/event-stream")
+            return
+        }
+
+        // The second (#780, 2026-12-21): a beekeepers' notice's PREVIEW. A
+        // read — the server composes the notice for the chosen parcels and
+        // stores nothing — so the walk can reach the page that went blank on
+        // the owner's phone.
+        if method == "POST", path == FixtureCatalogue.inFixtureFarm(EpordAPI.previewPath),
+           let file = Self.bundle.url(forResource: "epord-preview", withExtension: "json"),
+           let data = try? Data(contentsOf: file) {
+            finish(status: 200, body: data, contentType: "application/json")
             return
         }
 

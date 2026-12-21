@@ -140,6 +140,7 @@ final class FixtureSeamTests: XCTestCase {
             (FarmRiskAPI.leadsPath, "insurance-leads"),
             (FarmRiskAPI.analysisPath("par_holes"), "risk-analysis-holes"),
             (ChannelsAPI.listPath, "channels-list"),
+            (EpordAPI.listPath, "epord-notices"),
             (ChannelsAPI.feedPath("ch_wheat"), "channel-feed"),
             (ChannelsAPI.repliesPath("cp_q1"), "channel-replies"),
             (ChannelsAPI.profilePath, "channel-profile"),
@@ -436,6 +437,14 @@ final class FixtureSeamTests: XCTestCase {
     /// would leave the new payload unchecked while the suite stayed green —
     /// which is exactly how a component adopted by three of the five screens
     /// that needed it reported that it passed.
+    /// The ЕПОРД preview is answered by the seam itself (a POST that reads),
+    /// not the catalogue, so it is proved here on its own (#780).
+    func testTheEpordPreviewFixtureDecodes() async throws {
+        let preview = try await APIClient.shared.decode(try fixture("epord-preview"), as: EpordAPI.Preview.self)
+        XCTAssertEqual(preview.blocks.count, 1)
+        XCTAssertEqual(preview.window.state, "open")
+    }
+
     func testEveryCataloguedFixtureHasADecoderInThisFile() {
         let catalogued = Set(FixtureCatalogue.allFixtureNames)
         let checked = Set(Self.decoders.map(\.0))
@@ -569,6 +578,7 @@ final class FixtureSeamTests: XCTestCase {
         ("insurance-leads", { _ = try await FarmRiskAPI.decodeLeads(from: $0) }),
         ("risk-analysis-holes", { _ = try await FarmRiskAPI.decodeAnalysis(from: $0) }),
         ("channels-list", { _ = try await APIClient.shared.decode($0, as: ChannelsListProbe.self) }),
+        ("epord-notices", { _ = try await APIClient.shared.decode($0, as: EpordAPI.Notices.self) }),
         ("channel-feed", { _ = try await APIClient.shared.decode($0, as: ChannelPage.self) }),
         ("channel-profile", { _ = try await APIClient.shared.decode($0, as: PersonName.self) }),
         ("channel-replies", { _ = try await APIClient.shared.decode($0, as: ChannelPage.self) }),
