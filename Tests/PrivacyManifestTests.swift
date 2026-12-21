@@ -49,6 +49,7 @@ final class PrivacyManifestTests: XCTestCase {
             "NSPrivacyCollectedDataTypeEmailAddress",
             "NSPrivacyCollectedDataTypeName",
             "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+            "NSPrivacyCollectedDataTypeOtherFinancialInfo",
             "NSPrivacyCollectedDataTypeOtherUserContent",
             "NSPrivacyCollectedDataTypePerformanceData",
             "NSPrivacyCollectedDataTypePhotosorVideos",
@@ -91,7 +92,7 @@ final class PrivacyManifestTests: XCTestCase {
 
     /// The reasons, read from the code: Sign in with Apple asks for the
     /// email, Профил uploads a photo, a channel post carries a voice note,
-    /// and «Канали» publishes a name.
+    /// «Канали» publishes a name, and an invoice is read into costs.
     func testEachDeclaredTypeHasItsReasonInTheCode() throws {
         let declared = try collectedTypes()
         let auth = try read("Agrent/Auth/AuthClient.swift")
@@ -112,6 +113,13 @@ final class PrivacyManifestTests: XCTestCase {
         // (agri-saas #2989): shown to other people, so linked (P11.6).
         XCTAssertTrue(channels.contains("static func setDisplayName"), "positive control: the name write moved")
         XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeName"))
+
+        // The farm's costs and the supplier invoices read into them, which
+        // the server keeps (owner, 2026-12-21: declared as Other Financial
+        // Info, P11.6 Q3).
+        let invoices = try read("Agrent/Calculator/InvoiceScan.swift")
+        XCTAssertTrue(invoices.contains("postMultipart"), "positive control: the invoice upload moved")
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeOtherFinancialInfo"))
     }
 
     /// The device location is read for the farm's maps and NEVER leaves the

@@ -55,6 +55,12 @@
                      assistant's conversations. Messages stay here rather
                      than under Emails or Text Messages (owner, 2026-10-20,
                      #350).
+    Other Financial Info
+                     the farm's costs (CreateCostEntry), supplier invoices
+                     read into costs and stored (InvoiceScan), and the sum
+                     insured on an insurance request. For a sole-trader
+                     farmer these are the person's own finances (owner,
+                     2026-12-21, P11.6 Q3).
     Product Interaction
                      which screens open and which key actions are done
                      (#493, UsageEvents), for the usage page, PURPOSE
@@ -174,6 +180,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherFinancialInfo</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
