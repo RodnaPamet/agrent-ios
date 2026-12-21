@@ -379,6 +379,13 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
         var listing: Listing? = nil
         var scheme: Scheme? = nil
         var event: Event? = nil
+        /// The offer behind a LISTING card has gone: withdrawn, expired,
+        /// removed or frozen for deletion (agri-saas #3720). The server then
+        /// nulls the facts and serves «Обявата вече не е налична» as the
+        /// body, which is what the post shows. Read on its own as well, so a
+        /// stale fact the server ever left in place is never drawn as an
+        /// offer.
+        var unavailable: Bool = false
 
         /// A LISTING card (agri-saas #3084): decimals as STRINGS, never a
         /// double; a price counts only with its currency.
@@ -425,7 +432,7 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
 
     private struct CardWire: Decodable {
         let card: Card
-        private enum CodingKeys: String, CodingKey { case kind, payload }
+        private enum CodingKeys: String, CodingKey { case kind, payload, unavailable }
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let kind = try c.decode(String.self, forKey: .kind)
@@ -435,7 +442,8 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
             card = Card(kind: kind, news: payload(Card.News.self, if: "NEWS"),
                         listing: payload(Card.Listing.self, if: "LISTING"),
                         scheme: payload(Card.Scheme.self, if: "SCHEME"),
-                        event: payload(Card.Event.self, if: "EVENT"))
+                        event: payload(Card.Event.self, if: "EVENT"),
+                        unavailable: (try? c.decodeIfPresent(Bool.self, forKey: .unavailable)) ?? false)
         }
     }
 

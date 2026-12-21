@@ -496,7 +496,9 @@ struct ChannelPostRow: View {
 
 /// What a card shows, by kind. Nil when the kind is unknown or its facts
 /// are missing (the web's rule: NEWS, SCHEME and EVENT need a title,
-/// LISTING a commodity and a quantity), and the post shows its body.
+/// LISTING a commodity and a quantity), and the post shows its body. Nil
+/// too for a card whose offer has gone (`unavailable`, agri-saas #3720),
+/// whose body then says so.
 struct CardFace: Equatable {
     let heading: String
     let line: String
@@ -505,6 +507,7 @@ struct CardFace: Equatable {
     let listingID: String?
 
     init?(_ card: ChannelPost.Card) {
+        if card.unavailable { return nil }
         if let news = card.news {
             heading = ChannelWords.newsHeading
             line = news.title
