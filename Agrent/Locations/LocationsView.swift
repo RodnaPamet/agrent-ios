@@ -13,8 +13,9 @@ struct LocationsView: View {
     /// Whose farm this is: «Наклон на улица» is the platform farm's only.
     @State private var farms = FarmStore.shared
     /// «Блокове» or «По землища» (agrent-ios #807; owner 2026-12-21: inside
-    /// «Карта», not a page of its own).
-    @State private var mode: LocationsMode = .blocks
+    /// «Карта», not a page of its own). «По землища» first (owner, 2026-12-21,
+    /// #843: «This has to be the default option for Map, not Blocks»).
+    @State private var mode: LocationsMode = .districts
 
     enum LocationsMode: Hashable { case blocks, districts }
 

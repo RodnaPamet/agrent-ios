@@ -203,6 +203,9 @@ enum FixtureCatalogue {
         // One invented marker beside the synthetic parcels (#805). Adding,
         // editing and removing one are writes, answered 501.
         (FarmMarkersAPI.listPath, "map-markers"),
+        // «По землища», which «Карта» opens on (#843): the fixture farm's three
+        // parcels by an invented землище, for the current year.
+        (FieldsReportAPI.path(year: nil), "fields-by-district"),
         (LocationsAPI.itemsPath, "items"),
         // agrent-ios#384: the farm's crops for «Ново мероприятие». ONE crop,
         // so the flow chooses it as it would on a one-crop farm.

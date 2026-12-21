@@ -190,6 +190,7 @@ final class A11yShotsTests: XCTestCase {
                 XCTAssertTrue(tapMenuRow(screen.label, in: app), "«\(screen.label)» is in neither the bar nor the menu")
             }
             XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20), "«\(screen.label)» showed nothing")
+            if screen.label == "Карта" { showBlocks(app) }
             if let deeper = screen.deeper {
                 let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", deeper)).firstMatch
                 let cell = app.staticTexts[deeper].firstMatch
@@ -321,6 +322,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Карта"].waitForExistence(timeout: 10),
                       "no «Карта» button in the tab bar")
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
 
         // A fixture answers in milliseconds, so this wait is for the push and
         // the first layout rather than a network. Kept at 20s anyway: it
@@ -369,11 +371,19 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Карта"].waitForExistence(timeout: 10),
                       "no «Карта» button in the tab bar")
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20),
                       "Локации showed no rows within 20s — locations-list.json did not load")
         app.cells.firstMatch.tap()
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 20),
                       "the location did not push a screen")
+    }
+
+    /// «Карта» opens on «По землища» (#843); a test that goes to a block taps
+    /// «Блокове» first. Harmless where the switch is not there.
+    private func showBlocks(_ app: XCUIApplication) {
+        let blocks = app.buttons["Блокове"]
+        if blocks.waitForExistence(timeout: 10) { blocks.tap() }
     }
 
     // MARK: - The spray sheet's typed product (agrent-ios#237)
@@ -2653,6 +2663,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
         app.cells.firstMatch.tap()
         let weather = app.navigationBars.buttons["Времето"]
@@ -2708,6 +2719,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
         app.cells.firstMatch.tap()
         let toggle = app.buttons["Вятър на картата"]
@@ -2759,6 +2771,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
         app.cells.firstMatch.tap()
         let open = app.buttons["Търсене по номер"]
@@ -2832,6 +2845,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
         app.cells.firstMatch.tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "SYNTH-1")).firstMatch
@@ -3661,6 +3675,7 @@ final class A11yShotsTests: XCTestCase {
             XCTAssertTrue(openMenu(app), "no «Меню»")
             XCTAssertTrue(tapMenuRow("Карта", in: app), "«Карта» is neither on the bar nor in the menu")
         }
+        showBlocks(app)
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20),
                       "«Карта» showed no block — locations-list.json did not load")
         assertRightmostInBar("Импорт на граници", app: app)
