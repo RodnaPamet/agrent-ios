@@ -137,6 +137,14 @@ struct SatelliteParcelMap: UIViewRepresentable {
     /// nothing is searched.
     var found: [FoundOutline] = []
 
+    /// The farm's own markers (#805): a pin each, a tap opening it.
+    var markers: [FarmMarkersAPI.Marker] = []
+    var onMarkerTap: ((FarmMarkersAPI.Marker) -> Void)?
+    /// Holding any spot (#805): the point, and the ФБ under it when one is
+    /// drawn there. Set, it replaces `onBlockLongPress`, and the screen
+    /// decides between a marker and the ФБ selection (`MarkerHold`).
+    var onPointLongPress: ((CLLocationCoordinate2D, OrthoBlock?) -> Void)?
+
     /// The block's own parcel, as opposed to a physical block or a search
     /// result drawn over it. The one test for the three places that remount,
     /// restyle and render the parcels.
@@ -187,6 +195,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.syncLabels(base == .orthophoto ? parcels : [], in: view)
         context.coordinator.syncBadges(badges, on: parcels, in: view)
         context.coordinator.syncFound(found, in: view)
+        context.coordinator.syncMarkers(markers, in: view)
 
         let tap = UITapGestureRecognizer(
             target: context.coordinator,
@@ -224,8 +233,10 @@ struct SatelliteParcelMap: UIViewRepresentable {
         context.coordinator.onTap = onTap
         context.coordinator.onBlockTap = onBlockTap
         context.coordinator.onBlockLongPress = onBlockLongPress
+        context.coordinator.onPointLongPress = onPointLongPress
+        context.coordinator.onMarkerTap = onMarkerTap
         context.coordinator.blocksFirst = blocksFirst
-        context.coordinator.hold?.isEnabled = onBlockLongPress != nil
+        context.coordinator.hold?.isEnabled = onBlockLongPress != nil || onPointLongPress != nil
         context.coordinator.onRegionChange = onRegionChange
         context.coordinator.onVisibleRegion = onVisibleRegion
         context.coordinator.lockForOverlay(overlayLocked, in: view)
@@ -249,6 +260,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         // After the parcels: a remount puts them back on top, and a result
         // must stay above the parcel it outlines (`syncParcels` asks for it).
         context.coordinator.syncFound(found, in: view)
+        context.coordinator.syncMarkers(markers, in: view)
         context.coordinator.apply(camera, in: view)
         if view.showsUserLocation != showsDeviceLocation { view.showsUserLocation = showsDeviceLocation }
 
@@ -314,6 +326,9 @@ struct SatelliteParcelMap: UIViewRepresentable {
         weak var tap: UITapGestureRecognizer?
         weak var hold: UILongPressGestureRecognizer?
         var onBlockLongPress: ((OrthoBlock) -> Void)?
+        var onPointLongPress: ((CLLocationCoordinate2D, OrthoBlock?) -> Void)?
+        var onMarkerTap: ((FarmMarkersAPI.Marker) -> Void)?
+        private var mountedMarkers: [FarmMarkersAPI.Marker]?
         var blocksFirst = false
         private var selected: Set<String> = []
         private var mountedBase: Base?
@@ -557,10 +572,30 @@ struct SatelliteParcelMap: UIViewRepresentable {
 
         /// Holding a block: select mode starts with it (#796).
         @objc func handleLongPress(_ recogniser: UILongPressGestureRecognizer) {
-            guard recogniser.state == .began, let onBlockLongPress,
-                  let view = recogniser.view as? MKMapView else { return }
+            guard recogniser.state == .began, let view = recogniser.view as? MKMapView else { return }
             let coordinate = view.convert(recogniser.location(in: view), toCoordinateFrom: view)
-            if let block = block(at: MKMapPoint(coordinate), in: view) { onBlockLongPress(block) }
+            let block = block(at: MKMapPoint(coordinate), in: view)
+            // Any spot, with the ФБ under it if there is one (#805).
+            if let onPointLongPress {
+                onPointLongPress(coordinate, block)
+            } else if let onBlockLongPress, let block {
+                onBlockLongPress(block)
+            }
+        }
+
+        /// The farm's markers (#805), remounted only when they change.
+        func syncMarkers(_ markers: [FarmMarkersAPI.Marker], in view: MKMapView) {
+            guard markers != mountedMarkers else { return }
+            mountedMarkers = markers
+            view.removeAnnotations(view.annotations.filter { $0 is FarmMarkerAnnotation })
+            view.addAnnotations(markers.map(FarmMarkerAnnotation.init))
+        }
+
+        func mapView(_ view: MKMapView, didSelect annotation: MKAnnotation) {
+            guard let pin = annotation as? FarmMarkerAnnotation else { return }
+            // Deselected at once, so the same pin can be tapped again.
+            view.deselectAnnotation(annotation, animated: false)
+            onMarkerTap?(pin.marker)
         }
 
         /// Restyle the blocks whose selection changed.
@@ -692,6 +727,13 @@ struct SatelliteParcelMap: UIViewRepresentable {
         }
 
         func mapView(_ view: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if let pin = annotation as? FarmMarkerAnnotation {
+                let shown = view.dequeueReusableAnnotationView(withIdentifier: FarmMarkerAnnotationView.reuse) as? FarmMarkerAnnotationView
+                    ?? FarmMarkerAnnotationView(annotation: pin, reuseIdentifier: FarmMarkerAnnotationView.reuse)
+                shown.annotation = pin
+                shown.show(pin)
+                return shown
+            }
             if let badge = annotation as? ParcelTaskBadge {
                 let shown = view.dequeueReusableAnnotationView(withIdentifier: ParcelTaskBadgeView.reuse) as? ParcelTaskBadgeView
                     ?? ParcelTaskBadgeView(annotation: badge, reuseIdentifier: ParcelTaskBadgeView.reuse)

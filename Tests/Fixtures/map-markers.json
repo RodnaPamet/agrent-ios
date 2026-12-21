@@ -1,0 +1,6 @@
+{
+  "markers": [
+    { "id": "mk_synth_1", "lat": 42.552, "lon": 25.183, "note": "Синтетична бележка: мокро петно", "hasPhoto": false,
+      "createdByUserId": "usr_fixture", "createdAt": "2026-12-21T00:00:00.000Z", "updatedAt": "2026-12-21T00:00:00.000Z" }
+  ]
+}

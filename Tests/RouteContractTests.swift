@@ -297,6 +297,8 @@ final class RouteContractTests: XCTestCase {
             // mechanisator invitation, which is the staff invite (agri-saas #3651).
             ("ReferralsAPI.swift", [ReferralsAPI.path, MechanisatorInviteAPI.path]),
             // The beekeepers' notices prepared for ЕПОРД (#780, agri-saas #3638).
+            // A farm's map markers (#805, agri-saas #3661).
+            ("FarmMarkersAPI.swift", [FarmMarkersAPI.listPath, FarmMarkersAPI.markerPath(id), FarmMarkersAPI.photoPath(id)]),
             ("EpordAPI.swift", [EpordAPI.listPath, EpordAPI.previewPath, EpordAPI.noticePath(id),
                                 EpordAPI.blockPath(id, "{blockId}")]),
             // The task library (#824, agri-saas #3656): the library and a
