@@ -56,6 +56,8 @@ struct TaskDetailView: View {
     /// open, and whether the farmer answered it on this page.
     @State private var epordNotice: EpordReminder.Prefill?
     @State private var epordAnswered = false
+    /// «Не питай повече» writes the person's setting (#831).
+    @State private var epordSetting = EpordReminderSetting()
     /// «Запази като шаблон» (#824): saving, and what to say once it answered.
     @State private var savingTemplate = false
     @State private var templateMessage = ""
@@ -237,15 +239,18 @@ struct TaskDetailView: View {
     @ViewBuilder
     private func epordReminder(_ item: WorkItem) -> some View {
         if !epordAnswered, let due = item.dueAt,
-           EpordReminder.shows(taskID: item.id, operation: item.operationType, status: item.status, dueAt: due) {
+           EpordReminder.shows(taskID: item.id, operation: item.operationType,
+                               farmTaskType: item.metadataJson?.farmTaskType, status: item.status, dueAt: due) {
             EpordReminderCard(due: due) {
                 epordNotice = EpordReminder.prefill(due: due, lines: lines?.state.value?.lines ?? [])
             } later: {
                 EpordReminder.putOff(item.id)
                 epordAnswered = true
             } never: {
-                UserDefaults.standard.set(true, forKey: EpordReminder.offKey)
+                // Off for this person on the server too (#831), so the
+                // notification stops as well as the card.
                 epordAnswered = true
+                Task { await epordSetting.set(false) }
             }
         }
     }

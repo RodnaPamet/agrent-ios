@@ -35,11 +35,17 @@ enum EpordReminder {
         return calendar
     }
 
+    /// The task library's «Пръскане» is typed PEST_CONTROL and sets no field
+    /// operation (#830), so it is a spraying too — as the server's
+    /// notification job counts it (agri-saas #3654).
+    static let sprayingFarmTaskType = "PEST_CONTROL"
+
     /// Whether a task asks the question: a spraying, not finished or
     /// cancelled, due in ЕПОРД's window counted in Sofia days.
-    static func applies(operation: FieldOperationType?, status: WorkItemStatus, dueAt: Date?,
-                        now: Date = .now) -> Bool {
-        guard operation == .spray, let dueAt else { return false }
+    static func applies(operation: FieldOperationType?, farmTaskType: String? = nil,
+                        status: WorkItemStatus, dueAt: Date?, now: Date = .now) -> Bool {
+        let spraying = operation == .spray || farmTaskType == sprayingFarmTaskType
+        guard spraying, let dueAt else { return false }
         switch status {
         case .resolved, .closed, .canceled: return false
         default: break
@@ -52,11 +58,20 @@ enum EpordReminder {
 
     /// Whether to show it on this task now: it applies, the farmer has not
     /// turned it off, and has not put this task off.
-    static func shows(taskID: String, operation: FieldOperationType?, status: WorkItemStatus, dueAt: Date?,
+    static func shows(taskID: String, operation: FieldOperationType?, farmTaskType: String? = nil,
+                      status: WorkItemStatus, dueAt: Date?,
                       now: Date = .now, defaults: UserDefaults = .standard) -> Bool {
         guard !defaults.bool(forKey: offKey) else { return false }
         guard !(defaults.stringArray(forKey: laterKey) ?? []).contains(taskID) else { return false }
-        return applies(operation: operation, status: status, dueAt: dueAt, now: now)
+        return applies(operation: operation, farmTaskType: farmTaskType, status: status, dueAt: dueAt, now: now)
+    }
+
+    /// The server's answer from `/api/auth/me` (#831): it owns the setting,
+    /// and `offKey` is its cache on this phone. nil — a server from before the
+    /// field — leaves the device's own value alone.
+    static func adoptServer(_ enabled: Bool?, defaults: UserDefaults = .standard) {
+        guard let enabled else { return }
+        defaults.set(!enabled, forKey: offKey)
     }
 
     static func putOff(_ taskID: String, defaults: UserDefaults = .standard) {
@@ -105,16 +120,94 @@ enum EpordReminder {
     }
 }
 
+/// `PUT /api/account/epord-reminder {enabled}` (agri-saas #3654): the
+/// person's own setting, which the server's notification job reads. Read back
+/// from `/api/auth/me` as `epordReminder`; there is no GET.
+enum EpordReminderAPI {
+    static let path = "/api/account/epord-reminder"
+
+    static func set(_ enabled: Bool) async throws -> Bool {
+        struct Body: Encodable { let enabled: Bool }
+        struct Answer: Decodable { let enabled: Bool }
+        let data = try await APIClient.shared.putReturningData(path, body: Body(enabled: enabled))
+        return try await APIClient.shared.decode(data, as: Answer.self).enabled
+    }
+}
+
+/// The setting as «Профил» and «Не питай повече» change it: shown at once,
+/// written to the server, and put back with the reason if the server refuses —
+/// `ChannelDigestSwitch`'s shape. A success writes the device cache too, so
+/// the task card agrees before the next `/me`.
+@MainActor
+@Observable
+final class EpordReminderSetting {
+    private(set) var on: Bool
+    private(set) var saving = false
+    private(set) var failure: String?
+    var showsFailure = false
+
+    private let send: @MainActor (Bool) async throws -> Bool
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard,
+         send: @escaping @MainActor (Bool) async throws -> Bool = { try await EpordReminderAPI.set($0) }) {
+        self.defaults = defaults
+        self.on = !defaults.bool(forKey: EpordReminder.offKey)
+        self.send = send
+    }
+
+    /// A fresh `/me` answered: its value stands, unless a write is out.
+    func adopt(_ value: Bool?) {
+        guard let value, !saving else { return }
+        on = value
+    }
+
+    func set(_ wanted: Bool) async {
+        guard wanted != on, !saving else { return }
+        let before = on
+        on = wanted
+        saving = true
+        defer { saving = false }
+        do {
+            on = try await send(wanted)
+            defaults.set(!on, forKey: EpordReminder.offKey)
+            failure = nil
+        } catch {
+            on = before
+            failure = UserMessage.text(for: error)
+            showsFailure = true
+        }
+    }
+
+    static let failedTitle = "Настройката не е запазена"
+}
+
 /// «Напомняне за ЕПОРД» in «Профил»: on by default; «Не питай повече» turns
-/// it off, and this turns it back on. This phone's choice, as «Тема» is.
+/// it off, and this turns it back on — for this person on every phone and for
+/// the server's notifications, since #831.
 struct EpordReminderSwitch: View {
-    @AppStorage(EpordReminder.offKey) private var off = false
+    @State private var setting = EpordReminderSetting()
+    @State private var me = CurrentUserStore.shared
+    @State private var isOn = true
 
     var body: some View {
-        Toggle(isOn: Binding(get: { !off }, set: { off = !$0 })) {
+        Toggle(isOn: $isOn) {
             Label(EpordReminder.switchTitle, systemImage: Epord.symbol)
         }
+        .disabled(setting.saving)
         .accessibilityInputLabels(A11y.spokenNames(EpordReminder.switchTitle, "ЕПОРД", "Beekeepers reminder"))
+        .onChange(of: isOn) { Task { await setting.set(isOn) } }
+        .onChange(of: setting.on) { isOn = setting.on }
+        .task(id: me.user?.epordReminder) {
+            setting.adopt(me.user?.epordReminder)
+            isOn = setting.on
+        }
+        .alert(EpordReminderSetting.failedTitle, isPresented: $setting.showsFailure,
+               presenting: setting.failure) { _ in
+            Button("Затвори", role: .cancel) {}
+        } message: { failure in
+            Text(failure)
+        }
     }
 }
 

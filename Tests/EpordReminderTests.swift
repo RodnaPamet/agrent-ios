@@ -75,4 +75,54 @@ final class EpordReminderTests: XCTestCase {
          "parcel":{"id":"\(parcel)","name":"\(parcel)","areaHa":"1.0"},"completedAt":null}
         """
     }
+
+    // MARK: - #831: the library's «Пръскане» and the server's setting
+
+    func testTheLibrarysSprayingAsksToo() {
+        XCTAssertTrue(EpordReminder.applies(operation: nil, farmTaskType: "PEST_CONTROL", status: .open, dueAt: inDays(5), now: now),
+                      "the task library's «Пръскане» sets no field operation")
+        XCTAssertFalse(EpordReminder.applies(operation: nil, farmTaskType: "TILLAGE", status: .open, dueAt: inDays(5), now: now))
+        XCTAssertFalse(EpordReminder.applies(operation: nil, farmTaskType: "PEST_CONTROL", status: .open, dueAt: inDays(2), now: now),
+                       "still only in ЕПОРД's window")
+    }
+
+    func testTheServersAnswerIsTheTruthAndNilLeavesTheDeviceAlone() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "EpordReminderServer"))
+        defaults.removePersistentDomain(forName: "EpordReminderServer")
+        EpordReminder.adoptServer(false, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: EpordReminder.offKey))
+        EpordReminder.adoptServer(nil, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: EpordReminder.offKey), "an older server says nothing; the device value stands")
+        EpordReminder.adoptServer(true, defaults: defaults)
+        XCTAssertFalse(defaults.bool(forKey: EpordReminder.offKey))
+    }
+
+    @MainActor
+    func testTheSwitchWritesTheServerAndPutsItselfBackOnARefusal() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "EpordReminderSetting"))
+        defaults.removePersistentDomain(forName: "EpordReminderSetting")
+        var sent: [Bool] = []
+        let ok = EpordReminderSetting(defaults: defaults) { sent.append($0); return $0 }
+        XCTAssertTrue(ok.on, "on by default")
+        await ok.set(false)
+        XCTAssertEqual(sent, [false])
+        XCTAssertFalse(ok.on)
+        XCTAssertTrue(defaults.bool(forKey: EpordReminder.offKey), "the card's cache follows a saved answer")
+
+        struct Refused: Error {}
+        let refused = EpordReminderSetting(defaults: defaults) { _ in throw Refused() }
+        XCTAssertFalse(refused.on, "starts from the device cache")
+        await refused.set(true)
+        XCTAssertFalse(refused.on, "a refusal puts the switch back")
+        XCTAssertTrue(refused.showsFailure)
+        XCTAssertTrue(defaults.bool(forKey: EpordReminder.offKey), "and the cache is untouched")
+    }
+
+    func testMeCarriesTheSetting() async throws {
+        let json = #"{"user":{"id":"u1","epordReminder":false}}"#
+        let me = try await MeAPI.decode(from: Data(json.utf8))
+        XCTAssertEqual(me.epordReminder, false)
+        let older = try await MeAPI.decode(from: Data(#"{"user":{"id":"u1"}}"#.utf8))
+        XCTAssertNil(older.epordReminder)
+    }
 }
