@@ -75,6 +75,37 @@ final class LocationGeometryTests: XCTestCase {
         XCTAssertTrue(bgLon.contains(region.center.longitude), "camera longitude off-country")
     }
 
+    /// Every camera the map is given fits on the Earth, whatever extent the
+    /// server sent: MapKit raises an exception for one that does not.
+    func testTheCameraFitsOnTheEarth() throws {
+        func fits(_ region: MKCoordinateRegion, _ what: String) {
+            XCTAssertTrue(CLLocationCoordinate2DIsValid(region.center), what)
+            XCTAssertLessThanOrEqual(region.center.latitude + region.span.latitudeDelta / 2, 90, what)
+            XCTAssertGreaterThanOrEqual(region.center.latitude - region.span.latitudeDelta / 2, -90, what)
+            XCTAssertLessThanOrEqual(region.span.longitudeDelta, 360, what)
+        }
+        let wide = [[-180.0, -90.0], [180.0, -90.0], [180.0, 90.0], [-180.0, 90.0]]
+        fits(try XCTUnwrap(MKCoordinateRegion(
+            fittingOutlines: [ParcelGeometry(type: "MultiPolygon", coordinates: [[wide]])])), "an outline")
+        fits(BoundingBox(minLon: -180, minLat: -90, maxLon: 180, maxLat: 90).region, "server bounds")
+        fits(BoundingBox(minLon: 20, minLat: 0, maxLon: 21, maxLat: 88).region, "bounds near a pole")
+        // Bounds that are not on the Earth open on Bulgaria instead.
+        XCTAssertEqual(BoundingBox(minLon: 0, minLat: 0, maxLon: 1000, maxLat: 1000).region.center.latitude,
+                       MKCoordinateRegion.bulgaria.center.latitude)
+    }
+
+    /// A vertex the drawing drops does not move the camera either.
+    func testABadVertexDoesNotMoveTheCamera() throws {
+        let good = [[25.0, 42.0], [25.1, 42.0], [25.1, 42.1], [25.0, 42.1]]
+        let plain = try XCTUnwrap(MKCoordinateRegion(
+            fittingOutlines: [ParcelGeometry(type: "MultiPolygon", coordinates: [[good]])]))
+        let spoiled = try XCTUnwrap(MKCoordinateRegion(
+            fittingOutlines: [ParcelGeometry(type: "MultiPolygon", coordinates: [[good + [[999, 999]]]])]))
+        XCTAssertEqual(plain.span.longitudeDelta, 0.125, accuracy: 1e-9, "positive control")
+        XCTAssertEqual(spoiled.center.latitude, plain.center.latitude, accuracy: 1e-9)
+        XCTAssertEqual(spoiled.span.longitudeDelta, plain.span.longitudeDelta, accuracy: 1e-9)
+    }
+
     // MARK: - Holes
 
     /// Production's parcel 15655-19 is one polygon with five rings. Flattening

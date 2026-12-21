@@ -186,17 +186,34 @@ extension BoundingBox {
     /// Padded so boundaries are not flush against the edge, and floored so a
     /// single small parcel does not zoom to street level.
     var region: MKCoordinateRegion {
-        MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLon),
-            span: MKCoordinateSpan(
-                latitudeDelta: max(latSpan * 1.25, 0.005),
-                longitudeDelta: max(lonSpan * 1.25, 0.005)
-            )
-        )
+        MKCoordinateRegion.framing(minLat: minLat, minLon: minLon, maxLat: maxLat, maxLon: maxLon) ?? .bulgaria
     }
 }
 
 extension MKCoordinateRegion {
+    /// The camera over an extent, and the ONE place a camera is built from
+    /// numbers the server sent.
+    ///
+    /// Padded, floored, and CAPPED at the poles and one turn of the globe:
+    /// `MKMapView.setRegion` raises an exception for a span wider than the
+    /// Earth, and 1.25 × a very wide extent is one.
+    /// Nil for a corner that is not on the Earth (NaN included), where the
+    /// callers fall back to `.bulgaria`.
+    static func framing(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) -> MKCoordinateRegion? {
+        guard CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: minLat, longitude: minLon)),
+              CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: maxLat, longitude: maxLon))
+        else { return nil }
+        let centerLat = (minLat + maxLat) / 2
+        let toTheNearerPole = max(180 - 2 * abs(centerLat), 0.005)
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: centerLat, longitude: (minLon + maxLon) / 2),
+            span: MKCoordinateSpan(
+                latitudeDelta: min(max((maxLat - minLat) * 1.25, 0.005), toTheNearerPole),
+                longitudeDelta: min(max((maxLon - minLon) * 1.25, 0.005), 360)
+            )
+        )
+    }
+
     /// Bulgaria, as the last resort — NOT the world.
     ///
     /// `MKCoordinateRegion(.world)` was the terminal fallback here. The web
@@ -252,26 +269,22 @@ extension MKCoordinateRegion {
         for geometry in geometries {
             for polygon in geometry.coordinates {
                 for ring in polygon {
-                    for point in ring where point.count >= 2 {
-                        lons.append(point[0])
-                        lats.append(point[1])
+                    // The drawing's own rule: a point it drops does not move
+                    // the camera either.
+                    for point in ring.compactMap(ParcelGeometry.coordinate(from:)) {
+                        lats.append(point.latitude)
+                        lons.append(point.longitude)
                     }
                 }
             }
         }
         guard let minLat = lats.min(), let maxLat = lats.max(),
-              let minLon = lons.min(), let maxLon = lons.max() else { return nil }
-
-        // Same padding and floor as BoundingBox.region, so switching source
-        // does not also switch how tight the camera is.
-        self.init(
-            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2,
-                                           longitude: (minLon + maxLon) / 2),
-            span: MKCoordinateSpan(
-                latitudeDelta: max((maxLat - minLat) * 1.25, 0.005),
-                longitudeDelta: max((maxLon - minLon) * 1.25, 0.005)
-            )
-        )
+              let minLon = lons.min(), let maxLon = lons.max(),
+              // The same framing as BoundingBox.region, so switching source
+              // does not also switch how tight the camera is.
+              let framed = Self.framing(minLat: minLat, minLon: minLon, maxLat: maxLat, maxLon: maxLon)
+        else { return nil }
+        self = framed
     }
 }
 
