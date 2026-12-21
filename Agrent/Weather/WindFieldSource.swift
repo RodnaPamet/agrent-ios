@@ -64,6 +64,14 @@ actor OpenMeteoCache {
 }
 
 enum OpenMeteoAPI {
+    /// A place as every request to Open-Meteo states it: two decimals, about
+    /// a kilometre. Its weather model's own grid is coarser than that, so the
+    /// answer is the same, and a third party is not told where a particular
+    /// field lies. Rounded HERE, in the request, so a caller cannot forget.
+    static func coordinate(_ degrees: Double) -> String {
+        String((degrees * 100).rounded() / 100)
+    }
+
     /// The request: every grid place, comma-separated, as the API takes many
     /// locations at once. `apiKey` moves it to the paid endpoint.
     static func url(apiKey: String? = nil) -> URL {
