@@ -3,8 +3,8 @@ import XCTest
 @testable import Agrent
 
 /// ✨ and the controls around it (owner, 2026-12-20): on the block map it sat
-/// on the column of map buttons in the bottom-right corner, so it moves under
-/// the magnifier there; and nothing new may claim that corner unseen.
+/// on the column of map buttons in the bottom-right corner, so in full screen
+/// it moves under the magnifier; and nothing new may claim that corner unseen.
 ///
 /// The screenshot walk checks the RENDERED screens for any two overlapping
 /// controls (`A11yShotsTests.assertNoOverlappingControls`). That walk needs a
@@ -34,6 +34,35 @@ final class AssistantSpotTests: XCTestCase {
         XCTAssertGreaterThan(AssistantSpot.centre(under: nil, in: screen, bottomChrome: 49).y, c.y + 300)
     }
 
+    /// Under the magnifier only while the map is the whole screen (owner,
+    /// 2026-12-21, #868): rendered, so the preference itself is read.
+    @MainActor
+    func testTheSpotIsNamedOnlyWhileActive() {
+        XCTAssertNotNil(spot(active: true), "positive control: an active spot reaches the launcher")
+        XCTAssertNil(spot(active: false))
+    }
+
+    @MainActor
+    private func spot(active: Bool) -> Anchor<CGRect>? {
+        final class Seen { var spot: Anchor<CGRect>? }
+        let seen = Seen()
+        let view = Color.clear
+            .frame(width: 64, height: 64)
+            .placesAssistantBelow(active)
+            .overlayPreferenceValue(AssistantSpotKey.self) { value in
+                let _ = seen.spot = value
+                Color.clear
+            }
+        _ = ImageRenderer(content: view).uiImage
+        return seen.spot
+    }
+
+    func testTheBlockMapNamesItOnlyInFullScreen() throws {
+        let map = try String(contentsOf: Self.root.appendingPathComponent("Agrent/Locations/ParcelMapView.swift"),
+                             encoding: .utf8)
+        XCTAssertTrue(map.contains(".placesAssistantBelow(mapFullScreen)"))
+    }
+
     // MARK: - The bottom-right corner is ✨'s
 
     private static let root = URL(fileURLWithPath: #filePath)
@@ -59,7 +88,7 @@ final class AssistantSpotTests: XCTestCase {
             guard text.contains(".overlay(alignment: .bottomTrailing)") else { continue }
             let file = url.path.replacingOccurrences(of: Self.root.path + "/", with: "")
             claimants.append(file)
-            if !text.contains(".placesAssistantBelow()"), Self.cornerOwners[file] == nil {
+            if !text.contains(".placesAssistantBelow("), Self.cornerOwners[file] == nil {
                 unresolved.append(file)
             }
         }

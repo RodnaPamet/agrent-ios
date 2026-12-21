@@ -40,6 +40,23 @@ final class OrthoTileCacheTests: XCTestCase {
         XCTAssertEqual(back, Data("jpeg".utf8), "read again from disk")
     }
 
+    /// The half-white tiles of before #845 are neither read nor kept.
+    func testAnEarlierVersionsFolderIsNotReadAndIsDeleted() async throws {
+        let caches = folder()
+        let old = caches.appendingPathComponent("ortho-tiles-v1", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try Data("half white".utf8).write(to: old.appendingPathComponent("11-1-2.tile"))
+        XCTAssertFalse(OrthoTileCache.oldFolderNames.contains(OrthoTileCache.folderName))
+
+        let cache = OrthoTileCache(directory: caches.appendingPathComponent(OrthoTileCache.folderName, isDirectory: true))
+        let before = await cache.tile("11-1-2")
+        XCTAssertNil(before)
+        await cache.store(Data("whole".utf8), for: "11-1-2")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        let after = await cache.tile("11-1-2")
+        XCTAssertEqual(after, Data("whole".utf8))
+    }
+
     func testTheWordsAndTheKey() {
         XCTAssertEqual(OrthoTileCache.key(z: 17, x: 73_000, y: 48_000), "17-73000-48000")
         XCTAssertEqual(ParcelMapWords.fullScreen, "Цял екран")
