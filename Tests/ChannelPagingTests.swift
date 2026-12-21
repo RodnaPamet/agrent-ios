@@ -11,6 +11,22 @@ final class ChannelPagingTests: XCTestCase {
                     deleted: false, resolvedAt: nil, replyCount: 0, author: nil)
     }
 
+    // MARK: - A thread under a removed or hidden post (agri-saas #3719)
+
+    func testARemovedPostsThreadSaysSoRatherThanNoReplies() async throws {
+        let hidden = try await APIClient.shared.decode(
+            Data(#"{"replies":[],"hasMore":false,"parentHidden":true}"#.utf8), as: ChannelPage.self)
+        XCTAssertTrue(hidden.parentHidden)
+        XCTAssertTrue(hidden.posts.isEmpty)
+        XCTAssertFalse(ChannelWords.parentHidden.isEmpty)
+        XCTAssertTrue(ChannelWords.parentHidden.hasSuffix("."))
+
+        // Absent everywhere else, the field reads as false.
+        let plain = try await APIClient.shared.decode(
+            Data(#"{"replies":[],"hasMore":false}"#.utf8), as: ChannelPage.self)
+        XCTAssertFalse(plain.parentHidden, "positive control: an ordinary empty thread")
+    }
+
     // MARK: - The newest page over the feed (newest first)
 
     func testAPageThatDoesNotReachTheHeldListLeavesAGap() {

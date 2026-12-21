@@ -1048,6 +1048,11 @@ enum UserMessage {
         "MEMORY_POINT_NOT_FOUND": "Този запис не беше намерен.",
         // A past conversation (#525): unknown, deleted or not this
         // person's, deliberately one answer (agri-saas #2711, #2722).
+        // Leaving a channel one is banned from (agri-saas #3719): a ban
+        // survives leaving, so the membership stays. «Напусни канала» is
+        // hidden for a banned member already; this is for a stale screen.
+        // The server catalogue's words.
+        "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // «Поискай оферта» (#528, agri-saas #2725). The first is the server
         // catalogue's word for word; the two not-founds are backend 1's
