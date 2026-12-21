@@ -192,6 +192,35 @@ final class AccountCardTests: XCTestCase {
         XCTAssertEqual(max(cg.width, cg.height), AccountAvatarAPI.maxPixelSize)
     }
 
+    /// The photos other people post are bounded the same way, larger.
+    func testAPostedPhotoIsDecodedDownToTheScreen() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 3000), format: format)
+            .image { ctx in
+                UIColor.blue.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 1500, height: 3000))
+            }
+        let image = try XCTUnwrap(AccountAvatarAPI.image(from: try XCTUnwrap(big.pngData()),
+                                                         longestSide: AccountAvatarAPI.maxPhotoPixelSize))
+        let cg = try XCTUnwrap(image.cgImage)
+        XCTAssertEqual(max(cg.width, cg.height), AccountAvatarAPI.maxPhotoPixelSize)
+    }
+
+    /// Both places that show a photo fetched from the server decode it
+    /// through the bounded reader, not at the size the file claims.
+    func testFetchedPhotosGoThroughTheBoundedDecoder() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for (path, fetch) in [("Agrent/Channels/ChannelAttachmentView.swift", "ChannelsAPI.attachment("),
+                              ("Agrent/Locations/FarmMarkers.swift", "FarmMarkersAPI.photo(")] {
+            let text = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            let at = try XCTUnwrap(text.range(of: fetch), "positive control: \(path)")
+            let after = String(text[at.upperBound...].prefix(400))
+            XCTAssertTrue(after.contains("longestSide: AccountAvatarAPI.maxPhotoPixelSize"), path)
+            XCTAssertFalse(after.contains("UIImage(data:"), path)
+        }
+    }
+
     // MARK: - The store
 
     private static let relative = "/api/account/avatar/usr_a"
