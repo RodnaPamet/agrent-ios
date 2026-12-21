@@ -53,7 +53,8 @@ Agrent е приложение за земеделци в България. Дъ
 дневник,ПРЗ,БАБХ,стопанство,земеделие,нива,парцел,сеитба,пръскане,торене,борса,зърно,валежи,агроном
 
 ## Support URL
-https://app.agrent.bg/support
+https://app.agrent.bg/dsa-contact
+(Public, and shows the contact address. `/support` redirects to the login page, which App Review refuses: see `privacy-and-review.md` Q6.)
 
 ## Marketing URL (optional)
 https://app.agrent.bg
