@@ -724,7 +724,7 @@ final class A11yShotsTests: XCTestCase {
     /// photographed and cancelled — «Изтегли» is a POST the seam answers 501,
     /// and the document itself is the server's to build. Starts on Дневник.
     private func captureFarmRecordSheet(_ app: XCUIApplication) {
-        let open = app.navigationBars.buttons["Дневник (PDF)"]
+        let open = barAction("Дневник (PDF)", app: app)
         XCTAssertTrue(open.waitForExistence(timeout: 10), "Дневник has no «Дневник (PDF)»")
         open.tap()
         // The campaign picker (#436), the current campaign chosen: no block
@@ -815,7 +815,7 @@ final class A11yShotsTests: XCTestCase {
     /// rows are the same and the summary is what this captures. Starts and
     /// ends on Дневник.
     private func captureJournalFilter(_ app: XCUIApplication) {
-        let open = app.navigationBars.buttons["Филтри"]
+        let open = barAction("Филтри", app: app)
         XCTAssertTrue(open.waitForExistence(timeout: 10), "Дневник has no «Филтри»")
         open.tap()
         // `MenuPicker` names its menu by its title, so a loaded block list is
@@ -885,13 +885,13 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("01e-journal-treatment", app: app)
 
-        let pdf = app.buttons["Изтегли PDF"]
+        // «Коригирай» and «Изтегли PDF» behind ⋯ (#846).
+        let pdf = barAction("Изтегли PDF", app: app)
         XCTAssertTrue(pdf.waitForExistence(timeout: 5), "the treatment offers no «Изтегли PDF»")
-        if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
-            XCTAssertTrue(scrollWhollyIntoView(pdf, in: app), "the page would not scroll «Изтегли PDF» into view")
-            Thread.sleep(forTimeInterval: 1)
-            capture("01f-journal-treatment-pdf", app: app)
-        }
+        Thread.sleep(forTimeInterval: 1)
+        capture("01f-journal-treatment-pdf", app: app)
+        // Closed without choosing: a tap outside the menu.
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
         captureTreatmentTrail(app)
         captureTreatmentCorrection(app)
         goBack(app, to: "Земеделски дневник")
@@ -917,11 +917,8 @@ final class A11yShotsTests: XCTestCase {
     /// by «Отказ»: «Запази» is a write to a farm's register, and the seam
     /// would refuse it anyway.
     private func captureTreatmentCorrection(_ app: XCUIApplication) {
-        let correct = app.buttons["Коригирай"]
+        let correct = barAction("Коригирай", app: app)
         XCTAssertTrue(correct.waitForExistence(timeout: 5), "the treatment offers no «Коригирай»")
-        // Below the tab bar at every size: `isHittable` says yes there, and
-        // the tap lands on the bar.
-        XCTAssertTrue(scrollWhollyIntoView(correct, in: app), "the page would not scroll «Коригирай» into view")
         correct.tap()
 
         // The product section's own line, near the top: the parcel rows
@@ -1504,7 +1501,7 @@ final class A11yShotsTests: XCTestCase {
         // Opened and photographed, then «Отказ»: «Завърши» would complete
         // the task, which is a write — the first real one is the owner's. The
         // fixture person is the farm's OWNER, so the tick is there.
-        let tick = app.navigationBars.buttons["Завърши задачата"]
+        let tick = barAction("Завърши задачата", app: app)
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "the task has no green tick")
         tick.tap()
         XCTAssertTrue(app.staticTexts["Задачата изпълнена ли е успешно?"].waitForExistence(timeout: 10),
@@ -2655,8 +2652,8 @@ final class A11yShotsTests: XCTestCase {
         app.tabBars.buttons["Карта"].tap()
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
         app.cells.firstMatch.tap()
-        let weather = app.navigationBars.buttons["Времето"]
-        XCTAssertTrue(weather.waitForExistence(timeout: 20), "no «Времето» on the block's map\n\(app.debugDescription)")
+        let weather = barAction("Времето", app: app, timeout: 20)
+        XCTAssertTrue(weather.waitForExistence(timeout: 5), "no «Времето» on the block's map\n\(app.debugDescription)")
         weather.tap()
         XCTAssertTrue(app.navigationBars["Времето"].waitForExistence(timeout: 10), "«Времето» opened no sheet")
         let wind = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Вятър 3 м/с'")).firstMatch
@@ -3312,7 +3309,7 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         openJournal(app)
-        let epord = app.buttons["Пчелари (ЕПОРД)"].firstMatch
+        let epord = barAction("Пчелари (ЕПОРД)", app: app).firstMatch
         XCTAssertTrue(epord.waitForExistence(timeout: 10), "no «Пчелари (ЕПОРД)» on Дневник")
         epord.tap()
         let new = app.buttons["Ново уведомление"].firstMatch
@@ -3663,10 +3660,13 @@ final class A11yShotsTests: XCTestCase {
         }
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20),
                       "«Карта» showed no block — locations-list.json did not load")
-        assertRightmostInBar("Импорт на граници", app: app)
+        // In ⋯ with the farm's files (#846).
+        let importing = barAction("Импорт на граници", app: app)
+        XCTAssertTrue(importing.waitForExistence(timeout: 5), "no «Импорт на граници» on «Карта»")
+        Thread.sleep(forTimeInterval: 1)
         capture("import-1-map-button", app: app)
 
-        app.navigationBars.buttons["Импорт на граници"].tap()
+        importing.tap()
         let window = app.navigationBars["Импорт на граници"]
         XCTAssertTrue(window.waitForExistence(timeout: 10), "the button opened no import window")
         let block = app.buttons["Блок"]
@@ -3706,7 +3706,7 @@ final class A11yShotsTests: XCTestCase {
 
         window.buttons["Отказ"].tap()
         XCTAssertTrue(window.waitForNonExistence(timeout: 10), "«Отказ» did not close the window")
-        XCTAssertTrue(app.navigationBars.buttons["Импорт на граници"].exists, "the window did not go back to «Карта»")
+        XCTAssertTrue(app.navigationBars.buttons["Още"].exists, "the window did not go back to «Карта»")
     }
 
     /// «Тема» in Админ, light then dark then back (owner, 2026-10-29), and the
@@ -4332,7 +4332,7 @@ final class A11yShotsTests: XCTestCase {
         dismissSheet(app, named: "Задачи")
 
         app.tabBars.buttons["Дневник"].tap()
-        assertRightmostInBar("Нов запис", app: app, besides: ["Филтри", "Дневник (PDF)"])
+        assertRightmostInBar("Нов запис", app: app, besides: ["Още"])
         capture("24b-create-journal", app: app)
 
         labelled("Калкулатор", in: app.tabBars.buttons).tap()
@@ -4362,6 +4362,24 @@ final class A11yShotsTests: XCTestCase {
     /// `name` is a navigation bar's button, at the top right, with no button
     /// of that bar to its right; `besides` are the bar's other buttons, there
     /// as a positive control that the bar was the one read.
+    /// A top-right action other than «+» (owner, 2026-12-21, #846): a button
+    /// of its own when it is the screen's only one, else a row of the ⋯ menu,
+    /// which this opens. Waits for either.
+    private func barAction(_ name: String, app: XCUIApplication, timeout: TimeInterval = 10) -> XCUIElement {
+        let direct = app.navigationBars.buttons[name]
+        let more = app.navigationBars.buttons["Още"]
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if direct.exists { return direct }
+            if more.exists {
+                more.tap()
+                return app.buttons[name]
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return direct
+    }
+
     private func assertRightmostInBar(_ name: String, app: XCUIApplication, besides: [String] = [],
                                       file: StaticString = #filePath, line: UInt = #line) {
         let bar = app.navigationBars.containing(.button, identifier: name).firstMatch

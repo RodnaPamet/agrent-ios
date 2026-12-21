@@ -48,42 +48,29 @@ struct LocationsView: View {
                 .background(Palette.Surface.page)
             .navigationTitle(AppSurface.locations.label)
             .appMenu()
-            // «Импорт на граници», top right (owner, 2026-12-03, #712): the
-            // rightmost item, as every screen's main action is
-            // (`ScreenAction`), and the bar's only trailing one here. Here
-            // rather than on a block's map, whose bar already carries
-            // «Времето» and the map mode and cuts long block names short; the
-            // window asks which block, or makes one.
-            //
-            // Only for a writer, never a mechanisator (`SpatialImportAccess`),
-            // and only once the blocks are known: the window's first choice
-            // is made from them, and an unknown list would read as a farm
-            // with none.
+            // «Импорт на граници» (owner, 2026-12-03, #712) is here rather than
+            // on a block's map: the window asks which block, or makes one.
             .toolbar {
-                // The whole farm's packs (agrent-ios #782): a tool, left of
-                // «Импорт на граници», which stays rightmost (owner,
-                // 2026-11-06). Not in the overflow: that put «Още» after it.
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { exporting = true } label: {
-                        Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
-                    }
-                }
-                // «Наклон на улица» (agri-saas #3597): a tool rather than this
-                // screen's main action, so it sits left of «Импорт на граници»
-                // and reads the same for every role there.
-                // The platform farm only, for now (owner 2026-12-19).
-                if farms.activeFarm?.offersStreetSlope == true {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(StreetSlopeWords.title, systemImage: "mountain.2") { streetSlope = true }
-                            .accessibilityInputLabels(A11y.Spoken.streetSlope)
-                    }
-                }
-                if offersImport, store.state.value != nil {
-                    ScreenAction(title: "Импорт на граници", systemImage: "square.and.arrow.down",
-                                 spoken: A11y.Spoken.importBoundaries) {
-                        importing = true
-                    }
-                }
+                // Behind one ⋯ (owner, 2026-12-21, #846: «+» stays a button,
+                // other actions behind ⋯; a single one stays a button):
+                // - the whole farm's packs, «Файлове за СЕУ и GPS» (#782);
+                // - «Наклон на улица» (agri-saas #3597), the platform farm's
+                //   only for now (owner 2026-12-19);
+                // - «Импорт на граници» (#712), not a «+», so in the menu too:
+                //   only for a writer, never a mechanisator
+                //   (`SpatialImportAccess`), and only once the blocks are known
+                //   — the window's first choice is made from them.
+                BarActions([
+                    BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true },
+                    farms.activeFarm?.offersStreetSlope == true
+                        ? BarAction(StreetSlopeWords.title, systemImage: "mountain.2",
+                                    spoken: A11y.Spoken.streetSlope) { streetSlope = true }
+                        : nil,
+                    offersImport && store.state.value != nil
+                        ? BarAction("Импорт на граници", systemImage: "square.and.arrow.down",
+                                    spoken: A11y.Spoken.importBoundaries) { importing = true }
+                        : nil,
+                ])
             }
             // Re-read when the window says the server's blocks moved (a new
             // block, the parcel counts once the job is done, a create whose

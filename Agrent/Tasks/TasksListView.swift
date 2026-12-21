@@ -58,24 +58,14 @@ struct TasksListView: View {
                             .accessibilityInputLabels(A11y.Spoken.cancel)
                     }
                 } else {
-                    // «Изтрий» in «Още», left of «Нова задача», as «Нулирай»
-                    // is in the calculator (owner, 2026-11-15).
-                    if !deletableIDs.isEmpty {
-                        ToolbarItem(placement: .primaryAction) {
-                            Menu {
-                                Button(role: .destructive) {
-                                    bulk.start()
-                                } label: {
-                                    Label(TaskBulkRemoval.actionTitle, systemImage: "trash")
-                                }
-                                .accessibilityInputLabels(A11y.Spoken.deleteTreatment)
-                            } label: {
-                                Label("Още", systemImage: "ellipsis.circle")
-                            }
-                            .accessibilityLabel("Още")
-                            .accessibilityInputLabels(A11y.Spoken.more)
-                        }
-                    }
+                    // «Изтрий», left of «Нова задача» (owner, 2026-11-15): the
+                    // one other action, so a button of its own rather than a
+                    // menu of one (owner, 2026-12-21, #846).
+                    BarActions([
+                        deletableIDs.isEmpty ? nil
+                            : BarAction(TaskBulkRemoval.actionTitle, systemImage: "trash", role: .destructive,
+                                        spoken: A11y.Spoken.deleteTreatment) { bulk.start() },
+                    ])
                     if people.user?.mayWrite ?? true {
                         ScreenAction(title: "Нова задача", spoken: A11y.Spoken.newTask) { composing = true }
                     }

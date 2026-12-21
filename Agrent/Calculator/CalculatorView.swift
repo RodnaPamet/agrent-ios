@@ -49,24 +49,16 @@ struct CalculatorView: View {
             .navigationTitle("Калкулатор")
             .appMenu()
             .toolbar {
-                // «Нулирай» (#610) in «Още», left of «Нов разход»: the create
-                // action stays rightmost (owner, 2026-11-06).
-                if let scope = resetScope {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button(role: .destructive) {
-                                reset.ask(scope)
-                            } label: {
-                                Label(CostReset.actionTitle, systemImage: "arrow.counterclockwise")
-                            }
-                            .accessibilityInputLabels(A11y.Spoken.resetCosts)
-                        } label: {
-                            Label("Още", systemImage: "ellipsis.circle")
-                        }
-                        .accessibilityLabel("Още")
-                        .accessibilityInputLabels(A11y.Spoken.more)
-                    }
-                }
+                // «Нулирай» (#610), left of «Нов разход»: the create action
+                // stays rightmost (owner, 2026-11-06). The one other action,
+                // so a button of its own (owner, 2026-12-21, #846); it asks
+                // before anything is deleted.
+                BarActions([
+                    resetScope.map { scope in
+                        BarAction(CostReset.actionTitle, systemImage: "arrow.counterclockwise", role: .destructive,
+                                  spoken: A11y.Spoken.resetCosts) { reset.ask(scope) }
+                    },
+                ])
                 // «Нов разход», top right (owner, 2026-11-06; `ScreenAction`).
                 // It was a wide bar at the bottom, as «Нов запис» was.
                 //

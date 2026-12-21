@@ -40,16 +40,9 @@ struct ExchangeView: View {
                 .navigationTitle("Борса")
                 .appMenu()
                 .toolbar {
-                    if tab == .browse {
-                        ToolbarItem(placement: .primaryAction) { filterMenu }
-                        ToolbarItem(placement: .primaryAction) {
-                            Button { showMap.toggle() } label: {
-                                Label(showMap ? "Списък" : "Карта",
-                                      systemImage: showMap ? "list.bullet" : "map")
-                            }
-                            .accessibilityLabel(showMap ? "Покажи списък" : "Покажи карта")
-                        }
-                    }
+                    // «Филтри» and «Карта»/«Списък» are on the board itself, the
+                    // map's top right corner (owner, 2026-12-21, #847).
+                    //
                     // «Съобщения» (owner, 2026-10-24), where «Ферми» was: on
                     // every section, since a conversation is about trading
                     // here rather than about one list. The farms moved into
@@ -95,8 +88,13 @@ struct ExchangeView: View {
                 // Short enough for one line on a phone: the longer «Търсене по
                 // култура, регион или ферма» wrapped and doubled the field's
                 // height. The magnifier says it is a search.
-                SearchField(text: $listings.query.text, prompt: "Култура, регион или ферма") {
-                    Task { await listings.load() }
+                // On the list the board's two controls trail the field; on the
+                // map they sit in its top right corner (#847).
+                HStack(spacing: 8) {
+                    SearchField(text: $listings.query.text, prompt: "Култура, регион или ферма") {
+                        Task { await listings.load() }
+                    }
+                    if !showMap { boardControls }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -216,7 +214,7 @@ struct ExchangeView: View {
             onToggleRegion: { code in Task { await listings.toggleRegion(code) } },
             onClearRegions: { Task { await listings.clearRegions() } },
             farms: farms.hits
-        )
+        ) { boardControls }
         .refreshable { await PullToRefresh.bounded { await listings.load() } }
     }
 
@@ -302,6 +300,21 @@ struct ExchangeView: View {
     /// by rough size — "small lots", "a truckload", "a train" — and two
     /// numeric keyboards on a phone to express that is more precision than
     /// the question has.
+    /// «Филтри» and the map/list switch, as the map's corner discs (#847).
+    @ViewBuilder
+    private var boardControls: some View {
+        filterMenu
+            .labelStyle(.iconOnly)
+            .mapDisc()
+        Button { showMap.toggle() } label: {
+            Label(showMap ? "Списък" : "Карта", systemImage: showMap ? "list.bullet" : "map")
+                .labelStyle(.iconOnly)
+                .mapDisc()
+        }
+        .accessibilityLabel(showMap ? "Покажи списък" : "Покажи карта")
+        .accessibilityInputLabels(A11y.spokenNames(showMap ? "Списък" : "Карта", showMap ? "List" : "Map"))
+    }
+
     @ViewBuilder
     private var filterMenu: some View {
         Menu {

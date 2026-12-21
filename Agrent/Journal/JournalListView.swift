@@ -77,63 +77,31 @@ struct JournalListView: View {
             .sheet(isPresented: $epordOpen) { EpordHubView() }
             .appMenu()
             .toolbar {
-                // ЕПОРД, БАБХ's beekeepers' portal (owner, 2026-12-19): a
-                // spraying is announced there before it is done. First in the
-                // bar — «Нов запис» keeps the rightmost place. Every role: a
-                // reader may be the one who phones the beekeepers.
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        epordOpen = true
-                    } label: {
-                        Label(Epord.title, systemImage: Epord.symbol)
-                    }
-                    .accessibilityLabel(Epord.title)
-                    .accessibilityHint(Epord.hint)
-                    .accessibilityInputLabels(A11y.Spoken.epord)
-                }
-                // «Подсказка по снимка» (agri-saas P10.8, OD28): one photo,
-                // one cautious «Предположение на ИИ». Only while the server's
-                // flag is on for this person — default off, so it is absent
-                // for every farm outside the cohort; the route refuses as
-                // well, which is the real gate. Read-only for the farm, so
-                // every role that sees the journal may ask.
-                if flags.isOn(PhotoHintAPI.flag) {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            hinting = true
-                        } label: {
-                            Label(PhotoHintText.trigger, systemImage: "camera.viewfinder")
-                        }
-                        .accessibilityLabel(PhotoHintText.trigger)
-                        .accessibilityInputLabels(A11y.Spoken.photoHint)
-                    }
-                }
-                // Type, crop, block and period (#252). The state is the
-                // icon's fill and the summary row above the entries; the
-                // name stays «Филтри» either way, as on Борса.
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        filtering = true
-                    } label: {
-                        Label("Филтри", systemImage: store.filter.isActive
+                // Every action but «Нов запис» behind one ⋯ (owner,
+                // 2026-12-21, #846; `BarActions`):
+                // - ЕПОРД, БАБХ's beekeepers' portal (owner, 2026-12-19): a
+                //   spraying is announced there before it is done. Every
+                //   role: a reader may be the one who phones the beekeepers.
+                // - «Подсказка по снимка» (agri-saas P10.8, OD28), only while
+                //   the server's flag is on for this person; the route refuses
+                //   as well, which is the real gate.
+                // - Type, crop, block and period (#252); the icon's fill says
+                //   a filter is on, and the name stays «Филтри» either way.
+                // - The БАБХ ДНЕВНИК for a location and a period (#246).
+                BarActions([
+                    BarAction(Epord.title, systemImage: Epord.symbol, hint: Epord.hint,
+                              spoken: A11y.Spoken.epord) { epordOpen = true },
+                    flags.isOn(PhotoHintAPI.flag)
+                        ? BarAction(PhotoHintText.trigger, systemImage: "camera.viewfinder",
+                                    spoken: A11y.Spoken.photoHint) { hinting = true }
+                        : nil,
+                    BarAction("Филтри", systemImage: store.filter.isActive
                               ? "line.3.horizontal.decrease.circle.fill"
-                              : "line.3.horizontal.decrease.circle")
-                    }
-                    .accessibilityLabel("Филтри")
-                    .accessibilityValue(store.filter.isActive ? "активни" : "")
-                    .accessibilityInputLabels(A11y.Spoken.filters)
-                }
-                // The БАБХ ДНЕВНИК for a location and a period (#246) — the
-                // web's «Дневник (PDF)», from this page, beside «Нов запис».
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        exportingRecord = true
-                    } label: {
-                        Label("Дневник (PDF)", systemImage: "doc.richtext")
-                    }
-                    .accessibilityLabel("Дневник (PDF)")
-                    .accessibilityInputLabels(A11y.Spoken.farmRecord)
-                }
+                              : "line.3.horizontal.decrease.circle",
+                              spoken: A11y.Spoken.filters) { filtering = true },
+                    BarAction("Дневник (PDF)", systemImage: "doc.richtext",
+                              spoken: A11y.Spoken.farmRecord) { exportingRecord = true },
+                ])
                 // «Нов запис», the rightmost (owner, 2026-11-06; `ScreenAction`).
                 // It was a wide bar at the bottom.
                 //

@@ -91,16 +91,29 @@ struct TaskDetailView: View {
             }
         }
         .toolbar {
-            if let item = store.state.value, TaskEdit.mayEdit(item, me: people.user) {
-                ToolbarItem(placement: .primaryAction) { editButton(item) }
-            }
-            if let item = store.state.value, TaskCloseRules.mayClose(item, me: people.user) {
-                ToolbarItem(placement: .primaryAction) { closeButton }
-            }
-            // «Още», left of the rest, as on «Задачи»: «Запази като шаблон»
-            // for a person who may write in this farm (#824).
-            if let item = store.state.value, people.user?.mayWrite ?? true {
-                ToolbarItem(placement: .primaryAction) { moreMenu(item) }
+            // No «+» here: «Редактирай» (#382, the creator and the farm's
+            // administrators), «Завърши» and «Запази като шаблон» (#824, a
+            // person who may write) — one of them a button, two or more
+            // behind ⋯ (owner, 2026-12-21, #846).
+            if let item = store.state.value {
+                BarActions([
+                    TaskEdit.mayEdit(item, me: people.user)
+                        ? BarAction("Редактирай задачата", systemImage: "pencil",
+                                    spoken: A11y.Spoken.edit, disabled: store.saving) { editing = item }
+                        : nil,
+                    TaskCloseRules.mayClose(item, me: people.user)
+                        ? BarAction("Завърши задачата", systemImage: "checkmark",
+                                    spoken: A11y.Spoken.completeTask, disabled: store.saving) {
+                            closeAsksWeeds = weedParcelIDs != []
+                            closing = true
+                        }
+                        : nil,
+                    people.user?.mayWrite ?? true
+                        ? BarAction(TaskLibraryWords.saveTemplate, systemImage: "square.on.square",
+                                    spoken: A11y.spokenNames(TaskLibraryWords.saveTemplate, "Save as template"),
+                                    disabled: savingTemplate) { Task { await saveTemplate(item) } }
+                        : nil,
+                ])
             }
         }
         .alert(templateMessage, isPresented: $showingTemplateMessage) {
@@ -130,54 +143,6 @@ struct TaskDetailView: View {
         }
     }
 
-    /// THE GREEN TICK (#226): the one status action on this screen, and it
-    /// only completes the task — CLOSED, which it calls «Завърши» since the
-    /// owner's 2026-10-09 wording (#236), as the status reads «Завършена».
-    /// Owner, 2026-10-08 — the menu of every legal move it
-    /// replaces is gone from the app; «В процес», «Блокирана» and «Отказана»
-    /// are made on the web.
-    ///
-    /// Shown when the task can still be closed and this person may close it
-    /// (`TaskCloseRules.mayClose`), so it is absent on a closed or canceled
-    /// task rather than present and refused. Green is `Palette.success`, the
-    /// success tick's colour, not the accent — on the bar 8.54 / 6.83 / 8.08
-    /// (dark / light / «Слънце», `PaletteTokenTests`).
-    private var closeButton: some View {
-        Button {
-            closeAsksWeeds = weedParcelIDs != []
-            closing = true
-        } label: {
-            Label("Завърши задачата", systemImage: "checkmark")
-        }
-        .tint(Palette.success)
-        .disabled(store.saving)
-        .accessibilityLabel("Завърши задачата")
-        .accessibilityInputLabels(A11y.Spoken.completeTask)
-    }
-
-    /// «Редактирай» (#382, owner 2026-10-21): to the task's creator and the
-    /// farm's administrators (`TaskEdit.mayEdit`). A pencil beside the tick
-    /// rather than a word, so the bar keeps room for both at large sizes.
-    /// The name is spoken, and shown in the large content viewer.
-    /// «Още»: «Запази като шаблон» keeps what this task IS — its name, type
-    /// and description — in the farm's task library; its day, assignee and
-    /// parcels stay with the task (#824).
-    private func moreMenu(_ item: WorkItem) -> some View {
-        Menu {
-            Button {
-                Task { await saveTemplate(item) }
-            } label: {
-                Label(TaskLibraryWords.saveTemplate, systemImage: "square.on.square")
-            }
-            .disabled(savingTemplate)
-            .accessibilityInputLabels(A11y.spokenNames(TaskLibraryWords.saveTemplate, "Save as template"))
-        } label: {
-            Label("Още", systemImage: "ellipsis.circle")
-        }
-        .accessibilityLabel("Още")
-        .accessibilityInputLabels(A11y.Spoken.more)
-    }
-
     private func saveTemplate(_ item: WorkItem) async {
         guard !savingTemplate else { return }
         savingTemplate = true
@@ -189,16 +154,6 @@ struct TaskDetailView: View {
             templateMessage = UserMessage.text(for: error)
         }
         showingTemplateMessage = true
-    }
-
-    private func editButton(_ item: WorkItem) -> some View {
-        Button {
-            editing = item
-        } label: {
-            Label("Редактирай задачата", systemImage: "pencil")
-        }
-        .disabled(store.saving)
-        .accessibilityInputLabels(A11y.Spoken.edit)
     }
 
     /// The parcels a close's weeds are recorded on: the task's own, as
