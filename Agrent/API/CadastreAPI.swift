@@ -57,6 +57,21 @@ enum CadastreAPI {
         try await APIClient.shared.get(searchPath(prefix), as: CadastrePrefixAnswer.self)
     }
 
+    /// The most settlements one местност search reads (agri-saas
+    /// `LOCALITY_MAX_SETTLEMENTS`).
+    static let localityMaxSettlements = 10
+
+    /// `GET …/cadastre/parcels/by-locality?q=&ekatte=a,b`: the имоти of every
+    /// местност whose name CONTAINS `q`, in the named settlements — the
+    /// phone sends its fields' (agri-saas #3666; owner, 2026-12-21).
+    static func localityPath(_ phrase: String, ekattes: [String]) -> String {
+        "\(FarmPath.root)/cadastre/parcels/by-locality?q=\(URLEscape.queryValue(phrase))&ekatte=\(ekattes.joined(separator: ","))"
+    }
+
+    static func byLocality(_ phrase: String, ekattes: [String]) async throws -> CadastreLocalityAnswer {
+        try await APIClient.shared.get(localityPath(phrase, ekattes: ekattes), as: CadastreLocalityAnswer.self)
+    }
+
     /// `GET …/locations/{id}/parcels/{parcelId}/cadastre`: the имоти inside
     /// one of the farm's fields (agri-saas #3424).
     static func fieldPath(locationID: String, parcelID: String) -> String {
@@ -144,6 +159,26 @@ struct CadastrePrefixAnswer: Decodable, Equatable, Sendable {
         truncated = (try? c.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
         invalid = (try? c.decodeIfPresent(Bool.self, forKey: .invalid)) ?? false
         retryAfterSeconds = (try? c.decodeIfPresent(Int.self, forKey: .retryAfterSeconds)) ?? nil
+    }
+}
+
+/// A местност search's answer: the settlements' answer as for a partial
+/// number, and the местности that matched, as КАИС publishes them.
+struct CadastreLocalityAnswer: Decodable, Equatable, Sendable {
+    let answer: CadastrePrefixAnswer
+    let localities: [String]
+
+    private enum CodingKeys: String, CodingKey { case localities }
+
+    init(answer: CadastrePrefixAnswer, localities: [String] = []) {
+        self.answer = answer
+        self.localities = localities
+    }
+
+    init(from decoder: any Decoder) throws {
+        answer = try CadastrePrefixAnswer(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        localities = (try? c.decodeIfPresent([String].self, forKey: .localities)) ?? []
     }
 }
 

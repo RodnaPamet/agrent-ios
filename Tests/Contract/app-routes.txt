@@ -125,6 +125,7 @@
 /api/t/{tenantSlug}/agro/signals
 /api/t/{tenantSlug}/assets
 /api/t/{tenantSlug}/assistant/stream
+/api/t/{tenantSlug}/cadastre/parcels/by-locality
 /api/t/{tenantSlug}/cadastre/parcels/lookup
 /api/t/{tenantSlug}/cadastre/parcels/search
 /api/t/{tenantSlug}/cadastre/parcels/within

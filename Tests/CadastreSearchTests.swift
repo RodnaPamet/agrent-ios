@@ -1028,3 +1028,130 @@ final class CadastreDashedNumberTests: XCTestCase {
         XCTAssertLessThanOrEqual(CadastreSearchWords.prompt.count, 12)
     }
 }
+
+// MARK: - A местност (#806; owner 2026-12-21)
+
+/// A местност typed whole is searched in the settlements of the farm's own
+/// fields, after the farm; a word it was meant as is not called missing.
+@MainActor
+final class CadastreLocalitySearchTests: XCTestCase {
+
+    private actor Asked {
+        private(set) var calls: [(String, [String])] = []
+        func record(_ phrase: String, _ settlements: [String]) { calls.append((phrase, settlements)) }
+    }
+
+    /// The open block's fields reach the search as its argument (the map
+    /// has them loaded), as `ParcelMapView` passes them.
+    private func store(_ parcels: [Parcel], asked: Asked,
+                       answer: CadastreLocalityAnswer) throws -> (CadastreSearchStore, Location, [Parcel]) {
+        let open = try JSONDecoder().decode(Location.self, from: Data("""
+        {"id":"loc_a","name":"Блок А","status":"ACTIVE","boundsJson":null}
+        """.utf8))
+        let index = FarmParcelIndex(
+            loadBlocks: { publish in publish(.loaded([open], .fresh)) },
+            loadParcels: { id, publish in
+                publish(.loaded(ParcelsResponse(locationId: id, bounds: nil, parcels: parcels), .fresh))
+            })
+        let store = CadastreSearchStore(
+            index: index,
+            lookup: { _ in CadastreLookup() },
+            localitySearch: { phrase, settlements in
+                await asked.record(phrase, settlements)
+                return answer
+            })
+        return (store, open, parcels)
+    }
+
+    func testThePhraseIsTakenWholeAndOnlyWhenItIsWords() {
+        XCTAssertEqual(CadastreQuery.localityQuery(in: "Синтетично"), "Синтетично")
+        XCTAssertEqual(CadastreQuery.localityQuery(in: "  местност  Синтетично   поле "), "Синтетично поле")
+        XCTAssertEqual(CadastreQuery.localityQuery(in: "«Синтетично поле»"), "Синтетично поле")
+        XCTAssertNil(CadastreQuery.localityQuery(in: "00000.13"), "a number is a number")
+        XCTAssertNil(CadastreQuery.localityQuery(in: "SYNTH-1"), "a field's number is not a местност")
+        XCTAssertNil(CadastreQuery.localityQuery(in: "с"), "one letter is not searched")
+    }
+
+    func testThePathCarriesThePhraseAndTheSettlements() {
+        let path = CadastreAPI.localityPath("Синтетично поле", ekattes: ["00000", "00001"])
+        XCTAssertTrue(path.hasSuffix("&ekatte=00000,00001"), path)
+        let q = try? XCTUnwrap(path.components(separatedBy: "by-locality?q=").last?.components(separatedBy: "&").first)
+        XCTAssertEqual(q?.removingPercentEncoding, "Синтетично поле")
+        XCTAssertFalse(q?.contains(" ") ?? true, "the space is escaped")
+    }
+
+    func testTheAnswerReadsItsLocalitiesAndItsParcels() throws {
+        let answer = try JSONDecoder().decode(CadastreLocalityAnswer.self, from: Data("""
+        {"configured":true,"state":"ok","truncated":false,"retryAfterSeconds":null,"invalid":false,
+         "localities":["СИНТЕТИЧНО ПОЛЕ"],
+         "features":[{"type":"Feature","properties":{"upi":"00000.13.2","ekatte":"00000","nusetype":"2100","locality":"СИНТЕТИЧНО ПОЛЕ"},
+           "geometry":{"type":"MultiPolygon","coordinates":[[[[25.11,42.51],[25.12,42.51],[25.12,42.52],[25.11,42.51]]]]}}]}
+        """.utf8))
+        XCTAssertEqual(answer.localities, ["СИНТЕТИЧНО ПОЛЕ"])
+        XCTAssertEqual(answer.answer.parcels.map(\.upi), ["00000.13.2"])
+        XCTAssertEqual(answer.answer.state, .ok)
+    }
+
+    func testItIsSearchedInTheFarmsSettlementsAndItsParcelsShown() async throws {
+        let asked = Asked()
+        let (store, open, fields) = try store(
+            [parcel("p1", name: "SYNTH-1", cadastral: "00000.1.2"), parcel("p2", name: "SYNTH-2", cadastral: "00000.4.1")],
+            asked: asked,
+            answer: CadastreLocalityAnswer(answer: CadastrePrefixAnswer(parcels: [national("00000.13.2")]),
+                                           localities: ["СИНТЕТИЧНО ПОЛЕ"]))
+        await store.search("синтетично поле", in: open, parcels: fields, national: true)
+        XCTAssertEqual(store.outcome?.checking, ["синтетично поле"], "said to be searched while it is")
+        await store.checkCadastre()
+        let calls = await asked.calls
+        XCTAssertEqual(calls.map(\.0), ["синтетично поле"])
+        XCTAssertEqual(calls.map(\.1), [["00000"]], "each settlement once")
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertEqual(store.results.map(\.id), ["upi:00000.13.2"])
+        XCTAssertEqual(outcome.notInFarm, [], "the words were a местност, not missing field names")
+        XCTAssertTrue(CadastreSearchWords.notes(outcome).contains("Местност: СИНТЕТИЧНО ПОЛЕ."))
+    }
+
+    func testAPhraseNoMestnostMatchesSaysSo() async throws {
+        let asked = Asked()
+        let (store, open, fields) = try store([parcel("p1", name: "SYNTH-1", cadastral: "00000.1.2")], asked: asked,
+                                      answer: CadastreLocalityAnswer(answer: CadastrePrefixAnswer()))
+        await store.search("несъществуваща", in: open, parcels: fields, national: true)
+        await store.checkCadastre()
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertEqual(outcome.localityMissing, "несъществуваща")
+        XCTAssertTrue(CadastreSearchWords.notes(outcome).contains("Няма местност „несъществуваща“ в землищата на Вашите полета."))
+    }
+
+    func testAFieldsNameStillFindsTheFieldFirst() async throws {
+        let asked = Asked()
+        let (store, open, fields) = try store([parcel("p1", name: "Нивата", cadastral: "00000.1.2")], asked: asked,
+                                      answer: CadastreLocalityAnswer(answer: CadastrePrefixAnswer()))
+        await store.search("Нивата", in: open, parcels: fields, national: true)
+        await store.checkCadastre()
+        XCTAssertEqual(store.results.map(\.id), ["parcel:p1"], "the farm's own field, found by its name")
+    }
+
+    func testWithNoSettlementNothingIsAskedAndTheScreenSaysWhy() async throws {
+        let asked = Asked()
+        let (store, open, fields) = try store([parcel("p1", name: "Нивата при реката")], asked: asked,
+                                      answer: CadastreLocalityAnswer(answer: CadastrePrefixAnswer()))
+        await store.search("синтетично", in: open, parcels: fields, national: true)
+        await store.checkCadastre()
+        let calls = await asked.calls
+        XCTAssertTrue(calls.isEmpty)
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertEqual(outcome.localityNoSettlement, "синтетично")
+        XCTAssertEqual(CadastreSearchWords.notes(outcome).filter { $0.contains("землището") }.count, 1)
+    }
+
+    func testAMechanisatorIsNeverSentToTheCadastre() async throws {
+        let asked = Asked()
+        let (store, open, fields) = try store([parcel("p1", name: "SYNTH-1", cadastral: "00000.1.2")], asked: asked,
+                                      answer: CadastreLocalityAnswer(answer: CadastrePrefixAnswer()))
+        await store.search("синтетично", in: open, parcels: fields, national: false)
+        await store.checkCadastre()
+        let calls = await asked.calls
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertNil(store.outcome?.localityNoSettlement)
+    }
+}
