@@ -411,6 +411,7 @@ final class RouteContractTests: XCTestCase {
             ("CadastreAPI.swift", [
                 CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"]),
                 CadastreAPI.searchPath("00000.13"),
+                CadastreAPI.localityPath("Синтетично", ekattes: ["00000"]),
                 CadastreAPI.fieldPath(locationID: "{id}", parcelID: "{parcelId}"),
                 CadastreAPI.withinPath,
             ]),

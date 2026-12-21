@@ -78,6 +78,28 @@ enum CadastreQuery {
     /// Whether a typed piece goes to one of the server's partial searches.
     static func isPrefix(_ typed: String) -> Bool { isBlockPrefix(typed) || isCadastralPrefix(typed) }
 
+    /// A местност typed whole (#806; owner 2026-12-21): letters and spaces
+    /// only — a digit makes it a number — and at least two letters, as the
+    /// server asks. The WHOLE phrase, not its words, because a местност has
+    /// several («Муртино бърдо»); a leading «местност» or «м.» is dropped.
+    /// Nil for anything else.
+    static func localityQuery(in text: String) -> String? {
+        guard text.rangeOfCharacter(from: .decimalDigits) == nil else { return nil }
+        var words = text.components(separatedBy: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;")))
+            .map { $0.trimmingCharacters(in: wrapping) }
+            .filter { !$0.isEmpty }
+        if let first = words.first?.lowercased(), ["местност", "м", "м-ст"].contains(first) {
+            words.removeFirst()
+        }
+        let phrase = words.joined(separator: " ")
+        guard phrase.unicodeScalars.filter(CharacterSet.letters.contains).count >= 2 else { return nil }
+        return String(phrase.prefix(60))
+    }
+
+    /// The key a местност's answer is kept under beside the typed numbers:
+    /// never one a typed number could be.
+    static func localityKey(_ phrase: String) -> String { "местност:" + phrase }
+
     /// The settlement a farm field lies in, as agri-saas reads it for its
     /// имоти (`fieldSettlement`, #3424): its ЕКАТТЕ, else the start of its
     /// cadastral number, else of a name that starts with a settlement code

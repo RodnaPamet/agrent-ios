@@ -303,6 +303,8 @@ struct PrefixResult: Equatable, Sendable {
     var problem: CadastreProblem?
     /// When to ask again for a `pending` one, in seconds.
     var retryAfter: Int?
+    /// A местност search's: the местности that matched (#806).
+    var localities: [String] = []
 }
 
 /// What the national cadastre said for the numbers it was asked about.
@@ -416,6 +418,13 @@ struct CadastreOutcome: Equatable, Sendable {
     var problem: CadastreProblem?
     /// Some block other than the open one could not be read.
     var farmIncomplete = false
+    /// A местност search (#806): the местности it found…
+    var localities: [String] = []
+    /// …or the phrase it found none for, in the farm's settlements.
+    var localityMissing: String?
+    /// The phrase could not be searched as a местност: no field of the farm
+    /// names its settlement, and the search reads the farm's settlements.
+    var localityNoSettlement: String?
 
     /// The results the map can draw and the target button steps through.
     var drawable: [CadastreResult] { results.filter(\.isDrawable) }
@@ -430,14 +439,24 @@ struct CadastreOutcome: Equatable, Sendable {
     /// farm's whatever the cadastre says. A parcel two numbers name counts
     /// once, at the first: the target button finds its place by id
     /// (`ParcelFocus`), and a repeat would trap it.
-    init(typed: [String], farm: [String: [FarmCandidate]], national: NationalAnswer, farmIncomplete: Bool) {
+    /// A MЕСТНОСТ (#806) is the typed phrase whole, kept in `national` under
+    /// `CadastreQuery.localityKey`: its имоти come after the farm's own
+    /// matches for the words, and a word the farm does not have is not
+    /// called missing while the phrase is searched as a местност — it was
+    /// never meant as a field's name. `localityUnsearchable` is the phrase
+    /// the farm gave no settlement to search in.
+    init(typed: [String], farm: [String: [FarmCandidate]], national: NationalAnswer, farmIncomplete: Bool,
+         locality: String? = nil, localityUnsearchable: String? = nil) {
         self.farmIncomplete = farmIncomplete
+        localityNoSettlement = localityUnsearchable
         var found: [CadastreResult] = []
         var claimed = Set<String>()
         var prefixProblem: CadastreProblem?
+        let asLocality = locality != nil && national.asked
         for number in typed {
             let hits = farm[number] ?? []
             found += hits.map { CadastreResult(source: .farm($0), typed: number) }
+            if asLocality, hits.isEmpty, number.rangeOfCharacter(from: .decimalDigits) == nil { continue }
             // A PARTIAL number (#743): the farm's own exact matches first,
             // then everything the server's starts-with search found.
             if CadastreQuery.isPrefix(number) {
@@ -495,6 +514,28 @@ struct CadastreOutcome: Equatable, Sendable {
                 unchecked.append(number)
             }
         }
+        if asLocality, let phrase = locality {
+            switch national.prefixes[CadastreQuery.localityKey(phrase)] {
+            case nil:
+                if national.pending { checking.append(phrase) } else { unchecked.append(phrase) }
+            case let result?:
+                switch result.state {
+                case .ok:
+                    found += result.parcels.filter { claimed.insert($0.upi).inserted }
+                        .map { CadastreResult(source: .national($0), typed: phrase) }
+                    localities = result.localities
+                    if result.truncated { truncated.append(phrase) }
+                    if result.parcels.isEmpty { localityMissing = phrase }
+                case .noSettlement:
+                    localityMissing = phrase
+                case .pending:
+                    checking.append(phrase)
+                case .unavailable:
+                    unchecked.append(phrase)
+                    prefixProblem = prefixProblem ?? result.problem
+                }
+            }
+        }
         // Parcels the cadastre sent under a number spelled otherwise than
         // asked: shown last rather than lost.
         found += national.parcels.filter { !claimed.contains($0.upi) }
@@ -529,6 +570,8 @@ final class CadastreSearchStore {
     /// The server's starts-with searches (#743): a cadastral prefix, a ФБ prefix.
     typealias PrefixSearch = @Sendable (String) async throws -> CadastrePrefixAnswer
     typealias BlockSearch = @Sendable (String) async throws -> OrthoBlockSearch
+    /// The server's местност search (#806): the phrase, the settlements.
+    typealias LocalitySearch = @Sendable (String, [String]) async throws -> CadastreLocalityAnswer
     /// How long to wait before asking again, from the server's
     /// `retryAfterSeconds`. A parameter so a test does not wait.
     typealias RetryDelay = @Sendable (Int?) -> Duration
@@ -537,6 +580,7 @@ final class CadastreSearchStore {
     @ObservationIgnored private let lookup: Lookup
     @ObservationIgnored private let prefixSearch: PrefixSearch
     @ObservationIgnored private let blockSearch: BlockSearch
+    @ObservationIgnored private let localitySearch: LocalitySearch
     @ObservationIgnored private let retryDelay: RetryDelay
     /// How long one search keeps asking for numbers still `waiting`. A
     /// settlement's archive is a few megabytes; past this the screen says
@@ -558,20 +602,28 @@ final class CadastreSearchStore {
         let farmIncomplete: Bool
         /// The full numbers the farm does not have, in the typed order.
         let ask: [String]
-        /// The partial numbers, cadastral and ФБ, in the typed order.
+        /// The partial numbers, cadastral and ФБ, in the typed order — and a
+        /// местност's key last.
         let prefixAsk: [String]
+        /// The phrase searched as a местност, and the farm's settlements it
+        /// is searched in.
+        let locality: String?
+        let settlements: [String]
+        let localityUnsearchable: String?
     }
 
     init(index: FarmParcelIndex = FarmParcelIndex(),
          lookup: @escaping Lookup = { try await CadastreAPI.lookup($0) },
          prefixSearch: @escaping PrefixSearch = { try await CadastreAPI.search($0) },
          blockSearch: @escaping BlockSearch = { try await OrthophotoAPI.searchBlocks($0) },
+         localitySearch: @escaping LocalitySearch = { try await CadastreAPI.byLocality($0, ekattes: $1) },
          retryDelay: @escaping RetryDelay = CadastreSearchStore.serverDelay,
          retryBudget: Duration = .seconds(90)) {
         self.index = index
         self.lookup = lookup
         self.prefixSearch = prefixSearch
         self.blockSearch = blockSearch
+        self.localitySearch = localitySearch
         self.retryDelay = retryDelay
         self.retryBudget = retryBudget
     }
@@ -611,23 +663,33 @@ final class CadastreSearchStore {
         await index.ready()
         guard mine == run, !Task.isCancelled else { return }
 
-        let farm = await Self.farmHits(for: typed, in: index.candidates(open: block, parcels: parcels))
+        let candidates = index.candidates(open: block, parcels: parcels)
+        let farm = await Self.farmHits(for: typed, in: candidates)
         guard mine == run, !Task.isCancelled else { return }
+
+        // A местност (#806) is searched in the settlements the farm's own
+        // fields lie in — where a farmer looks for a neighbour's имот.
+        let phrase = national ? CadastreQuery.localityQuery(in: text) : nil
+        let settlements = phrase == nil ? [] : Self.settlements(of: candidates)
+        let locality = settlements.isEmpty ? nil : phrase
+        let unsearchable = settlements.isEmpty ? phrase : nil
 
         let ask = national
             ? typed.filter { farm[$0]?.isEmpty != false && CadastreQuery.isCadastralNumber($0) }
             : []
         // A partial number is asked whatever the farm found: its exact match
         // comes first, and everything that starts with it after (#743).
-        let prefixAsk = national ? typed.filter(CadastreQuery.isPrefix) : []
+        let prefixAsk = (national ? typed.filter(CadastreQuery.isPrefix) : [])
+            + (locality.map { [CadastreQuery.localityKey($0)] } ?? [])
         let incomplete = index.isIncomplete(besides: block.id)
         let asking = !ask.isEmpty || !prefixAsk.isEmpty
         if asking {
             pending = Pending(run: mine, typed: typed, farm: farm, farmIncomplete: incomplete,
-                              ask: ask, prefixAsk: prefixAsk)
+                              ask: ask, prefixAsk: prefixAsk, locality: locality, settlements: settlements,
+                              localityUnsearchable: unsearchable)
         }
         outcome = CadastreOutcome(typed: typed, farm: farm, national: asking ? .asking : .notAsked,
-                                  farmIncomplete: incomplete)
+                                  farmIncomplete: incomplete, locality: locality, localityUnsearchable: unsearchable)
         phase = .done
     }
 
@@ -649,12 +711,13 @@ final class CadastreSearchStore {
     func checkCadastre() async {
         guard let pending, pending.run == run else { return }
         var answer = await lookUp(pending.ask)
-        await ask(pending.prefixAsk, into: &answer)
+        await ask(pending.prefixAsk, in: pending.settlements, into: &answer)
         var waited = Duration.zero
         while !answer.waiting.isEmpty || !answer.prefixesWaiting.isEmpty, answer.problem == nil {
             guard pending.run == run, !Task.isCancelled else { return }
             outcome = CadastreOutcome(typed: pending.typed, farm: pending.farm, national: answer,
-                                      farmIncomplete: pending.farmIncomplete)
+                                      farmIncomplete: pending.farmIncomplete, locality: pending.locality,
+                                      localityUnsearchable: pending.localityUnsearchable)
             let seconds = ([answer.waiting.isEmpty ? nil : answer.retryAfter]
                            + answer.prefixesWaiting.map { answer.prefixes[$0]?.retryAfter })
                 .compactMap { $0 }.max()
@@ -665,7 +728,7 @@ final class CadastreSearchStore {
             guard pending.run == run, !Task.isCancelled else { return }
             let again = pending.ask.filter { answer.waiting.contains(CadastreQuery.compact($0)) }
             if !again.isEmpty { answer.absorb(await lookUp(again)) }
-            await ask(answer.prefixesWaiting, into: &answer)
+            await ask(answer.prefixesWaiting, in: pending.settlements, into: &answer)
         }
         guard pending.run == run, !Task.isCancelled else { return }
         if !answer.waiting.isEmpty || !answer.prefixesWaiting.isEmpty {
@@ -679,7 +742,8 @@ final class CadastreSearchStore {
         }
         self.pending = nil
         outcome = CadastreOutcome(typed: pending.typed, farm: pending.farm, national: answer,
-                                  farmIncomplete: pending.farmIncomplete)
+                                  farmIncomplete: pending.farmIncomplete, locality: pending.locality,
+                                  localityUnsearchable: pending.localityUnsearchable)
     }
 
     func clear() {
@@ -704,10 +768,22 @@ final class CadastreSearchStore {
     /// ФБ to the Ministry's blocks, anything else to the cadastre. A failure
     /// costs that piece, which is then unchecked with its reason — never
     /// «не е намерен».
-    private func ask(_ pieces: [String], into answer: inout NationalAnswer) async {
+    private func ask(_ pieces: [String], in settlements: [String], into answer: inout NationalAnswer) async {
         for piece in pieces {
             guard !Task.isCancelled else { return }
-            if CadastreQuery.isBlockPrefix(piece) {
+            if piece.hasPrefix(CadastreQuery.localityKey("")) {
+                let phrase = String(piece.dropFirst(CadastreQuery.localityKey("").count))
+                do {
+                    let found = try await localitySearch(phrase, settlements)
+                    answer.prefixes[piece] = PrefixResult(
+                        parcels: found.answer.parcels, truncated: found.answer.truncated,
+                        state: found.answer.configured ? found.answer.state : .unavailable,
+                        problem: found.answer.configured ? nil : .notOffered,
+                        retryAfter: found.answer.retryAfterSeconds, localities: found.localities)
+                } catch {
+                    answer.prefixes[piece] = PrefixResult(state: .unavailable, problem: CadastreProblem.from(error))
+                }
+            } else if CadastreQuery.isBlockPrefix(piece) {
                 do {
                     let found = try await blockSearch(piece)
                     answer.prefixes[piece] = PrefixResult(blocks: found.blocks, truncated: found.truncated,
@@ -727,6 +803,15 @@ final class CadastreSearchStore {
                 }
             }
         }
+    }
+
+    /// The settlements the farm's fields lie in, each once, the first ten
+    /// (`CadastreAPI.localityMaxSettlements`) in the farm's own order.
+    nonisolated static func settlements(of candidates: [FarmCandidate]) -> [String] {
+        var seen = Set<String>()
+        return Array(candidates.compactMap { CadastreQuery.fieldSettlement(of: $0.parcel) }
+            .filter { seen.insert($0).inserted }
+            .prefix(CadastreAPI.localityMaxSettlements))
     }
 
     /// The cadastre, `CadastreAPI.maxNumbers` at a time, one call after
@@ -755,7 +840,7 @@ final class CadastreSearchStore {
 /// own words (owner, 2026-11-13).
 enum CadastreSearchWords {
     static let open = "Търсене по номер"
-    static let openHint = "Търси парцели по кадастрален номер, номер на поле или име"
+    static let openHint = "Търси парцели по кадастрален номер, номер на поле, име или местност"
     static let close = "Затвори"
     static let closeSpoken = "Затвори търсенето"
     static let field = "Номер на парцел"
@@ -817,6 +902,17 @@ enum CadastreSearchWords {
         }
         if !outcome.withoutOutline.isEmpty {
             notes.append("Без очертание на картата: \(outcome.withoutOutline.joined(separator: ", ")).")
+        }
+        if !outcome.localities.isEmpty {
+            notes.append(outcome.localities.count == 1
+                ? "Местност: \(outcome.localities[0])."
+                : "Местности: \(outcome.localities.joined(separator: ", ")).")
+        }
+        if let phrase = outcome.localityMissing {
+            notes.append("Няма местност „\(phrase)“ в землищата на Вашите полета.")
+        }
+        if let phrase = outcome.localityNoSettlement {
+            notes.append("„\(phrase)“ не е потърсена като местност: полетата Ви нямат кадастрален номер, по който да се знае землището.")
         }
         if outcome.farmIncomplete {
             notes.append("Някои блокове не се заредиха, затова търсенето в стопанството може да е непълно.")
