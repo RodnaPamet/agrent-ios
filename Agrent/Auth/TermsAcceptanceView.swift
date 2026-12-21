@@ -14,6 +14,7 @@ struct TermsAcceptanceView: View {
     @State private var confirmingSignOut = false
 
     var body: some View {
+        @Bindable var store = store
         NavigationStack {
             List {
                 Section { Text(TermsText.lead) }.pageRow()
@@ -40,6 +41,10 @@ struct TermsAcceptanceView: View {
                                 Label(TermsText.read, systemImage: "doc.text")
                             }
                         }
+                        // Declared, not checked: no date of birth is asked
+                        // (agri-saas OD33). The acceptance waits for it.
+                        AgeDeclarationToggle(isOn: $store.ageDeclared)
+                            .disabled(store.accepting)
                         Button {
                             Task { if await store.accept() { await auth.termsAccepted() } }
                         } label: {
@@ -53,7 +58,7 @@ struct TermsAcceptanceView: View {
                                 Label(TermsText.accept, systemImage: "checkmark.seal")
                             }
                         }
-                        .disabled(store.accepting)
+                        .disabled(store.accepting || !store.ageDeclared)
                         .accessibilityInputLabels(A11y.spokenNames(TermsText.accept, "Accept"))
                     } footer: {
                         SectionFooter {

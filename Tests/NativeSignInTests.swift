@@ -207,8 +207,27 @@ final class TermsAcceptanceTests: XCTestCase {
         }
     }
 
+    /// Declared, as the person must before the acceptance is offered
+    /// (agri-saas OD33); `testTheAgeIsDeclaredBeforeTheTerms` holds the other side.
     private func store(_ server: Server) -> TermsStore {
-        TermsStore(fetch: { try server.current() }, send: { try server.accept($0) })
+        let terms = TermsStore(fetch: { try server.current() }, send: { try server.accept($0) })
+        terms.ageDeclared = true
+        return terms
+    }
+
+    /// The server refuses an acceptance without the age declaration, so none
+    /// is sent until the box is ticked — and the body says it, literally true.
+    func testTheAgeIsDeclaredBeforeTheTerms() async {
+        let server = Server(["v1"])
+        let terms = TermsStore(fetch: { try server.current() }, send: { try server.accept($0) })
+        await terms.load()
+        let early = await terms.accept()
+        XCTAssertFalse(early)
+        XCTAssertTrue(server.sent.isEmpty, "consent sent before the age was declared")
+        terms.ageDeclared = true
+        let landed = await terms.accept()
+        XCTAssertTrue(landed)
+        XCTAssertEqual(server.sent.map(\.ageConfirmed), [true])
     }
 
     func testTheShownVersionIsTheOneAccepted() async {

@@ -411,6 +411,7 @@ final class OutboxStore {
         "MFA_REQUIRED",
         "TERMS_ACCEPTANCE_REQUIRED",
         "ACCESS_KEY_REQUIRED",
+        "AGE_CONFIRMATION_REQUIRED",
         "ACCOUNT_SUSPENDED",
         "ACCOUNT_DELETION_PENDING",
         "PAST_DUE_RESTRICTED",

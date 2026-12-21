@@ -24,6 +24,11 @@ final class AuthClient: NSObject {
         /// `AccessKeyView` is shown until a key is spent (agri-saas #3463,
         /// owner 2026-12-08). Before the terms: nothing to agree to yet.
         case accessKeyRequired
+        /// Signed in, but the account has not declared it is 18 or older and
+        /// the server asks it to (agri-saas OD33, flag
+        /// `auth.age-confirmation`): only `AgeConfirmationView` is shown until
+        /// it does. After the key and the terms, as the server orders them.
+        case ageConfirmationRequired
         /// Apple accepted the person and the farm requires a second factor:
         /// only `SecondFactorView` is shown until the code is redeemed or the
         /// person goes back (agri-saas #1649, agrent-ios#274).
@@ -69,6 +74,7 @@ final class AuthClient: NSObject {
 
     private var termsObserver: NSObjectProtocol?
     private var accessObserver: NSObjectProtocol?
+    private var ageObserver: NSObjectProtocol?
     private var suspendedObserver: NSObjectProtocol?
     private var refusedObserver: NSObjectProtocol?
     /// Opened on the Keychain's word alone — a launch on a suspended pair —
@@ -113,6 +119,12 @@ final class AuthClient: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.accessRefused() }
         }
+        // And one answered `AGE_CONFIRMATION_REQUIRED`: to the age screen.
+        ageObserver = NotificationCenter.default.addObserver(
+            forName: APIClient.agePendingNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.ageRefused() }
+        }
         // And one answered `ACCOUNT_SUSPENDED`: to the suspended screen.
         suspendedObserver = NotificationCenter.default.addObserver(
             forName: APIClient.suspendedNotification, object: nil, queue: .main
@@ -143,20 +155,25 @@ final class AuthClient: NSObject {
     /// code, suspended or pending deletion already shows what it should.
     nonisolated static func endsOnRefusal(_ state: State) -> Bool {
         state == .signedIn || state == .termsPending || state == .accessKeyRequired
+            || state == .ageConfirmationRequired
     }
 
-    /// Where a session's holds put it, or nil for none: the key before the
-    /// terms, as the server orders them (agri-saas #3463).
+    /// Where a session's holds put it, or nil for none: the key, then the
+    /// terms, then the age — as the server's middleware orders them (agri-saas
+    /// #3463, OD33). The terms screen asks the age too, so a session owing
+    /// both is released from both by one acceptance.
     nonisolated static func held(_ tokens: Tokens?) -> State? {
         if tokens?.accessPending == true { return .accessKeyRequired }
         if tokens?.termsPending == true { return .termsPending }
+        if tokens?.agePending == true { return .ageConfirmationRequired }
         return nil
     }
 
     /// A route answered the access hold: a signed-in session, or one on the
     /// terms screen, goes to the key screen.
     func accessRefused() {
-        guard state == .signedIn || state == .termsPending else { return }
+        guard state == .signedIn || state == .termsPending || state == .ageConfirmationRequired
+        else { return }
         state = .accessKeyRequired
         Log.auth.info("access hold refused a request; asking for a key")
     }
@@ -174,10 +191,33 @@ final class AuthClient: NSObject {
         Log.auth.info("access key spent")
     }
 
-    /// Only a signed-in session moves; one signing in, out or already on the
-    /// terms screen is left as it is.
-    func termsRefused() {
+    /// A route answered the age hold: only a signed-in session moves. One on
+    /// the key or terms screen has a hold the server checks first — and the
+    /// terms screen asks the age itself.
+    func ageRefused() {
         guard state == .signedIn else { return }
+        state = .ageConfirmationRequired
+        Log.auth.info("age hold refused a request; asking for the declaration")
+    }
+
+    /// The declaration was recorded (`AgeConfirmationView`). The flag off and
+    /// the token expired on `APIClient`, so `/me` refreshes first into a token
+    /// minted after it; then wherever a sign-in would land.
+    func ageConfirmed() async {
+        guard state == .ageConfirmationRequired else { return }
+        let epoch = SessionEpoch.current
+        await APIClient.shared.ageConfirmed()
+        _ = await CurrentUserStore.shared.load()
+        guard SessionEpoch.isCurrent(epoch), state == .ageConfirmationRequired else { return }
+        state = Self.held(TokenStore.load()) ?? stateAfterSignIn()
+        Log.auth.info("age declared")
+    }
+
+    /// Only a signed-in session — or one on the age screen, since the terms
+    /// come first on the server — moves; one signing in, out or already on
+    /// the terms screen is left as it is.
+    func termsRefused() {
+        guard state == .signedIn || state == .ageConfirmationRequired else { return }
         state = .termsPending
         Log.auth.info("terms gate refused a request; showing the terms")
     }
@@ -528,7 +568,7 @@ final class AuthClient: NSObject {
     static func stateOnSuspension(_ state: State, tokens: Tokens?) -> State? {
         guard let tokens, tokens.suspended == true else { return nil }
         switch state {
-        case .signedIn, .termsPending, .accessKeyRequired:
+        case .signedIn, .termsPending, .accessKeyRequired, .ageConfirmationRequired:
             return .suspended(erasesAt: tokens.suspendedErasesAt)
         case .suspended(let erasesAt) where erasesAt != tokens.suspendedErasesAt:
             return .suspended(erasesAt: tokens.suspendedErasesAt)
@@ -856,7 +896,8 @@ final class AuthClient: NSObject {
             refreshToken: granted.refreshToken,
             expiresAt: Date().addingTimeInterval(TimeInterval(granted.expiresIn)),
             termsPending: granted.termsPending ? true : nil,
-            accessPending: granted.accessPending ? true : nil
+            accessPending: granted.accessPending ? true : nil,
+            agePending: granted.agePending ? true : nil
         ))
     }
 

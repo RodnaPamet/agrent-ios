@@ -43,13 +43,20 @@ enum TermsAPI {
 
     /// `acceptedTerms` is literally `true` — the server checks identity, not
     /// truthiness — and `termsVersion` is the version that was SHOWN.
+    ///
+    /// `ageConfirmed` is the person's own declaration that they are 18 or
+    /// older (agri-saas OD33). The server refuses an acceptance without it
+    /// (`400 age_not_confirmed`), so this screen is where a first sign-in
+    /// declares it — and the body is only built once the box is ticked.
     struct Accept: Encodable, Equatable, Sendable {
         let acceptedTerms: Bool
         let termsVersion: String
+        let ageConfirmed: Bool
 
         init(shown version: String) {
             acceptedTerms = true
             termsVersion = version
+            ageConfirmed = true
         }
     }
 
@@ -88,6 +95,9 @@ final class TermsStore {
 
     private(set) var state: State = .loading
     private(set) var accepting = false
+    /// «Потвърждавам, че съм навършил 18 години», ticked by the person. The
+    /// acceptance is not offered until it is: the server would refuse it.
+    var ageDeclared = false
     /// Why the last «Приемам» did not land, said under the button.
     private(set) var acceptFailure: String?
 
@@ -123,7 +133,7 @@ final class TermsStore {
     /// back meanwhile would send the acceptance again.
     @discardableResult
     func accept() async -> Bool {
-        guard case .ready(let shown) = state, !accepting else { return false }
+        guard case .ready(let shown) = state, !accepting, ageDeclared else { return false }
         accepting = true
         acceptFailure = nil
         do {

@@ -28,7 +28,9 @@ struct FarmWizardView: View {
         self.open = open
         let model = FarmWizardModel(
             drafts: FarmWizardDrafts(defaults: .standard),
-            owner: CurrentUserStore.shared.user?.id)
+            owner: CurrentUserStore.shared.user?.id,
+            // Only an explicit "never declared" asks (agri-saas OD33).
+            needsAgeDeclaration: CurrentUserStore.shared.user?.ageConfirmed == false)
         _model = State(initialValue: model)
         _eikText = State(initialValue: model.eik)
     }
@@ -183,6 +185,10 @@ struct FarmWizardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.needsAgeDeclaration {
+                AgeDeclarationToggle(isOn: $model.ageDeclared)
+                    .disabled(model.busy)
             }
             actions(primary: model.busy ? FarmWizardText.working : FarmWizardText.finish,
                     enabled: model.maySubmit) {

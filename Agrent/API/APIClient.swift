@@ -1055,6 +1055,13 @@ actor APIClient {
             if http.statusCode == 403, env?.code == "TERMS_ACCEPTANCE_REQUIRED" {
                 markTermsPending(for: tokens)
             }
+            // THE AGE HOLD, the same way (agri-saas OD33): an account that
+            // has not declared it is 18 or older is refused everywhere but
+            // `/api/auth/` while the server's flag asks it to, so
+            // `AuthClient` shows the age screen.
+            if http.statusCode == 403, env?.code == "AGE_CONFIRMATION_REQUIRED" {
+                markAgePending(for: tokens)
+            }
             // THE ACCESS HOLD, the same way (agri-saas #3463): a new account
             // nobody has let in is refused everywhere but `/api/auth/` until
             // it spends a key, so `AuthClient` shows the key screen.
@@ -1364,6 +1371,31 @@ actor APIClient {
         }
     }
 
+    // MARK: - The age declaration (agri-saas OD33)
+
+    /// Posted when a route answered `403 AGE_CONFIRMATION_REQUIRED`;
+    /// `AuthClient` turns the session into the age screen.
+    static let agePendingNotification = Notification.Name("bg.agrent.app.agePending")
+
+    /// As `markTermsPending`: kept with the pair, for the session the refused
+    /// request was made under only.
+    private func markAgePending(for seen: Tokens) {
+        guard TokenStore.update(ifRefreshToken: seen.refreshToken, { $0.agePending = true }) != nil
+        else { return }
+        NotificationCenter.default.post(name: Self.agePendingNotification, object: nil)
+    }
+
+    /// The declaration was recorded: the flag off and the access token expired
+    /// in one step, as `termsAccepted` does — the server's gate reads
+    /// `agePending` out of the bearer, so the next request must refresh into a
+    /// token minted after the declaration.
+    func ageConfirmed() {
+        TokenStore.updateCurrent {
+            $0.agePending = nil
+            $0.expiresAt = .distantPast
+        }
+    }
+
     // MARK: - The terms gate (agrent-ios#193)
 
     /// Posted when a route answered the terms gate's 403; `AuthClient` turns
@@ -1396,6 +1428,9 @@ actor APIClient {
     func termsAccepted() {
         TokenStore.updateCurrent {
             $0.termsPending = nil
+            // The acceptance carries the age declaration (agri-saas OD33),
+            // so a session held for both is released from both.
+            $0.agePending = nil
             $0.expiresAt = .distantPast
         }
     }
@@ -1479,6 +1514,7 @@ actor APIClient {
         var next = fresh
         next.termsPending = stored.termsPending
         next.accessPending = stored.accessPending
+        next.agePending = stored.agePending
         next.suspended = stored.suspended
         next.suspendedErasesAt = stored.suspendedErasesAt
         return next

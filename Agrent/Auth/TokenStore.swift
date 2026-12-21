@@ -23,6 +23,12 @@ struct Tokens: Codable, Equatable, Sendable {
     /// said `accessPending`. Kept with the pair for the reason `termsPending`
     /// is; set and cleared by `APIClient` and the Apple sign-in only.
     var accessPending: Bool? = nil
+    /// This account has not declared it is 18 or older, and the server asks it
+    /// to (agri-saas OD33, flag `auth.age-confirmation`): a route answered
+    /// `403 AGE_CONFIRMATION_REQUIRED`, or a sign-in's answer said
+    /// `agePending`. Kept with the pair for the reason `termsPending` is; set
+    /// and cleared by `APIClient` and the token sign-ins only.
+    var agePending: Bool? = nil
     /// This session's account is suspended (agrent-ios#283): a route answered
     /// `403 ACCOUNT_SUSPENDED`, which a new sign-in only meets again. Kept
     /// with the pair for the reason `termsPending` is — a relaunch opens on
