@@ -186,6 +186,9 @@ final class FarmMarkerAnnotationView: MKMarkerAnnotationView {
         isAccessibilityElement = true
         accessibilityLabel = FarmMarkerWords.spoken(annotation.marker)
         accessibilityTraits = .button
+        // Map content, for the screenshot suite's overlap check: a marker
+        // moves with the map and may pass under a floating control.
+        accessibilityIdentifier = "map-content.marker"
     }
 }
 

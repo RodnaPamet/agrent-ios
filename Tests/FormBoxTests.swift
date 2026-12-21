@@ -105,6 +105,27 @@ final class FormBoxTests: XCTestCase {
         XCTAssertTrue(rect.insetBy(dx: -1, dy: -1).contains(filled), "the edge spills outside its box")
     }
 
+    /// The box's first and last content rows fade their sides in and out
+    /// (owner, 2026-12-21, on the phone: the sides started at full weight
+    /// under the heading); a row between them stays full, so the box joins.
+    func testTheFirstAndLastRowsSidesFade() throws {
+        let rect = CGRect(x: 0, y: 0, width: 320, height: 44)
+        let edge = OpenCornerEdge().tapered(width: 1)
+        let first = try XCTUnwrap(OpenCornerEdge(top: false, bottom: false, sidesFadeIn: true).runs(in: rect).first)
+        XCTAssertLessThan(edge.width(along: 0, of: 44, run: first), 0.3, "the first row's sides start at full weight")
+        XCTAssertEqual(edge.width(along: 44, of: 44, run: first), 1, accuracy: 0.001, "and must reach full weight where the next row carries on")
+        let last = try XCTUnwrap(OpenCornerEdge(top: false, bottom: false, sidesFadeOut: true).runs(in: rect).first)
+        XCTAssertLessThan(edge.width(along: 44, of: 44, run: last), 0.3, "the last row's sides end at full weight")
+        XCTAssertEqual(edge.width(along: 0, of: 44, run: last), 1, accuracy: 0.001)
+    }
+
+    /// The List boxes tell their first and last rows where they are.
+    func testTheListBoxMarksItsFirstAndLastRows() throws {
+        let source = try String(contentsOf: Self.root.appendingPathComponent(Self.primitives), encoding: .utf8)
+        XCTAssertTrue(source.contains("Group(subviews: content)"), "the List box no longer knows its first and last rows")
+        XCTAssertTrue(source.contains("fadeIn: row.id == rows.first?.id, fadeOut: row.id == rows.last?.id"))
+    }
+
     // MARK: - The sources
 
     private static let root = URL(fileURLWithPath: #filePath)
