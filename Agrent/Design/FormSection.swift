@@ -32,10 +32,18 @@ struct FormSection<Content: View>: View {
         }
         // The heading CENTRED in the top rule (owner, 2026-12-21: «center the
         // 'what' and all relevant words»), on it rather than below it.
+        //
+        // Moved up by half its OWN height after layout (`visualEffect`), not by
+        // an alignment guide: `.alignmentGuide(.top) { $0.height / 2 }` on the
+        // overlay was silently ignored, and the letters sat 5.3 pt under the
+        // rule on every scrolling page (owner, 2026-12-21, #860).
+        // `FormLegendPlacementTests` measures the rendered box.
         .overlay(alignment: .top) {
             if let title {
                 FormLegend(title)
-                    .alignmentGuide(.top) { d in d.height / 2 }
+                    .visualEffect { content, proxy in
+                        content.offset(y: -proxy.size.height / 2)
+                    }
                     .padding(.horizontal, FormSectionStyle.legendInset)
                     // Read first: the overlay is otherwise read after the box.
                     .accessibilitySortPriority(1)
@@ -220,18 +228,17 @@ struct FormListHeading: View {
 
     init(_ title: String) { self.title = title }
 
+    /// Room above for the gap between boxes, below for the open corner; the
+    /// rule runs through the middle, under the legend. Equal above and below,
+    /// so the middle of the row is the middle of the letters.
+    static let insets = EdgeInsets(top: 8, leading: FormSectionStyle.listMargin + FormSectionStyle.legendInset,
+                                   bottom: 8, trailing: FormSectionStyle.listMargin + FormSectionStyle.legendInset)
+
     var body: some View {
         // Centred in the top rule, as in `FormSection` (owner, 2026-12-21).
         FormLegend(title)
             .frame(maxWidth: .infinity, alignment: .center)
-            .formRow(
-                .first,
-                // Room above for the gap between boxes, below for the open
-                // corner; the rule runs through the middle, under the legend.
-                insets: EdgeInsets(top: 8, leading: FormSectionStyle.listMargin + FormSectionStyle.legendInset,
-                                   bottom: 8, trailing: FormSectionStyle.listMargin + FormSectionStyle.legendInset),
-                legend: true
-            )
+            .formRow(.first, insets: Self.insets, legend: true)
     }
 }
 
