@@ -201,6 +201,26 @@ enum ChannelsAPI {
     /// here may read as "best match". A needle under two characters is a 400
     /// `SEARCH_TOO_SHORT`, so the phone does not send one.
     static let searchMinimum = 2
+    /// Over 100 characters after trimming is a 400 `SEARCH_TOO_LONG`
+    /// (agri-saas #3725). Counted in UTF-16 units, as the server's string
+    /// length is, so an emoji counts as the server counts it.
+    static let searchMaximum = 100
+
+    /// The needle cut to what the server takes, never mid-character: a
+    /// pasted paragraph searches its first hundred characters rather than
+    /// failing.
+    static func searchCapped(_ needle: String) -> String {
+        guard needle.utf16.count > searchMaximum else { return needle }
+        var kept = ""
+        var units = 0
+        for character in needle {
+            let size = character.utf16.count
+            guard units + size <= searchMaximum else { break }
+            kept.append(character)
+            units += size
+        }
+        return kept.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     enum SearchScope: String, Decodable, Sendable { case joined, all }
 

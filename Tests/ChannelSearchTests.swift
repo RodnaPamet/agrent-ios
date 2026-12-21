@@ -62,6 +62,21 @@ final class ChannelSearchTests: XCTestCase {
         XCTAssertTrue(calls.asked.isEmpty, "the server answers 400 SEARCH_TOO_SHORT to that")
     }
 
+    /// Over 100 characters is a 400 `SEARCH_TOO_LONG` (agri-saas #3725), so
+    /// a long paste searches its first hundred, counted as the server counts.
+    func testALongPasteSearchesItsFirstHundredCharacters() async {
+        let calls = Calls(), search = search(calls)
+        search.needle = "  " + String(repeating: "ж", count: 150) + "  "
+        await search.submit()
+        XCTAssertEqual(calls.asked.first?.0, String(repeating: "ж", count: 100))
+
+        XCTAssertEqual(ChannelsAPI.searchCapped("пшеница"), "пшеница", "positive control: short words pass")
+        // An emoji is two UTF-16 units: never split, never over the limit.
+        let emoji = ChannelsAPI.searchCapped(String(repeating: "а", count: 99) + "🌾🌾")
+        XCTAssertEqual(emoji, String(repeating: "а", count: 99))
+        XCTAssertLessThanOrEqual(emoji.utf16.count, ChannelsAPI.searchMaximum)
+    }
+
     /// Typing alone asks nothing: the search runs on Return, as Борса's.
     func testTypingAsksNothingUntilSubmitted() async {
         let calls = Calls(), search = search(calls)
