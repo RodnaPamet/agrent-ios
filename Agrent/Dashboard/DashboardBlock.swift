@@ -182,8 +182,11 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// страната» and the person's tasks, in that order. Everyone is moved
     /// onto it once (`DashboardPreferences`); the briefing, the journal, the
     /// task trend, low stock and achievements stay off and in the picker.
+    ///
+    /// The crop prices ABOVE the rainfall (owner, 2026-12-21: «move prices
+    /// above rainfall in the home page»).
     static let defaultOrder: [DashboardBlock] = [
-        .news, .weather, .rainfall, .grainPrice, .costs, .mzhDocuments, .campaign, .tasks,
+        .news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks,
     ]
 }
 
@@ -217,6 +220,8 @@ final class DashboardPreferences {
     /// «Начало»'s set (#715), applied once per phone. `internal` for the
     /// tests, which play a device that has and has not met it.
     static let nachaloSetKey = "dashboard.nachaloSet2026"
+    /// Prices moved above the rainfall on a saved arrangement, once.
+    static let pricesAboveRainfallKey = "dashboard.pricesAboveRainfall2026"
 
     private(set) var blocks: [DashboardBlock]
     private(set) var priceCommodity: ChartableCommodity
@@ -262,6 +267,16 @@ final class DashboardPreferences {
             }
             defaults.set(true, forKey: Self.nachaloSetKey)
         }
+        // PRICES ABOVE THE RAINFALL (owner, 2026-12-21), once on a saved
+        // arrangement too: the default alone would not reach anybody who has
+        // one, which after #715 is everybody. Only the two trade places —
+        // the rest of the person's order is theirs — and only when the
+        // rainfall came first; the flag keeps a later choice to put it back.
+        if !defaults.bool(forKey: Self.pricesAboveRainfallKey) {
+            arranged = Self.pricesAboveRainfall(arranged)
+            if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
+            defaults.set(true, forKey: Self.pricesAboveRainfallKey)
+        }
         blocks = arranged
 
         let commodity = defaults.string(forKey: Self.priceCommodityKey)
@@ -282,6 +297,17 @@ final class DashboardPreferences {
         defaults.removeObject(forKey: Self.priceCommodityKey)
         blocks = DashboardBlock.defaultOrder
         priceCommodity = .wheat
+    }
+
+    /// `.grainPrice` moved to just above `.rainfall` when it came after it;
+    /// anything else unchanged.
+    static func pricesAboveRainfall(_ order: [DashboardBlock]) -> [DashboardBlock] {
+        guard let rain = order.firstIndex(of: .rainfall), let price = order.firstIndex(of: .grainPrice),
+              price > rain else { return order }
+        var moved = order
+        moved.remove(at: price)
+        moved.insert(.grainPrice, at: rain)
+        return moved
     }
 
     func isOn(_ block: DashboardBlock) -> Bool { blocks.contains(block) }

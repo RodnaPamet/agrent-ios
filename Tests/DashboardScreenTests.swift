@@ -12,7 +12,7 @@ final class DashboardScreenTests: XCTestCase {
     /// order and the one-time reset are `NachaloBlocksTests`'.
     func testTheDefaultBlocksAreNachalosSet() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .weather, .rainfall, .grainPrice, .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(DashboardBlock.allCases.count, 13)
     }
 
