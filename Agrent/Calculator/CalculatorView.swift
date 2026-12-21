@@ -157,7 +157,7 @@ struct CalculatorView: View {
             let scope = store.scope.resolved(for: payload.rows)
             List {
                 if payload.rows.count > 1 {
-                    scopePicker(payload.rows, showing: scope).pageRow()
+                    scopePicker(payload.rows, showing: scope).formPageRow()
                 }
                 switch scope {
                 case .all:
@@ -718,7 +718,7 @@ struct CalculatorView: View {
             }
             .font(.footnote)
             .foregroundStyle(Palette.secondaryText)
-            .pageRow()
+            .formPageRow()
         }
     }
 }

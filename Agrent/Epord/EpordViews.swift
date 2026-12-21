@@ -82,7 +82,7 @@ struct EpordHubView: View {
                     }
                 }
                 Button(EpordWords.openPortal, systemImage: "safari") { portal = true }
-                    .pageRow()
+                    .formPageRow()
             }
             .formList()
             .pageBackground()

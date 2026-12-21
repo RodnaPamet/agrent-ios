@@ -83,6 +83,28 @@ final class FormBoxTests: XCTestCase {
         XCTAssertFalse(pts.contains { $0.y < 1 && $0.x > 100 && $0.x < 220 }, "the rule is at the row's top, over the legend")
     }
 
+    /// The sample's rules thin toward their open ends (owner, 2026-12-21:
+    /// «the lines become thinner at the end in the sample»): full weight along
+    /// the run, a hair at a corner — and a side that only stops where a List
+    /// row stops stays full, so the rows still join into one box.
+    func testTheRulesThinTowardTheirOpenEnds() throws {
+        let rect = CGRect(x: 0, y: 0, width: 320, height: 200)
+        let edge = OpenCornerEdge().tapered(width: 1)
+        let top = try XCTUnwrap(OpenCornerEdge().runs(in: rect).first)
+        let length = zip(top.points, top.points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+        XCTAssertLessThan(edge.width(along: 0, of: length, run: top), 0.3, "the rule's end is as heavy as its middle")
+        XCTAssertLessThan(edge.width(along: length, of: length, run: top), 0.3, "the rule's other end is as heavy as its middle")
+        XCTAssertEqual(edge.width(along: length / 2, of: length, run: top), 1, accuracy: 0.001, "the rule's middle thinned")
+
+        let middle = try XCTUnwrap(OpenCornerEdge(top: false, bottom: false).runs(in: CGRect(x: 0, y: 0, width: 320, height: 44)).first)
+        XCTAssertEqual(edge.width(along: 0, of: 44, run: middle), 1, accuracy: 0.001, "a middle row's side thinned where the next row carries it on")
+
+        // Positive control: the ribbon is drawn at all, and inside the rect.
+        let filled = edge.path(in: rect).boundingRect
+        XCTAssertGreaterThan(filled.width, 200)
+        XCTAssertTrue(rect.insetBy(dx: -1, dy: -1).contains(filled), "the edge spills outside its box")
+    }
+
     // MARK: - The sources
 
     private static let root = URL(fileURLWithPath: #filePath)
@@ -122,8 +144,10 @@ final class FormBoxTests: XCTestCase {
         XCTAssertGreaterThan(sources.count, 100, "positive control: the app's sources were read")
         let primitives = try XCTUnwrap(sources.first { $0.0 == Self.primitives }?.1, "FormSection.swift moved")
         XCTAssertFalse(primitives.contains("RoundedRectangle"), "a closed rounded box in the primitives")
-        XCTAssertTrue(primitives.contains("OpenCornerEdge().stroke(FormSectionStyle.edge"), "FormSection draws another edge")
+        XCTAssertTrue(primitives.contains("OpenCornerEdge().tapered().fill(FormSectionStyle.edge)"), "FormSection draws another edge")
         XCTAssertTrue(primitives.contains("OpenCornerEdge(\n                top:"), "FormRowEdge draws another edge")
+        XCTAssertFalse(primitives.contains("OpenCornerEdge().stroke") || primitives.contains(".stroke(FormSectionStyle.edge"),
+                       "a box edge stroked at one width — the sample's thin toward its ends (`tapered()`)")
 
         let handDrawn = sources.filter { $0.0 != Self.primitives }.flatMap { file, text in
             text.split(separator: "\n").enumerated()
