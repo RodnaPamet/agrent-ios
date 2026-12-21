@@ -166,16 +166,17 @@ final class SpatialImportDestinationTests: XCTestCase {
         return SignOutHygieneTests.code(try String(contentsOf: url, encoding: .utf8))
     }
 
-    /// «Карта» offers the import as its bar's action, behind the access rule,
+    /// «Карта» offers the import among its bar's actions, behind the access rule,
     /// and a block map's ☰ row is behind the same rule. Read from the source:
     /// the bar is drawn by the system, and A11yShots
     /// `testImportWindowFromTheMap` checks it on screen.
     func testBothWaysInAreBehindTheSameRule() throws {
         let map = try source("Agrent/Locations/LocationsView.swift")
-        XCTAssertTrue(map.contains(#"ScreenAction(title: "Импорт на граници""#), "«Карта» has no import action")
+        // In the bar's ⋯ with the farm's files since #846 (`BarActions`).
+        XCTAssertTrue(map.contains(#"BarAction("Импорт на граници""#), "«Карта» has no import action")
         XCTAssertTrue(map.contains("SpatialImportAccess.offered(to: people.user)"),
                       "«Карта»'s import is not behind SpatialImportAccess")
-        XCTAssertTrue(map.contains("if offersImport"), "the action is drawn whoever is looking")
+        XCTAssertTrue(map.contains("offersImport && store.state.value != nil"), "the action is drawn whoever is looking")
         XCTAssertTrue(map.contains("SpatialImportView(blocks:"), "«Карта» does not open the choosing window")
 
         let block = try source("Agrent/Locations/ParcelMapView.swift")

@@ -158,31 +158,38 @@ struct JournalDetailView: View {
         // as a task's «Редактирай» and the journal's «Дневник (PDF)» are,
         // rather than as two more full-width buttons under the facts.
         .toolbar {
-            if let treatment, treatment.treatmentGroupId?.recorded != nil, mayCorrect {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        correcting = true
-                    } label: {
-                        Label(TreatmentCorrection.actionTitle, systemImage: "pencil")
-                    }
-                    .accessibilityInputLabels(A11y.Spoken.correctTreatment)
-                }
-            }
-            // Its ДНЕВНИК pages (`isInBabhRegister`): a spraying's or a
-            // fertilising's, never a sowing's or other work's.
-            if let treatment, treatment.isApplication, treatment.isInBabhRegister,
-               let handle = treatment.treatmentGroupId?.recorded {
-                ToolbarItem(placement: .primaryAction) {
-                    TreatmentDocumentButton(document: pdf, handle: handle)
-                }
-            } else if let treatment, treatment.activityKind != nil,
-                      let handle = treatment.treatmentGroupId?.recorded {
-                // Other work's page of «Дневник на стопанството» (owner,
-                // 2026-11-01: "this can not be printed"), never the БАБХ form,
-                // which has no row for it (agri-saas #2697).
-                ToolbarItem(placement: .primaryAction) {
-                    TreatmentDocumentButton(document: pdf, handle: handle, activity: true)
-                }
+            // «Коригирай» and the entry's PDF — one of them a button, both
+            // behind ⋯ (owner, 2026-12-21, #846). The PDF is its ДНЕВНИК pages
+            // (`isInBabhRegister`) for a spraying or a fertilising, never a
+            // sowing's; other work's is its page of «Дневник на
+            // стопанството» (owner, 2026-11-01), never the БАБХ form, which
+            // has no row for it (agri-saas #2697).
+            if let treatment {
+                let handle = treatment.treatmentGroupId?.recorded
+                let kind = Self.entryDocument(isApplication: treatment.isApplication,
+                                              isInBabhRegister: treatment.isInBabhRegister,
+                                              hasActivityKind: treatment.activityKind != nil)
+                let activity = kind == .farmDiary
+                BarActions([
+                    handle != nil && mayCorrect
+                        ? BarAction(TreatmentCorrection.actionTitle, systemImage: "pencil",
+                                    spoken: A11y.Spoken.correctTreatment) { correcting = true }
+                        : nil,
+                    handle.flatMap { handle in
+                        guard kind != nil else { return nil }
+                        let title = pdf.generating ? "Изготвяне на PDF…"
+                            : activity ? "Дневник на стопанството" : "Изтегли PDF"
+                        return BarAction(title, systemImage: "doc.richtext",
+                                         hint: activity ? TreatmentDocumentButton.activityNote
+                                             : TreatmentSavedView.documentNote,
+                                         spoken: activity
+                                             ? A11y.spokenNames("Дневник на стопанството", "Изтегли PDF", "Farm diary")
+                                             : A11y.spokenNames("Изтегли PDF", "Изтегли", "Download PDF", "Download"),
+                                         disabled: pdf.generating) {
+                            Task { await pdf.download(handle, activity: activity) }
+                        }
+                    },
+                ])
             }
         }
         .sheet(isPresented: $correcting) {
@@ -381,3 +388,15 @@ private struct LabelledFact: View {
     }
 }
 
+/// Which PDF an entry offers: its БАБХ ДНЕВНИК pages for a spraying or a
+/// fertilising, its page of «Дневник на стопанството» for other work (owner,
+/// 2026-11-01), never both and never the БАБХ form for work it has no row for
+/// (agri-saas #2697).
+enum EntryDocument: Equatable { case babh, farmDiary }
+
+extension JournalDetailView {
+    nonisolated static func entryDocument(isApplication: Bool, isInBabhRegister: Bool, hasActivityKind: Bool) -> EntryDocument? {
+        if isApplication && isInBabhRegister { return .babh }
+        return hasActivityKind ? .farmDiary : nil
+    }
+}

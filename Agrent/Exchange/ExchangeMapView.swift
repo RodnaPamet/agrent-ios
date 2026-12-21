@@ -18,7 +18,7 @@ import SwiftUI
 /// offers from opposite ends of Пловдив are one marker, and that is the
 /// data rather than a simplification — said on the screen, because a map
 /// invites being read as "where", and this one means "which oblast".
-struct ExchangeMapView: View {
+struct ExchangeMapView<Corner: View>: View {
     let listings: [ExchangeListing]
     /// The oblasti the board is filtered to (#417). Drawn in green, as the
     /// web draws its selection in emerald.
@@ -28,6 +28,9 @@ struct ExchangeMapView: View {
     var onClearRegions: () -> Void = {}
     /// The farms the board's search found (2026-10-24), under the map.
     var farms: [FarmDirectoryHit] = []
+    /// The board's own controls — «Филтри» and «Списък» — on the map's top
+    /// right corner (owner, 2026-12-21, #847), not in the bar.
+    @ViewBuilder var corner: () -> Corner
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -47,6 +50,9 @@ struct ExchangeMapView: View {
                 if let map {
                     canvas(map)
                         .frame(height: 260)
+                        .overlay(alignment: .topTrailing) {
+                            HStack(spacing: 8, content: corner).padding(8)
+                        }
                         .listRowInsets(EdgeInsets())
                 } else {
                     // The asset is bundled, so this cannot happen from a

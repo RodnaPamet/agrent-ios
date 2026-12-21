@@ -31,12 +31,14 @@ final class ActivityDiaryTests: XCTestCase {
 
     /// The entry screen offers the farm diary on other work and the БАБХ
     /// pages only on a spray or a fertilising, never both, never swapped.
-    func testTheEntryOffersTheRightDocument() throws {
-        let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Agrent/Journal/JournalDetailView.swift"), encoding: .utf8)
-        XCTAssertTrue(source.contains("treatment.isApplication, treatment.isInBabhRegister"))
-        XCTAssertTrue(source.contains("TreatmentDocumentButton(document: pdf, handle: handle, activity: true)"))
-        XCTAssertTrue(source.contains("} else if let treatment, treatment.activityKind != nil,"),
-                      "the farm diary is the else branch, so an entry never gets both")
+    func testTheEntryOffersTheRightDocument() {
+        typealias View = JournalDetailView
+        XCTAssertEqual(View.entryDocument(isApplication: true, isInBabhRegister: true, hasActivityKind: false), .babh)
+        // A spraying that is also other work still gets the БАБХ pages, never both.
+        XCTAssertEqual(View.entryDocument(isApplication: true, isInBabhRegister: true, hasActivityKind: true), .babh)
+        XCTAssertEqual(View.entryDocument(isApplication: false, isInBabhRegister: false, hasActivityKind: true), .farmDiary)
+        // An application outside the register (a sowing) is not given the БАБХ form.
+        XCTAssertNil(View.entryDocument(isApplication: true, isInBabhRegister: false, hasActivityKind: false))
+        XCTAssertNil(View.entryDocument(isApplication: false, isInBabhRegister: false, hasActivityKind: false))
     }
 }

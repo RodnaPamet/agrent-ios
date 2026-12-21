@@ -216,33 +216,18 @@ struct ParcelMapView: View {
             }
         }
         .toolbar {
-            // «Файлове за СЕУ и GPS» for this block (agrent-ios #782), in the
-            // bar like the farm's on «Карта» (an overflow «Още» was the only
-            // item in its menu).
-            ToolbarItem(placement: .primaryAction) {
-                Button { exporting = true } label: {
-                    Label(ExportsWords.title, systemImage: "square.and.arrow.up.on.square")
-                }
-            }
-            // «Времето» (#551, owner 2026-11-06): wind and pressure for the
-            // block's centre, from WeatherKit. Only once there is a centre:
-            // a block with nothing drawable has no place to ask about.
-            if weatherCentre != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { weatherAt = weatherPoint() } label: {
-                        Label("Времето", systemImage: "cloud.sun")
-                    }
-                    .accessibilityInputLabels(A11y.spokenNames("Времето", "Вятър", "Weather"))
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    cycleMode()
-                } label: {
-                    Label(mode.next(in: modes).label, systemImage: mode.next(in: modes).icon)
-                }
-                .accessibilityHint(mode.next(in: modes).hint)
-            }
+            // Behind one ⋯ (owner, 2026-12-21, #846): this block's
+            // «Файлове за СЕУ и GPS» (#782); «Времето» (#551), only once there
+            // is a centre to ask about; and the next map mode.
+            BarActions([
+                BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true },
+                weatherCentre != nil
+                    ? BarAction("Времето", systemImage: "cloud.sun",
+                                spoken: A11y.spokenNames("Времето", "Вятър", "Weather")) { weatherAt = weatherPoint() }
+                    : nil,
+                BarAction(mode.next(in: modes).label, systemImage: mode.next(in: modes).icon,
+                          hint: mode.next(in: modes).hint) { cycleMode() },
+            ])
         }
         .sheet(isPresented: $exporting) { ExportsSheet(locationID: location.id) }
         .sheet(item: $weatherAt) { point in
