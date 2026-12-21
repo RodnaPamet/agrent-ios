@@ -244,8 +244,8 @@ enum AppleSignIn {
 
     enum Text {
         /// Not the person's failure: the server has no Apple audience yet,
-        /// or does not have the route. Google and Microsoft still work.
-        static let notAvailable = "Входът с Apple все още не е включен. Използвайте Google или Microsoft."
+        /// or does not have the route. Google still works.
+        static let notAvailable = "Входът с Apple все още не е включен. Използвайте Google."
         static let failed = "Входът с Apple не успя. Опитайте отново."
         /// Apple sends the email on the FIRST authorisation only, and the
         /// server cannot create an account without one.
@@ -255,10 +255,10 @@ enum AppleSignIn {
         /// not ask for one. Since agri-saas #1649 a build that sends a
         /// `code_challenge` meets this only when the server could not finish
         /// checking the farm's policy — it refuses rather than let anyone in
-        /// unchecked — so a retry can help, and Google and Microsoft, which
-        /// ask in their sheet, are the other way in.
+        /// unchecked — so a retry can help, and Google, which asks in its
+        /// sheet, is the other way in.
         static let secondFactor = "Входът с Apple не можа да поиска код за двуфакторно потвърждение. "
-            + "Опитайте отново или влезте с Google или Microsoft."
+            + "Опитайте отново или влезте с Google."
         /// Apple's own sheet failed — no iCloud account on the phone, or the
         /// capability missing from this build.
         static let unavailableHere = "Входът с Apple не е достъпен на това устройство."
