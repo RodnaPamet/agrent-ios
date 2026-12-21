@@ -129,10 +129,10 @@ Checked 2026-12-21:
 
 | Requirement | iOS feature | Status |
 |---|---|---|
-| Report offensive content | «Сигнализирай» (`Safety/ReportSheet`, `POST /api/social/reports`, never behind a flag). On a channel post (the post's menu in `ChannelsView` and `ChannelThreadView`), a personal message (`DirectConversationView`), a Борса message (`Exchange/ConversationView`) and a Борса listing (`ListingDetailView` toolbar). | ✔ for posts, messages and listings. **Missing on the public farm page** (`PublicFarmView`): the server accepts `PROFILE` notices, but the app can't file one (#853). |
+| Report offensive content | «Сигнализирай» (`Safety/ReportSheet`, `POST /api/social/reports`, never behind a flag). On a channel post (the post's menu in `ChannelsView` and `ChannelThreadView`), a personal message (`DirectConversationView`), a Борса message (`Exchange/ConversationView`) and a Борса listing (`ListingDetailView` toolbar). | ✔ on posts, messages, listings and **the public farm page** (`PublicFarmView` toolbar → «Сигнализирай страницата», a `PROFILE` notice named by the farm's handle; #853). The server takes a `PROFILE` notice but doesn't yet snapshot the page (`SUBJECT_KIND_NOT_CAPTURABLE`) and can't remove one, so a moderator works from the handle. |
 | Block abusive users | «Блокирай потребителя» on a channel post, in a personal conversation and in a Борса conversation. «Блокирани потребители» in Профил to unblock. The server hides a blocked person's posts in the feed and refuses contact (`person-blocks.ts`, `channels.ts`). | ✔. `social.person-blocks` is on for everyone in production (Q7, measured 2026-12-21). |
 | Filter objectionable material | No automatic filter (Q8). What exists: a moderation queue a person works through (web), hiding a post, banning someone from a channel (`banned` in `ChannelsAPI`), slow mode, suspending an account, and blocking. | Explain this in the review notes (text below). If App Review insists on an automatic filter, that's a server change, not this app. |
-| Published contact information | `https://app.agrent.bg/dsa-contact` (public, shows the address). | ✔ once it is the Support URL (Q6). An in-app link would help (#853). |
+| Published contact information | `https://app.agrent.bg/dsa-contact` (public, shows the address). | ✔ once it is the Support URL (Q6), and in the app: Профил → «Контакт» (`PolicyLinks`, #853). |
 | Terms the user agrees to | `TermsAcceptanceView` (`/api/auth/terms`, the user must accept). | ✔. Check that `/terms` says objectionable content and abusive users aren't tolerated. App Review looks for that sentence. |
 
 Paste into the review notes (added to `review-notes.md` in this PR):
@@ -161,7 +161,7 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 ### Guideline 5.1.1(i): privacy policy
 
 - Privacy Policy URL: **`https://app.agrent.bg/privacy`** (public, 200 on 2026-12-21).
-- In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. A link in Профил would make it easy to find (#853).
+- In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. Профил now lists «Политика за поверителност», «Общи условия» and «Контакт» (`PolicyLinks`, #853).
 - What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. **It does not cover the AI processing** (Q1).
 
 ### Age rating questionnaire
@@ -225,6 +225,6 @@ or keep a second one ready.
 | Issue | Guideline | What |
 |---|---|---|
 | #852 | 5.1.2(i) | Disclose the third-party AI provider and get explicit consent before the assistant, photo hint, invoice reader or risk analysis send data to it. The privacy notice needs a matching paragraph (agri-saas). |
-| #853 | 1.2, 5.1.1(i) | «Сигнализирай» on the public farm page (`PROFILE` notice), and links to the privacy policy and the contact page in Профил. |
+| #853 | 1.2, 5.1.1(i) | «Сигнализирай» on the public farm page (`PROFILE` notice), and links to the privacy policy and the contact page in Профил. | **Built** in #857.
 
 Not code, but needed before submitting: Q6, Q8, Q9 and the demo account.

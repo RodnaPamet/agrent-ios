@@ -226,6 +226,8 @@ final class RouteContractTests: XCTestCase {
         "DeleteAccountView.swift": "the web's /privacy page, not an API path",
         // The same notice, beside the consent «Поискай оферта» asks for (#528).
         "PromotionLeadSheet.swift": "the web's /privacy page, not an API path",
+        // The notice, the terms and the contact page, from «Профил» (#853).
+        "PolicyLinks.swift": "the web's /privacy, /terms and /dsa-contact pages, not API paths",
         // A farm's public page (#323), opened in Safari and shared.
         "PublicProfileLink.swift": "the public page /f/{handle}, not an API path",
         // The mechanisator invitation (P10.5): the server answers a root-relative

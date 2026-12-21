@@ -18,6 +18,8 @@ struct PublicFarmView: View {
     /// id — but only if this page is still on screen then.
     @Environment(\.pushRoute) private var pushRoute
     @State private var isShown = false
+    /// The notice being written, if any (agrent-ios #853).
+    @State private var reporting: ReportSubject?
 
     var body: some View {
         content
@@ -39,7 +41,23 @@ struct PublicFarmView: View {
                         .accessibilityInputLabels(A11y.spokenNames(PublicFarmText.share, "Share"))
                     }
                 }
+                // «Сигнализирай страницата» (agrent-ios #853, App Store 1.2):
+                // the name, texts, logo and photos here are written by the
+                // farm, so they can be reported like a listing or a post.
+                // Never gated, as a notice is a legal duty (DSA Art 16).
+                // Offered on one's own farm's page too: nothing here says whose
+                // page it is without another request, and a notice about
+                // one's own page is harmless.
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        reporting = .profile(handle: handle)
+                    } label: {
+                        Label(SafetyText.reportFarm, systemImage: "flag")
+                    }
+                    .accessibilityInputLabels(A11y.Spoken.report)
+                }
             }
+            .sheet(item: $reporting, content: ReportSheet.init)
     }
 
     @ViewBuilder

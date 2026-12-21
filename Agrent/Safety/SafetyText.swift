@@ -4,6 +4,7 @@ import Foundation
 enum SafetyText {
     static let report = "Сигнализирай"
     static let reportListing = "Сигнализирай обявата"
+    static let reportFarm = "Сигнализирай страницата"
     static let reportTitle = "Сигнал"
     static let reportIntro = "Кажете ни какво не е наред и ще го разгледаме. Може да изпратите сигнал и без да пишете нищо."
     static let reasonHeader = "Какъв е проблемът?"
