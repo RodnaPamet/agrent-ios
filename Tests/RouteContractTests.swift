@@ -408,6 +408,11 @@ final class RouteContractTests: XCTestCase {
             ("ParcelsByCropAPI.swift", [ParcelsByCropAPI.path, ParcelsByCropAPI.path(crop: "Wheat")]),
             // #711: the national cadastre by number, agri-saas #3307.
             // #743: partial numbers and a field's имоти, agri-saas #3424.
+            // #807: «Полета по землища», agri-saas #3689.
+            ("FieldsReportAPI.swift", [
+                FieldsReportAPI.path(year: nil),
+                FieldsReportAPI.path(year: 2026),
+            ]),
             ("CadastreAPI.swift", [
                 CadastreAPI.lookupPath(ids: ["00000.1.1", "00000.2.2"]),
                 CadastreAPI.searchPath("00000.13"),

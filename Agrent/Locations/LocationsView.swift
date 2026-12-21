@@ -12,6 +12,11 @@ struct LocationsView: View {
     @State private var exporting = false
     /// Whose farm this is: «Наклон на улица» is the platform farm's only.
     @State private var farms = FarmStore.shared
+    /// «Блокове» or «По землища» (agrent-ios #807; owner 2026-12-21: inside
+    /// «Карта», not a page of its own).
+    @State private var mode: LocationsMode = .blocks
+
+    enum LocationsMode: Hashable { case blocks, districts }
 
     private var offersImport: Bool { SpatialImportAccess.offered(to: people.user) }
 
@@ -33,7 +38,13 @@ struct LocationsView: View {
             // arrangement, the one confirmed by use. See
             // `JournalListView` for why this is no longer a
             // `safeAreaInset(edge: .top)`.
-            content
+            VStack(spacing: 0) {
+                modePicker
+                switch mode {
+                case .blocks: content
+                case .districts: FieldsByDistrictView()
+                }
+            }
                 .background(Palette.Surface.page)
             .navigationTitle(AppSurface.locations.label)
             .appMenu()
@@ -92,6 +103,19 @@ struct LocationsView: View {
             }
             .task { _ = await people.load() }
         }
+    }
+
+    /// Chrome above the list, as Борса's filters are: the list under it
+    /// stays the scroll view the bar tracks.
+    private var modePicker: some View {
+        Picker("Изглед", selection: $mode) {
+            Text(FieldsByDistrictWords.blocks).tag(LocationsMode.blocks)
+            Text(FieldsByDistrictWords.districts).tag(LocationsMode.districts)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .accessibilityInputLabels(A11y.spokenNames("Изглед", FieldsByDistrictWords.districts, "View"))
     }
 
     private func refreshBlocks() {
