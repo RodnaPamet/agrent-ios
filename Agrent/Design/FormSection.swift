@@ -30,12 +30,13 @@ struct FormSection<Content: View>: View {
         .background {
             OpenCornerEdge().tapered().fill(FormSectionStyle.edge)
         }
-        .overlay(alignment: .topLeading) {
+        // The heading CENTRED in the top rule (owner, 2026-12-21: «center the
+        // 'what' and all relevant words»), on it rather than below it.
+        .overlay(alignment: .top) {
             if let title {
                 FormLegend(title)
-                    // Centred on the top rule, not below it.
                     .alignmentGuide(.top) { d in d.height / 2 }
-                    .padding(.leading, FormSectionStyle.legendInset)
+                    .padding(.horizontal, FormSectionStyle.legendInset)
                     // Read first: the overlay is otherwise read after the box.
                     .accessibilitySortPriority(1)
             }
@@ -220,13 +221,15 @@ struct FormListHeading: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
+        // Centred in the top rule, as in `FormSection` (owner, 2026-12-21).
         FormLegend(title)
+            .frame(maxWidth: .infinity, alignment: .center)
             .formRow(
                 .first,
                 // Room above for the gap between boxes, below for the open
                 // corner; the rule runs through the middle, under the legend.
                 insets: EdgeInsets(top: 8, leading: FormSectionStyle.listMargin + FormSectionStyle.legendInset,
-                                   bottom: 8, trailing: FormSectionStyle.listMargin),
+                                   bottom: 8, trailing: FormSectionStyle.listMargin + FormSectionStyle.legendInset),
                 legend: true
             )
     }
@@ -320,9 +323,14 @@ struct OpenCornerEdge: Shape {
     /// How far each rule stops short of the corner, both ways — wide, as in
     /// the sample, so the corner reads as open rather than as a bracket.
     static let gap: CGFloat = 20
-    /// How far the top and bottom rules' ends drop toward the corner…
-    static let curl: CGFloat = 2
-    /// …and over how long a stretch: a soft taper, not a hook.
+    /// How far the top and bottom rules' ends drop toward the corner: NONE.
+    /// The rules are STRAIGHT, as in the sample (owner, 2026-12-21, on the
+    /// phone: «look at the curved upper borders on the phone and the straight
+    /// borders on the sample»); their ends soften by thinning (`TaperedEdge`),
+    /// never by bending. Kept as a number so the test can hold it at zero.
+    static let curl: CGFloat = 0
+    /// The stretch at each end the rule is drawn in, sampled finely so the
+    /// thinning has points to run along.
     static let curlRun: CGFloat = 12
 
     /// One rule or side of the edge, as points along its middle, and whether

@@ -41,13 +41,21 @@ final class FormBoxTests: XCTestCase {
         return out
     }
 
-    /// The sample's corners (owner, 2026-12-21): a wide gap, and rule ends
-    /// that taper softly rather than hook — a drop of at most a quarter of
-    /// the stretch it happens over.
-    func testTheCornersAreTheSamplesWideAndSoft() {
+    /// The sample's corners (owner, 2026-12-21): a wide gap, and STRAIGHT
+    /// rules — the phone's ends bent down toward the corner and the sample's
+    /// do not («the curved upper borders on the phone and the straight
+    /// borders on the sample»). The ends soften by thinning instead.
+    func testTheCornersAreTheSamplesWideAndStraight() throws {
         XCTAssertGreaterThanOrEqual(OpenCornerEdge.gap, 20, "the corner gap is narrower than the sample's")
-        XCTAssertLessThanOrEqual(OpenCornerEdge.curl / OpenCornerEdge.curlRun, 0.25, "the rule ends hook instead of tapering")
-        XCTAssertGreaterThan(OpenCornerEdge.curl, 0, "the rule ends are cut square, not softened")
+        XCTAssertEqual(OpenCornerEdge.curl, 0, "the rule ends bend instead of running straight")
+        let rect = CGRect(x: 0, y: 0, width: 320, height: 200)
+        let runs = OpenCornerEdge().runs(in: rect)
+        let top = try XCTUnwrap(runs.first)
+        XCTAssertEqual(Set(top.points.map(\.y)).count, 1, "the top rule is not one straight line")
+        let bottom = try XCTUnwrap(runs.dropFirst().first)
+        XCTAssertEqual(Set(bottom.points.map(\.y)).count, 1, "the bottom rule is not one straight line")
+        // Positive control: the rule spans the box between the open corners.
+        XCTAssertGreaterThan((top.points.map(\.x).max() ?? 0) - (top.points.map(\.x).min() ?? 0), 250)
     }
 
     func testTheCornersAreOpenAndTheSidesAreThere() {
@@ -124,6 +132,17 @@ final class FormBoxTests: XCTestCase {
         let source = try String(contentsOf: Self.root.appendingPathComponent(Self.primitives), encoding: .utf8)
         XCTAssertTrue(source.contains("Group(subviews: content)"), "the List box no longer knows its first and last rows")
         XCTAssertTrue(source.contains("fadeIn: row.id == rows.first?.id, fadeOut: row.id == rows.last?.id"))
+    }
+
+    /// The heading is centred in the top rule, on both kinds of box (owner,
+    /// 2026-12-21: «center the 'what' and all relevant words»).
+    func testTheHeadingIsCentredInTheTopRule() throws {
+        let source = try String(contentsOf: Self.root.appendingPathComponent(Self.primitives), encoding: .utf8)
+        XCTAssertTrue(source.contains(".overlay(alignment: .top) {\n            if let title {\n                FormLegend(title)"),
+                      "the scroll box's heading is not centred")
+        XCTAssertFalse(source.contains(".overlay(alignment: .topLeading) {\n            if let title"), "the scroll box's heading sits at the leading edge")
+        XCTAssertTrue(source.contains("FormLegend(title)\n            .frame(maxWidth: .infinity, alignment: .center)"),
+                      "the List box's heading is not centred")
     }
 
     // MARK: - The sources
