@@ -10,6 +10,9 @@ struct ChannelThreadView: View {
     @State private var replies: [ChannelPost] = []
     @State private var hasMore = false
     @State private var loaded = false
+    /// The post was removed by a moderator or hidden by reports (agri-saas
+    /// #3719): no replies are served and none is taken.
+    @State private var parentHidden = false
     @State private var failure: String?
     @State private var replying = false
     @State private var people = CurrentUserStore.shared
@@ -58,7 +61,10 @@ struct ChannelThreadView: View {
                 Section { Text(failure).font(.footnote).foregroundStyle(Palette.error) }.pageRow()
             }
             Section {
-                if loaded, replies.isEmpty {
+                if parentHidden {
+                    Text(ChannelWords.parentHidden).font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if loaded, replies.isEmpty {
                     Text("Още няма отговори.").font(.subheadline).foregroundStyle(Palette.secondaryText)
                 }
                 ForEach(replies) { reply in
@@ -86,7 +92,9 @@ struct ChannelThreadView: View {
         .pageBackground()
         .inlineTitle(post.isQuestion ? "Въпрос" : "Публикация")
         .toolbar {
-            if !post.deleted {
+            // Not under a removed or hidden post either: the server refuses
+            // that reply (agri-saas #3719).
+            if !post.deleted, !parentHidden {
                 ScreenAction(title: "Отговори", systemImage: "arrowshape.turn.up.left",
                              spoken: A11y.spokenNames("Отговори", "Reply")) { replying = true }
             }
@@ -161,8 +169,9 @@ struct ChannelThreadView: View {
             // Merged, not replaced (#677): a live frame, a pull or a sent
             // reply reloads the head of the thread, and the replies the
             // reader paged to stay where they were.
-            replies = ChannelWords.repliesRefreshed(page.posts, over: replies)
-            hasMore = page.hasMore
+            replies = page.parentHidden ? [] : ChannelWords.repliesRefreshed(page.posts, over: replies)
+            hasMore = page.parentHidden ? false : page.hasMore
+            parentHidden = page.parentHidden
             failure = nil
         } catch {
             failure = UserMessage.text(for: error)

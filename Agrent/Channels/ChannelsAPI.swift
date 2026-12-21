@@ -556,11 +556,17 @@ struct PersonName: Decodable, Equatable, Sendable {
 struct ChannelPage: Decodable, Equatable, Sendable {
     let posts: [ChannelPost]
     let hasMore: Bool
+    /// A thread whose post a moderator removed, or that reports hid (agri-saas
+    /// #3719): the server answers 200 with no replies and this set, rather
+    /// than a 404, and refuses a reply under it. Absent everywhere else. A
+    /// post its author retracted is not this: its thread still reads.
+    var parentHidden = false
 
-    private enum CodingKeys: String, CodingKey { case posts, replies, hasMore }
-    init(posts: [ChannelPost], hasMore: Bool) {
+    private enum CodingKeys: String, CodingKey { case posts, replies, hasMore, parentHidden }
+    init(posts: [ChannelPost], hasMore: Bool, parentHidden: Bool = false) {
         self.posts = posts
         self.hasMore = hasMore
+        self.parentHidden = parentHidden
     }
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -568,6 +574,7 @@ struct ChannelPage: Decodable, Equatable, Sendable {
             ?? (try? c.decode([ChannelLossy<ChannelPost>].self, forKey: .replies)) ?? []
         posts = rows.compactMap(\.value)
         hasMore = (try? c.decodeIfPresent(Bool.self, forKey: .hasMore)) ?? false
+        parentHidden = (try? c.decodeIfPresent(Bool.self, forKey: .parentHidden)) ?? false
     }
 }
 

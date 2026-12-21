@@ -190,6 +190,10 @@ enum ChannelWords {
         }
     }
 
+    /// A thread under a post a moderator removed or reports hid (agri-saas
+    /// #3719): said instead of «Още няма отговори.», which would be untrue.
+    static let parentHidden = "Публикацията е премахната и отговорите към нея не се показват."
+
     // MARK: - Cards (#629), the web's `channels.card.*`
 
     static let newsHeading = "Новини"
