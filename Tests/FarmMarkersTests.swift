@@ -12,6 +12,19 @@ final class FarmMarkersTests: XCTestCase {
         func add(_ id: String) { ids.append(id) }
     }
 
+    /// Waits for `done`, polling, up to `limit` — never a fixed sleep: CI's
+    /// runner is slower than this Mac, and a fixed 300 ms read a removal that
+    /// had not finished yet as one that never would (#835's first run).
+    @MainActor
+    private func until(_ limit: Duration = .seconds(3), _ done: @MainActor () async -> Bool) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now + limit
+        while clock.now < deadline {
+            if await done() { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     private func marker(_ id: String, note: String = "") -> FarmMarkersAPI.Marker {
         FarmMarkersAPI.Marker(id: id, lat: 42.55, lon: 25.18, note: note, hasPhoto: false, createdByUserId: nil)
     }
@@ -56,7 +69,7 @@ final class FarmMarkersTests: XCTestCase {
         let store = FarmMarkersStore(markers: [marker("a"), marker("b")], undoWindow: .milliseconds(50))
         let sent = Sent()
         store.remove(store.markers[0]) { await sent.add($0) }
-        try? await Task.sleep(for: .milliseconds(300))
+        await until { store.pendingRemoval == nil }
         let ids = await sent.ids
         XCTAssertEqual(ids, ["a"])
         XCTAssertEqual(store.markers.map(\.id), ["b"])
@@ -68,7 +81,7 @@ final class FarmMarkersTests: XCTestCase {
         struct Refused: Error {}
         let store = FarmMarkersStore(markers: [marker("a")], undoWindow: .milliseconds(50))
         store.remove(store.markers[0]) { _ in throw Refused() }
-        try? await Task.sleep(for: .milliseconds(300))
+        await until { store.pendingRemoval == nil }
         XCTAssertEqual(store.shown.map(\.id), ["a"])
         XCTAssertNil(store.pendingRemoval)
     }
