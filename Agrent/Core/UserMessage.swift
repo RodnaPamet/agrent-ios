@@ -908,6 +908,13 @@ enum UserMessage {
         "ACCESS_KEY_REQUIRED": "Нужен е ключ за достъп.",
         "ACCESS_KEY_INVALID": "Този ключ не е валиден. Проверете го или поискайте нов.",
 
+        // An account made before the 18+ rule, asked to declare (agri-saas
+        // OD33). The age screen is the way on; this says it where a screen
+        // shows an error. `age_not_confirmed` is a request sent without the
+        // declaration — the screens never send one, so it is a fallback.
+        "AGE_CONFIRMATION_REQUIRED": "Трябва да потвърдите, че сте навършили 18 години.",
+        "age_not_confirmed": "Трябва да потвърдите, че сте навършили 18 години.",
+
         "TERMS_ACCEPTANCE_REQUIRED":
             "Трябва да приемете условията за ползване. Отворете уеб приложението, "
             + "приемете ги и опитайте отново.",

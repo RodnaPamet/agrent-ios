@@ -196,9 +196,13 @@ enum AppleSignIn {
         /// A new account nobody has let in (agri-saas #3463): the key screen
         /// comes first. Lenient for the reason `termsPending` is.
         let accessPending: Bool
+        /// An account made before the 18+ rule that the server asks to declare
+        /// (agri-saas OD33): the age screen comes after the other holds.
+        /// Lenient for the reason `termsPending` is.
+        let agePending: Bool
 
         private enum CodingKeys: String, CodingKey {
-            case accessToken, refreshToken, expiresIn, termsPending, accessPending
+            case accessToken, refreshToken, expiresIn, termsPending, accessPending, agePending
         }
 
         init(from decoder: Decoder) throws {
@@ -208,6 +212,7 @@ enum AppleSignIn {
             expiresIn = try c.decode(Int.self, forKey: .expiresIn)
             termsPending = (try? c.decodeIfPresent(Bool.self, forKey: .termsPending)) ?? false
             accessPending = (try? c.decodeIfPresent(Bool.self, forKey: .accessPending)) ?? false
+            agePending = (try? c.decodeIfPresent(Bool.self, forKey: .agePending)) ?? false
         }
     }
 

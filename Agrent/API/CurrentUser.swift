@@ -93,6 +93,15 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// failed `/me`. Never touches `bottomTabOrder` (`BottomTabsStore`).
     let navTrialLayout: NavTrialLayout?
 
+    /// Whether this person has declared they are 18 or older (agri-saas OD33,
+    /// `user.ageConfirmedAt`). Three states, on purpose: true for a date,
+    /// false for an explicit null — never declared — and nil when the key is
+    /// absent, a server from before the field. Only `false` makes the farm
+    /// wizard ask; nil asks nothing, so an older server is never sent a
+    /// declaration it has no route for. The date itself is not kept: nothing
+    /// here shows it.
+    let ageConfirmed: Bool?
+
     /// Runtime feature flags as the server resolved them for this caller
     /// (agri-saas#1209) — at the ENVELOPE root, beside `user`, not inside it.
     ///
@@ -179,7 +188,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     private enum Outer: String, CodingKey { case user, featureFlags, tenant }
     private enum Inner: String, CodingKey {
         case id, name, email, role, bottomTabOrder, avatarUrl, deletion, permissions, channelDigestOptIn, epordReminder
-        case navTrialLayout
+        case navTrialLayout, ageConfirmedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -196,6 +205,11 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.channelDigestOptIn = (try? user.decodeIfPresent(Bool.self, forKey: .channelDigestOptIn)) ?? nil
         self.epordReminder = (try? user.decodeIfPresent(Bool.self, forKey: .epordReminder)) ?? nil
         self.navTrialLayout = (try? user.decodeIfPresent(NavTrialLayout.self, forKey: .navTrialLayout)) ?? nil
+        if user.contains(.ageConfirmedAt) {
+            self.ageConfirmed = (try? user.decodeNil(forKey: .ageConfirmedAt)) == false
+        } else {
+            self.ageConfirmed = nil
+        }
         self.featureFlags = (try? outer.decodeIfPresent([String: Bool].self, forKey: .featureFlags)) ?? nil
         // Lenient like the flags: a tenant block that will not decode costs a
         // first sign-in its starting farm (it is asked to choose), never the
@@ -277,14 +291,16 @@ struct CurrentUser: Decodable, Equatable, Sendable {
                            bottomTabOrder: bottomTabOrder, featureFlags: featureFlags,
                            avatarUrl: avatarUrl, tenant: tenant, deletion: deletion,
                            permissions: tierHere, channelDigestOptIn: channelDigestOptIn,
-                           navTrialLayout: navTrialLayout, epordReminder: epordReminder)
+                           navTrialLayout: navTrialLayout, epordReminder: epordReminder,
+                           ageConfirmed: ageConfirmed)
     }
 
     init(id: String, name: String?, email: String?, role: String?,
          bottomTabOrder: [String]? = nil, featureFlags: [String: Bool]? = nil,
          avatarUrl: String? = nil, tenant: Tenant? = nil, deletion: Deletion? = nil,
          permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil,
-         navTrialLayout: NavTrialLayout? = nil, epordReminder: Bool? = nil) {
+         navTrialLayout: NavTrialLayout? = nil, epordReminder: Bool? = nil,
+         ageConfirmed: Bool? = nil) {
         self.id = id
         self.name = name
         self.email = email
@@ -298,6 +314,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.channelDigestOptIn = channelDigestOptIn
         self.navTrialLayout = navTrialLayout
         self.epordReminder = epordReminder
+        self.ageConfirmed = ageConfirmed
     }
 }
 
@@ -585,7 +602,8 @@ final class CurrentUserStore {
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: nil,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
-                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder)
+                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
+                               ageConfirmed: held.ageConfirmed)
         guard let scope = CacheScope.current(for: MeAPI.path, identity: identity) else { return }
         let key = ResponseCache.key(scope: scope, pathAndQuery: MeAPI.path)
         Task { await ResponseCache.shared.remove(key) }
@@ -605,7 +623,8 @@ final class CurrentUserStore {
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: avatarURL, tenant: held.tenant, deletion: held.deletion,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
-                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder)
+                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
+                               ageConfirmed: held.ageConfirmed)
     }
 
     /// The one place a resolved `/me` is adopted, by both paths, and only

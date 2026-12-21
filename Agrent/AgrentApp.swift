@@ -80,6 +80,11 @@ struct AgrentApp: App {
                     // A new account nobody has let in: nothing until a key is
                     // spent — see `AccessKeyAPI` (agri-saas #3463).
                     AccessKeyView()
+                case .ageConfirmationRequired:
+                    // An account made before the 18+ rule, asked to declare
+                    // while the server's flag says so — see
+                    // `AgeConfirmationAPI` (agri-saas OD33).
+                    AgeConfirmationView()
                 case .termsPending:
                     // Nothing of a farm or a person can be read until the
                     // terms are accepted — see `TermsAPI` (#193).

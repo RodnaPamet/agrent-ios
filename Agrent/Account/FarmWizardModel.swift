@@ -52,6 +52,16 @@ final class FarmWizardModel {
     private(set) var needsTerms = false
     private(set) var created: FarmsAPI.Created?
 
+    /// This person has never declared they are 18 or older (agri-saas OD33):
+    /// the last step asks, as the web's `/start` does, and the declaration is
+    /// recorded before the farm is made. False for anyone who has declared,
+    /// and for a server that does not say.
+    let needsAgeDeclaration: Bool
+    /// «Потвърждавам, че съм навършил 18 години», ticked.
+    var ageDeclared = false
+    /// The declaration landed — a retry of the farm does not send it again.
+    @ObservationIgnored private var ageRecorded = false
+
     /// The steps THIS person walks — the физическо лице path has no ЕИК, so
     /// it is three, and the counter says so rather than "2 of 4" then done.
     var walk: [Step] { kind == .individual ? [.type, .name, .done] : [.type, .eik, .name, .done] }
@@ -65,10 +75,14 @@ final class FarmWizardModel {
         return false
     }
 
-    var maySubmit: Bool { !busy && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var maySubmit: Bool {
+        !busy && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!needsAgeDeclaration || ageDeclared)
+    }
 
     @ObservationIgnored private let check: @MainActor (String) async throws -> FarmsAPI.EikVerdict
     @ObservationIgnored private let send: @MainActor (FarmsAPI.CreateFarm) async throws -> FarmsAPI.Created
+    @ObservationIgnored private let confirmAge: @MainActor () async throws -> Void
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private var checking: Task<Void, Never>?
     /// The name the register last put in the field, so a later verdict may
@@ -92,10 +106,14 @@ final class FarmWizardModel {
         send: @escaping @MainActor (FarmsAPI.CreateFarm) async throws -> FarmsAPI.Created = { try await FarmsAPI.create($0) },
         debounce: Duration = .milliseconds(400),
         drafts: FarmWizardDrafts? = nil,
-        owner: String? = nil
+        owner: String? = nil,
+        needsAgeDeclaration: Bool = false,
+        confirmAge: @escaping @MainActor () async throws -> Void = { _ = try await AgeConfirmationAPI.confirm() }
     ) {
         self.check = check
         self.send = send
+        self.needsAgeDeclaration = needsAgeDeclaration
+        self.confirmAge = confirmAge
         self.debounce = debounce
         self.drafts = drafts
         self.owner = owner
@@ -228,6 +246,10 @@ final class FarmWizardModel {
         needsTerms = false
         defer { busy = false }
         do {
+            if needsAgeDeclaration, !ageRecorded {
+                try await confirmAge()
+                ageRecorded = true
+            }
             created = try await send(request)
             step = .done
             persist()

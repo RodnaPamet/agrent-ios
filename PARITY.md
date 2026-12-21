@@ -2088,6 +2088,11 @@ scrolls to a new message with an animation — the app's first — and reads
 - Only a МЕХАНИЗАТОР gets in without a key, however they joined; every other role brings one (owner ruling). Accounts that existed before keys are let in.
 - Админ → «Ключове за достъп» on the platform farm, for its owner and admins, as on the web: make 1–100 with a note, share one or every free one, who used each and when, revoke an unused one (asks first).
 
+## Minimum age 18, by declaration (agri-saas OD33, owner 2026-12-21)
+
+- No date of birth. «Потвърждавам, че съм навършил 18 години» is a toggle on the terms screen — the acceptance waits for it and carries it (`ageConfirmed: true`), so every first sign-in declares — and on the farm wizard's last step for a person `/me` says never declared (`ageConfirmedAt: null`; a server that does not send the key asks nothing). The wizard records the declaration before it makes the farm.
+- An account made before the rule is held only while the server's flag `auth.age-confirmation` asks (default off): 403 `AGE_CONFIRMATION_REQUIRED`, or a sign-in answer's `agePending`. The phone shows «Потвърждение на възрастта» — the toggle, «Продължи», «Изход» — after the key and the terms, as the server orders them. Kept with the pair across relaunches, like the others; a queued write waits on it.
+
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
 - «Начало»'s news strip shows the server's ranked ten (`trends/news?sort=important`): the most important of the last 48 h, scored by a model after each twice-daily pull, within the person's topics. «Новини» stays newest-first. Before the ranked list loads, or on an older server, the strip shows the feed's newest.

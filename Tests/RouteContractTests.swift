@@ -275,6 +275,8 @@ final class RouteContractTests: XCTestCase {
             ("TermsAcceptance.swift", [TermsAPI.currentPath, TermsAPI.acceptPath]),
             // agri-saas #3463: spending an access key, and the platform's keys.
             ("AccessKey.swift", [AccessKeyAPI.path]),
+            // agri-saas OD33: declaring the minimum age (18+).
+            ("AgeConfirmation.swift", [AgeConfirmationAPI.path]),
             ("AccessKeysAdminAPI.swift", [AccessKeysAdminAPI.listPath, AccessKeysAdminAPI.revokePath("{id}")]),
             // The Админ account card's picture. The app no longer BUILDS this
             // path — it follows a root-relative `avatarUrl` from `/me` — but

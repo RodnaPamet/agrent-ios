@@ -170,6 +170,48 @@ final class FarmWizardModelTests: XCTestCase {
         XCTAssertEqual(wizard.created?.identityVerification, .pendingReview)
     }
 
+    /// A person who never declared their age is asked on the last step, and
+    /// the declaration lands BEFORE the farm is made, once (agri-saas OD33).
+    func testAnUndeclaredPersonDeclaresBeforeTheFarm() async {
+        var order: [String] = []
+        let wizard = FarmWizardModel(
+            check: { _ in .init(valid: true, looksLikeEgn: false, registryName: nil) },
+            send: { request in
+                order.append("farm")
+                return .init(farm: .init(id: "ten_1", slug: "sintetichno-x7", name: request.name),
+                             identityVerification: .notRequested)
+            },
+            debounce: .zero,
+            needsAgeDeclaration: true,
+            confirmAge: { order.append("age") })
+        wizard.choose(.individual)
+        wizard.name = "Синтетично стопанство"
+        XCTAssertFalse(wizard.maySubmit, "offered before the age was declared")
+        await wizard.submit()
+        XCTAssertTrue(order.isEmpty)
+        wizard.ageDeclared = true
+        XCTAssertTrue(wizard.maySubmit)
+        await wizard.submit()
+        XCTAssertEqual(order, ["age", "farm"])
+    }
+
+    /// Control: someone who has declared is not asked, and nothing is sent.
+    func testADeclaredPersonIsNotAsked() async {
+        var declared = 0
+        let wizard = FarmWizardModel(
+            check: { _ in .init(valid: true, looksLikeEgn: false, registryName: nil) },
+            send: { request in .init(farm: .init(id: "ten_1", slug: "s-x7", name: request.name),
+                                     identityVerification: .notRequested) },
+            debounce: .zero,
+            confirmAge: { declared += 1 })
+        wizard.choose(.individual)
+        wizard.name = "Синтетично стопанство"
+        XCTAssertTrue(wizard.maySubmit)
+        await wizard.submit()
+        XCTAssertEqual(wizard.step, .done)
+        XCTAssertEqual(declared, 0)
+    }
+
     func testABlankNameIsNotSent() async {
         var sends = 0
         let wizard = model(sent: { _ in sends += 1 })
