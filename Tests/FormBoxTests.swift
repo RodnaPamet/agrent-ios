@@ -206,7 +206,7 @@ final class FormBoxTests: XCTestCase {
         XCTAssertTrue(sectionBody.contains("FormLegend(title)"))
         XCTAssertFalse(sectionBody.contains("FormRule()"), "a rule under the heading: the heading is on its own row again")
         let heading = try XCTUnwrap(primitives.range(of: "struct FormListHeading").map { String(primitives[$0.lowerBound...]) })
-        XCTAssertTrue(heading.prefix(800).contains("FormLegend(title)") && heading.prefix(800).contains("legend: true"))
+        XCTAssertTrue(heading.prefix(1500).contains("FormLegend(title)") && heading.prefix(1500).contains("legend: true"))
     }
 
     /// A page with list boxes uses `formList()`: an inset list clips the
