@@ -235,13 +235,15 @@ final class FarmBrandTests: XCTestCase {
     /// word changed here without a new version would record agreement to a
     /// text nobody was shown under that name.
     func testTheConsentIsTheWebsTextAtItsVersion() {
-        XCTAssertEqual(PublishingConsent.version, "v2")
+        XCTAssertEqual(PublishingConsent.version, "v3")
         let hash = SHA256.hash(data: Data(PublishingConsent.body.utf8)).map { String(format: "%02x", $0) }.joined()
-        // The web's text at agri-saas 7c1904dfb: ЕГН out of the "not
-        // published" sentence, version still v2 (#2257).
-        XCTAssertEqual(hash, "830f6250d28875a3e65dbdb63c5861eb46b5f7c5bc75e4e173c0b117e8111185",
+        // v3 (agri-saas #3802, owner ruling 2026-12-22): the logo named among
+        // what is public. DRAFT until #3802 is final; the hash moves with it.
+        XCTAssertEqual(hash, "a3b9695a2ea1cf887889fe65ecebadfec2b4b5188ec916649cb6215891437cb1",
                        "the consent text changed: copy the web's text AND its version together")
         XCTAssertTrue(PublishingConsent.body.contains("ЕИК"), "positive control: it is the consent text")
+        XCTAssertTrue(PublishingConsent.body.contains("логото"), "v3 names the logo")
+        XCTAssertFalse(PublishingConsent.body.contains("снимките"), "logo only: no photographs (owner, 2026-12-22)")
         XCTAssertFalse(PublishingConsent.body.contains("ЕГН"), "the product does not hold one (#2257)")
     }
 
@@ -249,8 +251,8 @@ final class FarmBrandTests: XCTestCase {
     /// time with no version, asks again, and says the text changed.
     func testOnlyAnAgreementToThisVersionCounts() throws {
         let at = try XCTUnwrap(BgDate.parseInstant("2026-10-15T09:00:00.000Z"))
-        let current = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v2")
-        let older = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v1")
+        let current = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v3")
+        let older = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v2")
         let unversioned = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at)
         let never = FarmBrandDraft(handle: "pobeda", displayName: "Тестово")
         XCTAssertTrue(PublishingConsent.isCurrent(current))
@@ -269,6 +271,22 @@ final class FarmBrandTests: XCTestCase {
         XCTAssertTrue(recorded.hasSuffix("г."), recorded)
         XCTAssertFalse(recorded.hasSuffix(".."), recorded)
         XCTAssertTrue(UserMessage.isBulgarianSentence(recorded), recorded)
+    }
+
+    /// A live page whose logo the server withholds (agri-saas #3802): read
+    /// tolerantly, and offered the current text from the published section.
+    func testAWithheldLogoIsReadAndOffered() throws {
+        let json = #"{"handle":"pobeda","published":true,"consentTextVersion":"v2","imagesWithheld":true}"#
+        XCTAssertTrue(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(json.utf8))).imagesWithheld)
+        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"handle":"pobeda"}"#.utf8))).imagesWithheld,
+                       "absent, from a server before it")
+        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"imagesWithheld":"yes"}"#.utf8)))
+            .imagesWithheld, "odd")
+        XCTAssertTrue(UserMessage.isBulgarianSentence(PublishingConsent.imagesWithheld))
+        let view = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Admin/PublicProfileView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains("if draft.imagesWithheld {"), "positive control")
+        XCTAssertTrue(view.contains("Button(PublishingConsent.imagesWithheldAction) { askingConsent = true }"))
     }
 
     func testTheDraftReadsTheConsentVersion() throws {
@@ -292,7 +310,7 @@ final class FarmBrandTests: XCTestCase {
         XCTAssertNil(PublicProfileView.missingForPublishing(FarmBrandDraft(handle: "pobeda", displayName: "Тестово")))
 
         let at = try XCTUnwrap(BgDate.parseInstant("2026-10-15T09:00:00.000Z"))
-        let agreed = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v2")
+        let agreed = FarmBrandDraft(handle: "pobeda", displayName: "Тестово", consentedAt: at, consentTextVersion: "v3")
         XCTAssertEqual(PublicProfileView.publishingFooter(agreed), PublishingConsent.recorded(at))
         let fresh = PublicProfileView.publishingFooter(FarmBrandDraft(handle: "pobeda", displayName: "Тестово"))
         XCTAssertTrue(fresh.contains("съгласието"), fresh)

@@ -175,6 +175,11 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
     /// still work. False from a server before the field.
     var removedByModeration = false
 
+    /// Live, with images the server keeps OFF the page because the recorded
+    /// agreement predates the text naming them (v3, agri-saas #3802). False
+    /// from a server before the field.
+    var imagesWithheld = false
+
     /// Live on `/f/{handle}`: published and not taken down.
     var isPublic: Bool { published && !removedByModeration }
 
@@ -194,7 +199,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case handle, displayName, tagline, about, oblast, crops, published, consentedAt, consentTextVersion
-        case removedByModeration
+        case removedByModeration, imagesWithheld
         case hideTagline, hideAbout, hideOblast, hideCrops
     }
 
@@ -211,6 +216,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
             .flatMap(BgDate.parseInstant)
         consentTextVersion = (try? c.decodeIfPresent(String.self, forKey: .consentTextVersion)) ?? nil
         removedByModeration = ((try? c.decodeIfPresent(Bool.self, forKey: .removedByModeration)) ?? nil) ?? false
+        imagesWithheld = ((try? c.decodeIfPresent(Bool.self, forKey: .imagesWithheld)) ?? nil) ?? false
         // Absent, from a server before #1933, reads as shown: that is what
         // such a server does with every field.
         let flags: [(HideableField, CodingKeys)] = [

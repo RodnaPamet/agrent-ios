@@ -2408,6 +2408,14 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
+### Built, held for the web — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802)
+
+- **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.
+- **A farm that agreed to v2** sees v3, with «Текстът за съгласие е обновен…», before its next publication.
+- **`imagesWithheld`:** on a live page whose logo the server keeps off, «Публикуване» shows the web's notice and «Прочети и потвърди». That opens the consent sheet, which records v3 and publishes again. The field reads tolerantly: missing or odd is false.
+- **DRAFT:** the v3 sentence is the coordinator's copy of the final web text. It's confirmed once #3802 is pushed.
+- **Not built:** uploading or showing the logo on the phone.
+
 ### Built — a page taken down by moderation (agri-saas #3759)
 
 - `GET /farm-brand`'s `removedByModeration` (false when absent). While it is true, «Публичен профил» shows the web's notice in place of «Страницата е публикувана», the share kit, «Карта за печат (A6)» and «Отвори страницата», even though `published` may still read true.

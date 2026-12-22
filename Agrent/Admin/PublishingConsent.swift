@@ -29,19 +29,28 @@ import Foundation
 /// word changed here without a new version would record agreement to a text
 /// nobody was shown under that name.
 ///
-/// When the web moves to v3, this file follows: the new text and version,
-/// copied together. Until it does, the phone keeps asking for v2 and records
-/// v2, which stays true of what the person read. The web will ask that farm
-/// again, because it re-asks whenever the recorded version isn't its own.
+/// ── v3: the logo (owner ruling 2026-12-22; agri-saas #3802) ──
+///
+/// v3 names the logo among what becomes public. The server publishes a
+/// farm's images only under an agreement to v3 or later
+/// (`consentCoversImages`), so a phone still recording v2 — on publishing
+/// again after a withdrawal — would put the page back without its logo. The
+/// text and version are copied together, as ever; a farm that agreed to v2
+/// is shown v3, with the note that the text changed, before its next
+/// publication, and `imagesWithheld` offers it on a live page.
+///
+/// DRAFT until #3802 is pushed: the second paragraph is the coordinator's
+/// copy of the web's final v3 sentence (logo only, no photographs), the rest
+/// is the web's v2/v3 text unchanged. The hash test is moved with it.
 enum PublishingConsent {
-    static let version = "v2"
+    static let version = "v3"
 
     static let heading = "Съгласие за публикуване"
     static let intro = "Прочетете и потвърдете, преди страницата да стане публична."
     static let body = """
         Публикуването прави страницата на стопанството достъпна за всеки в интернет, без профил и без вход.
 
-        Публично се виждат: публичното име, краткото описание, текстът «За стопанството», областта и културите. НЕ се публикуват ЕИК, адрес, община или населено място — тези данни остават само във Вашия профил.
+        Публично се виждат: публичното име, логото, краткото описание, текстът „За стопанството“, областта и културите. НЕ се публикуват ЕИК, адрес, община или населено място — тези данни остават само във Вашия профил.
 
         Публичният адрес, който избирате — например app.agrent.bg/f/pobeda — също е публичен и е самата връзка към страницата. Изберете го внимателно: той се отпечатва върху материали и се препраща в съобщения, които след това не можете да редактирате.
 
@@ -55,6 +64,11 @@ enum PublishingConsent {
     static let confirm = "Съгласявам се и публикувам"
     /// Said above the text when the farm agreed to an older one.
     static let stale = "Текстът за съгласие е обновен, откакто го потвърдихте. Прочетете го отново, преди страницата да стане публична."
+
+    /// A live page whose logo the server keeps off it: the recorded agreement
+    /// predates the text naming it. The web's words and button.
+    static let imagesWithheld = "Логото и снимките не се показват на публичната страница, защото текстът за съгласие, който сте потвърдили, не ги споменава. Прочетете новия текст и го потвърдете, за да се появят."
+    static let imagesWithheldAction = "Прочети и потвърди"
 
     /// The recorded agreement covers the text this build shows. A time with
     /// another version, or none, is an agreement to something else.
