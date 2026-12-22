@@ -6,9 +6,17 @@ import Foundation
 /// `me` is the signed-in person's id, taken once: the server names senders by
 /// id only, so «mine» is worked out here. Unknown, nothing is mine, which
 /// shows every bubble on the other side rather than claiming one.
+///
+/// `farmSlug` is the farm the person writes AS (agri-saas #3772), taken when
+/// the screen opens and sent with every send. Fixed for the screen's life,
+/// so a retry of a send — the same key — carries the farm it was written
+/// under, not whichever farm is active by the time it goes. The server keeps
+/// only the first farm it is told per person per conversation, and refuses
+/// one the person is not a member of.
 struct DirectChatTransport: ChatTransport {
     let conversationID: String
     let me: String?
+    var farmSlug: String? = ActiveFarm.shared.farm?.slug
 
     func newest() async throws -> DirectConversation {
         try await DirectMessagesAPI.decodeConversation(
@@ -22,7 +30,7 @@ struct DirectChatTransport: ChatTransport {
 
     /// NOT FIRED against production — see `ChatEngine.send`.
     func send(text: String, idempotencyKey: MessageSendKey) async throws -> DirectSent {
-        try await DirectMessagesAPI.send(conversationID, text: text, key: idempotencyKey)
+        try await DirectMessagesAPI.send(conversationID, text: text, key: idempotencyKey, farmSlug: farmSlug)
     }
 
     /// Not offered in the first version (owner, 2026-11-13): the screen shows

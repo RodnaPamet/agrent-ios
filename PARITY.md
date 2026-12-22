@@ -2096,6 +2096,17 @@ scrolls to a new message with an animation — the app's first — and reads
 - No date of birth. «Потвърждавам, че съм навършил 18 години» is a toggle on the terms screen — the acceptance waits for it and carries it (`ageConfirmed: true`), so every first sign-in declares — and on the farm wizard's last step for a person `/me` says never declared (`ageConfirmedAt: null`; a server that does not send the key asks nothing). The wizard records the declaration before it makes the farm.
 - An account made before the rule is held only while the server's flag `auth.age-confirmation` asks (default off): 403 `AGE_CONFIRMATION_REQUIRED`, or a sign-in answer's `agePending`. The phone shows «Потвърждение на възрастта» — the toggle, «Продължи», «Изход» — after the key and the terms, as the server orders them. Kept with the pair across relaunches, like the others; a queued write waits on it.
 
+## Who a direct message is from (agri-saas #3772, owner 2026-12-22)
+
+- A direct message names its sender as a channel post does: «{published name}, {farm}», whichever of the two there is, else «Потребител». Never the account name, never an id, never empty.
+  - «Съобщения»: the row's name is the other person (`counterparty`), and the server's `title`, the newest message's text, is shown beneath it. VoiceOver reads the name first.
+  - The conversation's title is the other person, once the page is read; until then, the name the row or push carried.
+  - Each bubble from the other side is captioned with its `sender`, a deleted one included. Mine stays «Вие».
+- The farm the person writes as goes with opening a conversation and with every send (`tenantSlug`). It is the farm active when the screen opened, kept for the screen's life, so a retried send carries the farm it was written under. The server records it once per person per conversation and refuses a farm the person is not in: «Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.»
+- An older server sends neither field. Its `title` was always the newest message's body, never a name (agri-saas `inbox.ts`), so the row is named «Лично съобщение» with that text beneath it, and bubbles are captioned «the other side». The same applies after a server rollback.
+- Blocking is unchanged: offered only once the other person has written, from the id on their message. `counterparty.userId` is null on my own request until they write, and the name shows all the same.
+- Photos: the phone does not send them yet, so the multipart `tenantSlug` is not built.
+
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
 - «Начало»'s news strip shows the server's ranked ten (`trends/news?sort=important`): the most important of the last 48 h, scored by a model after each twice-daily pull, within the person's topics. «Новини» stays newest-first. Before the ranked list loads, or on an older server, the strip shows the feed's newest.
