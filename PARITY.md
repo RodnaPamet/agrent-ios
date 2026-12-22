@@ -2452,3 +2452,11 @@ be read outdoors fails before any parity gap matters.
 - **✨ (#868):** under the magnifier only while the map is full screen. In the page it keeps the page's bottom-right corner, below the map (`placesAssistantBelow(mapFullScreen)`).
 - **White areas (#845):** МЗХ flies the country in parts, a part a year, and one year's image is white outside its part. A tile across two parts came back half white at zooms 10 to 12. The server now fills it from the other years; where no year has a photo it is plain ground.
 - The phone kept tiles for 60 days, so the folder moved to `ortho-tiles-v2` and the old one is deleted on the first write.
+
+### Decided — the boxes' spacing and corners (owner, 2026-12-22, #892)
+
+- **32 pt between two boxes**, bottom rule to top rule, on every page with boxes (it was 16 to 18). The owner's words on «Наклон»: «Increase the spacing between the sections a bit more and close the borders at the corners a bit more»; sample «В» of four.
+- **6 pt open at each corner** (it was 20). The rules stay straight and thin toward their ends.
+- **A heading on two lines** is centred on its rule and takes real room, so it no longer touches the box above.
+- **One place:** a scrolling page stacks its boxes in `FormSections`, a List uses `FormListSection`. `FormLegendPlacementTests` measures both as drawn; `FormBoxTests` fails on a page that spaces its own.
+- **The map marker's two sheets** drew their boxes inside a form's card, with a patch of the page's colour behind each heading. They now sit on the page like the others.

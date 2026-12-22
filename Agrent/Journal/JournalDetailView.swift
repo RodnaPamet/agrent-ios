@@ -116,13 +116,15 @@ struct JournalDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                ForEach(sections.sections) { section in
-                    FormSection(section.title) {
-                        ForEach(Array(section.facts.enumerated()), id: \.element.id) { index, fact in
-                            if index > 0 { FormRule() }
-                            LabelledFact(fact: fact)
+                FormSections {
+                    ForEach(sections.sections) { section in
+                        FormSection(section.title) {
+                            ForEach(Array(section.facts.enumerated()), id: \.element.id) { index, fact in
+                                if index > 0 { FormRule() }
+                                LabelledFact(fact: fact)
+                            }
+                            if section.title == JournalSections.whereTitle { mapButton }
                         }
-                        if section.title == JournalSections.whereTitle { mapButton }
                     }
                 }
                 if let trail, !trail.corrections.isEmpty {
