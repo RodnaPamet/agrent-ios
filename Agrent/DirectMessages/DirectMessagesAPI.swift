@@ -165,7 +165,8 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
 
 /// A person as a direct message names them (owner ruling, 2026-12-22): their
 /// PUBLISHED display name and the farm they write as in this conversation —
-/// never their account name. Either may be missing.
+/// its public name where it has one — never their account name. Either may
+/// be missing.
 struct DmPersonIdentity: Decodable, Equatable, Sendable {
     let displayName: String?
     let farmName: String?
@@ -181,18 +182,22 @@ struct DmPersonIdentity: Decodable, Equatable, Sendable {
 }
 
 /// The other person in a conversation: who they are, and their id.
+///
+/// `userId` is null on my own request before the other person has written
+/// (agri-saas #3772): the name still shows. «Блокирай» never reads it — it
+/// takes the id from a message they wrote (`counterpartUserID`).
 struct DmCounterparty: Decodable, Equatable, Sendable {
-    let userId: String
+    let userId: String?
     let identity: DmPersonIdentity
 
-    init(userId: String, identity: DmPersonIdentity) {
+    init(userId: String?, identity: DmPersonIdentity) {
         self.userId = userId
         self.identity = identity
     }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        userId = try c.decode(String.self, forKey: .userId)
+        userId = try c.decodeIfPresent(String.self, forKey: .userId)
         identity = try DmPersonIdentity(from: decoder)
     }
 

@@ -204,6 +204,28 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertNil(page.counterpartUserID)
     }
 
+    /// My own request before they write: no id, but the name still shows,
+    /// and nobody is blockable yet.
+    func testACounterpartyWithNoIdStillNamesThePerson() throws {
+        let json = #"""
+        {"id":"c1","state":"REQUEST","initiatedByUserId":"me","olderCursor":null,
+         "counterparty":{"userId":null,"displayName":null,"farmName":"Тестово стопанство"},
+         "messages":[{"id":"m1","senderUserId":"me","body":"Здравейте","createdAt":"2026-12-22T08:00:00Z","deletedAt":null}]}
+        """#
+        let page = try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        XCTAssertEqual(page.counterparty?.label, "Тестово стопанство")
+        XCTAssertNil(page.counterparty?.userId)
+        XCTAssertNil(page.counterpartUserID)
+
+        let inbox = #"""
+        {"items":[{"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":false,"title":"Здравейте",
+                   "counterparty":{"userId":null,"displayName":null,"farmName":null}}],"nextCursor":null,"hasMore":false}
+        """#
+        let rows = try decoder().decode(DirectInboxPage.self, from: Data(inbox.utf8)).items.compactMap(\.value)
+        XCTAssertEqual(rows.first?.name, "Потребител", "a counterparty with nothing known is still a person")
+        XCTAssertEqual(rows.first?.preview, "Здравейте")
+    }
+
     func testTheFarmTravelsWithOpenAndSendOnlyWhenThereIsOne() throws {
         XCTAssertEqual(DirectMessagesAPI.openBody(handle: "test-farm", farmSlug: "my-farm"),
                        ["handle": "test-farm", "tenantSlug": "my-farm"])
