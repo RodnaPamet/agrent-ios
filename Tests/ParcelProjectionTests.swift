@@ -2,9 +2,17 @@ import XCTest
 import CoreGraphics
 @testable import Agrent
 
-/// Vectors computed from the FOUR REAL PARCELS on the `agrent` tenant, via
-/// PostGIS `ST_PointOnSurface`, then reproduced independently by the session
-/// building the renderer. Both derivations agree to within 0.1px.
+/// Vectors for an INVENTED farm: a box of round numbers and four points in it.
+/// The expected pixels were computed outside Swift, from the formulas alone,
+/// for 390×520 with padding 16:
+///
+///     k     = cos(mean latitude)                              = 0.74265
+///     scale = min(358 / (0.1 × k), 488 / 0.085)               = 4820.6
+///     x     = 16 + (lon − 25.0) × k × scale
+///     y     = 16 + (488 − 0.085 × scale) / 2 + (42.085 − lat) × scale
+///
+/// The box keeps what the test needs from a farm: one axis fills the view, the
+/// other leaves slack, and the points sit near the corners.
 ///
 /// They exist because the schematic map has no imagery behind it. Every failure
 /// this file guards against renders a picture that still looks like a farm:
@@ -14,10 +22,10 @@ import CoreGraphics
 /// made schematic-by-default worth testing rather than trusting.
 final class ParcelProjectionTests: XCTestCase {
 
-    /// The four parcels' real extent.
+    /// Wider than tall once corrected, so x has no slack and y has some.
     private let bounds = ParcelProjection.Bounds(
-        minLon: 24.200137111155442, minLat: 43.107931901793236,
-        maxLon: 24.30476217650357,  maxLat: 43.19647081171462
+        minLon: 25.0, minLat: 42.0,
+        maxLon: 25.1, maxLat: 42.085
     )
     private let size = CGSize(width: 390, height: 520)
 
@@ -27,13 +35,13 @@ final class ParcelProjectionTests: XCTestCase {
 
     /// name -> (lon, lat, expected x, expected y)
     private let vectors: [(String, Double, Double, CGFloat, CGFloat)] = [
-        ("15655-19", 24.20723958994037,  43.11167793380841, 40.3, 450.1),
-        ("15655-3",  24.201674620689705, 43.11575953849743, 21.3, 430.9),
-        ("20688.13", 24.294928474600653, 43.19156728759939, 340.4, 75.4),
-        ("20688.80", 24.30169866116787,  43.1412995616474,  363.5, 311.1),
+        ("00000-1", 25.01,  42.005, 51.8,  440.8),
+        ("00000-2", 25.002, 42.008, 23.2,  426.3),
+        ("00000.3", 25.09,  42.08,  338.2, 79.2),
+        ("00000.4", 25.097, 42.033, 363.3, 305.8),
     ]
 
-    func testProjectsTheFourRealParcelsToTheirComputedPoints() {
+    func testProjectsTheFourPointsToTheirComputedPixels() {
         let p = projection()
         for (name, lon, lat, ex, ey) in vectors {
             let got = p.point(lon: lon, lat: lat)
@@ -46,9 +54,9 @@ final class ParcelProjectionTests: XCTestCase {
     /// fine and the farm is mirrored. Nothing on a schematic render catches it.
     func testNorthIsUp() {
         let p = projection()
-        let north = p.point(lon: 24.294928474600653, lat: 43.19156728759939) // 20688.13
-        let mid   = p.point(lon: 24.30169866116787,  lat: 43.1412995616474)  // 20688.80
-        let south = p.point(lon: 24.20723958994037,  lat: 43.11167793380841) // 15655-19
+        let north = p.point(lon: 25.09,  lat: 42.08)  // 00000.3
+        let mid   = p.point(lon: 25.097, lat: 42.033) // 00000.4
+        let south = p.point(lon: 25.01,  lat: 42.005) // 00000-1
         XCTAssertLessThan(north.y, mid.y, "the northernmost parcel must have the smallest y")
         XCTAssertLessThan(mid.y, south.y, "y must increase going south")
     }
@@ -57,20 +65,20 @@ final class ParcelProjectionTests: XCTestCase {
     /// y, so it needs its own assertion.
     func testEastIsRight() {
         let p = projection()
-        let east = p.point(lon: 24.30169866116787,  lat: 43.1412995616474)  // 20688.80
-        let west = p.point(lon: 24.201674620689705, lat: 43.11575953849743) // 15655-3
+        let east = p.point(lon: 25.097, lat: 42.033) // 00000.4
+        let west = p.point(lon: 25.002, lat: 42.008) // 00000-2
         XCTAssertGreaterThan(east.x, west.x, "the easternmost parcel must have the largest x")
     }
 
     /// The content is CENTRED on the slack axis, not pinned to the padding.
     ///
     /// Its own test because top-left anchoring reproduces every x above exactly
-    /// — x has zero slack on these bounds — while putting y 36.4px out. A suite
+    /// — x has zero slack on these bounds — while putting y 39.1px out. A suite
     /// that only checked the vectors' x would pass on the wrong implementation.
     func testContentIsCentredOnTheSlackAxis() {
         let p = projection()
         XCTAssertEqual(p.contentOrigin.x, 16.0, accuracy: 0.15, "x has no slack here")
-        XCTAssertEqual(p.contentOrigin.y, 52.4, accuracy: 0.15, "y slack is split, not dropped at the top")
+        XCTAssertEqual(p.contentOrigin.y, 55.1, accuracy: 0.15, "y slack is split, not dropped at the top")
         XCTAssertNotEqual(p.contentOrigin.y, p.padding, "padding-anchored y is the bug this guards")
 
         let slackY = (size.height - 2 * p.padding) - p.contentSize.height
@@ -80,15 +88,15 @@ final class ParcelProjectionTests: XCTestCase {
     /// The longitude correction, and what dropping it costs.
     func testLongitudeIsScaledByCosineOfMeanLatitude() {
         let p = projection()
-        XCTAssertEqual(p.longitudeCorrection, 0.72954, accuracy: 0.00001)
+        XCTAssertEqual(p.longitudeCorrection, 0.74265, accuracy: 0.00001)
 
-        // Uncorrected, the uniform scale would be 3421.7 rather than 4690.3, and
-        // the farm would render at 73% of its true height.
+        // Uncorrected, the uniform scale would be 3580.0 rather than 4820.6, and
+        // the farm would render at 74% of its true height.
         let uncorrected = (size.width - 32) / CGFloat(bounds.maxLon - bounds.minLon)
-        XCTAssertEqual(p.scale, 4690.3, accuracy: 1.0)
-        XCTAssertEqual(uncorrected, 3421.7, accuracy: 1.0)
+        XCTAssertEqual(p.scale, 4820.6, accuracy: 1.0)
+        XCTAssertEqual(uncorrected, 3580.0, accuracy: 1.0)
         XCTAssertEqual(p.contentSize.height / (CGFloat(bounds.maxLat - bounds.minLat) * uncorrected),
-                       1 / 0.72954, accuracy: 0.01,
+                       1 / 0.74265, accuracy: 0.01,
                        "dropping the correction flattens the map by cos(meanLat)")
     }
 

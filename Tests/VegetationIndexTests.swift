@@ -163,28 +163,28 @@ final class ParcelRegionTests: XCTestCase {
     /// type mismatch, which is how this helper was first written.
     private func parcel(_ ring: [[Double]]) throws -> Parcel {
         let json = try JSONSerialization.data(withJSONObject: [
-            "id": "p1", "name": "15655-19",
+            "id": "p1", "name": "00000-19",
             "geometry": ["type": "MultiPolygon", "coordinates": [[ring]]],
         ])
         return try JSONDecoder().decode(Parcel.self, from: json)
     }
 
-    /// The real parcel, at the coordinates the live probe fetched tiles for.
-    private var ivosLand: [[Double]] {
-        [[24.2055, 43.1108], [24.2065, 43.1108], [24.2065, 43.1118], [24.2055, 43.1118]]
+    /// An invented parcel about a hundred metres across, inside Bulgaria.
+    private var smallField: [[Double]] {
+        [[25.0055, 42.0108], [25.0065, 42.0108], [25.0065, 42.0118], [25.0055, 42.0118]]
     }
 
     func testRegionLandsOnTheParcelNotTheRedSea() throws {
-        let region = try XCTUnwrap(MKCoordinateRegion(fitting: [try parcel(ivosLand)]))
-        // Bulgaria, not its transpose. 43°N 24°E vs 24°N 43°E is the whole
+        let region = try XCTUnwrap(MKCoordinateRegion(fitting: [try parcel(smallField)]))
+        // Bulgaria, not its transpose. 42°N 25°E vs 25°N 42°E is the whole
         // bug — see ParcelGeometry.coordinate(from:).
-        XCTAssertEqual(region.center.latitude, 43.1113, accuracy: 0.001)
-        XCTAssertEqual(region.center.longitude, 24.206, accuracy: 0.001)
+        XCTAssertEqual(region.center.latitude, 42.0113, accuracy: 0.001)
+        XCTAssertEqual(region.center.longitude, 25.006, accuracy: 0.001)
     }
 
     /// A single small parcel must not zoom to street level.
     func testSpanHasAFloor() throws {
-        let region = try XCTUnwrap(MKCoordinateRegion(fitting: [try parcel(ivosLand)]))
+        let region = try XCTUnwrap(MKCoordinateRegion(fitting: [try parcel(smallField)]))
         XCTAssertGreaterThanOrEqual(region.span.latitudeDelta, 0.005)
         XCTAssertGreaterThanOrEqual(region.span.longitudeDelta, 0.005)
     }

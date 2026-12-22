@@ -142,10 +142,10 @@ final class DecoderToleranceTests: XCTestCase {
         // a count that looks like coverage until you ask what it ranged over.
         // It came up because `absentFromImportAt` arrived and wanted a probe.
         Probe("Parcel", #"""
-        {"id":"p1","name":"15655-19","cropType":"wheat","areaHa":12.4,
-         "geometry":{"type":"MultiPolygon","coordinates":[[[[24.20,43.11],
-           [24.21,43.11],[24.21,43.12],[24.20,43.11]]]]},
-         "soilType":"Чернозем","cadastralId":"15655.19","ekatte":"15655",
+        {"id":"p1","name":"00000-19","cropType":"wheat","areaHa":12.4,
+         "geometry":{"type":"MultiPolygon","coordinates":[[[[25.00,42.01],
+           [25.01,42.01],[25.01,42.02],[25.00,42.01]]]]},
+         "soilType":"Чернозем","cadastralId":"00000.19","ekatte":"00000",
          "hasActiveLease":true,"absentFromImportAt":null}
         """#) { _ = try await APIClient.shared.decode($0, as: Parcel.self) },
 

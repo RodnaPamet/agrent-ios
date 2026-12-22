@@ -57,7 +57,7 @@ extension ParcelGeometry {
     ///
     /// Flattening the rings into a single polygon instead would draw the holes
     /// as solid land. That is not a theoretical concern: the owner's parcel
-    /// `15655-19` is one polygon with five rings, so four holes, across 32
+    /// `00000-19` is one polygon with five rings, so four holes, across 32
     /// hectares.
     ///
     /// A ring with fewer than three points is dropped rather than passed to
@@ -151,7 +151,7 @@ extension ParcelGeometry {
     /// map rect it is a rectangle, which is what the owner asked to see.
     ///
     /// Holes do not survive, and that is the simplification, not a loss:
-    /// `15655-19` is one polygon with four holes across 32 hectares and its
+    /// `00000-19` is one polygon with four holes across 32 hectares and its
     /// box is a plain quadrilateral. What that costs is spelled out where it
     /// costs something — see `Coordinator.handleTap`.
     ///

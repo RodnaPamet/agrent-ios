@@ -108,7 +108,7 @@ final class LocationGeometryTests: XCTestCase {
 
     // MARK: - Holes
 
-    /// Production's parcel 15655-19 is one polygon with five rings. Flattening
+    /// Production's parcel 00000-19 is one polygon with five rings. Flattening
     /// would draw four holes as land across 32 hectares.
     func testHolesBecomeInteriorPolygonsNotOutlines() async throws {
         let response = try await parcels()
