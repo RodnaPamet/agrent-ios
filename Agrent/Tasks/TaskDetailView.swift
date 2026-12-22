@@ -253,48 +253,49 @@ struct TaskDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     epordReminder(item)
-                    // Only the record's questions, each in a box, as the
-                    // journal's (owner, 2026-12-20: «only those» — what, when,
-                    // where — «add Who»). Comments close «Какво».
-                    FormSection(TaskDetailWords.what) {
-                        what(item)
-                        TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
-                        related(item)
-                        TaskCommentsSection(
-                            comments: item.comments,
-                            mayComment: TaskCommentRules.mayComment(people.user),
-                            draft: $commentDraft,
-                            sending: store.commenting,
-                            failure: store.commentError
-                        ) { text in
-                            if await store.addComment(text) { commentDraft = "" }
-                        }
-                    }
-                    let when = whenRows(item)
-                    if !when.isEmpty || item.sla?.isBreached == true {
-                        FormSection(TaskDetailWords.when) {
-                            factRows(when)
-                            // The server sends an `sla.label` too. It is not
-                            // rendered — it is a server-authored string and
-                            // nothing establishes it is Bulgarian. The breach
-                            // is stated in words this app owns.
-                            if item.sla?.isBreached == true {
-                                RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
+                    FormSections {
+                        // Only the record's questions, each in a box, as the
+                        // journal's (owner, 2026-12-20: «only those» — what, when,
+                        // where — «add Who»). Comments close «Какво».
+                        FormSection(TaskDetailWords.what) {
+                            what(item)
+                            TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
+                            related(item)
+                            TaskCommentsSection(
+                                comments: item.comments,
+                                mayComment: TaskCommentRules.mayComment(people.user),
+                                draft: $commentDraft,
+                                sending: store.commenting,
+                                failure: store.commentError
+                            ) { text in
+                                if await store.addComment(text) { commentDraft = "" }
                             }
                         }
-                    }
-                    // A field operation's lines are its parcels, each with
-                    // what is done on it; every other task lists its parcels
-                    // on their map.
-                    if lines != nil || parcels != nil {
-                        FormSection(TaskDetailWords.whereTitle) {
-                            if let lines { FieldOperationSection(store: lines) }
-                            if let parcels { TaskParcelsSection(store: parcels) }
+                        let when = whenRows(item)
+                        if !when.isEmpty || item.sla?.isBreached == true {
+                            FormSection(TaskDetailWords.when) {
+                                factRows(when)
+                                // The server sends an `sla.label` too. It is not
+                                // rendered — it is a server-authored string and
+                                // nothing establishes it is Bulgarian. The breach
+                                // is stated in words this app owns.
+                                if item.sla?.isBreached == true {
+                                    RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
+                                }
+                            }
                         }
-                    }
-                    let who = whoRows(item)
-                    if !who.isEmpty {
-                        FormSection(TaskDetailWords.who) { factRows(who) }
+                        // A field operation's lines are its parcels, each with
+                        // what is done on it; every other task lists its parcels
+                        // on their map.
+                        if lines != nil || parcels != nil {
+                            FormSection(TaskDetailWords.whereTitle) {
+                                if let lines { FieldOperationSection(store: lines) }
+                                if let parcels { TaskParcelsSection(store: parcels) }
+                            }
+                        }
+                        // Always: «who» nobody is doing it is an answer too
+                        // (owner, 2026-12-22, #886).
+                        FormSection(TaskDetailWords.who) { factRows(whoRows(item)) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -354,8 +355,8 @@ struct TaskDetailView: View {
     }
 
     private func whoRows(_ item: WorkItem) -> [FactRow] {
-        var rows: [FactRow] = []
-        if let who = item.assignee?.displayName { rows.append(FactRow(label: "Възложена на", value: who)) }
+        var rows = [FactRow(label: "Възложена на",
+                            value: TaskDetailWords.assigned(to: item.assignee, id: item.assigneeUserId))]
         if let who = item.reviewer?.displayName { rows.append(FactRow(label: "Проверява", value: who)) }
         if let who = item.createdBy?.displayName { rows.append(FactRow(label: "Създадена от", value: who)) }
         return rows
@@ -437,4 +438,12 @@ enum TaskDetailWords {
     static let whereTitle = JournalSections.whereTitle
     static let who = "Кой"
     static let noParcels = "Няма посочени парцели."
+    static let nobody = "Без изпълнител"
+
+    /// Who the task is with, always in words. Someone whose name can't be
+    /// read is still someone, never «Без изпълнител».
+    static func assigned(to assignee: WorkItemSummary.Assignee?, id: String?) -> String {
+        if let name = assignee?.displayName { return name }
+        return assignee == nil && id == nil ? nobody : "Член без име"
+    }
 }

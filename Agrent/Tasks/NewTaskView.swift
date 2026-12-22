@@ -51,11 +51,15 @@ struct NewTaskView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PageForm {
+            List {
                 TaskFormFields(draft: $draft,
                                choices: AssignableUsersStore.choices(people.state.value, me: me),
-                               peopleFailed: people.state.isFailed)
+                               peopleFailed: people.state.isFailed) {
+                    FormListSection(TaskDetailWords.whereTitle) { parcelsRow }
+                }
             }
+            .formList()
+            .pageBackground()
             .inlineTitle("Нова задача")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -105,6 +109,22 @@ struct NewTaskView: View {
                 }
             }
         }
+    }
+
+    /// «Къде»: how many parcels are chosen, opening step two as «Напред»
+    /// does, on the same terms, since «Създай» is there.
+    private var parcelsRow: some View {
+        NavigationLink(value: Step.parcels) {
+            AdaptiveRow {
+                Text("Парцели")
+                Spacer(minLength: 8)
+                Text(NewTaskSave.chosen(chosen.count))
+                    .foregroundStyle(Palette.secondaryText)
+            }
+        }
+        .disabled(draft.problem != nil)
+        .accessibilityHint(draft.problem ?? "")
+        .accessibilityInputLabels(A11y.spokenNames("Парцели", "Parcels"))
     }
 
     /// The task, if it doesn't exist yet, then the parcels not linked yet.

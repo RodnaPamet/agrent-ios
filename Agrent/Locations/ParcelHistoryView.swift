@@ -425,12 +425,12 @@ struct ParcelHistoryView: View {
                             .formPageRow()
                     }
                 }
-                // The journal's questions, each a box (owner, 2026-12-20):
-                // where the field is and the land rules on it; what is on it
-                // and done to it; when it was harvested. The sections are
+                // Three boxes (owner, 2026-12-22): the land and the rules on
+                // it; the care, with what threatens the field and what is
+                // done to it; what it gave, season by season. The sections are
                 // rows inside, under their own headings. The cards even for an
                 // empty archive (owner, 2026-11-06): each opens onto its «+».
-                FormListSection(ParcelHistoryCopy.whereTitle) {
+                FormListSection(ParcelHistoryCopy.land) {
                     if let fieldCadastre {
                         NavigationLink(value: fieldCadastre) {
                             Label(FieldCadastreWords.row, systemImage: "square.grid.3x3")
@@ -441,7 +441,7 @@ struct ParcelHistoryView: View {
                     WaterStripsSection(store: waterStrips, rules: landRules)
                     LandscapeFeaturesSection(store: landscape, parcel: outline)
                 }
-                FormListSection(ParcelHistoryCopy.whatTitle) {
+                FormListSection(ParcelHistoryCopy.care) {
                     if let risk { riskSection(risk) }
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
@@ -450,7 +450,7 @@ struct ParcelHistoryView: View {
                     cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.weeds, section: archive.weeds,
                                               line: { $0.historyLine }), opens: .weeds)
                 }
-                FormListSection(ParcelHistoryCopy.whenTitle) {
+                FormListSection(ParcelHistoryCopy.yield) {
                     cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.seasons, section: archive.seasons,
                                               line: { $0.historyLine }), opens: .seasons)
                 }

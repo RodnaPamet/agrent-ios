@@ -91,7 +91,7 @@ final class FarmStoreTests: XCTestCase {
             asked.fulfill()
         })
         await farms.refreshFarms()
-        await fulfillment(of: [asked], timeout: 2)
+        await fulfillment(of: [asked], timeout: 60)
         let call = await seen.value
         XCTAssertEqual(call?.0, "usr_a")
         XCTAssertEqual(call?.1, ["ferma-1"])

@@ -21,35 +21,78 @@ struct FormSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(FormSectionStyle.inner)
-        .padding(.top, title == nil ? 0 : 4)
-        .background {
+        LegendBoxLayout(hasLegend: title != nil) {
             OpenCornerEdge().tapered().fill(FormSectionStyle.edge)
-        }
-        // The heading CENTRED in the top rule (owner, 2026-12-21: «center the
-        // 'what' and all relevant words»), on it rather than below it.
-        //
-        // Moved up by half its OWN height after layout (`visualEffect`), not by
-        // an alignment guide: `.alignmentGuide(.top) { $0.height / 2 }` on the
-        // overlay was silently ignored, and the letters sat 5.3 pt under the
-        // rule on every scrolling page (owner, 2026-12-21, #860).
-        // `FormLegendPlacementTests` measures the rendered box.
-        .overlay(alignment: .top) {
+                .accessibilityHidden(true)
             if let title {
                 FormLegend(title)
-                    .visualEffect { content, proxy in
-                        content.offset(y: -proxy.size.height / 2)
-                    }
-                    .padding(.horizontal, FormSectionStyle.legendInset)
-                    // Read first: the overlay is otherwise read after the box.
-                    .accessibilitySortPriority(1)
             }
+            VStack(alignment: .leading, spacing: 10) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// A box, its heading and its content, placed by the heading's own height:
+/// the top rule runs through the MIDDLE of the heading (owner, 2026-12-21:
+/// «center the 'what' and all relevant words»), and the content starts below
+/// all of it.
+///
+/// A layout rather than an overlay moved up by half the heading's height,
+/// which took no room: a heading on two lines («Дял от площта по нитратната
+/// програма») touched the box above it and the text below (owner,
+/// 2026-12-22). `FormLegendPlacementTests` measures the rendered box.
+private struct LegendBoxLayout: Layout {
+    let hasLegend: Bool
+
+    /// The heading's height — none without a heading — and the content's.
+    private func heights(width: CGFloat, _ subviews: Subviews) -> (legend: CGFloat, content: CGFloat) {
+        let legend = hasLegend
+            ? subviews[1].sizeThatFits(ProposedViewSize(width: width - 2 * FormSectionStyle.legendInset, height: nil)).height
+            : 0
+        let content = subviews[subviews.count - 1]
+            .sizeThatFits(ProposedViewSize(width: width - 2 * FormSectionStyle.inner, height: nil)).height
+        return (legend, content)
+    }
+
+    /// From the box's top to its content.
+    private func lead(_ legend: CGFloat) -> CGFloat {
+        hasLegend ? legend + FormSectionStyle.underLegend : FormSectionStyle.inner
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
+        let (legend, content) = heights(width: width, subviews)
+        return CGSize(width: width, height: lead(legend) + content + FormSectionStyle.inner)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (legend, content) = heights(width: bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + legend / 2),
+                          proposal: ProposedViewSize(width: bounds.width, height: bounds.height - legend / 2))
+        if hasLegend {
+            subviews[1].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top,
+                              proposal: ProposedViewSize(width: bounds.width - 2 * FormSectionStyle.legendInset, height: legend))
+        }
+        subviews[subviews.count - 1].place(
+            at: CGPoint(x: bounds.minX + FormSectionStyle.inner, y: bounds.minY + lead(legend)),
+            proposal: ProposedViewSize(width: bounds.width - 2 * FormSectionStyle.inner, height: content))
+    }
+}
+
+/// The boxes of a scrolling page, one under another at the app's one distance
+/// (owner, 2026-12-22, sample «В»). Each page had its own number before, 16 on
+/// some and 18 on others; `FormBoxTests` holds that they come through here.
+struct FormSections<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FormSectionStyle.between) {
+            content
+        }
     }
 }
 
@@ -64,6 +107,8 @@ struct FormLegend: View {
     var body: some View {
         SectionTitle(title.uppercased(), font: .caption.weight(.bold))
             .tracking(1.2)
+            // A heading too long for one line stays centred on its rule.
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 6)
             .background(Palette.Surface.page)
     }
@@ -76,6 +121,13 @@ enum FormSectionStyle {
     static let listMargin: CGFloat = 16
     /// From the box's edge to its content.
     static let inner: CGFloat = 14
+    /// From the heading's letters down to the content.
+    static let underLegend: CGFloat = 10
+    /// From one box's bottom rule to the next one's heading. With half a
+    /// one-line heading (8) the two RULES are 32 apart: the owner's choice of
+    /// four samples (2026-12-22, «increase the spacing between the sections»),
+    /// 16 before.
+    static let between: CGFloat = 24
     /// From the box's edge to its legend: past the open corner and the
     /// rule's curl, so the legend sits on the straight part of the rule.
     static let legendInset: CGFloat = OpenCornerEdge.gap + OpenCornerEdge.curlRun + 2
@@ -164,6 +216,11 @@ struct FormRowEdge: View {
     /// The box's first or last row of content (`OpenCornerEdge.sidesFadeIn`).
     var fadeIn = false
     var fadeOut = false
+    /// How much of the fade the heading row above has already drawn.
+    var fadedAbove: CGFloat = 0
+    /// Page left over the top rule and under the bottom one, between boxes.
+    var above: CGFloat = 0
+    var below: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -173,10 +230,13 @@ struct FormRowEdge: View {
                 bottom: position == .last || position == .only,
                 topAtMiddle: legend,
                 sidesFadeIn: fadeIn,
-                sidesFadeOut: fadeOut
+                sidesFadeOut: fadeOut,
+                fadedAbove: fadedAbove
             )
             .tapered()
             .fill(FormSectionStyle.edge)
+            .padding(.top, above)
+            .padding(.bottom, below)
             .padding(.horizontal, FormSectionStyle.listMargin)
         }
     }
@@ -187,11 +247,13 @@ extension View {
     /// List's own separator stays between a box's rows, kept inside the box
     /// by the trailing guide; the heading and closing rows hide theirs.
     func formRow(_ position: FormRowPosition, insets: EdgeInsets? = nil, legend: Bool = false,
-                 fadeIn: Bool = false, fadeOut: Bool = false) -> some View {
+                 fadeIn: Bool = false, fadeOut: Bool = false, fadedAbove: CGFloat = 0,
+                 above: CGFloat = 0, below: CGFloat = 0) -> some View {
         let side = FormSectionStyle.listMargin + FormSectionStyle.inner
         return frame(maxWidth: .infinity, alignment: .leading)
             .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] }
-            .listRowBackground(FormRowEdge(position: position, legend: legend, fadeIn: fadeIn, fadeOut: fadeOut))
+            .listRowBackground(FormRowEdge(position: position, legend: legend, fadeIn: fadeIn, fadeOut: fadeOut,
+                                           fadedAbove: fadedAbove, above: above, below: below))
             .listRowSeparatorTint(FormSectionStyle.edge.opacity(0.5))
             // Each edge set ONCE: an all-edges call before a `.bottom` one
             // wins over it, and the last row's divider stayed on screen. That
@@ -225,18 +287,25 @@ extension View {
 /// The first row of a boxed List section: the legend, set in the top rule.
 struct FormListHeading: View {
     let title: String
+    /// The legend's height, told to the section: the sides start in this row
+    /// and the first row of content carries their fade on from there.
+    @Binding var legendHeight: CGFloat
 
-    init(_ title: String) { self.title = title }
+    init(_ title: String, legendHeight: Binding<CGFloat>) {
+        self.title = title
+        _legendHeight = legendHeight
+    }
 
-    /// Room above for the gap between boxes, below for the open corner; the
-    /// rule runs through the middle, under the legend. Equal above and below,
-    /// so the middle of the row is the middle of the letters.
+    /// The rule runs through the middle, under the legend. Equal above and
+    /// below, so the middle of the row is the middle of the letters; the rest
+    /// of the gap between boxes is the closing row's (`FormListClose`).
     static let insets = EdgeInsets(top: 8, leading: FormSectionStyle.listMargin + FormSectionStyle.legendInset,
                                    bottom: 8, trailing: FormSectionStyle.listMargin + FormSectionStyle.legendInset)
 
     var body: some View {
         // Centred in the top rule, as in `FormSection` (owner, 2026-12-21).
         FormLegend(title)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { legendHeight = $0 }
             .frame(maxWidth: .infinity, alignment: .center)
             .formRow(.first, insets: Self.insets, legend: true)
     }
@@ -249,6 +318,8 @@ struct FormListHeading: View {
 struct FormListSection<Content: View>: View {
     let title: String?
     let content: Content
+    /// One line of the heading until it is measured (`FormListHeading`).
+    @State private var legendHeight: CGFloat = 16
 
     init(_ title: String?, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -258,12 +329,13 @@ struct FormListSection<Content: View>: View {
     var body: some View {
         Section {
             if let title {
-                FormListHeading(title)
+                FormListHeading(title, legendHeight: $legendHeight)
             } else {
-                // Tall enough that the open corner is the same as a box's
-                // with a legend.
-                Color.clear.frame(height: OpenCornerEdge.gap)
-                    .formRow(.first, insets: EdgeInsets())
+                // The open corner's height, and over it what a heading's row
+                // takes above its rule, so this box is as far from the one
+                // before.
+                Color.clear.frame(height: FormListClose.below + OpenCornerEdge.gap)
+                    .formRow(.first, insets: EdgeInsets(), above: FormListClose.below)
                     .accessibilityHidden(true)
             }
             rows
@@ -277,6 +349,13 @@ struct FormListSection<Content: View>: View {
 }
 
 extension FormListSection {
+    /// How much of the sides the heading row draws: from the open corner
+    /// under its rule to the row's end.
+    var fadedAbove: CGFloat {
+        guard title != nil else { return 0 }
+        return max(0, legendHeight / 2 + FormListHeading.insets.bottom - OpenCornerEdge.gap)
+    }
+
     /// The rows, each drawing its slice of the box. From iOS 18 the box
     /// knows which row is its first and which its last, and their sides fade
     /// in and out as the sample's do; on iOS 17 every row draws its sides at
@@ -286,7 +365,8 @@ extension FormListSection {
         if #available(iOS 18, *) {
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
-                    row.formRow(.middle, fadeIn: row.id == rows.first?.id, fadeOut: row.id == rows.last?.id)
+                    row.formRow(.middle, fadeIn: row.id == rows.first?.id, fadeOut: row.id == rows.last?.id,
+                                fadedAbove: row.id == rows.first?.id ? fadedAbove : 0)
                 }
             }
         } else {
@@ -295,13 +375,17 @@ extension FormListSection {
     }
 }
 
-/// The last row of a boxed List section: the box's bottom rule.
+/// The last row of a boxed List section: the box's bottom rule, and under it
+/// the gap to the next box.
 struct FormListClose: View {
+    /// The next heading row has the rest of the gap above its letters.
+    static let below = FormSectionStyle.between - FormListHeading.insets.top
+
     var body: some View {
         // The open corner's height, so the last row's sides stop where a
         // scrolling box's do.
-        Color.clear.frame(height: OpenCornerEdge.gap)
-            .formRow(.last, insets: EdgeInsets())
+        Color.clear.frame(height: OpenCornerEdge.gap + Self.below)
+            .formRow(.last, insets: EdgeInsets(), below: Self.below)
             .accessibilityHidden(true)
     }
 }
@@ -310,8 +394,9 @@ struct FormListClose: View {
 /// stops short of the corner, and the top and bottom rules run nearly
 /// straight to a soft end — the calculator as first drawn, which the owner
 /// chose for every box («the calculator not closed borders in the corners»,
-/// and on 2026-12-21 the sample's corners over the tighter hooks that
-/// followed: wide gaps, no bracket). Every boxed section draws its edge with
+/// and on 2026-12-21 straight rules over the hooks that followed; the opening
+/// itself was made small on 2026-12-22, «close the borders at the corners a
+/// bit more»). Every boxed section draws its edge with
 /// this and nothing else; `FormBoxTests` holds that, and that the corners
 /// stay open.
 struct OpenCornerEdge: Shape {
@@ -326,10 +411,16 @@ struct OpenCornerEdge: Shape {
     /// fixed» — the sides started at full weight where the first row began).
     var sidesFadeIn = false
     var sidesFadeOut = false
+    /// How far the sides have already run above this row, so a fade that
+    /// starts in a List's heading row goes on in the next instead of starting
+    /// over.
+    var fadedAbove: CGFloat = 0
 
-    /// How far each rule stops short of the corner, both ways — wide, as in
-    /// the sample, so the corner reads as open rather than as a bracket.
-    static let gap: CGFloat = 20
+    /// How far each rule stops short of the corner, both ways: nearly closed,
+    /// and still open (owner, 2026-12-22, sample «В»; 20 before). The rules
+    /// thin over their last stretch (`TaperedEdge`), so the opening looks
+    /// wider than this.
+    static let gap: CGFloat = 6
     /// How far the top and bottom rules' ends drop toward the corner: NONE.
     /// The rules are STRAIGHT, as in the sample (owner, 2026-12-21, on the
     /// phone: «look at the curved upper borders on the phone and the straight
@@ -347,6 +438,8 @@ struct OpenCornerEdge: Shape {
         var points: [CGPoint]
         var openStart: Bool
         var openEnd: Bool
+        /// The length of the same side already drawn by the row above.
+        var before: CGFloat = 0
     }
 
     /// The rules and sides, each a run of points: the corner ends' soft drops
@@ -373,7 +466,8 @@ struct OpenCornerEdge: Shape {
         if to > from {
             for x in [r.minX, r.maxX] {
                 out.append(Run(points: [CGPoint(x: x, y: from), CGPoint(x: x, y: to)],
-                               openStart: top || sidesFadeIn, openEnd: bottom || sidesFadeOut))
+                               openStart: top || sidesFadeIn, openEnd: bottom || sidesFadeOut,
+                               before: fadedAbove))
             }
         }
         return out
@@ -432,7 +526,7 @@ struct TaperedEdge: Shape {
             return Self.endWidth + (1 - Self.endWidth) * smooth
         }
         var f: CGFloat = 1
-        if run.openStart { f = min(f, ease(s)) }
+        if run.openStart { f = min(f, ease(s + run.before)) }
         if run.openEnd { f = min(f, ease(length - s)) }
         return width * f
     }

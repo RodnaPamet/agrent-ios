@@ -26,7 +26,10 @@ final class PushRegistrationTests: XCTestCase {
                 if sent.refuse.contains(farm) { throw URLError(.notConnectedToInternet) }
             },
             farms: farms,
-            wanted: { true }
+            wanted: { true },
+            // The soon-after pass waits out the test: these are about one
+            // sync each. Its own tests below give it no wait.
+            pause: { _ in try? await Task.sleep(for: .seconds(3600)) }
         )
     }
 
@@ -111,6 +114,60 @@ final class PushRegistrationTests: XCTestCase {
         await push.sync()
         XCTAssertEqual(sent.calls, ["ferma-2 000810"])
         XCTAssertEqual(push.registered, ["ferma-1", "ferma-2"])
+    }
+
+    /// A registration lost to no signal or a 5xx is tried again soon, not at
+    /// the next launch (agri-saas #3818 drops a row with its session), and
+    /// only that farm. Twice at most; a refusal is not tried again.
+    func testAFailureWorthRetryingIsTriedAgainSoon() async {
+        final class Waits { var seen: [Duration] = [] }
+        let waits = Waits()
+        let sent = Sent()
+        sent.refuse = ["ferma-2"]
+        let push = PushRegistrar(
+            register: { token, farm in
+                sent.calls.append(farm)
+                if sent.refuse.contains(farm) { throw URLError(.timedOut) }
+            },
+            farms: { ["ferma-1", "ferma-2"] }, wanted: { true },
+            pause: { waits.seen.append($0) })
+        await push.adopt(token).value
+        // Still refused: both passes go, then it stops. With no wait, a pass
+        // may already have run by now, so follow the chain to its end rather
+        // than count the passes awaited — each one arms the next before it
+        // finishes.
+        while let pass = push.pendingRetry { await pass.value }
+        XCTAssertNil(push.pendingRetry, "no third pass")
+        XCTAssertEqual(waits.seen, PushRegistrar.retryDelays)
+        XCTAssertEqual(sent.calls, ["ferma-1", "ferma-2", "ferma-2", "ferma-2"], "only the farm that failed")
+
+        // A refusal (a 4xx) is a refusal on the next try too.
+        let refused = Sent()
+        let strict = PushRegistrar(
+            register: { _, farm in
+                refused.calls.append(farm)
+                throw APIClient.APIError.http(status: 403, code: "FORBIDDEN", message: nil, params: nil,
+                                              retryAfterSeconds: nil)
+            },
+            farms: { ["ferma-1"] }, wanted: { true }, pause: { _ in })
+        await strict.adopt(token).value
+        XCTAssertNil(strict.pendingRetry)
+        XCTAssertEqual(refused.calls, ["ferma-1"])
+    }
+
+    /// Изход ends a pass that is waiting: the next person's farms are theirs.
+    func testIzhodCancelsTheWaitingPass() async {
+        let sent = Sent()
+        sent.refuse = ["ferma-1"]
+        let push = PushRegistrar(
+            register: { _, farm in sent.calls.append(farm); throw URLError(.timedOut) },
+            farms: { ["ferma-1"] }, wanted: { true }, silence: {},
+            pause: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        await push.adopt(token).value
+        XCTAssertNotNil(push.pendingRetry)
+        push.reset()
+        XCTAssertNil(push.pendingRetry)
+        XCTAssertEqual(sent.calls, ["ferma-1"])
     }
 
     /// A NEW token is registered with every farm again; the same token

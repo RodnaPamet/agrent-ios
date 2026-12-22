@@ -62,6 +62,17 @@ final class PushRegistrar {
 
     private var sending: Set<Sending> = []
 
+    /// One more pass after a registration a later attempt could fix, soon
+    /// rather than at the next launch: since agri-saas #3818 the server drops
+    /// a phone's push row when the session that made it ends, so a sign-in
+    /// whose registration failed would otherwise hear nothing until the
+    /// person next opens the app. Two, a while apart; then the next
+    /// launch, return or farm-list change, as before.
+    static let retryDelays: [Duration] = [.seconds(30), .seconds(120)]
+    /// The pass waiting to go, if any. Ended by `reset`.
+    private(set) var pendingRetry: Task<Void, Never>?
+    private let pause: @MainActor (Duration) async -> Void
+
     private let register: @MainActor (_ token: String, _ farm: String) async throws -> Void
     private let unregister: @MainActor (_ token: String, _ farm: String) async throws -> Void
     private let farms: @MainActor () -> [String]
@@ -79,8 +90,10 @@ final class PushRegistrar {
         },
         farms: @escaping @MainActor () -> [String] = { FarmStore.shared.memberSlugs },
         wanted: @escaping @MainActor () -> Bool = { !PushPermission.shared.storedSwitchedOff },
-        silence: @escaping @MainActor () -> Void = { PushRegistrar.quiet() }
+        silence: @escaping @MainActor () -> Void = { PushRegistrar.quiet() },
+        pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
+        self.pause = pause
         self.register = register
         self.unregister = unregister
         self.farms = farms
@@ -134,10 +147,17 @@ final class PushRegistrar {
     }
 
     /// Register the token with each of the person's farms that does not have
-    /// it yet. A failure is left for the next call — the next launch, return
-    /// or farm-list change — rather than retried here.
+    /// it yet. A failure a later attempt could fix (no signal, a 5xx) is
+    /// tried again after `retryDelays`; any other is left for the next
+    /// call — the next launch, return or farm-list change.
     func sync() async {
+        await sync(attempt: 0)
+    }
+
+    private func sync(attempt: Int) async {
         guard let token = deviceToken else { return }
+        var worthRetrying = false
+        defer { if worthRetrying { scheduleRetry(after: attempt) } }
         let epoch = SessionEpoch.current
         let all = farms()
         let due = all.filter { !registered.contains($0) }.count
@@ -160,8 +180,23 @@ final class PushRegistrar {
                 }
             } catch {
                 Log.auth.error("push register not sent: \(Log.summary(for: error), privacy: .public)")
+                if PendingOperations.isWorthRetrying(error) { worthRetrying = true }
             }
             sending.remove(marker)
+        }
+    }
+
+    /// The next pass, unless one is already waiting or the delays are spent.
+    /// It goes only in the session that failed.
+    private func scheduleRetry(after attempt: Int) {
+        guard pendingRetry == nil, attempt < Self.retryDelays.count else { return }
+        let epoch = SessionEpoch.current
+        let wait = Self.retryDelays[attempt]
+        pendingRetry = Task { [weak self] in
+            await self?.pause(wait)
+            guard let self, !Task.isCancelled, SessionEpoch.isCurrent(epoch) else { return }
+            self.pendingRetry = nil
+            await self.sync(attempt: attempt + 1)
         }
     }
 
@@ -200,6 +235,8 @@ final class PushRegistrar {
     /// whoever signs in next, and the phone stops receiving until they do.
     /// The token stays — see `deviceToken`.
     func reset() {
+        pendingRetry?.cancel()
+        pendingRetry = nil
         registered = []
         sending = []
         silence()
