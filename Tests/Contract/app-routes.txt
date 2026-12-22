@@ -143,6 +143,7 @@
 /api/t/{tenantSlug}/exchange/inquiries
 /api/t/{tenantSlug}/exchange/listings
 /api/t/{tenantSlug}/exchange/listings/{listingId}
+/api/t/{tenantSlug}/exchange/listings/{listingId}/share
 /api/t/{tenantSlug}/exchange/listings/{listingId}/thread
 /api/t/{tenantSlug}/exchange/messages/{messageId}
 /api/t/{tenantSlug}/exchange/my-listings
