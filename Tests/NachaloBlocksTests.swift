@@ -10,8 +10,10 @@ final class NachaloBlocksTests: XCTestCase {
     // MARK: - The set, and the one-time reset
 
     func testTheDefaultSetIsTheOwnersEightInHisOrder() {
+        // P10.4's four joined the eight on 2026-12-21.
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .awaitingAnswer, .farmToday, .weather, .todayPrices, .grainPrice, .rainfall, .topThreads,
+                        .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
         XCTAssertEqual(Set(DashboardBlock.allCases).subtracting(DashboardBlock.defaultOrder),
@@ -43,7 +45,8 @@ final class NachaloBlocksTests: XCTestCase {
         // From now on the arrangement is the person's: off, moved, kept.
         first.toggle(.mzhDocuments)
         first.move(from: [0], to: 3)
-        let theirs: [DashboardBlock] = [.weather, .grainPrice, .news, .rainfall, .costs, .campaign, .tasks]
+        let theirs: [DashboardBlock] = [.awaitingAnswer, .farmToday, .news, .weather, .todayPrices, .grainPrice,
+                                        .rainfall, .topThreads, .costs, .campaign, .tasks]
         XCTAssertEqual(first.blocks, theirs)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs, "reset again at the next launch")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs)
@@ -54,7 +57,8 @@ final class NachaloBlocksTests: XCTestCase {
     /// and a later choice to put the rainfall first again is kept.
     func testPricesMoveAboveTheRainfallOnceOnASavedArrangement() throws {
         let saved = ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"]
-        let defaults = try phone(saved: saved, flags: [DashboardPreferences.nachaloSetKey])
+        let defaults = try phone(saved: saved,
+                                 flags: [DashboardPreferences.nachaloSetKey, DashboardPreferences.homeBlocksKey])
         let first = DashboardPreferences(defaults: defaults)
         XCTAssertEqual(first.blocks, [.tasks, .weather, .grainPrice, .rainfall, .costs, .news])
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"),
@@ -102,6 +106,33 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertEqual(prefs.blocks, DashboardBlock.defaultOrder)
         XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.nachaloSetKey))
         XCTAssertNil(defaults.stringArray(forKey: "dashboard.blocks"))
+    }
+
+    // MARK: - P10.4's four, added once (owner ruling 2026-12-21)
+
+    /// Each goes where the default has it relative to what the person kept;
+    /// the rest of their order is theirs, and a later removal is kept.
+    func testTheHomeBlocksAreAddedOnceToASavedArrangement() throws {
+        let saved = ["tasks", "news", "weather", "grainPrice", "rainfall", "costs"]
+        let defaults = try phone(saved: saved,
+                                 flags: [DashboardPreferences.nachaloSetKey, DashboardPreferences.pricesAboveRainfallKey])
+        let first = DashboardPreferences(defaults: defaults)
+        let expected: [DashboardBlock] = [.tasks, .news, .awaitingAnswer, .farmToday, .weather, .todayPrices,
+                                          .grainPrice, .rainfall, .topThreads, .costs]
+        XCTAssertEqual(first.blocks, expected)
+        XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), expected.map(\.rawValue),
+                       "written, not only shown")
+        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.homeBlocksKey))
+        first.toggle(.topThreads)
+        XCTAssertFalse(DashboardPreferences(defaults: defaults).isOn(.topThreads), "added back at the next launch")
+    }
+
+    func testTheHomeBlocksGoFirstWithNoAnchorAndAreNeverDoubled() {
+        XCTAssertEqual(DashboardPreferences.withHomeBlocks([.journal]),
+                       [.awaitingAnswer, .farmToday, .todayPrices, .topThreads, .journal])
+        let all = DashboardPreferences.withHomeBlocks([.topThreads, .news])
+        XCTAssertEqual(all, [.topThreads, .news, .awaitingAnswer, .farmToday, .todayPrices])
+        XCTAssertEqual(DashboardPreferences.withHomeBlocks(DashboardBlock.defaultOrder), DashboardBlock.defaultOrder)
     }
 
     // MARK: - «Разходи» is «Калкулатор»'s to show

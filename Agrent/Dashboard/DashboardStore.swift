@@ -53,6 +53,10 @@ final class DashboardStore {
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
 
+    /// P10.4's four blocks, one read (`HomeBlocksAPI`). In memory only: «Чакат
+    /// отговор» carries another person's words, which never touch disk.
+    private(set) var home: LoadState<HomeBlocks> = .loading
+
     /// The strip's ten, ranked by the server (agri-saas #3473); nil until read.
     private(set) var topNews: [NewsItem]?
 
@@ -124,9 +128,23 @@ final class DashboardStore {
         async let newsTask: Void = loadNews(if: wanted)
         async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
         async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
+        async let homeTask: Void = loadHome(if: wanted)
 
         _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
-                   newsTask, costsTask, mzhTask)
+                   newsTask, costsTask, mzhTask, homeTask)
+    }
+
+    /// P10.4's blocks, when any of the four is on. NOT through
+    /// `CachedResource`: the answer holds direct messages, so it is never
+    /// written to disk. A failed refresh keeps what was on screen.
+    private func loadHome(if wanted: Set<DashboardBlock>) async {
+        guard !wanted.isDisjoint(with: DashboardBlock.homeBlocks) else { return }
+        if home.value == nil { home = .loading }
+        do {
+            home = .loaded(try await HomeBlocksAPI.load(), .fresh)
+        } catch {
+            if home.value == nil { home = .failed(UserMessage.text(for: error)) }
+        }
     }
 
     /// The catalogue, the person's topics, then their feed — `NewsStore

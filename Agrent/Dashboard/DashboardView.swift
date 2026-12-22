@@ -261,6 +261,7 @@ struct DashboardView: View {
         case .tasks: !(store.ag.value?.myTasks.isEmpty ?? true)
         case .lowStock: !(store.ag.value?.lowStock.isEmpty ?? true)
         case .achievements: store.ag.value?.achievements != nil
+        case .awaitingAnswer, .todayPrices, .farmToday, .topThreads: homeHasData(block)
         }
     }
 
@@ -304,6 +305,10 @@ struct DashboardView: View {
         case .tasks: tasksSection
         case .lowStock: lowStockSection
         case .achievements: achievementsSection
+        case .awaitingAnswer: awaitingSection
+        case .todayPrices: todayPricesSection
+        case .farmToday: farmTodaySection
+        case .topThreads: topThreadsSection
         }
     }
 
@@ -521,6 +526,212 @@ struct DashboardView: View {
             blockSection("Цени", opens: opening(.trends)) {
                 CropPriceTiles(tiles: store.cropTiles, onOpen: openTrends)
                     .pageRow()
+            }
+        }
+    }
+
+    // MARK: - P10.4: «Чакат отговор», «Цени на зърното», «Днес в стопанството», «Активни теми»
+
+    /// Whether a P10.4 block draws anything. `off` never does. Before the
+    /// read has answered, nothing; if the whole read failed, the two blocks
+    /// every farm has say so, and the two that a flag may switch off stay
+    /// away rather than advertise a feature somebody may not have.
+    private func homeHasData(_ block: DashboardBlock) -> Bool {
+        if store.home.isFailed { return block == .todayPrices || block == .farmToday }
+        guard let home = store.home.value else { return false }
+        switch block {
+        case .awaitingAnswer: return home.awaitingAnswer.state != .off
+        case .todayPrices: return home.prices.state != .off
+        case .farmToday: return home.farmToday.state != .off
+        case .topThreads: return home.topThreads.state != .off
+        default: return false
+        }
+    }
+
+    /// A block's sentence in place of its rows: the past-due notice, «could
+    /// not load», or its own «nothing here» — only for `ok` with nothing.
+    private func homeNote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .pageRow()
+    }
+
+    /// The whole read's failure, under a block's title.
+    private var homeFailure: String { store.home.failureText ?? HomeBlockWords.unavailable }
+
+    @ViewBuilder
+    private var awaitingSection: some View {
+        if let block = store.home.value?.awaitingAnswer, block.state != .off {
+            blockSection(HomeBlockWords.awaitingTitle, opens: router == nil ? nil : { open(.exchangeInbox) }) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else if block.items.isEmpty {
+                    homeNote(HomeBlockWords.awaitingEmpty)
+                } else {
+                    ForEach(block.items) { item in
+                        let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
+                        let when = item.lastMessageAt.map { BgDate.messageTime($0) }
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(preview)
+                                .font(.subheadline)
+                                .lineLimit(2)
+                            Spacer(minLength: 8)
+                            if let when {
+                                Text(when).font(.caption).foregroundStyle(Palette.secondaryText)
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(A11y.sentence([preview, when]))
+                        // The conversation itself, as a push opens it.
+                        .opens(router == nil ? nil : {
+                            open(.directConversation(id: item.conversationId, title: nil))
+                        })
+                        .pageRow()
+                    }
+                }
+                if block.state == .ok, block.truncated {
+                    homeNote(HomeBlockWords.awaitingTruncated)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var todayPricesSection: some View {
+        if let block = store.home.value?.prices, block.state != .off {
+            blockSection(HomeBlockWords.pricesTitle, opens: opening(.trends)) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else if block.items.isEmpty {
+                    homeNote(HomeBlockWords.pricesEmpty)
+                } else {
+                    ForEach(block.items) { item in
+                        todayPriceRow(item).opens(opening(.trends)).pageRow()
+                    }
+                    if !block.missing.isEmpty {
+                        homeNote(HomeBlockWords.missing(block.missing.map { CommodityName.canonical($0) ?? $0 }))
+                    }
+                }
+            }
+        } else if store.home.isFailed {
+            blockSection(HomeBlockWords.pricesTitle, opens: nil) { homeNote(homeFailure) }
+        }
+    }
+
+    /// The crop, its price, the day it is from, and «Неактуална» when it is
+    /// older than its source's window: a stale price is marked, never hidden.
+    private func todayPriceRow(_ item: HomeBlocks.Prices.Item) -> some View {
+        let crop = CommodityName.canonical(item.commodity) ?? item.commodity
+        let day = item.observedDay.map { HomeBlockWords.asOf(BgDate.dayMonth($0)) }
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(crop).font(.subheadline)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(HomeBlockWords.price(item))
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                HStack(spacing: 6) {
+                    if let day {
+                        Text(day).font(.caption).foregroundStyle(Palette.secondaryText)
+                    }
+                    if item.stale {
+                        Label(HomeBlockWords.stale, systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(Palette.warning)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(A11y.sentence([
+            crop, HomeBlockWords.spokenPrice(item), day, item.stale ? HomeBlockWords.stale : nil,
+        ]))
+    }
+
+    @ViewBuilder
+    private var farmTodaySection: some View {
+        if let block = store.home.value?.farmToday, block.state != .off {
+            blockSection(HomeBlockWords.farmTodayTitle, opens: opening(.tasks)) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else {
+                    Text(A11y.sentence([
+                        HomeBlockWords.dueTodayCount(block.tasks.dueToday),
+                        HomeBlockWords.overdueCount(block.tasks.overdue),
+                    ]))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .pageRow()
+                    if block.tasks.items.isEmpty {
+                        homeNote(HomeBlockWords.noTasks)
+                    }
+                    ForEach(block.tasks.items) { task in
+                        farmTodayTaskRow(task)
+                            .opens(router == nil ? nil : { open(.taskID(task.id)) })
+                            .pageRow()
+                    }
+                    // Not drawn at all on a farm without the journal.
+                    if block.journal.state == .ok {
+                        Text(HomeBlockWords.journalCount(block.journal.count))
+                            .font(.footnote)
+                            .opens(opening(.journal))
+                            .pageRow()
+                    } else if let notice = HomeBlockWords.notice(for: block.journal.state) {
+                        homeNote(notice)
+                    }
+                }
+            }
+        } else if store.home.isFailed {
+            blockSection(HomeBlockWords.farmTodayTitle, opens: nil) { homeNote(homeFailure) }
+        }
+    }
+
+    /// An overdue task says so in words and an icon, not in red alone.
+    private func farmTodayTaskRow(_ task: HomeBlocks.FarmToday.DueTask) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(task.title).font(.subheadline)
+            Spacer(minLength: 8)
+            if task.overdue {
+                Label(HomeBlockWords.overdue, systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(Palette.error)
+            } else {
+                Text(HomeBlockWords.dueToday).font(.caption).foregroundStyle(Palette.secondaryText)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(A11y.sentence([
+            task.title, task.overdue ? HomeBlockWords.overdue : HomeBlockWords.dueToday,
+        ]))
+    }
+
+    @ViewBuilder
+    private var topThreadsSection: some View {
+        if let block = store.home.value?.topThreads, block.state != .off {
+            blockSection(HomeBlockWords.threadsTitle, opens: nil) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else if block.items.isEmpty {
+                    homeNote(HomeBlockWords.threadsEmpty)
+                } else {
+                    ForEach(block.items) { thread in
+                        let text = thread.body.recorded ?? HomeBlockWords.threadNoText
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(text).font(.subheadline).lineLimit(2)
+                            Text(A11y.sentence([thread.channelNameBg, HomeBlockWords.replies(thread.replyCount)]))
+                                .font(.caption)
+                                .foregroundStyle(Palette.secondaryText)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(A11y.sentence([
+                            text, thread.channelNameBg, HomeBlockWords.replies(thread.replyCount),
+                        ]))
+                        // The post's thread in its channel, as a reply push opens it.
+                        .opens(router == nil ? nil : { open(.channelID(thread.channelId, post: thread.postId)) })
+                        .pageRow()
+                    }
+                }
             }
         }
     }

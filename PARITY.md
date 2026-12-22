@@ -1854,6 +1854,21 @@ writes `PUT /api/account/nav-trial`.
 
 ## «Начало»'s blocks (#715)
 
+### Built — P10.4's four blocks (owner ruling 2026-12-21; agri-saas #3753)
+
+- **One read, four states:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор», «Цени на зърното», «Днес в стопанството» and «Активни теми». Each block has its own `state`:
+  - `off` draws nothing;
+  - `restricted` says the farm is past due, with no way to pay (App Store 3.1.1);
+  - `unavailable` says the block could not be read, beside the others;
+  - only `ok` with an empty list says there is nothing;
+  - a state this build doesn't know reads as `unavailable`.
+- **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, the prices and today's farm blocks say so; the two a flag may switch off stay away.
+- **Where:** in the default set after the news (waiting answers, then today on the farm), today's prices before the crop prices, the threads after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
+- **Links:** a waiting conversation opens the DM, a thread its post in the channel, a task the task, the journal line «Дневник», the prices' title «Тенденции», the waiting block's title «Съобщения».
+- **A stale price** shows its date and «Неактуална» (an icon and the word, not colour alone), and is never hidden.
+- **Not built:** followed farms (dropped by the ruling).
+
+
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)
 
 - **The set.** «Начало» opens on, in this order: the news strip, «Времето», «Валежи», «Цени на моите култури», «Разходи», «Ново от МЗХ», «В страната», «Моите задачи». «Сателитно обобщение», «Последни записи», the task chart, «Ниски наличности» and «Постижения» are off and offered in the picker.

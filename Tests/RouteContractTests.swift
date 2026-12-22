@@ -478,6 +478,8 @@ final class RouteContractTests: XCTestCase {
                 DashboardAPI.agPath, DashboardAPI.taskTrendPath(),
                 DashboardAPI.taskTrendPath(days: 14), DashboardAPI.fieldBriefingPath,
             ]),
+            // P10.4's four «Начало» blocks, agri-saas #3753.
+            ("HomeBlocks.swift", [HomeBlocksAPI.path]),
             ("CalculatorAPI.swift", [CalculatorAPI.path, CostsAPI.listPath, CostsAPI.defaultsPath,
                                      CostsAPI.cropDefaultsPath("wheat"),
                                      CostsAPI.machineryPath, CostsAPI.batchPath,
