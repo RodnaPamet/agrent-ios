@@ -111,9 +111,9 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// True only on a request someone else opened and I have not answered.
     /// `false` on my own request (waiting is not owing), `null` elsewhere.
     let awaitingMyAnswer: Bool?
-    /// The server's `title`. A server with `counterparty` (agri-saas #3772)
-    /// sends the newest message's preview here; one without it sent the
-    /// other side's name, which is all an older server had to give.
+    /// The server's `title`: the newest message's text, cut short, before
+    /// #3772 as after it (agri-saas `inbox.ts`). Never a name: a server
+    /// without `counterparty` has no name to give.
     let title: String?
     /// Who the conversation is with, by their published name and farm.
     /// Absent from a server before #3772.
@@ -149,14 +149,14 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     }
 
     /// What the row and the conversation's title say: the person, by their
-    /// published name and farm, or an older server's title.
-    var name: String { counterparty?.label ?? DirectWords.name(title) }
+    /// published name and farm. With no `counterparty` (a server before
+    /// #3772, or after a rollback) there is no name, and the row says what
+    /// it is rather than quote a message as if it were one.
+    var name: String { counterparty?.label ?? DirectWords.untitled }
 
-    /// The newest message's text, under the name. Only from a server that
-    /// names the person separately: an older one's `title` IS the name.
+    /// The newest message's text, under the name, from either server.
     var preview: String? {
-        guard counterparty != nil,
-              let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }
 }
@@ -402,9 +402,14 @@ enum DirectWords {
     static let kind = "Лично"
     static let awaiting = "Чака вашия отговор"
 
+    /// A conversation with no one to name yet.
+    static let untitled = "Лично съобщение"
+
+    /// A conversation's title as it was handed over (the inbox row's `name`,
+    /// or nil from a push), or `untitled`.
     static func name(_ title: String?) -> String {
         guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else {
-            return "Лично съобщение"
+            return untitled
         }
         return title
     }

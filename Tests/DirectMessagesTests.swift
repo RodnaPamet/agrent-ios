@@ -27,8 +27,10 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(rows[0].awaitingMyAnswer, true)
         XCTAssertTrue(rows[0].unread)
         XCTAssertEqual(rows[0].name, "Синтетична ферма")
+        XCTAssertEqual(rows[0].preview, "Здравейте, имате ли семена за продан?")
         XCTAssertNil(rows[1].awaitingMyAnswer)
-        XCTAssertEqual(rows[1].name, "Лично съобщение", "no title: a name that says what it is")
+        XCTAssertEqual(rows[1].name, "Лично съобщение", "no one to name: a name that says what it is")
+        XCTAssertNil(rows[1].preview)
 
         // An exchange row, or one missing its id, costs that row only.
         let mixed = Data("""
@@ -139,23 +141,25 @@ final class DirectSenderIdentityTests: XCTestCase {
           {"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":true,"awaitingMyAnswer":null,
            "title":"Имате ли люцерна?","counterparty":{"userId":"u-2","displayName":null,"farmName":"Тестово стопанство"}},
           {"source":"dm","id":"d2","lastMessageAt":"2026-12-22T07:00:00.000Z","unread":false,"awaitingMyAnswer":null,
-           "title":"Синтетична ферма"}
+           "title":"Колко струва тонът?"}
         ],"nextCursor":null,"hasMore":false}
         """#
         let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
-        XCTAssertEqual(rows.map(\.name), ["Тестово стопанство", "Синтетична ферма"])
-        XCTAssertEqual(rows[0].preview, "Имате ли люцерна?")
-        XCTAssertNil(rows[1].preview, "an older server's title is the name, not a preview")
+        // With no counterparty, `title` is still a message (inbox.ts), so it
+        // is never shown as the name.
+        XCTAssertEqual(rows.map(\.name), ["Тестово стопанство", "Лично съобщение"])
+        XCTAssertEqual(rows.map(\.preview), ["Имате ли люцерна?", "Колко струва тонът?"])
     }
 
     func testAnUnreadableCounterpartyCostsTheNameNotTheRow() throws {
         let json = #"""
         {"items":[{"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":false,
-                   "title":"Синтетична ферма","counterparty":{"displayName":7}}],"nextCursor":null,"hasMore":false}
+                   "title":"Имате ли люцерна?","counterparty":{"displayName":7}}],"nextCursor":null,"hasMore":false}
         """#
         let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
         XCTAssertEqual(rows.map(\.id), ["d1"])
-        XCTAssertEqual(rows.first?.name, "Синтетична ферма")
+        XCTAssertEqual(rows.first?.name, "Лично съобщение")
+        XCTAssertEqual(rows.first?.preview, "Имате ли люцерна?")
     }
 
     func testTheConversationNamesTheOtherPersonAndTheirMessages() throws {

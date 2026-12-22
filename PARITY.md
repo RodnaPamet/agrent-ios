@@ -2073,11 +2073,11 @@ scrolls to a new message with an animation — the app's first — and reads
 ## Who a direct message is from (agri-saas #3772, owner 2026-12-22)
 
 - A direct message names its sender as a channel post does: «{published name}, {farm}», whichever of the two there is, else «Потребител». Never the account name, never an id, never empty.
-  - «Съобщения»: the row's name is the other person (`counterparty`), and the server's `title`, now the newest message's text, is shown beneath it. VoiceOver reads the name first.
+  - «Съобщения»: the row's name is the other person (`counterparty`), and the server's `title`, the newest message's text, is shown beneath it. VoiceOver reads the name first.
   - The conversation's title is the other person, once the page is read; until then, the name the row or push carried.
   - Each bubble from the other side is captioned with its `sender`, a deleted one included. Mine stays «Вие».
 - The farm the person writes as goes with opening a conversation and with every send (`tenantSlug`). It is the farm active when the screen opened, kept for the screen's life, so a retried send carries the farm it was written under. The server records it once per person per conversation and refuses a farm the person is not in: «Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.»
-- An older server sends neither field: the row shows its `title` as the name, as before, and bubbles are captioned «the other side».
+- An older server sends neither field. Its `title` was always the newest message's body, never a name (agri-saas `inbox.ts`), so the row is named «Лично съобщение» with that text beneath it, and bubbles are captioned «the other side». The same applies after a server rollback.
 - Blocking is unchanged: offered only once the other person has written, from the id on their message. `counterparty.userId` is null on my own request until they write, and the name shows all the same.
 - Photos: the phone does not send them yet, so the multipart `tenantSlug` is not built.
 
