@@ -69,10 +69,21 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(home.topThreads.state, .unavailable)
     }
 
-    func testEachStateSaysWhatItIs() {
-        XCTAssertNil(HomeBlockWords.notice(for: .ok))
-        XCTAssertNil(HomeBlockWords.notice(for: .off))
-        XCTAssertEqual(HomeBlockWords.notice(for: .unavailable), HomeBlockWords.unavailable)
+    /// Owner, 2026-12-22: only when there is something, hidden when empty.
+    func testABlockShowsOnlyWithRows() throws {
+        let home = try decode(full)
+        XCTAssertTrue(home.awaitingAnswer.isShown)
+        XCTAssertTrue(home.topThreads.isShown)
+        XCTAssertFalse(HomeBlocks.AwaitingAnswer(state: .ok, items: [], truncated: true).isShown)
+        XCTAssertFalse(HomeBlocks.TopThreads(state: .ok, items: []).isShown)
+        for state in [HomeBlockState.off, .unavailable] {
+            XCTAssertFalse(HomeBlocks.AwaitingAnswer(
+                state: state, items: home.awaitingAnswer.items, truncated: false).isShown)
+            XCTAssertFalse(HomeBlocks.TopThreads(state: state, items: home.topThreads.items).isShown)
+        }
+    }
+
+    func testAPostWithNoTextIsNamed() {
         // A post with no text may be a voice note, so the words name neither.
         XCTAssertEqual(HomeBlockWords.threadNoText, "Публикация без текст")
     }
