@@ -17,17 +17,20 @@ import Foundation
 /// ── Each block answers for itself ──
 ///
 /// One request, but a `state` per block, and a block that failed on the
-/// server arrives as `unavailable` beside one that did not. Read as the server
-/// means them (`HomeBlockState`): `off` draws NOTHING, `unavailable` says the
-/// block could not be read, and only `ok` with an empty list means there is
-/// nothing.
+/// server arrives as `unavailable` beside one that did not
+/// (`HomeBlockState`).
+///
+/// ── Only when there is something (owner, 2026-12-22) ──
+///
+/// A block draws when it has rows, and is hidden otherwise (`isShown`): no
+/// «nothing here», and no «could not load» for a block that may be empty.
 ///
 /// ── Never on disk ──
 ///
 /// «Чакат отговор» carries another person's words, and messaging never
 /// touches disk here (`ResponseCache` holds none of it). So this read is not
 /// cached, exactly as the web keeps it out of its persistent SWR store: with
-/// no signal the blocks say they could not load.
+/// no signal the blocks are not there.
 enum HomeBlocksAPI {
     /// `GET /api/t/{slug}/dashboard/home` (`getHomeBlocks`), `no-store`.
     static var path: String { "\(FarmPath.root)/dashboard/home" }
@@ -56,6 +59,8 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
         /// The server read only the newest page of the inbox; a request older
         /// than that is not counted, and the block says so.
         let truncated: Bool
+
+        var isShown: Bool { state == .ok && !items.isEmpty }
 
         struct Item: Decodable, Equatable, Identifiable, Sendable {
             let conversationId: String
@@ -92,6 +97,8 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
         let state: HomeBlockState
         let items: [Item]
 
+        var isShown: Bool { state == .ok && !items.isEmpty }
+
         struct Item: Decodable, Equatable, Identifiable, Sendable {
             let postId: String
             let channelId: String
@@ -120,26 +127,13 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
 
 /// The blocks' words: the web's `homeBlocks` strings (`messages/bg/app.json`).
 enum HomeBlockWords {
-    static let unavailable = "В момента не може да се зареди."
-
     static let awaitingTitle = "Чакат отговор"
-    static let awaitingEmpty = "Никой не чака Вашия отговор."
     static let awaitingNoPreview = "Изтрито съобщение"
     static let awaitingTruncated = "Проверяват се само последните 20 разговора."
 
     static let threadsTitle = "Активни теми"
-    static let threadsEmpty = "Няма активни теми във Вашите канали тази седмица."
     /// A post with no text: a photo, or a voice note with no caption, so
     /// neither noun. The web uses the same words.
     static let threadNoText = "Публикация без текст"
     static func replies(_ n: Int) -> String { "Отговори: \(n)" }
-
-    /// The sentence a block in a state other than `ok` says; nil for `ok`
-    /// and `off`, which say nothing of their own.
-    static func notice(for state: HomeBlockState) -> String? {
-        switch state {
-        case .unavailable: unavailable
-        case .ok, .off: nil
-        }
-    }
 }

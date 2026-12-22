@@ -288,6 +288,7 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .leadsBlock()
                     .pageRow()
             }
         } else {
@@ -343,6 +344,7 @@ struct DashboardView: View {
                     summary: summary, areaDca: store.calculatorAreaDca,
                     campaign: .containing(.now)), onTap: opening(.calculator))
                     .opens(opening(.calculator), asButton: false)
+                    .leadsBlock()
                     .pageRow()
             }
         } else if let failure = store.costs.summary.failureText {
@@ -351,6 +353,7 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .leadsBlock()
                     .pageRow()
             }
         }
@@ -367,12 +370,13 @@ struct DashboardView: View {
                     Text(MzhWords.empty)
                         .font(.footnote)
                         .foregroundStyle(Palette.secondaryText)
+                        .leadsBlock()
                         .pageRow()
                 } else {
                     // The latest one (owner, 2026-12-06, #734), trimmed here
                     // too: an answer cached under the earlier limit holds three.
                     ForEach(documents.prefix(MzhDocumentsAPI.limit)) { document in
-                        MzhDocumentRow(document: document).pageRow()
+                        MzhDocumentRow(document: document).leadsBlock().pageRow()
                     }
                 }
             }
@@ -382,6 +386,7 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .leadsBlock()
                     .pageRow()
             }
         }
@@ -402,6 +407,7 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .leadsBlock()
                     .pageRow()
                 Button {
                     askingAIConsent = true
@@ -424,6 +430,7 @@ struct DashboardView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(A11y.sentence([briefing.headline, briefing.summary]))
                     .opens(opening(.farmRisk))
+                    .leadsBlock()
                     .pageRow()
 
                     // Highest priority first, and `unknown` last — an
@@ -437,6 +444,7 @@ struct DashboardView: View {
                         .font(.footnote)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
+                        .leadsBlock()
                         .pageRow()
                 }
             }
@@ -445,6 +453,7 @@ struct DashboardView: View {
                 Text(store.briefing.failureText ?? "Грешка.")
                     .font(.footnote)
                     .foregroundStyle(Palette.error)
+                    .leadsBlock()
                     .pageRow()
             }
         }
@@ -497,12 +506,13 @@ struct DashboardView: View {
                 // No tap on the card itself (#733): the curve and the title
                 // open the weather; the days under the curve scroll.
                 WeatherCard(report: report, place: store.place, onTap: openWeather)
+                    .leadsBlock()
                     .pageRow()
             }
         } else if store.weather.isFailed {
             blockSection(DashboardBlock.weather.label, opens: nil) {
                 Text(store.weather.failureText ?? DashboardWords.noPlace)
-                    .font(.footnote).foregroundStyle(Palette.secondaryText).pageRow()
+                    .font(.footnote).foregroundStyle(Palette.secondaryText).leadsBlock().pageRow()
             }
         }
     }
@@ -513,12 +523,13 @@ struct DashboardView: View {
             blockSection(DashboardBlock.rainfall.label, opens: openWeather) {
                 RainfallCard(rainfall: rainfall, onTap: openWeather)
                     .opens(openWeather, asButton: false)
+                    .leadsBlock()
                     .pageRow()
             }
         } else if store.rainfall.isFailed {
             blockSection(DashboardBlock.rainfall.label, opens: nil) {
                 Text(store.rainfall.failureText ?? DashboardWords.noPlace)
-                    .font(.footnote).foregroundStyle(Palette.secondaryText).pageRow()
+                    .font(.footnote).foregroundStyle(Palette.secondaryText).leadsBlock().pageRow()
             }
         }
     }
@@ -530,6 +541,7 @@ struct DashboardView: View {
         if !store.cropTiles.isEmpty {
             blockSection("Цени", opens: opening(.trends)) {
                 CropPriceTiles(tiles: store.cropTiles, onOpen: openTrends)
+                    .leadsBlock()
                     .pageRow()
             }
         }
@@ -537,65 +549,52 @@ struct DashboardView: View {
 
     // MARK: - P10.4: «Чакат отговор», «Активни теми»
 
-    /// Whether a P10.4 block draws anything. `off` never does. Before the
-    /// read has answered, nothing; and if the whole read failed, nothing
-    /// either: both blocks can be switched off by a flag, so a block that
-    /// says «could not load» might advertise a feature this person does not
-    /// have. A refresh that fails keeps what was shown (`DashboardStore`).
+    /// Whether a P10.4 block draws anything: only with rows to show (owner,
+    /// 2026-12-22), so an empty one leaves no title behind. A refresh that
+    /// fails keeps what was shown (`DashboardStore`).
     private func homeHasData(_ block: DashboardBlock) -> Bool {
         guard let home = store.home.value else { return false }
         switch block {
-        case .awaitingAnswer: return home.awaitingAnswer.state != .off
-        case .topThreads: return home.topThreads.state != .off
+        case .awaitingAnswer: return home.awaitingAnswer.isShown
+        case .topThreads: return home.topThreads.isShown
         default: return false
         }
     }
 
-    /// A block's sentence in place of its rows: the past-due notice, «could
-    /// not load», or its own «nothing here» — only for `ok` with nothing.
-    private func homeNote(_ text: String) -> some View {
-        Text(text)
-            .font(.footnote)
-            .foregroundStyle(Palette.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-            .pageRow()
-    }
-
     @ViewBuilder
     private var awaitingSection: some View {
-        if let block = store.home.value?.awaitingAnswer, block.state != .off {
+        if let block = store.home.value?.awaitingAnswer, block.isShown {
             blockSection(HomeBlockWords.awaitingTitle, opens: router == nil ? nil : { open(.exchangeInbox) }) {
-                if let notice = HomeBlockWords.notice(for: block.state) {
-                    homeNote(notice)
-                } else if block.items.isEmpty {
-                    homeNote(HomeBlockWords.awaitingEmpty)
-                } else {
-                    ForEach(block.items) { item in
-                        let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
-                        let when = item.lastMessageAt.map { BgDate.messageTime($0) }
-                        // The time under the message, as on the thread rows: side
-                        // by side, the two cut each other short at the larger
-                        // accessibility sizes.
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(preview)
-                                .font(.subheadline)
-                                .lineLimit(2)
-                            if let when {
-                                Text(when).font(.caption).foregroundStyle(Palette.secondaryText)
-                            }
+                ForEach(block.items) { item in
+                    let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
+                    let when = item.lastMessageAt.map { BgDate.messageTime($0) }
+                    // The time under the message, as on the thread rows: side
+                    // by side, the two cut each other short at the larger
+                    // accessibility sizes.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(preview)
+                            .font(.subheadline)
+                            .lineLimit(2)
+                        if let when {
+                            Text(when).font(.caption).foregroundStyle(Palette.secondaryText)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(A11y.sentence([preview, when]))
-                        // The conversation itself, as a push opens it.
-                        .opens(router == nil ? nil : {
-                            open(.directConversation(id: item.conversationId, title: nil))
-                        })
-                        .pageRow()
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(A11y.sentence([preview, when]))
+                    // The conversation itself, as a push opens it.
+                    .opens(router == nil ? nil : {
+                        open(.directConversation(id: item.conversationId, title: nil))
+                    })
+                    .leadsBlock(item.id == block.items.first?.id)
+                    .pageRow()
                 }
-                if block.state == .ok, block.truncated {
-                    homeNote(HomeBlockWords.awaitingTruncated)
+                if block.truncated {
+                    Text(HomeBlockWords.awaitingTruncated)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .pageRow()
                 }
             }
         }
@@ -603,29 +602,24 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var topThreadsSection: some View {
-        if let block = store.home.value?.topThreads, block.state != .off {
+        if let block = store.home.value?.topThreads, block.isShown {
             blockSection(HomeBlockWords.threadsTitle, opens: nil) {
-                if let notice = HomeBlockWords.notice(for: block.state) {
-                    homeNote(notice)
-                } else if block.items.isEmpty {
-                    homeNote(HomeBlockWords.threadsEmpty)
-                } else {
-                    ForEach(block.items) { thread in
-                        let text = thread.body.recorded ?? HomeBlockWords.threadNoText
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(text).font(.subheadline).lineLimit(2)
-                            Text(A11y.sentence([thread.channelNameBg, HomeBlockWords.replies(thread.replyCount)]))
-                                .font(.caption)
-                                .foregroundStyle(Palette.secondaryText)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(A11y.sentence([
-                            text, thread.channelNameBg, HomeBlockWords.replies(thread.replyCount),
-                        ]))
-                        // The post's thread in its channel, as a reply push opens it.
-                        .opens(router == nil ? nil : { open(.channelID(thread.channelId, post: thread.postId)) })
-                        .pageRow()
+                ForEach(block.items) { thread in
+                    let text = thread.body.recorded ?? HomeBlockWords.threadNoText
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(text).font(.subheadline).lineLimit(2)
+                        Text(A11y.sentence([thread.channelNameBg, HomeBlockWords.replies(thread.replyCount)]))
+                            .font(.caption)
+                            .foregroundStyle(Palette.secondaryText)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(A11y.sentence([
+                        text, thread.channelNameBg, HomeBlockWords.replies(thread.replyCount),
+                    ]))
+                    // The post's thread in its channel, as a reply push opens it.
+                    .opens(router == nil ? nil : { open(.channelID(thread.channelId, post: thread.postId)) })
+                    .leadsBlock(thread.id == block.items.first?.id)
+                    .pageRow()
                 }
             }
         }
@@ -661,6 +655,7 @@ struct DashboardView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .opens(bulletin)
+                .leadsBlock()
                 .pageRow()
             }
         }
@@ -689,6 +684,7 @@ struct DashboardView: View {
                         entry.occurredAt.map(BgDate.dayMonth),
                     ]))
                     .opens(opening(.journal))
+                    .leadsBlock(entry.id == entries.first?.id)
                     .pageRow()
                 }
             }
@@ -803,6 +799,7 @@ struct DashboardView: View {
                               color: Palette.accentDeep),
                     ])
                 }
+                .leadsBlock()
                 .pageRow()
             }
         }
@@ -826,6 +823,7 @@ struct DashboardView: View {
                     .accessibilityElement(children: .combine)
                     // The task itself, on «Задачи», as a link opens it.
                     .opens(router == nil ? nil : { open(.taskID(task.id)) })
+                    .leadsBlock(task.id == tasks.first?.id)
                     .pageRow()
                 }
             }
@@ -846,6 +844,7 @@ struct DashboardView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(A11y.sentence([item.name, item.quantityText]))
+                    .leadsBlock(item.id == stock.first?.id)
                     .pageRow()
                 }
             }
@@ -861,6 +860,7 @@ struct DashboardView: View {
                     "най-добра \(achievements.streak.best)",
                 ]))
                 .font(.subheadline)
+                .leadsBlock()
                 .pageRow()
 
                 ForEach(achievements.milestones.filter(\.earned)) { milestone in
@@ -994,7 +994,19 @@ struct DashboardBlockPicker: View {
     }
 }
 
+private enum HomeRows {
+    /// What a plain List puts over and under a row.
+    static let inset: CGFloat = 11
+}
+
 private extension View {
+    /// The first row under a block's title, up close to it: takes back the
+    /// List's inset over the row. Padding rather than `listRowInsets`, which
+    /// would need the side insets spelled out, and they differ by device.
+    func leadsBlock(_ first: Bool = true) -> some View {
+        padding(.top, first ? -HomeRows.inset : 0)
+    }
+
     /// The block's body opens what its title opens, for a finger (owner,
     /// 2026-12-03: everything on «Дом» opens something). The title is the
     /// control VoiceOver, Voice Control and Switch Control reach
@@ -1032,14 +1044,18 @@ private struct BlockTitleRow: View {
             if let action {
                 // The header's own control: the same button, chevron and
                 // hint as `Section(titled:opens:)`.
-                SectionLinkHeader(title: title, action: action)
+                SectionLinkHeader(title: title, action: action, alignment: .bottomLeading)
             } else {
                 // The house heading, in the header's gold.
                 SectionTitle(title, font: .headline)
-                    .frame(minHeight: 44, alignment: .leading)
+                    .frame(minHeight: 44, alignment: .bottomLeading)
             }
         }
         .font(.headline)
-        .padding(.top, 8)
+        // CLOSE TO ITS BLOCK (owner, 2026-12-22). The words stand at the
+        // bottom of the 44-point control, and the negative padding takes back
+        // the List's own inset under the row; `leadsBlock` takes the one over
+        // the block's first row.
+        .padding(.bottom, -HomeRows.inset)
     }
 }

@@ -88,6 +88,8 @@ extension Section where Parent == SectionLinkHeader, Content: View, Footer == Em
 struct SectionLinkHeader: View {
     let title: String
     let action: () -> Void
+    /// Where the words stand in the 44-point control.
+    var alignment: Alignment = .leading
 
     var body: some View {
         Button(action: action) {
@@ -98,7 +100,7 @@ struct SectionLinkHeader: View {
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Palette.Gold.text)
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(minHeight: 44, alignment: alignment)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
