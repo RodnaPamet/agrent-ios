@@ -142,6 +142,11 @@ struct AssistantMemoryView: View {
                 failed(message) { await points.load() }
             case .loaded where points.points.isEmpty:
                 empty(AssistantMemoryText.emptyTitle, AssistantMemoryText.emptyMessage)
+                // Offered with nothing listed too: «Изтрий всичко» deletes
+                // every row the person has, the earlier versions of a
+                // corrected point included, which the list never shows
+                // (agri-saas #3811). Clearing everything is always possible.
+                forgetAllButton(AssistantMemoryText.forgetAll) { confirmingPoints = true }
             case .loaded:
                 ForEach(points.points) { point in
                     Button { editing = point } label: { pointRow(point) }
@@ -382,7 +387,7 @@ private struct AssistantMemoryEditView: View {
 enum AssistantMemoryText {
     static let title = "Какво помни Агрент"
     static let listTitle = "Запомнено"
-    static let listNote = "Агрент използва тези неща във всеки отговор. Докоснете, за да поправите, или плъзнете, за да изтриете. Изтритото не се запомня отново от същите думи."
+    static let listNote = "Агрент използва тези неща във всеки отговор. Докоснете, за да поправите, или плъзнете, за да изтриете. Изтритото се изтрива окончателно. Ако го споменете отново, може пак да бъде запомнено."
     static let emptyTitle = "Още нищо"
     static let emptyMessage = "Агрент ще запомня какво му казвате за себе си и за работата си — култури, предпочитания, начин на отговор."
     static let editTitle = "Поправи"

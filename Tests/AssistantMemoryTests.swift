@@ -334,6 +334,23 @@ final class AssistantMemoryTests: XCTestCase {
         XCTAssertTrue(AssistantMemoryText.forgetAllNote.contains("Минали разговори остават"))
     }
 
+    /// «Изтрий» deletes for real (agri-saas #3811): the note no longer
+    /// promises a deleted point is never learned again, and «Изтрий всичко»
+    /// is offered with nothing listed, as it also deletes what the list
+    /// never shows.
+    func testDeletingIsForGoodAndEverythingCanAlwaysBeCleared() throws {
+        XCTAssertFalse(AssistantMemoryText.listNote.contains("не се запомня отново"))
+        XCTAssertTrue(AssistantMemoryText.listNote.contains("Ако го споменете отново, може пак да бъде запомнено."))
+        XCTAssertTrue(UserMessage.isBulgarianSentence(AssistantMemoryText.listNote))
+        let view = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Assistant/AssistantMemoryView.swift"),
+                              encoding: .utf8)
+        let empty = try XCTUnwrap(view.range(of: "case .loaded where points.points.isEmpty:"), "positive control")
+        let next = try XCTUnwrap(view.range(of: "case .loaded:", range: empty.upperBound..<view.endIndex))
+        XCTAssertTrue(view[empty.upperBound..<next.lowerBound]
+            .contains("forgetAllButton(AssistantMemoryText.forgetAll) { confirmingPoints = true }"))
+    }
+
     /// The bar quotes the question; a conversation without one still says
     /// what went.
     func testTheConversationBarNamesIt() {
