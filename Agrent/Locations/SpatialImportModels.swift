@@ -445,6 +445,11 @@ enum SpatialJobFailure {
         case "SPATIAL_SHAPEFILE_INCOMPLETE":
             "В архива .zip липсват части от shapefile. Нужни са файловете .shp, .dbf и .shx "
                 + "с едно и също име. Сложете ги в един .zip и го качете отново."
+        case "SPATIAL_FILE_TOO_COMPLEX":
+            // More elements than the server reads at once. No params, and not
+            // `SPATIAL_IMPORT_TOO_COMPLEX`, which counted the boundary points.
+            "Файлът съдържа повече елементи, отколкото сървърът може да прочете наведнъж. "
+                + "Експортирайте само слоя с парцелите или разделете файла на части."
         default:
             nil
         }

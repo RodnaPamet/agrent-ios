@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 /// Keeps this phone registered for push with every farm its person belongs
 /// to (agrent-ios#272).
@@ -66,6 +67,8 @@ final class PushRegistrar {
     private let farms: @MainActor () -> [String]
     /// False once the person has switched notifications off in Профил.
     private let wanted: @MainActor () -> Bool
+    /// Stops this phone receiving, at a session's end — see `quiet`.
+    private let silence: @MainActor () -> Void
 
     init(
         register: @escaping @MainActor (_ token: String, _ farm: String) async throws -> Void = {
@@ -75,12 +78,14 @@ final class PushRegistrar {
             try await PushAPI.unregister($0, from: $1)
         },
         farms: @escaping @MainActor () -> [String] = { FarmStore.shared.memberSlugs },
-        wanted: @escaping @MainActor () -> Bool = { !PushPermission.shared.storedSwitchedOff }
+        wanted: @escaping @MainActor () -> Bool = { !PushPermission.shared.storedSwitchedOff },
+        silence: @escaping @MainActor () -> Void = { PushRegistrar.quiet() }
     ) {
         self.register = register
         self.unregister = unregister
         self.farms = farms
         self.wanted = wanted
+        self.silence = silence
     }
 
     /// False on a simulator, and under the screenshot harness — the
@@ -191,10 +196,31 @@ final class PushRegistrar {
         return PushFarewell(deviceToken: deviceToken, farms: all.sorted(), accessToken: accessToken)
     }
 
-    /// Изход: nothing is registered for whoever signs in next. The token
-    /// stays — see `deviceToken`.
+    /// The end of a session, however it ended: nothing is registered for
+    /// whoever signs in next, and the phone stops receiving until they do.
+    /// The token stays — see `deviceToken`.
     func reset() {
         registered = []
         sending = []
+        silence()
+    }
+
+    /// The half of a session's end that needs neither a signal nor a bearer.
+    ///
+    /// The server's rows are removed by `farewell`'s requests, and those need
+    /// both: a session the server refused has no bearer left, and «Изход» in a
+    /// field has no signal. Until the rows go, the farm goes on sending. So
+    /// iOS is told to stop accepting this app's notifications, and the ones
+    /// already on the lock screen, which are the last person's, are taken off.
+    ///
+    /// `FarmGate` calls `start()` when it appears, which is after EVERY
+    /// sign-in and not only at a launch, so the next session turns it on again.
+    /// A sign-in resets too (`SessionReset.beginFreshSession`), before the
+    /// gate is on screen; that order is what makes calling this there safe.
+    ///
+    /// Not where `mayRegister` is false, which never registered anything.
+    static func quiet() {
+        if mayRegister { UIApplication.shared.unregisterForRemoteNotifications() }
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 }

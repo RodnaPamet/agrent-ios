@@ -30,8 +30,22 @@ final class VoiceNoteRecorder {
 
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private var ticking: Task<Void, Never>?
-    @ObservationIgnored private let url = FileManager.default.temporaryDirectory
+    @ObservationIgnored private let url = VoiceNoteRecorder.directory
         .appendingPathComponent("glasovo-\(UUID().uuidString).m4a")
+
+    /// The folder recordings are written to — nothing else goes in it, so all
+    /// of them can be removed without knowing their names.
+    nonisolated static var directory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("voice-notes", isDirectory: true)
+    }
+
+    /// `discard` removes a recording that was sent or thrown away. This is for
+    /// the ones it never reached — the app died under the composer, or the
+    /// screen went away during a send that then failed — and runs at launch
+    /// and at a session's end, when no recording can be under way.
+    nonisolated static func removeLeftovers() {
+        try? FileManager.default.removeItem(at: directory)
+    }
 
     static let settings: [String: Any] = [
         AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -52,6 +66,12 @@ final class VoiceNoteRecorder {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
             try session.setActive(true)
+            // `completeUnlessOpen`: a recording goes on if the phone locks
+            // under it, and once closed is readable only while unlocked. Set
+            // on the folder, whose new files take it.
+            try FileManager.default.createDirectory(
+                at: Self.directory, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
             try? FileManager.default.removeItem(at: url)
             let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
             guard recorder.record(forDuration: Self.limit) else {

@@ -52,7 +52,7 @@ enum CadastreQuery {
     }
 
     /// `dotted`, but never for a ФБ (owner, 2026-12-06: ФБ keep their
-    /// dashes): «20688-1365» is МЗХ's physical block 1365, and dotted it read
+    /// dashes): «00000-1365» is МЗХ's physical block 1365, and dotted it read
     /// as a cadastral number one part short and found nothing (agrent-ios
     /// #743). Three parts or more are a cadastral number written with
     /// dashes, as #731 found the imports holding them.
@@ -61,14 +61,14 @@ enum CadastreQuery {
     }
 
     /// The start of a ФБ number: the ЕКАТТЕ, a dash, and digits or none —
-    /// «20688-», «20688-136». Searched by STARTS-WITH (agri-saas #3424).
+    /// «00000-», «00000-136». Searched by STARTS-WITH (agri-saas #3424).
     static func isBlockPrefix(_ typed: String) -> Bool {
         typed.range(of: #"^[0-9]{5}-[0-9]*$"#, options: .regularExpression) != nil
     }
 
     /// The start of a cadastral number that is not a whole one: the ЕКАТТЕ,
-    /// then at most two dotted parts, the last possibly empty — «20688»,
-    /// «20688.13», «20688.13.». Searched by STARTS-WITH across the country
+    /// then at most two dotted parts, the last possibly empty — «00000»,
+    /// «00000.13», «00000.13.». Searched by STARTS-WITH across the country
     /// (owner, 2026-12-07), after the farm's own exact matches.
     static func isCadastralPrefix(_ typed: String) -> Bool {
         !isCadastralNumber(typed)
@@ -103,7 +103,7 @@ enum CadastreQuery {
     /// The settlement a farm field lies in, as agri-saas reads it for its
     /// имоти (`fieldSettlement`, #3424): its ЕКАТТЕ, else the start of its
     /// cadastral number, else of a name that starts with a settlement code
-    /// («20688.13», «15655-19»). Nil when none says.
+    /// («00000.13», «00000-19»). Nil when none says.
     static func fieldSettlement(of parcel: Parcel) -> String? {
         if let ekatte = parcel.ekatte?.recorded, ekatte.range(of: #"^[0-9]{5}$"#, options: .regularExpression) != nil {
             return ekatte

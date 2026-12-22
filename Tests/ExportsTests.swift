@@ -19,7 +19,7 @@ final class ExportsTests: XCTestCase {
     func testThePreviewCountsWhatGoesIntoEachPack() async throws {
         let json = #"""
         {"parcels":4,"records":3,"rejected":[
-          {"parcelId":"a","name":"15655-19","reason":"invalid-geometry","detail":"Self-intersection"},
+          {"parcelId":"a","name":"00000-19","reason":"invalid-geometry","detail":"Self-intersection"},
           {"parcelId":"b","name":"Кръг","reason":"too-many-points","detail":"5201"}]}
         """#
         let p = try JSONDecoder().decode(SeuPreview.self, from: Data(json.utf8))
@@ -27,7 +27,7 @@ final class ExportsTests: XCTestCase {
         // A parcel too large for СЕУ still goes to the terminal.
         XCTAssertEqual(p.forTerminal, 3)
         XCTAssertEqual(ExportsWords.summary(p), "2 от 4 парцела влизат във файла за СЕУ.")
-        XCTAssertEqual(ExportsWords.reason(p.rejected[0]), "15655-19: очертанието е невалидно (например се самопресича)")
+        XCTAssertEqual(ExportsWords.reason(p.rejected[0]), "00000-19: очертанието е невалидно (например се самопресича)")
         XCTAssertEqual(ExportsWords.reason(p.rejected[1]), "Кръг: очертанието има над 5000 точки (5201)")
     }
 

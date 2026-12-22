@@ -118,6 +118,7 @@ final class AccessHoldTests: XCTestCase {
     /// write's fault: it waits rather than failing.
     func testTheOutboxWaitsOnTheHold() {
         XCTAssertTrue(OutboxStore.sessionStateCodes.contains("ACCESS_KEY_REQUIRED"))
+        XCTAssertTrue(OutboxStore.sessionStateCodes.contains("ENTRA_GROUP_REQUIRED"))
     }
 
     func testThePathIsUnderAuth() {

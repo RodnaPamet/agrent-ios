@@ -142,6 +142,36 @@ final class PushRegistrationTests: XCTestCase {
         XCTAssertEqual(sent.calls, ["ferma-1 000810", "ferma-9 000810"])
     }
 
+    /// A session's end stops this phone receiving, with no bearer and no
+    /// signal: a refused refresh has cleared the pair before the farewell is
+    /// read, so nothing can be sent for it.
+    func testASessionsEndSilencesThePhoneWithoutABearer() async {
+        let sent = Sent()
+        let push = PushRegistrar(register: { _, _ in }, farms: { ["ferma-1"] }, wanted: { true },
+                                 silence: { sent.calls.append("silenced") })
+        await push.adopt(token).value
+        XCTAssertNil(push.farewell(accessToken: nil), "positive control: with no bearer nothing is sent")
+        XCTAssertEqual(sent.calls, [], "positive control: registering silences nothing")
+        push.reset()
+        XCTAssertEqual(sent.calls, ["silenced"])
+    }
+
+    /// What `silence` does, and that the next sign-in undoes it: the gate asks
+    /// iOS for a token each time it appears, not only at a launch.
+    func testTheSilenceIsIOSsOwnAndTheGateUndoesIt() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let registrar = SignOutHygieneTests.code(try String(
+            contentsOf: root.appendingPathComponent("Agrent/Core/PushRegistrar.swift"), encoding: .utf8))
+        XCTAssertTrue(registrar.contains("UIApplication.shared.registerForRemoteNotifications()"), "positive control")
+        XCTAssertTrue(registrar.contains("UIApplication.shared.unregisterForRemoteNotifications()"))
+        XCTAssertTrue(registrar.contains("removeAllDeliveredNotifications()"))
+
+        let gate = SignOutHygieneTests.code(try String(
+            contentsOf: root.appendingPathComponent("Agrent/Core/FarmGate.swift"), encoding: .utf8))
+        XCTAssertNotNil(gate.range(of: #"\.task \{\s*PushRegistrar\.shared\.start\(\)"#, options: .regularExpression),
+                        "a sign-in no longer asks iOS for a token, so the phone stays silent")
+    }
+
     /// A registration that answers after Изход is not counted for whoever
     /// signs in next — their farms start from nothing.
     func testARegistrationThatLandsAfterIzhodIsNotCounted() async {

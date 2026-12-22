@@ -190,6 +190,10 @@ struct OwnExchangeListing: Decodable, Equatable, Sendable, Identifiable {
     /// page is for — a seller who cannot load it cannot withdraw a listing,
     /// which is why the route is deliberately not module-gated server-side.
     let inquiries: [ExchangeInquiry]
+    /// False for the copy kept on the phone, which is written without them
+    /// (`ExchangeAPI.withoutInquiries`): an empty list there means «not
+    /// known», not «nobody asked».
+    let inquiriesKnown: Bool
 
     /// Parsed with an EXPLICIT wire locale. `Decimal(string:)` without one
     /// is a hazard: the wire uses `.` regardless of the device, and a
@@ -231,6 +235,7 @@ struct OwnExchangeListing: Decodable, Equatable, Sendable, Identifiable {
         isOwn = try c.decode(Bool.self, forKey: .isOwn)
         edit = try? c.decodeIfPresent(ExchangeListingEdit.self, forKey: .edit)
 
+        inquiriesKnown = c.contains(.inquiries)
         if var list = try? c.nestedUnkeyedContainer(forKey: .inquiries) {
             var found: [ExchangeInquiry] = []
             while !list.isAtEnd {

@@ -8,7 +8,7 @@ final class FarmRiskDecodeTests: XCTestCase {
     /// Captured from the contract: flat, every key present, absence as
     /// `null` rather than a missing key.
     private let reading = """
-    {"parcelId":"cmr3vn01","name":"15655-19","areaHa":12.4,"cropType":"wheat",
+    {"parcelId":"cmr3vn01","name":"00000-19","areaHa":12.4,"cropType":"wheat",
      "configured":true,"ndvi":0.612,"ndmi":0.184,
      "vegetation":"good","moisture":"watch","overall":"watch",
      "acquiredDate":"2026-09-14","generatedAt":"2026-09-23T13:41:07.221Z"}
@@ -20,7 +20,7 @@ final class FarmRiskDecodeTests: XCTestCase {
 
     func testTheRealShapeDecodes() async throws {
         let risk = try await decode(reading)
-        XCTAssertEqual(risk.name, "15655-19")
+        XCTAssertEqual(risk.name, "00000-19")
         XCTAssertEqual(risk.ndvi, 0.612)
         XCTAssertEqual(risk.ndmi, 0.184)
         XCTAssertEqual(risk.vegetation, .good)
@@ -55,12 +55,12 @@ final class FarmRiskDecodeTests: XCTestCase {
     /// database, not from Earth Engine.
     func testUnconfiguredKeepsTheParcelsOwnFacts() async throws {
         let risk = try await decode("""
-        {"parcelId":"p","name":"15655-19","areaHa":12.4,"cropType":"wheat",
+        {"parcelId":"p","name":"00000-19","areaHa":12.4,"cropType":"wheat",
          "configured":false,"ndvi":null,"ndmi":null,
          "vegetation":"unknown","moisture":"unknown","overall":"unknown",
          "acquiredDate":null,"generatedAt":"2026-09-23T13:41:07.221Z"}
         """)
-        XCTAssertEqual(risk.name, "15655-19")
+        XCTAssertEqual(risk.name, "00000-19")
         XCTAssertEqual(risk.areaHa, 12.4)
         XCTAssertNil(risk.ndvi)
         XCTAssertNil(risk.staleDays)
@@ -560,7 +560,7 @@ final class AcquisitionLineTests: XCTestCase {
 
     private func risk(acquired: String?, generated: String) async throws -> ParcelRisk {
         let json = """
-        {"parcelId":"p1","name":"15655-19","areaHa":12.4,"cropType":"wheat",
+        {"parcelId":"p1","name":"00000-19","areaHa":12.4,"cropType":"wheat",
          "configured":true,"ndvi":0.612,"ndmi":0.184,
          "vegetation":"good","moisture":"watch","overall":"watch",
          "acquiredDate":\(acquired.map { "\"\($0)\"" } ?? "null"),

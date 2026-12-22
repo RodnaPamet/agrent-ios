@@ -21,6 +21,15 @@ enum EpordFill {
         let formFound: Bool
     }
 
+    /// Whether the page open is ЕПОРД's own. The web view follows links, and a
+    /// spraying's place, time and products are for ЕПОРД's form only. The
+    /// script asks the page the same before it does anything, because a view's
+    /// `url` can already name the next page while the last one is still shown.
+    static func mayFill(_ url: URL?) -> Bool {
+        guard let url, let host = Epord.url.host() else { return false }
+        return url.scheme?.lowercased() == "https" && url.host()?.lowercased() == host
+    }
+
     /// ЕПОРД's own date-time format (`nzFormat`): «24.12.2026 07:00».
     static func epordTime(_ date: Date) -> String {
         BgDate.epordDateTime(date)
@@ -53,6 +62,7 @@ enum EpordFill {
         return """
         (async () => {
           const filled = [], missing = [];
+          if (location.protocol !== 'https:' || location.hostname !== \(literal(Epord.url.host() ?? ""))) return JSON.stringify({ filled, missing, formFound: false });
           const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           const control = (name) => document.querySelector('[formcontrolname="' + name + '"]');
           const input = (name) => { const el = control(name); if (!el) return null; return el.tagName === 'INPUT' ? el : el.querySelector('input'); };

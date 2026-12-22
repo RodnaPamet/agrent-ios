@@ -32,7 +32,7 @@ import Foundation
 ///     and never reaches the log.
 ///
 ///  4. FILE PROTECTION MATCHES THE KEYCHAIN, NOT THE DEFAULT. `TokenStore`
-///     chose `kSecAttrAccessibleAfterFirstUnlock` deliberately, so a farm
+///     chose `AfterFirstUnlock` deliberately, so a farm
 ///     phone in a pocket keeps working in the background. This cache holds the
 ///     same tenant's data and gets the file equivalent,
 ///     `.completeUntilFirstUserAuthentication` — matching, not laxer. Caches

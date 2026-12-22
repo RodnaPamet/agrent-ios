@@ -57,6 +57,18 @@ not.
 
 - **Light or dark, in Админ:** «Тема», with «Автоматично» (the phone's own, the default), «Светла» and «Тъмна». It's applied at the app's root, so every screen and sheet follows it. It's stored on the device, kept across sign-out, and open to every role, so it sits above the part of Админ a reader is refused. «Слънце» stays what the phone's Increase Contrast switches on.
 
+## The app switcher (2026-12-21)
+
+While somebody is signed in, the app's picture in the switcher is the page
+colour and the leaf (`AppSwitcherCover`): a window put up when the app goes to the
+background and taken off on the return, over sheets too. Never on `inactive`,
+so Face ID, a passkey and permission alerts are not covered. The web has no
+equivalent.
+
+**Unverified on a phone:** that the switcher shows the cover and not the
+screen, that nothing of it remains after a return, and a return in the middle
+of the photo picker, the document scanner and a passkey.
+
 ## Calculator
 
 Web `grain/calculator` (1705 lines) · iOS `Calculator/CalculatorView.swift`
@@ -466,6 +478,8 @@ which renders both on someone else's listing. The owner then ruled it
 redundant: a conversation does what an inquiry did and goes on, so the
 listing offers one way to contact the other farm, «Съобщение до …».
 Inquiries already sent are still listed under «Моите заявки», read-only.
+They are read live and never cached; «Моите обяви» is kept on the phone
+without the inquiries on it, and says so with no signal.
 The web keeps both; this app does not.
 
 Read out of agri-saas at 11b00118 — the spec, `exchange-messaging.ts`,
