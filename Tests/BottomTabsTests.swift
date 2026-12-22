@@ -37,7 +37,7 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(AppSurface.start, .dashboard)
         XCTAssertEqual(AppSurface.dashboard.label, "Дом")
         // Not the dashboard's word any more — but the trial's home HUB is
-        // «Дом» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
+        // «Начало» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
         // which holds «Дом», on the bar only in the trial's layout B.
         XCTAssertFalse(AppSurface.allCases.contains { !$0.isHub && $0.label == "Начало" },
                        "the old word is still on a tab")
