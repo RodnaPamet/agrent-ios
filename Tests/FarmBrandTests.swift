@@ -330,4 +330,55 @@ final class FarmBrandTests: XCTestCase {
         let row = try XCTUnwrap(admin.range(of: "Section { publicProfileRow }"))
         XCTAssertLessThan(allowed.lowerBound, row.lowerBound, "offered outside the admin branch")
     }
+
+    // MARK: - Taken down by moderation (agri-saas #3759)
+
+    func testTheTakedownIsReadAndDefaultsToFalse() throws {
+        let down = try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(
+            #"{"handle":"pobeda","displayName":"Тестово","published":true,"removedByModeration":true}"#.utf8)))
+        XCTAssertTrue(down.removedByModeration)
+        XCTAssertTrue(down.published, "published may still read true")
+        XCTAssertFalse(down.isPublic, "but nothing is public")
+
+        let older = try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"handle":"pobeda","published":true}"#.utf8)))
+        XCTAssertFalse(older.removedByModeration, "a server before the field")
+        XCTAssertTrue(older.isPublic, "positive control")
+
+        let odd = try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"published":true,"removedByModeration":"yes"}"#.utf8)))
+        XCTAssertFalse(odd.removedByModeration, "an odd field costs only itself")
+    }
+
+    func testTheTakedownRefusalIsTheServersSentence() {
+        let text = UserMessage.httpText(status: 409, code: "FARM_BRAND_REMOVED_BY_MODERATION", message: "Removed.")
+        XCTAssertEqual(text, "Тази страница беше свалена от модератор и не може да бъде публикувана отново, "
+            + "докато решението не бъде отменено.")
+        for sentence in [PublicProfileView.takenDownNotice, PublicProfileView.addressHeld] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
+        }
+    }
+
+    /// No runtime hook reaches a section's contents, so the source is read:
+    /// the taken-down section shares, prints and opens nothing, and offers no
+    /// «Публикувай». The published section beside it is the positive control.
+    func testATakenDownPageOffersNothingThatSharesOrPublishes() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Admin/PublicProfileView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        func body(of name: String) throws -> Substring {
+            let start = try XCTUnwrap(source.range(of: "func \(name)("))
+            let end = try XCTUnwrap(source.range(of: "\n    }\n", range: start.upperBound..<source.endIndex))
+            return source[start.lowerBound..<end.upperBound]
+        }
+        let down = try body(of: "takenDownSection")
+        for forbidden in ["ShareKitButtons", "printCard", "Link(", "startPublishing", "publishedState"] {
+            XCTAssertFalse(down.contains(forbidden), forbidden)
+        }
+        XCTAssertTrue(down.contains("withdrawButton"), "withdrawing is still offered")
+        let published = try body(of: "publicationSection")
+        XCTAssertTrue(published.contains("ShareKitButtons") && published.contains("printCard"),
+                      "positive control: the published section has them")
+        let takenDownFirst = try XCTUnwrap(published.range(of: "removedByModeration"))
+        let shareKit = try XCTUnwrap(published.range(of: "ShareKitButtons"))
+        XCTAssertLessThan(takenDownFirst.lowerBound, shareKit.lowerBound, "checked before the published branch")
+    }
 }

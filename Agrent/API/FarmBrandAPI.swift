@@ -135,6 +135,15 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
     var consentTextVersion: String?
     /// The fields the public page withholds, their text still here.
     var hidden: Set<HideableField> = []
+    /// A moderator took the public page down (agri-saas #3759). `published`
+    /// may still read true, but nothing is public: no share, no card, no
+    /// «Отвори страницата», and publishing again or a new address is refused
+    /// (`FARM_BRAND_REMOVED_BY_MODERATION`). Withdrawing and saving the text
+    /// still work. False from a server before the field.
+    var removedByModeration = false
+
+    /// Live on `/f/{handle}`: published and not taken down.
+    var isPublic: Bool { published && !removedByModeration }
 
     init(handle: String? = nil, displayName: String? = nil, tagline: String? = nil, about: String? = nil,
          oblast: String? = nil, crops: [String] = [], published: Bool = false, consentedAt: Date? = nil,
@@ -152,6 +161,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case handle, displayName, tagline, about, oblast, crops, published, consentedAt, consentTextVersion
+        case removedByModeration
         case hideTagline, hideAbout, hideOblast, hideCrops
     }
 
@@ -167,6 +177,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
         consentedAt = ((try? c.decodeIfPresent(String.self, forKey: .consentedAt)) ?? nil)
             .flatMap(BgDate.parseInstant)
         consentTextVersion = (try? c.decodeIfPresent(String.self, forKey: .consentTextVersion)) ?? nil
+        removedByModeration = ((try? c.decodeIfPresent(Bool.self, forKey: .removedByModeration)) ?? nil) ?? false
         // Absent, from a server before #1933, reads as shown: that is what
         // such a server does with every field.
         let flags: [(HideableField, CodingKeys)] = [

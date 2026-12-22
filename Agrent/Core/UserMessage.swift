@@ -902,6 +902,12 @@ enum UserMessage {
         // knowing better than the draft the phone read.
         "FARM_BRAND_CONSENT_REQUIRED":
             "Публикуването изисква съгласие. Натиснете «Публикувай» отново и потвърдете текста.",
+        // A moderator took the page down (agri-saas #3759): publishing again
+        // and a new address are refused until the decision is reversed. The
+        // server's own words.
+        "FARM_BRAND_REMOVED_BY_MODERATION":
+            "Тази страница беше свалена от модератор и не може да бъде публикувана отново, "
+            + "докато решението не бъде отменено.",
         "FARM_BRAND_NOT_PUBLISHED":
             "Страницата не е публикувана. Карта за печат се прави само за публикувана страница, "
             + "иначе отпечатаният адрес няма да се отваря.",

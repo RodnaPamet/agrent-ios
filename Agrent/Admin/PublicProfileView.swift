@@ -218,14 +218,16 @@ struct PublicProfileView: View {
             }
             Button(draft?.handle == nil ? "Избери адрес" : "Промени адреса") { choosingAddress = true }
                 // The server keeps an address on the draft, so there has to
-                // be one: the first save makes it.
-                .disabled(draft == nil)
+                // be one: the first save makes it. A page a moderator took
+                // down keeps its address until the decision is reversed.
+                .disabled(draft == nil || draft?.removedByModeration == true)
                 .accessibilityInputLabels(A11y.spokenNames(
                     draft?.handle == nil ? "Избери адрес" : "Промени адреса", "Address"))
         } header: {
             SectionHeader("Адрес")
         } footer: {
-            SectionFooter(draft == nil ? Self.addressAfterSave : Self.addressAbout)
+            SectionFooter(draft == nil ? Self.addressAfterSave
+                          : draft?.removedByModeration == true ? Self.addressHeld : Self.addressAbout)
         }
     }
 
@@ -233,7 +235,9 @@ struct PublicProfileView: View {
 
     @ViewBuilder
     private func publicationSection(_ draft: FarmBrandDraft?) -> some View {
-        if let draft, draft.published, let handle = draft.handle, let url = PublicProfileLink.url(handle: handle) {
+        if let draft, draft.removedByModeration {
+            takenDownSection(draft)
+        } else if let draft, draft.published, let handle = draft.handle, let url = PublicProfileLink.url(handle: handle) {
             Section {
                 Label(SoftHyphens.display(Self.publishedState), systemImage: "globe")
                     .accessibilityLabel(Self.publishedState)
@@ -255,27 +259,7 @@ struct PublicProfileView: View {
                     Label("Отвори страницата", systemImage: "safari")
                 }
                 .accessibilityInputLabels(A11y.spokenNames("Отвори страницата", "Open page"))
-                Button(role: .destructive) {
-                    confirmingWithdraw = true
-                } label: {
-                    if withdrawing {
-                        ProgressView().accessibilityLabel("Спиране на публикуването")
-                    } else {
-                        Label("Спри публикуването", systemImage: "eye.slash")
-                            .foregroundStyle(Palette.destructive)
-                    }
-                }
-                .disabled(withdrawing)
-                .accessibilityInputLabels(A11y.spokenNames("Спри публикуването", "Unpublish"))
-                .confirmationDialog("Спиране на публикуването", isPresented: $confirmingWithdraw,
-                                    titleVisibility: .visible) {
-                    Button("Спри публикуването", role: .destructive) { Task { await withdraw() } }
-                        .accessibilityInputLabels(A11y.spokenNames("Спри публикуването", "Unpublish"))
-                    Button("Отказ", role: .cancel) {}
-                        .accessibilityInputLabels(A11y.Spoken.cancel)
-                } message: {
-                    Text(Self.withdrawMessage(PublicProfileLink.displayAddress(handle: handle)))
-                }
+                withdrawButton(handle: handle)
             } header: {
                 SectionHeader("Публикуване")
             } footer: {
@@ -304,6 +288,52 @@ struct PublicProfileView: View {
             } footer: {
                 SectionFooter(Self.publishingFooter(draft))
             }
+        }
+    }
+
+    /// A page a moderator took down (agri-saas #3759): the notice in place
+    /// of everything that shares or opens it. Publishing again is not
+    /// offered; withdrawing still is, while `published` reads true, so the
+    /// farm can leave it off once the decision is reversed.
+    @ViewBuilder
+    private func takenDownSection(_ draft: FarmBrandDraft) -> some View {
+        Section {
+            Label {
+                Text(Self.takenDownNotice).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.shield").foregroundStyle(Palette.warning)
+            }
+            .accessibilityElement(children: .combine)
+            if draft.published, let handle = draft.handle {
+                withdrawButton(handle: handle)
+            }
+        } header: {
+            SectionHeader("Публикуване")
+        }
+    }
+
+    /// «Спри публикуването», asked first.
+    private func withdrawButton(handle: String) -> some View {
+        Button(role: .destructive) {
+            confirmingWithdraw = true
+        } label: {
+            if withdrawing {
+                ProgressView().accessibilityLabel("Спиране на публикуването")
+            } else {
+                Label("Спри публикуването", systemImage: "eye.slash")
+                    .foregroundStyle(Palette.destructive)
+            }
+        }
+        .disabled(withdrawing)
+        .accessibilityInputLabels(A11y.spokenNames("Спри публикуването", "Unpublish"))
+        .confirmationDialog("Спиране на публикуването", isPresented: $confirmingWithdraw,
+                            titleVisibility: .visible) {
+            Button("Спри публикуването", role: .destructive) { Task { await withdraw() } }
+                .accessibilityInputLabels(A11y.spokenNames("Спри публикуването", "Unpublish"))
+            Button("Отказ", role: .cancel) {}
+                .accessibilityInputLabels(A11y.Spoken.cancel)
+        } message: {
+            Text(Self.withdrawMessage(PublicProfileLink.displayAddress(handle: handle)))
         }
     }
 
@@ -402,6 +432,12 @@ struct PublicProfileView: View {
     }
     static let addressAbout = "Връзката, на която се отваря страницата. Един адрес е на едно стопанство."
     static let addressAfterSave = "Адрес може да се избере, след като профилът бъде запазен."
+    nonisolated static let addressHeld = "Адресът не може да се променя, докато решението на модератора е в сила."
+    /// The web's `removedByModeration` (agri-saas #3759), word for word.
+    nonisolated static let takenDownNotice = "Модератор свали публичната страница на стопанството след сигнал. "
+        + "Получихте писмо с основанието и как да поискате преразглеждане. Докато решението е в сила, "
+        + "страницата не може да бъде публикувана отново и адресът ѝ не може да се променя; "
+        + "можете да продължите да редактирате текста."
     static let publishedNote = "Страницата е публикувана."
     static let publishedState = "Страницата е публикувана"
     static let cardAbout = "Картата за печат е PDF с името на стопанството, адреса на страницата "
