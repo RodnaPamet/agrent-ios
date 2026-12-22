@@ -12,9 +12,9 @@ final class DashboardScreenTests: XCTestCase {
     /// order and the one-time reset are `NachaloBlocksTests`'.
     func testTheDefaultBlocksAreNachalosSet() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .awaitingAnswer, .farmToday, .weather, .todayPrices, .grainPrice, .rainfall, .topThreads,
+                       [.news, .awaitingAnswer, .weather, .grainPrice, .rainfall, .topThreads,
                         .costs, .mzhDocuments, .campaign, .tasks])
-        XCTAssertEqual(DashboardBlock.allCases.count, 17)
+        XCTAssertEqual(DashboardBlock.allCases.count, 15)
     }
 
     /// Turning a block on puts it at the END, where somebody expects a new

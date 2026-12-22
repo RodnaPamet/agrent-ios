@@ -53,7 +53,7 @@ final class DashboardStore {
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
 
-    /// P10.4's four blocks, one read (`HomeBlocksAPI`). In memory only: «Чакат
+    /// P10.4's two blocks, one read (`HomeBlocksAPI`). In memory only: «Чакат
     /// отговор» carries another person's words, which never touch disk.
     private(set) var home: LoadState<HomeBlocks> = .loading
 
@@ -134,7 +134,7 @@ final class DashboardStore {
                    newsTask, costsTask, mzhTask, homeTask)
     }
 
-    /// P10.4's blocks, when any of the four is on. NOT through
+    /// P10.4's blocks, when either of the two is on. NOT through
     /// `CachedResource`: the answer holds direct messages, so it is never
     /// written to disk. A failed refresh keeps what was on screen.
     private func loadHome(if wanted: Set<DashboardBlock>) async {

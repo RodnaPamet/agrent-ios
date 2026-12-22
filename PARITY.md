@@ -1854,20 +1854,19 @@ writes `PUT /api/account/nav-trial`.
 
 ## «Начало»'s blocks (#715)
 
-### Built — P10.4's four blocks (owner ruling 2026-12-21; agri-saas #3753)
+### Built — two of P10.4's blocks on «Дом» (owner ruling 2026-12-21; agri-saas #3753)
 
-- **One read, four states:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор», «Цени на зърното», «Днес в стопанството» and «Активни теми». Each block has its own `state`:
+- **One read, a state per block:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор» and «Активни теми». Each block has its own `state`:
   - `off` draws nothing;
   - `restricted` says the farm is past due, with no way to pay (App Store 3.1.1);
-  - `unavailable` says the block could not be read, beside the others;
+  - `unavailable` says the block could not be read, beside the other;
   - only `ok` with an empty list says there is nothing;
   - a state this build doesn't know reads as `unavailable`.
-- **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, the prices and today's farm blocks say so; the two a flag may switch off stay away.
-- **Where:** in the default set after the news (waiting answers, then today on the farm), today's prices before the crop prices, the threads after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
-- **Links:** a waiting conversation opens the DM, a thread its post in the channel, a task the task, the journal line «Дневник», the prices' title and its «Всички цени» row «Тенденции», the waiting block's title «Съобщения».
-- **A stale price** shows its date and «Неактуална» (an icon and the word, not colour alone), and is never hidden.
+- **Not read: `prices` and `farmToday`.** The same answer carries them, but «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker; a second prices block and a second today's-work block would repeat them (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back).
+- **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, neither block draws: a flag can switch either off, and «could not load» would advertise a feature the person may not have.
+- **Where:** in the default set, «Чакат отговор» right after the news and «Активни теми» after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
+- **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.
 - **Not built:** followed farms (dropped by the ruling).
-
 
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)
 
