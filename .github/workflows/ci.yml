@@ -757,6 +757,15 @@ jobs:
       - name: The public-link distributor's self-test
         run: python3 .github/scripts/distribute-external.py --self-test
 
+      - name: The log cleaner's self-test
+        run: python3 .github/scripts/redact-logs.py --self-test
+
+      # The key testflight.yml writes to disk can do anything on the App Store
+      # Connect account, so nothing fetched from a package registry runs while
+      # it is there (the Sentry upload used to).
+      - name: Nothing fetched runs beside the signing key
+        run: python3 .github/scripts/check-signing-steps.py
+
   test:
     name: Build and test
     # `xcode-27`, GitHub's image carrying Xcode 27 (agrent-ios#693): App Store
@@ -808,8 +817,9 @@ jobs:
           echo "Selected: $NEWEST"
           echo "Resolves to: $(realpath "$NEWEST")"
 
+      # A pinned release checked by SHA-256: see the script.
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: .github/scripts/install-xcodegen.sh
 
       - name: Toolchain
         run: |

@@ -290,7 +290,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         private var appliedTick = 0
 
         /// Which parcel each `MKPolygon` came from. One parcel can produce
-        /// several — `15655-19` is one polygon with five rings — and MapKit
+        /// several — `00000-19` is one polygon with five rings — and MapKit
         /// hands the delegate the overlay, not the model, so the way back
         /// has to be kept here.
         private var owners: [ObjectIdentifier: Parcel] = [:]
@@ -492,7 +492,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
         /// HOLES COUNT. `MKPolygonRenderer` builds interior rings into the
         /// same `CGPath`, so an even-odd containment test treats them as
         /// outside — which is what they are. This is not hypothetical
-        /// tidiness: the owner's `15655-19` is a single polygon with five
+        /// tidiness: the owner's `00000-19` is a single polygon with five
         /// rings, so four holes, across 32 hectares. Tapping one of them
         /// should select nothing, exactly as tapping the grass beside the
         /// field does.
@@ -532,7 +532,7 @@ struct SatelliteParcelMap: UIViewRepresentable {
 
                 let rect = polygon.boundingMapRect
                 let area = rect.size.width * rect.size.height
-                // One parcel can contribute several polygons — `15655-19`
+                // One parcel can contribute several polygons — `00000-19`
                 // is one polygon with five rings — so a parcel already hit
                 // keeps its smallest area instead of appearing twice.
                 if let seen = hits.firstIndex(where: { $0.parcel.id == parcel.id }) {

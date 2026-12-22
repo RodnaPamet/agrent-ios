@@ -112,7 +112,7 @@ final class PendingOperationTests: XCTestCase {
 
     private func operation(id: String = UUID().uuidString) -> PendingOperation {
         PendingOperation(
-            id: id, locationID: "loc", parcelSummary: "15655-19 · Пръскане",
+            id: id, locationID: "loc", parcelSummary: "00000-19 · Пръскане",
             payload: Data(#"{"operationType":"SPRAY"}"#.utf8),
             createdAt: Date(), attempts: 0, lastAttemptAt: nil, lastError: nil)
     }
@@ -702,6 +702,26 @@ final class OutboxLineMarkTests: XCTestCase {
         // Control: an answer about the RECORD is still a refusal.
         XCTAssertFalse(OutboxStore.isAboutTheSession(
             APIClient.APIError.http(status: 403, code: "TASK_DELETE_NOT_PERMITTED", message: nil)))
+    }
+
+    /// A farm whose file storage is full refuses the FILE (413), not the
+    /// person: that record is refused and the ones behind it still go out.
+    func testAFullStorageRefusesOneRecordAndNotTheNext() async {
+        let queue = makeQueue(), wire = Wire(), outbox = makeOutbox(queue, wire, Identity(owner))
+        let first = create(), second = create()
+        wire.answer = { item in
+            if item.id == first.id {
+                throw APIClient.APIError.http(status: 413, code: "STORAGE_QUOTA_EXCEEDED", message: nil)
+            }
+        }
+        await outbox.enqueue(first)
+        await outbox.enqueue(second)
+        await outbox.flush()
+
+        XCTAssertEqual(wire.sent.map(\.id), [first.id, second.id])
+        let left = await queue.all()
+        XCTAssertEqual(left.map(\.id), [first.id], "the second record was held back by the first")
+        XCTAssertEqual(left.first?.isRefused, true)
     }
 
     /// #680: a record the server keeps failing does not hold back the ones

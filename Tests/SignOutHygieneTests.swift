@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Agrent
 
@@ -224,6 +225,47 @@ final class SignOutHygieneTests: XCTestCase {
         XCTAssertTrue(drained.isEmpty)
 
         await cache.removeAll()
+    }
+
+    // MARK: - files on disk
+
+    /// A СЕУ or GPS pack is the farm's parcel outlines: gone with the session,
+    /// and with the sheet that made it.
+    func testAnExportDoesNotOutliveTheSession() throws {
+        let url = try ExportsAPI.keep(Data("PK\u{3}\u{4}rest".utf8), named: "agrent-seu.zip")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "positive control: the pack was kept")
+        SessionReset.resetUserState()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "the pack survived sign-out")
+
+        let presenters = appSources().map { Self.code($0.text) }.reduce(0) {
+            $0 + $1.components(separatedBy: "onDismiss: ExportsAPI.removeKept").count - 1
+        }
+        XCTAssertEqual(presenters, 3, "every presenter of an export sheet removes the pack when it closes")
+        XCTAssertTrue(Self.code(read("Agrent/API/ExportsAPI.swift")).contains("[.atomic, .completeFileProtection]"))
+    }
+
+    /// A recording the composer never discarded goes with the session.
+    func testAnUnsentRecordingDoesNotOutliveTheSession() throws {
+        let folder = VoiceNoteRecorder.directory
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let left = folder.appendingPathComponent("glasovo-test.m4a")
+        try Data([0]).write(to: left)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: left.path), "positive control")
+        SessionReset.resetUserState()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path), "the recording survived sign-out")
+        // And that folder is where the recorder writes.
+        XCTAssertTrue(Self.code(read("Agrent/Channels/VoiceNote.swift"))
+            .contains("private let url = VoiceNoteRecorder.directory"))
+    }
+
+    /// The in-app web view's store goes whole, not one host's part of it.
+    func testTheWebViewIsClearedWhateverTheHost() {
+        let web = Self.code(read("Agrent/Epord/EpordWebView.swift"))
+        XCTAssertTrue(web.contains("modifiedSince: .distantPast"))
+        XCTAssertFalse(web.contains("displayName"), "sign-out clears only some hosts")
+        XCTAssertTrue(Self.code(read("Agrent/Auth/SessionReset.swift")).contains("EpordWebView.forget()"))
+        // «The only web view», as the clearing assumes.
+        XCTAssertEqual(appSources().filter { Self.code($0.text).contains("WKWebView(") }.count, 1)
     }
 
     // MARK: - the outbox's ownership rule
@@ -464,6 +506,22 @@ final class SignOutHygieneTests: XCTestCase {
                       "tokens can be cleared and leave their owner behind")
     }
 
+    /// Nothing of a session moves to another phone in a backup: every item is
+    /// stored for this device only. From the source, because the Keychain a
+    /// test would write to may be a signed-in simulator's.
+    func testTheSessionStaysOnThisDevice() {
+        let written = Self.code(read("Agrent/Auth/TokenStore.swift"))
+            .components(separatedBy: "\n")
+            .filter { $0.contains("[kSecAttrAccessible as String] =") }
+        XCTAssertEqual(written.count, 2, "positive control: the pair and its owner")
+        for line in written {
+            XCTAssertTrue(line.hasSuffix("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"), line)
+        }
+        // The one file that writes to the Keychain.
+        let writers = appSources().filter { Self.code($0.text).contains("SecItemAdd(") }
+        XCTAssertEqual(writers.map { ($0.path as NSString).lastPathComponent }, ["TokenStore.swift"])
+    }
+
     // MARK: - sign-out and sign-in, as written
 
     /// Local first, whole, and with no network in front of it; the revoke
@@ -582,11 +640,12 @@ final class SignOutHygieneTests: XCTestCase {
     /// is handled instead. Everything else found must be called in
     /// `SessionReset.resetUserState()`.
     private static let notReset: [String: String] = [
-        "APIClient.shared": "no user data; its in-flight refresh is guarded by mayCommitRefresh",
+        "APIClient.shared": "no user data; its in-flight refresh is guarded by mayCommitRefresh and joined only by its own session",
         "SeedBurst.shared": "no user data; an animation in flight and the last crop and charge drawn",
         "OrthoTileCache.shared": "МЗХ's public orthophoto tiles, keyed by z/x/y, the same for every farm",
         "ResponseCache.shared": "purged by endSession and keyed on CacheScope",
         "PendingOperations.shared": "parked by owner, never cleared",
+        "AppSwitcherCover.shared": "a blank window while the app is in the background; no user data",
         "SessionIdentity.shared": "cleared by endSession and TokenStore.clear",
         "ActiveFarm.shared": "a mirror only FarmStore writes, and FarmStore.reset() clears it",
         "JournalChanges.shared": "a counter that cues the journal to read again; holds no user data",
@@ -688,6 +747,40 @@ final class SignOutHygieneTests: XCTestCase {
         let call = #"let u = URL(string: "https://h/api/auth/logout") // not this"#
         XCTAssertTrue(Self.code(call).contains("/api/auth/logout"), "a real call was stripped as a comment")
         XCTAssertFalse(Self.code("    /// static let shared = X()").contains("shared"))
+    }
+
+    // MARK: - the app switcher
+
+    /// Covered while signed in, never signed out, and always uncovered on the
+    /// way back.
+    func testTheAppSwitcherCoverFollowsTheSession() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let windows = scene.windows.count
+
+        let signedOut = AppSwitcherCover(signedIn: { false })
+        signedOut.cover(scene)
+        XCTAssertFalse(signedOut.isCovering(scene))
+        XCTAssertEqual(scene.windows.count, windows)
+
+        let cover = AppSwitcherCover(signedIn: { true })
+        cover.cover(scene)
+        XCTAssertTrue(cover.isCovering(scene))
+        XCTAssertFalse(scene.windows.contains { $0.isKeyWindow && $0.windowLevel.rawValue > UIWindow.Level.alert.rawValue }, "the cover took the keyboard")
+        cover.uncover(scene)
+        XCTAssertFalse(cover.isCovering(scene))
+        XCTAssertEqual(scene.windows.count, windows, "the cover outlived the return")
+    }
+
+    /// On the background only: `inactive` is also Face ID, a passkey and a
+    /// permission alert.
+    func testTheCoverWaitsForTheBackground() {
+        let source = Self.code(read("Agrent/Core/AppSwitcherCover.swift"))
+        XCTAssertTrue(source.contains("UIScene.didEnterBackgroundNotification"), "positive control")
+        XCTAssertTrue(source.contains("UIScene.willEnterForegroundNotification"))
+        XCTAssertTrue(source.contains("UIScene.didActivateNotification"))
+        XCTAssertFalse(source.contains("willDeactivate"))
+        XCTAssertFalse(source.contains("willResignActive"))
+        XCTAssertTrue(Self.code(read("Agrent/AgrentApp.swift")).contains("AppSwitcherCover.shared.install()"))
     }
 
     // MARK: - helpers

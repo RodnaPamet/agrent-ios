@@ -131,10 +131,10 @@ final class LogEntryTitleDescriptorTests: XCTestCase {
     /// The new shape, verbatim from the server side's description.
     private let withDescriptor = """
     {"id":"e1","type":"INPUT_APPLICATION","status":"DONE",
-     "title":"Generic MAP 11-52-0 — 15655-19",
+     "title":"Generic MAP 11-52-0 — 00000-19",
      "occurredAt":"2026-09-11T10:00:00.000Z","version":3,
      "titleKey":"journal.autoTitle.inputApplication",
-     "titleParams":{"product":"Generic MAP 11-52-0","parcel":"15655-19"}}
+     "titleParams":{"product":"Generic MAP 11-52-0","parcel":"00000-19"}}
     """
 
     private func decode(_ json: String) throws -> LogEntry {
@@ -148,7 +148,7 @@ final class LogEntryTitleDescriptorTests: XCTestCase {
     /// rather than one, so this is the guard that matters.
     func testTheNewFieldsDoNotBreakTheDecode() throws {
         let entry = try decode(withDescriptor)
-        XCTAssertEqual(entry.title, "Generic MAP 11-52-0 — 15655-19")
+        XCTAssertEqual(entry.title, "Generic MAP 11-52-0 — 00000-19")
         XCTAssertEqual(entry.id, "e1")
         XCTAssertEqual(entry.version, 3)
     }

@@ -44,7 +44,7 @@ final class ParcelTapTests: XCTestCase {
             CLLocationCoordinate2D(latitude: 43.1, longitude: 24.1)))
     }
 
-    /// The reason even-odd is spelled out. `15655-19` is one polygon with
+    /// The reason even-odd is spelled out. `00000-19` is one polygon with
     /// five rings — four holes — across 32 hectares, so tapping a hole is
     /// something an operator will really do, and it should select nothing
     /// rather than the field around it.

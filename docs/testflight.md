@@ -81,6 +81,16 @@ only cryptography is Apple's own HTTPS/Keychain (exempt) and SHA-256 hashing
 (not encryption). If the app ever encrypts data itself, change it to `true` and
 answer the questions in App Store Connect.
 
+## What runs beside the key
+
+The key above can do anything on the account, so `testflight.yml` keeps it on
+the runner only from *Write the API key* to *Remove the API key*. Between them
+run Apple's tools and this repository's own scripts; the Sentry upload, whose
+tool comes from npm, runs after. XcodeGen is a pinned release checked by
+SHA-256 (`.github/scripts/install-xcodegen.sh`). The kept build logs have the
+key ID, issuer ID, team ID and Sentry address replaced by their names. The
+Guards job in `ci.yml` checks the first and the last.
+
 ## If a run fails
 
 - *"Not configured: …"* — a secret/variable above is missing or misnamed.

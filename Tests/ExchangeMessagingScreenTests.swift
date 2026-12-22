@@ -368,6 +368,43 @@ final class MessagingSourceTests: XCTestCase {
                       "positive control: the listing stores ARE cached, and this probe sees it")
     }
 
+    /// The inquiries are messages too: the seller's listings are kept without
+    /// them, and the buyer's own list of them is not kept at all.
+    func testInquiriesAreNeverCached() throws {
+        let stores = try source("Agrent/Exchange/ExchangeStores.swift")
+        XCTAssertTrue(stores.contains("loadShowingCacheFirst(ExchangeAPI.myListingsPath)"), "positive control")
+        XCTAssertTrue(stores.contains("ExchangeAPI.withoutInquiries(data)"))
+        XCTAssertFalse(stores.contains("loadShowingCacheFirst(ExchangeAPI.inquiriesPath)"))
+        // A shortened entry must not be revalidated: a 304 would serve it as
+        // the current answer.
+        let resource = try source("Agrent/Core/CachedResource.swift")
+        XCTAssertTrue(resource.contains("if conditional, keeping == nil, let key {"))
+        XCTAssertTrue(resource.contains("ResponseCache.shared.write(key, kept, scope: scope)"))
+    }
+
+    func testTheKeptListingsCarryNoInquiryAndSaySo() async throws {
+        let body = Data("""
+        [{"id":"lst-1","side":"SELL","kind":"CULTURE","status":"ACTIVE","commodity":"wheat",
+          "quantityTonnes":"10","pricePerTonne":"50.5","createdAt":"2026-07-08T03:30:06.979Z","isOwn":true,
+          "inquiries":[{"id":"inq-1","status":"PENDING","message":"тестово запитване",
+                        "createdAt":"2026-07-08T03:30:06.979Z","contactSharedAt":null,
+                        "counterpartyContact":"тестов контакт"}]}]
+        """.utf8)
+        let live = try await ExchangeAPI.decodeMyListings(from: body)
+        XCTAssertEqual(live.first?.inquiries.count, 1, "positive control")
+        XCTAssertEqual(live.first?.inquiriesKnown, true)
+
+        let kept = try XCTUnwrap(ExchangeAPI.withoutInquiries(body))
+        let text = try XCTUnwrap(String(data: kept, encoding: .utf8))
+        XCTAssertFalse(text.contains("тестов"))
+        XCTAssertFalse(text.contains("inquiries"))
+        let read = try await ExchangeAPI.decodeMyListings(from: kept)
+        XCTAssertEqual(read.first?.id, "lst-1")
+        XCTAssertEqual(read.first?.price, live.first?.price)
+        XCTAssertEqual(read.first?.inquiriesKnown, false)
+        XCTAssertNil(ExchangeAPI.withoutInquiries(Data("{}".utf8)), "an unknown shape is not written")
+    }
+
     /// A body is plain text. `Text(message.body)` would be a `String` today
     /// and a markdown-parsing `LocalizedStringKey` the day somebody writes it
     /// as a literal interpolation.

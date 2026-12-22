@@ -126,12 +126,13 @@ final class AppleSignInTests: XCTestCase {
     /// The two second-factor refusals of Apple sign-in, each a coded 403 in
     /// the canonical envelope rather than the bare `invalid_grant`, and each
     /// with its own remedy (agri-saas #1644, #1649). `MFA_REQUIRED` — the
-    /// code could not be asked for — names Google and Microsoft, which ask in
-    /// their sheet, and not the house sentence, which tells a signed-in
-    /// session to sign in again. `MFA_ENROLLMENT_REQUIRED` — no authenticator
+    /// code could not be asked for — names Google, which asks in its sheet
+    /// (Microsoft left the sign-in screen in #872; the server's own message
+    /// below still names it), and not the house sentence, which tells a
+    /// signed-in session to sign in again. `MFA_ENROLLMENT_REQUIRED` — no authenticator
     /// to ask — sends the person to set one up, which another provider would
     /// not get them past.
-    func testAFarmThatRequiresASecondFactorSendsAppleToGoogleOrMicrosoft() {
+    func testAFarmThatRequiresASecondFactorSendsAppleToGoogle() {
         let body = #"{"error":{"code":"MFA_REQUIRED","message":"This farm requires a second factor, which Apple sign-in cannot yet collect. Sign in with Google or Microsoft, or from the web."}}"#
         let code = APIClient.envelope(from: Data(body.utf8))?.code
         XCTAssertEqual(code, "MFA_REQUIRED", "precondition: the canonical envelope's code")

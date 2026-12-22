@@ -333,7 +333,8 @@ struct FarmMarkerSheet: View {
             }
             .task {
                 guard marker.hasPhoto, image == nil else { return }
-                if let data = try? await FarmMarkersAPI.photo(marker.id), let shown = UIImage(data: data) {
+                if let data = try? await FarmMarkersAPI.photo(marker.id),
+                   let shown = AccountAvatarAPI.image(from: data, longestSide: AccountAvatarAPI.maxPhotoPixelSize) {
                     image = shown
                 } else {
                     photoFailed = true

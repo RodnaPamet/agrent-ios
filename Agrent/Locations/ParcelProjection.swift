@@ -8,8 +8,8 @@ import Foundation
 ///
 /// 1. **Longitude is scaled by `cos(meanLat)`.** A degree of longitude at 43°N
 ///    covers only ~0.7295 of the ground a degree of latitude does. Without the
-///    correction the map renders **27% flatter** than the land — measured on the
-///    real parcels, points land ~50px off in a 520pt view. On a schematic map
+///    correction the map renders **27% flatter** than the land — measured on a
+///    farm ten kilometres across, points land ~50px off in a 520pt view. On a schematic map
 ///    there is no imagery to notice that against.
 ///
 /// 2. **The scale is UNIFORM.** One number for both axes, `min(fitX, fitY)`.
@@ -20,8 +20,8 @@ import Foundation
 ///    room on one axis; that room is split evenly, so `contentOrigin` is NOT the
 ///    padding corner. This is stated as its own property, and tested on its own,
 ///    because top-left anchoring is the more obvious implementation and it
-///    reproduces every *x* correctly while being wrong in *y* — on the live
-///    bounds, by 36.4px. A test that checked only x would pass.
+///    reproduces every *x* correctly while being wrong in *y* — on the
+///    tests' bounds, by 39.1px. A test that checked only x would pass.
 ///
 /// 4. **Y is flipped.** Latitude grows north, screen y grows down. Miss it and
 ///    the farm renders upside down — and because the projection normalises

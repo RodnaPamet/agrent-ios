@@ -4,8 +4,13 @@ import Security
 /// Tokens live in the Keychain, never UserDefaults — a refresh token in
 /// UserDefaults is readable from a backup and survives an uninstall.
 ///
-/// `kSecAttrAccessibleAfterFirstUnlock` rather than `WhenUnlocked`: a farm
-/// phone in a pocket must still refresh in the background.
+/// `AfterFirstUnlock` rather than `WhenUnlocked`: a farm phone in a pocket
+/// must still refresh in the background. And `ThisDeviceOnly`: without it an
+/// encrypted backup carries the pair to another phone. The refresh token is
+/// single-use, so two phones holding one is a session the server ends for
+/// both; and a session belongs to the phone that signed in. The cost is that
+/// a person who moves to a new phone signs in there. Every write is a delete
+/// and an add, so an item stored before this takes it at its next write.
 struct Tokens: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String
@@ -41,6 +46,14 @@ struct Tokens: Codable, Equatable, Sendable {
     /// #1670), so nil is both "none pending" and "not theirs to stop" — and
     /// the suspended screen offers the stop for a date, never without one.
     var suspendedErasesAt: Date? = nil
+    /// Which sign-in on this phone the pair belongs to: minted when a sign-in
+    /// saves its pair, carried by every refresh, never sent anywhere. The
+    /// refresh token cannot say it, because it changes with each rotation, so
+    /// a request still out when another person signed in could not tell their
+    /// pair from its own, rotated (`APIClient.refreshDecision`). Absent on
+    /// every pair stored before it existed; two absent ids are one session,
+    /// and the next sign-in's id differs from it.
+    var sessionID: String? = nil
 
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
 }
@@ -113,7 +126,7 @@ enum TokenStore {
         SecItemDelete(query as CFDictionary)
         var add = query
         add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(add as CFDictionary, nil)
     }
 
@@ -183,7 +196,7 @@ enum TokenStore {
         guard let userID else { return }
         var add = query
         add[kSecValueData as String] = Data(userID.utf8)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(add as CFDictionary, nil)
     }
 

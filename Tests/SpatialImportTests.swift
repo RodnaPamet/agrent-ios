@@ -260,6 +260,9 @@ final class SpatialImportTests: XCTestCase {
             ("SPATIAL_SHAPEFILE_INCOMPLETE",
              "В архива .zip липсват части от shapefile. Нужни са файловете .shp, .dbf и .shx с едно и също име. "
                 + "Сложете ги в един .zip и го качете отново."),
+            ("SPATIAL_FILE_TOO_COMPLEX",
+             "Файлът съдържа повече елементи, отколкото сървърът може да прочете наведнъж. "
+                + "Експортирайте само слоя с парцелите или разделете файла на части."),
         ]
         for (code, expected) in cases {
             XCTAssertEqual(try failed("\"\(code)\"", reason: "No polygon parcels found").failureText,
@@ -397,7 +400,7 @@ final class JobRunEnvelopeTests: XCTestCase {
     /// the screen a farmer is watching an import finish.
     func testAnotherJobKindsDetailsDoesNotFailThePoll() async throws {
         let e = try await envelope(details: """
-        {"tenantId":"t","locationId":"l","kaisIdentifier":"15655.19","jobRunId":"r"}
+        {"tenantId":"t","locationId":"l","kaisIdentifier":"00000.19","jobRunId":"r"}
         """)
         XCTAssertNil(e.spatial)
         XCTAssertEqual(e.jobName, "spatial-import")

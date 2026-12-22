@@ -66,8 +66,7 @@ final class UsageEventsTests: XCTestCase {
                            "/exchange/threads", "exchange_conversation", "dm_conversation",
                            "/admin/public-profile", "public_farm",
                            "mechanisator_home", "profile", "menu"]
-        // Not the trial's hubs: their screens are counted as themselves.
-        var sent = AppSurface.allCases.filter { !$0.isHub }.map { UsageEvents.Surface.app($0).wire }
+        var sent = AppSurface.allCases.map { UsageEvents.Surface.app($0).wire }
         sent += UsageEvents.Surface.screens.map(\.wire)
         // The list is complete: a case added to `Surface` and left out of
         // `screens` would never be checked here.

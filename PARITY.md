@@ -57,6 +57,18 @@ not.
 
 - **Light or dark, in Админ:** «Тема», with «Автоматично» (the phone's own, the default), «Светла» and «Тъмна». It's applied at the app's root, so every screen and sheet follows it. It's stored on the device, kept across sign-out, and open to every role, so it sits above the part of Админ a reader is refused. «Слънце» stays what the phone's Increase Contrast switches on.
 
+## The app switcher (2026-12-21)
+
+While somebody is signed in, the app's picture in the switcher is the page
+colour and the leaf (`AppSwitcherCover`): a window put up when the app goes to the
+background and taken off on the return, over sheets too. Never on `inactive`,
+so Face ID, a passkey and permission alerts are not covered. The web has no
+equivalent.
+
+**Unverified on a phone:** that the switcher shows the cover and not the
+screen, that nothing of it remains after a return, and a return in the middle
+of the photo picker, the document scanner and a passkey.
+
 ## Calculator
 
 Web `grain/calculator` (1705 lines) · iOS `Calculator/CalculatorView.swift`
@@ -466,6 +478,8 @@ which renders both on someone else's listing. The owner then ruled it
 redundant: a conversation does what an inquiry did and goes on, so the
 listing offers one way to contact the other farm, «Съобщение до …».
 Inquiries already sent are still listed under «Моите заявки», read-only.
+They are read live and never cached; «Моите обяви» is kept on the phone
+without the inquiries on it, and says so with no signal.
 The web keeps both; this app does not.
 
 Read out of agri-saas at 11b00118 — the spec, `exchange-messaging.ts`,
@@ -1825,32 +1839,9 @@ The owner's rule (2026-12-03): open it in the open sheet, or close the open shee
 - **Checked on a simulator** (A11yShots): a task's link delivered while Админ is up closes Админ and opens «Задачи» with the task; delivered while «Нова задача» is up, it waits until «Отказ» and then opens on «Задачи», with what was typed intact. A DEBUG-only seam hands the link to the app each time it comes back from Home (`UITestSeam.linkOnReturnPrefix`), as a person taps a banner.
 - **Known gap, not the router's (#722):** a form inside a sheet the ☰ menu opened loses what was typed when the app goes to the background, with no notification involved. Since #714 that includes «Нова задача». The same form in the router's own menu sheet keeps it, so the loss follows the menu's presentation from its toolbar item.
 
-### Trial — two bottom-bar layouts for the cohort (agri-saas ADR 0003, owner 2026-12-20)
+### Retired — the bottom-bar trial (agri-saas ADR 0003, retired by agri-saas #3745; owner ruling 2026-12-21)
 
-Behind the runtime flag `nav.hub-trial`, default OFF, cohort-gated to the
-owner's farm and the test farm. `/me` carries `user.navTrialLayout`, already
-resolved against the flag (`USAGE` / `HUBS`, null outside the cohort); the
-phone needs nothing else. The switch is on Профил and on the «Профил» hub, and
-writes `PUT /api/account/nav-trial`.
-
-- **Layout A, «По употреба»** — the five most-opened screens: Карта, Дневник,
-  **Дом**, Борса, Калкулатор. The web puts «Табло» FIFTH; the phone keeps «Дом»
-  in the middle under the gold ring (#802), as it does for any saved order.
-  Same five screens, the phone's own rule for where «Дом» sits.
-- **Layout B, «Центрове»** — Начало, Поле, Борса, Разговори, Профил. Each hub is
-  a tab whose page opens the screens it holds (`Agrent/Tabs/Hubs/`),
-  the web's `/hubs/*` pages mirrored. A hub opens its screens as the menu does
-  rather than embedding them: every screen is a stack of its own. «Съобщения»
-  goes on the hub's own stack (`AppRoute.exchangeInbox`). «Профил» holds Админ
-  (the phone's way to Профил, the farm's settings and Изход) and «Известия»,
-  where the web's lists profile, security and farm settings.
-- **The saved order is not the trial's.** While a layout is in force it
-  REPLACES the bar; `bottomTabOrder` is neither applied nor written, so `/me`
-  saying null gives the person's own bar back as it was. «Долна лента» still
-  edits the saved order during the trial and says it applies afterwards.
-- A mechanisator's one screen is never changed. Hub surfaces are not
-  choosable, are in the menu never, and send no `screen_opened` (the server's
-  surface list has no `/hubs/*`; the screens a hub opens count as themselves).
+The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone: the layouts, the four `/hubs/*` surfaces, the switch on Профил and `PUT /api/account/nav-trial` (retired on the server, 404). The bar is the saved `bottomTabOrder` again, as before the trial. `/me` still sends `user.navTrialLayout`, always null, until the server drops it once a build without the mirror has shipped; the phone no longer reads it.
 
 ## «Начало»'s blocks (#715)
 

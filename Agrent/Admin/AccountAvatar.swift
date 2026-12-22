@@ -94,6 +94,12 @@ enum AccountAvatarAPI {
     /// pixels nobody sees.
     static let maxPixelSize = 640
 
+    /// The longest side kept for a PHOTO shown across the screen's width: a
+    /// channel post's, a map marker's. A phone's width in pixels and a little
+    /// over; the bytes come from other people, so what one costs in memory is
+    /// decided here rather than by the file.
+    static let maxPhotoPixelSize = 1600
+
     /// Why a fetch ended without bytes, when the answer is FINAL for this
     /// value — as opposed to offline or a 5xx, which may pass.
     enum Unavailable: Error, Equatable {
@@ -143,12 +149,12 @@ enum AccountAvatarAPI {
     ///
     /// ImageIO rather than `UIImage(data:)`: it reads the declared size
     /// first (refused above `maxSourcePixels`) and DOWNSAMPLES to
-    /// `maxPixelSize` while decoding, so a picture costs what the circle
+    /// `longestSide` while decoding, so a picture costs what the circle
     /// shows, not what the file claims. webp is read natively (iOS 14+), so
     /// the server's format needs no decoder of ours. A zero-size result is
     /// refused too: an image the circle would draw as nothing is worse than
     /// initials.
-    static func image(from data: Data) -> UIImage? {
+    static func image(from data: Data, longestSide: Int = AccountAvatarAPI.maxPixelSize) -> UIImage? {
         guard !data.isEmpty, data.count <= maxBytes,
               let source = CGImageSourceCreateWithData(
                   data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -164,7 +170,7 @@ enum AccountAvatarAPI {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceThumbnailMaxPixelSize: longestSide,
         ]
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               cgImage.width > 0, cgImage.height > 0 else { return nil }
