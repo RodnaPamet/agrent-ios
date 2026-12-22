@@ -214,7 +214,18 @@ final class FormBoxTests: XCTestCase {
     func testEveryPageWithListBoxesUsesTheFormList() {
         let pages = appSources().filter { $0.0 != Self.primitives && $0.1.contains("FormListSection(") }
         XCTAssertFalse(pages.isEmpty, "positive control: the list pages were found")
-        let missing = pages.filter { !$0.1.contains(".formList()") }.map(\.0)
+        // Boxes two pages share have no List of their own (`TaskFormFields`):
+        // each page that shows them answers for it.
+        let shared = pages.filter { $0.1.range(of: #"\bList\s*[({]"#, options: .regularExpression) == nil }
+        XCTAssertEqual(shared.map(\.0), ["Agrent/Tasks/TaskFormFields.swift"])
+        let users = shared.flatMap { file, _ in
+            let name = URL(fileURLWithPath: file).deletingPathExtension().lastPathComponent
+            return appSources().filter { $0.0 != file && $0.1.contains("\(name)(") }
+        }
+        XCTAssertEqual(users.count, 2, "«Нова задача» and «Редактирай»")
+        let sharedFiles = Set(shared.map(\.0))
+        let missing = (pages.filter { !sharedFiles.contains($0.0) } + users)
+            .filter { !$0.1.contains(".formList()") }.map(\.0)
         XCTAssertEqual(missing, [], "a List of boxes without formList()")
     }
 }

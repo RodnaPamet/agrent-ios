@@ -153,6 +153,11 @@ enum NewTaskSave {
         chosen.subtracting(linked).sorted()
     }
 
+    /// The form's «Къде»: how many parcels the task is for.
+    static func chosen(_ count: Int) -> String {
+        count == 0 ? "Без парцели" : Plural.bg(count, "парцел", "парцела")
+    }
+
     /// Said when the task exists and some parcels didn't attach.
     static func partial(_ missing: Int) -> String {
         "Задачата е създадена, но " + (missing == 1
