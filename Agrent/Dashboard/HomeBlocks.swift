@@ -129,7 +129,9 @@ enum HomeBlockWords {
 
     static let threadsTitle = "Активни теми"
     static let threadsEmpty = "Няма активни теми във Вашите канали тази седмица."
-    static let threadNoText = "Снимка"
+    /// A post with no text: a photo, or a voice note with no caption, so
+    /// neither noun. The web uses the same words.
+    static let threadNoText = "Публикация без текст"
     static func replies(_ n: Int) -> String { "Отговори: \(n)" }
 
     /// The sentence a block in a state other than `ok` says; nil for `ok`

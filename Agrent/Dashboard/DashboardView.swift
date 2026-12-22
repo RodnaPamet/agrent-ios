@@ -566,15 +566,18 @@ struct DashboardView: View {
                     ForEach(block.items) { item in
                         let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
                         let when = item.lastMessageAt.map { BgDate.messageTime($0) }
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        // The time under the message, as on the thread rows: side
+                        // by side, the two cut each other short at the larger
+                        // accessibility sizes.
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(preview)
                                 .font(.subheadline)
                                 .lineLimit(2)
-                            Spacer(minLength: 8)
                             if let when {
                                 Text(when).font(.caption).foregroundStyle(Palette.secondaryText)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(A11y.sentence([preview, when]))
                         // The conversation itself, as a push opens it.

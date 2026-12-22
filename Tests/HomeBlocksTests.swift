@@ -3,6 +3,8 @@ import XCTest
 
 /// P10.4: «Дом»'s two server blocks from `/dashboard/home` (agri-saas #3753).
 /// Synthetic farms, crops and words only; no real conversation or person.
+/// On the main actor: the arrangement tests read `DashboardPreferences`.
+@MainActor
 final class HomeBlocksTests: XCTestCase {
     /// The server's answer: two blocks, after #3753 dropped `prices` and
     /// `farmToday`.
@@ -71,6 +73,8 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertNil(HomeBlockWords.notice(for: .ok))
         XCTAssertNil(HomeBlockWords.notice(for: .off))
         XCTAssertEqual(HomeBlockWords.notice(for: .unavailable), HomeBlockWords.unavailable)
+        // A post with no text may be a voice note, so the words name neither.
+        XCTAssertEqual(HomeBlockWords.threadNoText, "Публикация без текст")
     }
 
     func testThePathIsTheFarmsDashboardHome() {
