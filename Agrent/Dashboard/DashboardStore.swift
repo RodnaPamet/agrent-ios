@@ -109,12 +109,23 @@ final class DashboardStore {
     /// `async let` rather than sequential awaits: four round trips on a field
     /// connection in series is four timeouts deep in the worst case, and none
     /// of them depends on another.
-    func load() async { await load(showCachedFirst: true) }
+    ///
+    /// The publish prompt is no block: it is asked beside the blocks, on every
+    /// load and pull, whatever the picker holds.
+    func load() async {
+        async let prompt: Void = loadProfilePrompt()
+        await load(showCachedFirst: true)
+        await prompt
+    }
 
     /// Pull-to-refresh. The screen already has content, so the cached copy is
     /// not republished under the reader's finger — the same rule
     /// `LocationsStore` records.
-    func refresh() async { await load(showCachedFirst: false) }
+    func refresh() async {
+        async let prompt: Void = loadProfilePrompt()
+        await load(showCachedFirst: false)
+        await prompt
+    }
 
     private func load(showCachedFirst: Bool) async {
         // What is on the screen AND this person's to see: a block they may
@@ -133,10 +144,9 @@ final class DashboardStore {
         async let newsTask: Void = loadNews(if: wanted)
         async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
         async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
-        async let promptTask: Void = loadProfilePrompt()
 
         _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
-                   newsTask, costsTask, mzhTask, promptTask)
+                   newsTask, costsTask, mzhTask)
     }
 
     /// Asked every time, flag or not, as the route's author asked: it never
