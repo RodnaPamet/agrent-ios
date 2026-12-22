@@ -10,7 +10,7 @@ import SwiftUI
 /// an enum rather than the server's string. See `TrendsStore.commodity`.
 struct TrendsView: View {
     @State private var store = TrendsStore()
-    /// The crop a «Начало» price tile asked for (`TrendsFocus`).
+    /// The crop a «Дом» price tile asked for (`TrendsFocus`).
     @State private var focus = TrendsFocus.shared
 
     var body: some View {
@@ -34,13 +34,13 @@ struct TrendsView: View {
             await takeFocus()
             if store.prices.value == nil { await store.loadPrices() }
         }
-        // Already up (a tab, or a sheet left open): a tile tapped on «Начало»
+        // Already up (a tab, or a sheet left open): a tile tapped on «Дом»
         // still turns it to that crop.
         .onChange(of: focus.pending) { Task { await takeFocus() } }
         }
     }
 
-    /// Turn to the crop «Начало» asked for, if it asked.
+    /// Turn to the crop «Дом» asked for, if it asked.
     private func takeFocus() async {
         if let commodity = focus.take() { await store.select(commodity) }
     }

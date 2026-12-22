@@ -172,7 +172,7 @@ enum TrendsAPI {
         return path
     }
 
-    /// The «Начало» strip's ten (agri-saas #3473, owner 2026-12-09): the
+    /// The «Дом» strip's ten (agri-saas #3473, owner 2026-12-09): the
     /// most important of the last two days as the server ranks them after
     /// each twice-daily pull, within the person's topics when they chose any.
     /// One page, in the server's order. An older server ignores `sort` and
