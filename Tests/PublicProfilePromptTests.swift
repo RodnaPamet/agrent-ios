@@ -64,6 +64,22 @@ final class PublicProfilePromptTests: XCTestCase {
         XCTAssertFalse(body.contains("guard"), "a rule of the phone's own before the server's")
     }
 
+    /// A read in flight when «Не сега» is tapped can still answer `true`; it
+    /// must not bring the card back. Only a failed decline lets it return.
+    func testALateReadCantUndoNotNow() throws {
+        let store = try source("Agrent/Dashboard/DashboardStore.swift")
+        let load = try XCTUnwrap(store.range(of: "func loadProfilePrompt() async {"))
+        XCTAssertNotNil(store.range(of: "profilePrompt = ask && !profilePromptDeclined",
+                                    range: load.upperBound..<store.endIndex))
+        let dismiss = try XCTUnwrap(store.range(of: "func dismissProfilePrompt() {"))
+        let rest = store[dismiss.upperBound...]
+        let set = try XCTUnwrap(rest.range(of: "profilePromptDeclined = true"))
+        let caught = try XCTUnwrap(rest.range(of: "} catch {"))
+        let cleared = try XCTUnwrap(rest.range(of: "profilePromptDeclined = false"))
+        XCTAssertLessThan(set.lowerBound, caught.lowerBound)
+        XCTAssertLessThan(caught.lowerBound, cleared.lowerBound, "cleared only when the decline failed")
+    }
+
     /// «Към публичния профил» pushes the editor onto «Дом»'s own stack, as
     /// a route value (`RoutedStack` takes no other kind of push).
     func testOpenPushesTheEditor() throws {

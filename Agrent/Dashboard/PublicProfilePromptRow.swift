@@ -32,8 +32,6 @@ enum ProfilePromptText {
 /// A list row, as `PushInviteRow` is, for the same reason: chrome above the
 /// list costs pull-to-refresh.
 struct PublicProfilePromptRow: View {
-    /// Called as the editor is pushed, so «Дом» knows to ask again on return.
-    let opened: () -> Void
     let notNow: () -> Void
     /// Read here, inside the stack: `RoutedStack` sets it on its content, and
     /// «Дом»'s own body sits outside that.
@@ -56,7 +54,6 @@ struct PublicProfilePromptRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 AdaptiveRow {
                     Button(ProfilePromptText.open) {
-                        opened()
                         pushRoute(.publicProfileEditor)
                     }
                         .prominentButton()

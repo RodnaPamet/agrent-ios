@@ -56,8 +56,10 @@ final class DashboardStore {
     /// Counted once per screen, as the web counts once per mount: a list
     /// row's `onAppear` fires again on every scroll back.
     @ObservationIgnored private var profilePromptCounted = false
-    /// The prompt opened the editor: on the way back, ask the server again.
-    @ObservationIgnored var profileEditorOpened = false
+    /// «Не сега» was tapped on this screen. A read already in flight then may
+    /// still answer `true`, from before the server had the decline, and must
+    /// not bring the card back. Cleared only if the decline failed.
+    @ObservationIgnored private var profilePromptDeclined = false
 
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
@@ -152,8 +154,13 @@ final class DashboardStore {
     /// Asked every time, flag or not, as the route's author asked: it never
     /// refuses for the flag, and resolves it itself, so a second copy of the
     /// rule here could only disagree with it.
+    ///
+    /// A page published in the editor ends the card on the way back: «Дом»'s
+    /// `.task` loads again when the pushed editor comes off, so no second
+    /// read of its own.
     func loadProfilePrompt() async {
-        profilePrompt = await FarmBrandAPI.shouldPrompt()
+        let ask = await FarmBrandAPI.shouldPrompt()
+        profilePrompt = ask && !profilePromptDeclined
     }
 
     /// The card was drawn: counted once for this screen.
@@ -167,7 +174,15 @@ final class DashboardStore {
     /// web. A failed write costs at most one more prompt.
     func dismissProfilePrompt() {
         profilePrompt = false
-        Task { try? await FarmBrandAPI.dismissPrompt() }
+        profilePromptDeclined = true
+        Task {
+            do {
+                try await FarmBrandAPI.dismissPrompt()
+            } catch {
+                // The server never heard it: the next read may ask again.
+                profilePromptDeclined = false
+            }
+        }
     }
 
     /// The catalogue, the person's topics, then their feed — `NewsStore
