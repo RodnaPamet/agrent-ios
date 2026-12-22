@@ -2402,7 +2402,7 @@ be read outdoors fails before any parity gap matters.
   - A server newer than this build says «Обновете приложението».
   - A server still on 2026-12-21 says the AI features can't be turned on right now, and nothing is recorded.
   - A server `AI_CONSENT_VERSION_MISMATCH` is said the same way, by which side is behind.
-- **Strings:** DRAFT apart from the switch names, the owner's. They're replaced by the web PR's when they land.
+- **Strings:** all DRAFT, the switch names from the web draft included. Every one is replaced by the web PR's when they land.
 - **Routes:** `extra-data` is not in the route snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
 ### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)

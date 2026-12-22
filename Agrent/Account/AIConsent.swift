@@ -358,8 +358,8 @@ final class AIConsent {
 /// The words, from agri-saas `messages/bg/app.json` `aiConsent.*` (#3728),
 /// so the phone and the web ask the same question.
 ///
-/// DRAFT for 2026-12-22: the switches' names are the owner's; the rest
-/// follows the web PR's strings when they land, and replaces these.
+/// DRAFT for 2026-12-22, switch names included (they are the web draft's):
+/// every string here is replaced by the web PR's when they land.
 enum AIConsentText {
     /// The wording below. Raise it with the words, and only to a version the
     /// server serves — see `AIConsentState`.

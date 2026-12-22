@@ -160,14 +160,18 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ✔ **Met** (Q1, #852): agri-saas #3728 is in production (2ed96a86, 2026-12-21), the app's side is #871 (first in TestFlight build 290.1), and the final build carries it.
 
-- **Asked once, before the first AI use.** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил. It links the privacy policy and offers «Съгласен съм» or «Не сега».
+- **Asked once, before the first AI use, with two switches (owner, 2026-12-22; text version 2026-12-22, so everyone is asked again).** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил, and it links the privacy policy.
+  - Switch one turns on the AI features with what the person sends them.
+  - Switch two lets the assistant also send the farm's records, the conversation so far and the notes it remembered. It can be turned on only while switch one is on.
+  - Both start off. «Запазване» is disabled until switch one is on; «Не сега» sends nothing.
+  - With switch two off, the server keeps the farm's data out of the assistant's requests.
 - **Where it is asked:**
   - The assistant, «Анализ на риска» and a past conversation show the question in place of the feature.
   - «Подсказка по снимка» does the same.
   - The invoice reader asks before the scanner opens.
   - On «Дом», the field briefing block offers «Включване» instead of the briefing.
 - **The server is the gate.** Every AI route answers `403 AI_CONSENT_REQUIRED` until the person agrees. An older build with no screen sends nothing, and this build shows the question when it meets that answer.
-- **Withdrawal.** Профил → «Функции с изкуствен интелект» → «Оттегляне на съгласието». The server never refuses a withdrawal.
+- **Withdrawal.** Профил → «Функции с изкуствен интелект» shows the same two switches, each changeable at any time. Turning switch one off withdraws both, and the server never refuses that. Switch two can be turned off alone.
 
 ### Guideline 5.1.1(i): privacy policy
 
