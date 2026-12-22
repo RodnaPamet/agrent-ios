@@ -1185,6 +1185,7 @@ priority, due date, assignee and links. **iOS** asks what a phone needs:
   - **Assignee:** from `/users/assignable`, «Без изпълнител» by default as on the web, kept in memory only.
   - **Due day:** sent as UTC midnight of the day, as the web's `ymdToInstant` sends it.
   - **Type and severity:** the web's defaults, `TASK` and `MEDIUM`, sent as the web sends them. No priority (owner, 2026-10-09).
+- **In four boxes, the task page's own** (#886, owner 2026-12-22): «Какво» (title, description), «Кога» (due day), «Къде» (how many parcels are chosen, opening the parcels step), «Кой» (assignee). «Редактирай» has the same without «Къде». The task page always shows «Кой», with «Без изпълнител» when nobody is assigned.
 - **Opened from:** a **+ at the top right** of «Задачи», the navigation bar's rightmost item (owner, 2026-11-06). It was bottom right until 2026-11-01, then bottom left when the assistant's button took that corner. Offered only to someone who may write in the farm. A parcel's «Задачи» (from Блокове) has its own +, which opens the form with that parcel chosen.
 - **After a save:** the list reloads and the new task opens.
 - **Not idempotent:** the route honours no key, so a lost answer is said as possibly created, never retried.

@@ -35,21 +35,22 @@ struct EditTaskView: View {
 
     var body: some View {
         NavigationStack {
-            PageForm {
+            List {
                 TaskFormFields(
                     draft: $draft,
                     choices: TaskEdit.choices(AssignableUsersStore.choices(people.state.value, me: me),
                                               keeping: item.assignee),
                     peopleFailed: people.state.isFailed
-                )
+                ) { EmptyView() }
                 if let failure {
-                    Section {
-                        Text(failure)
-                            .foregroundStyle(Palette.error)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(failure)
+                        .foregroundStyle(Palette.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .formPageRow()
                 }
             }
+            .formList()
+            .pageBackground()
             .inlineTitle("Редактирай задачата")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
