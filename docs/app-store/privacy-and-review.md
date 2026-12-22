@@ -15,15 +15,15 @@ Information page), [`listing-bg.md`](listing-bg.md) / [`listing-en.md`](listing-
 
 ## Open questions for the owner
 
-The owner ruled on Q1–Q5 and Q7 on 2026-12-21 (relayed by the P11 coordinator, agri-saas #1202). Q6, Q8 and Q9 are still open.
+The owner ruled on Q1–Q5 and Q7 on 2026-12-21, and on Q6 and Q8 on 2026-12-22 (relayed by the P11 coordinator, agri-saas #1202). Only Q9 is still open; the owner checks it on the Age Rating page.
+
+**Build to submit: the final build, to be named.** It must carry #871 (AI consent), #872 (no Microsoft sign-in), #873 (share kit), #874, the «Дом» social blocks, the hub-trial removal and sender names in direct messages. Builds 290 and 291 are not submitted (owner, 2026-12-22). Before it is picked, `review-notes.md`, the listing and the screenshots are checked against what it contains.
 
 | # | Question | Evidence | Recommendation |
 |---|---|---|---|
-| Q6 | **Support URL.** | `listing-bg.md` gave `https://app.agrent.bg/support`, which **redirects to the login page** (307 → `/login?next=%2Fsupport`, checked 2026-12-21). App Review needs a public page with a way to reach you. `https://app.agrent.bg/dsa-contact` answers 200 without signing in and shows the contact address (`DSA_CONTACT_EMAIL`). | **Use `https://app.agrent.bg/dsa-contact`.** Fixed in `listing-bg.md` in this PR. The address it shows is a personal mailbox. Think about a role address (support@ / privacy@) before launch. |
-| Q8 | **"Timely response" to reports.** | Guideline 1.2 asks for "timely responses to concerns". Notices land in the moderation queue (`/api/admin/moderation`, `/t/{slug}/admin/moderation`, web only). There is no automated content filter: `/dsa-contact` says so, and the code has none. | **The owner commits to a response time** (24 hours is what App Review usually expects). The review notes then say: reports go to a moderation queue that a person reviews within 24 hours, offending content is removed, and the poster can be banned from a channel or the account suspended. |
 | Q9 | **Age rating: is there a control to set 18+?** | The service is 18+ (OD33, 2026-12-21; `AgeConfirmation`). The age-rating questionnaire below calculates a rating from the answers, and the answers alone may come out lower than 18+. | In App Store Connect → Age Rating, **set the rating to 18+** with the "higher age rating" option, if the page offers one. If it doesn't, keep the calculated rating and let the in-app declaration enforce 18+. Check this on the page. |
 
-### Decided (owner, 2026-12-21)
+### Decided (owner, 2026-12-21 and 2026-12-22)
 
 | # | Ruling | Effect |
 |---|---|---|
@@ -32,6 +32,8 @@ The owner ruled on Q1–Q5 and Q7 on 2026-12-21 (relayed by the P11 coordinator,
 | Q3 | **Declare Financial Info → Other Financial Info:** linked, not tracking, App Functionality. | Farm costs, stored supplier invoices and insured sums. Added to `PrivacyInfo.xcprivacy` and `PrivacyManifestTests`. |
 | Q4 | **Don't declare the push token as a Device ID.** | No change. |
 | Q5 | **Messages, Борса and personal alike, stay Other User Content.** | No change. |
+| Q6 | **Support URL: `https://app.agrent.bg/dsa-contact`** (2026-12-22). `/support` redirects to the login page; `/dsa-contact` answers 200 without signing in and shows the contact address. | The owner enters it in App Store Connect. `listing-bg.md` already gives it. The address it shows is a personal mailbox; a role address (support@ / privacy@) is worth considering before launch. |
+| Q8 | **Reports are handled within 24 hours** (2026-12-22). The owner moderates alone, from the web moderation queue. | `review-notes.md` → USER-GENERATED CONTENT says so. |
 | Q7 | **`social.person-blocks`, `social.channels`, `social.direct-messages` and `social.public-profile` are on for everyone in production** (measured). | Blocking is available wherever user content is shown. On Q8: the owner moderates alone, and the review notes may give "within 24 hours" as the target. |
 
 The evidence for each ruling, as written before the rulings:
@@ -82,7 +84,7 @@ Paste these. For every row the answers are **Used for tracking: No**, and **Purp
 | User Content → Gameplay Content / Customer Support | **No** | — | — | No games, and no support form in the app. |
 | Identifiers → **User ID** | Yes | Yes | App Functionality | The account id in the session and on every record. |
 | Identifiers → Device ID | No | — | — | The APNs token. Not declared (owner, 2026-12-21, Q4). Sentry runs with `sendDefaultPii = false`. |
-| Location → **Precise Location** | Yes | **No** | App Functionality | The weather and rainfall on «Начало». `WeatherPlace.rounded` cuts the position to a 0.05° grid (about 5 km, at most two decimals) **on the phone**, then sends it to Apple Weather and Open-Meteo directly, with no account attached. Strictly this is *Coarse* (fewer than three decimals), but the owner chose to declare it as Precise on 2026-11-26 ("declaring more than is sent is the safe direction"). The precise position never leaves the phone: the map dot, the parcel you're standing in and the treatment place tick are all worked out on the device, and `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` holds the readers to the map files. |
+| Location → **Precise Location** | Yes | **No** | App Functionality | The weather and rainfall on «Дом». `WeatherPlace.rounded` cuts the position to a 0.05° grid (about 5 km, at most two decimals) **on the phone**, then sends it to Apple Weather and Open-Meteo directly, with no account attached. Strictly this is *Coarse* (fewer than three decimals), but the owner chose to declare it as Precise on 2026-11-26 ("declaring more than is sent is the safe direction"). The precise position never leaves the phone: the map dot, the parcel you're standing in and the treatment place tick are all worked out on the device, and `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` holds the readers to the map files. |
 | Location → Coarse Location | No | — | — | Covered by the Precise answer above. Don't declare both. |
 | Usage Data → **Product Interaction** | Yes | Yes | **Analytics** | `UsageEvents` → `POST /api/t/{slug}/usage-events`. Event names come from a closed list, with no record ids and no typed text. The server stores them as `UsageEvent` with `userId` (agri-saas `telemetry.prisma`) and keeps them 90 days. Sent only while the server's `usage.events` flag is on. |
 | Usage Data → Advertising Data / Other Usage Data | No | — | — | — |
@@ -156,14 +158,14 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ### Guideline 5.1.2(i): third-party AI
 
-✔ **Met** once agri-saas #3728 is deployed and a build with #871 ships (Q1, #852).
+✔ **Met** (Q1, #852): agri-saas #3728 is in production (2ed96a86, 2026-12-21), the app's side is #871 (first in TestFlight build 290.1), and the final build carries it.
 
 - **Asked once, before the first AI use.** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил. It links the privacy policy and offers «Съгласен съм» or «Не сега».
 - **Where it is asked:**
   - The assistant, «Анализ на риска» and a past conversation show the question in place of the feature.
   - «Подсказка по снимка» does the same.
   - The invoice reader asks before the scanner opens.
-  - On «Начало», the field briefing block offers «Включване» instead of the briefing.
+  - On «Дом», the field briefing block offers «Включване» instead of the briefing.
 - **The server is the gate.** Every AI route answers `403 AI_CONSENT_REQUIRED` until the person agrees. An older build with no screen sends nothing, and this build shows the question when it meets that answer.
 - **Withdrawal.** Профил → «Функции с изкуствен интелект» → «Оттегляне на съгласието». The server never refuses a withdrawal.
 
@@ -171,7 +173,7 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 - Privacy Policy URL: **`https://app.agrent.bg/privacy`** (public, 200 on 2026-12-21).
 - In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. Профил now lists «Политика за поверителност», «Общи условия» and «Контакт» (`PolicyLinks`, #853).
-- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. The AI processing paragraph was added in agri-saas #3728, and is live once that is deployed (Q1).
+- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. The AI processing paragraph (agri-saas #3728) is live and names Anthropic (United States), checked 2026-12-22 (Q1).
 
 ### Age rating questionnaire
 
