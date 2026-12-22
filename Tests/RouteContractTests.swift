@@ -537,7 +537,7 @@ final class RouteContractTests: XCTestCase {
             ("CalendarOverridesAPI.swift", [CalendarOverridesAPI.listPath, CalendarOverridesAPI.windowPath("{windowId}")]),
             // #635: МЗХ's field-campaign progress, agri-saas #3174.
             ("CampaignProgress.swift", [CampaignProgressAPI.path]),
-            // #715: «Ново от МЗХ» on «Начало», agri-saas #3308.
+            // #715: «Ново от МЗХ» on «Дом», agri-saas #3308.
             ("MzhDocuments.swift", [MzhDocumentsAPI.path, MzhDocumentsAPI.pagePath,
                                     MzhDocumentsAPI.keyPointsPath("{id}")]),
             // #636: pest and disease thresholds, agri-saas #3157.

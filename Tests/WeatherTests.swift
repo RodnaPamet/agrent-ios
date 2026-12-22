@@ -134,7 +134,7 @@ final class WeatherTests: XCTestCase {
         XCTAssertTrue(chart.contains("TemperatureChart(hours: hours)"),
                       "the sheet no longer draws the shared temperature chart")
 
-        // The shared chart (`TemperatureChart`, 2026-12-03), which «Начало»
+        // The shared chart (`TemperatureChart`, 2026-12-03), which «Дом»
         // draws as well.
         let shared = try source("Agrent/Weather/TemperatureChart.swift")
         XCTAssertTrue(shared.contains("struct TemperatureChart: View"), "positive control: the chart is read")
@@ -144,16 +144,16 @@ final class WeatherTests: XCTestCase {
         }
     }
 
-    /// «Начало»'s weather card shows the same 48 hours (owner, 2026-12-03),
+    /// «Дом»'s weather card shows the same 48 hours (owner, 2026-12-03),
     /// through the same chart, under «Сега» and above the days.
-    func testNachaloShowsTheTemperatureCurve() throws {
+    func testHomeShowsTheTemperatureCurve() throws {
         let card = try source("Agrent/Dashboard/DashboardGlance.swift")
         let start = try XCTUnwrap(card.range(of: "struct WeatherCard: View"), "positive control: the card is read")
         let end = try XCTUnwrap(card.range(of: "struct RainfallCard: View", range: start.upperBound..<card.endIndex))
         let body = card[start.upperBound..<end.lowerBound]
         let now = try XCTUnwrap(body.range(of: ".accessibilityLabel(nowSpoken)"))
         let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours"),
-                                  "«Начало»'s weather card draws no temperature curve")
+                                  "«Дом»'s weather card draws no temperature curve")
         let days = try XCTUnwrap(body.range(of: "ForEach(report.days)"))
         XCTAssertLessThan(now.lowerBound, curve.lowerBound, "the curve is above «Сега»")
         XCTAssertLessThan(curve.lowerBound, days.lowerBound, "the curve is below the days")
@@ -164,7 +164,7 @@ final class WeatherTests: XCTestCase {
         XCTAssertFalse(body.contains("report.days.prefix("), "every day the forecast has")
     }
 
-    /// Under the curve nothing opens (#733): the card on «Начало» takes no
+    /// Under the curve nothing opens (#733): the card on «Дом» takes no
     /// tap of its own, and the data sources link answers only on its words.
     func testNothingUnderTheCurveOpensAPage() throws {
         let dashboard = try source("Agrent/Dashboard/DashboardView.swift")

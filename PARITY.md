@@ -1872,7 +1872,7 @@ writes `PUT /api/account/nav-trial`.
 - **«Ново от МЗХ».** `GET /mzh/documents?limit=5` (agri-saas #3308, live since 85bea10): the title, or the series' name when МЗХ's link had none; the series and the day it appeared; and the AI summary, when there is one, under «Обобщение от ИИ — проверете в документа». A tap opens the document in Safari: it is МЗХ's page. «Няма нови документи от МЗХ.» when there is none; «Документите от МЗХ не се заредиха.» and the reason when the read fails.
 - **«В страната» and «Моите задачи»** are on by default and otherwise unchanged.
 - **The web has none of this.** The web's «Табло» (agri-saas `dashboard/DashboardClient.tsx`) is fixed: the market price widget, the created and completed task chart, and the farm strip (the field briefing, recent journal entries, the person's tasks). It has no news strip, «Разходи», «Ново от МЗХ», «В страната», weather or rainfall, and nobody can arrange it. No server work here.
-- **Checked on a simulator** (A11yShots `07-dashboard` to `07d-dashboard`, and `AS-1-nachalo`): all eight blocks on synthetic fixtures, top to bottom.
+- **Checked on a simulator** (A11yShots `07-dashboard` to `07d-dashboard`, and `AS-1-home`): all eight blocks on synthetic fixtures, top to bottom.
 
 ### Every block opens something; charts read with a finger (#724, owner 2026-12-03)
 

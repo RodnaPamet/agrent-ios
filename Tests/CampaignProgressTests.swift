@@ -51,7 +51,7 @@ final class CampaignProgressTests: XCTestCase {
         XCTAssertNil(response.progress)
     }
 
-    /// «В страната» is on «Начало» by default since #715 (owner,
+    /// «В страната» is on «Дом» by default since #715 (owner,
     /// 2026-12-03), after МЗХ's documents and before the person's tasks; a
     /// saved arrangement is moved onto that set once, and a farmer's own
     /// later choice is kept across launches.

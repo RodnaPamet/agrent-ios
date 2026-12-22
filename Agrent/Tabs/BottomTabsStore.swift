@@ -40,9 +40,9 @@ final class BottomTabsStore {
     /// out here rather than anywhere earlier, so the same stored array can
     /// mean the right thing on two clients with different surfaces.
     ///
-    /// ── «Начало» first, «Задачи» in the menu (owner, 2026-12-03, #714) ──
+    /// ── «Дом» first, «Задачи» in the menu (owner, 2026-12-03, #714) ──
     ///
-    /// For everyone but a mechanisator the phone draws «Начало», then the
+    /// For everyone but a mechanisator the phone draws «Дом», then the
     /// stored order without `/dashboard` and `/farm-tasks`, up to five
     /// (`AppSurface.phoneBar`). Applied HERE, on the read, because the order
     /// is the web's bar as well: the web keeps its «Табло» where the person
@@ -70,9 +70,9 @@ final class BottomTabsStore {
         // better than an empty tab bar, which is not a preference anyone
         // expressed — it is the absence of one this client can honour.
         //
-        // Over the WHOLE order, «Начало» and «Задачи» included: an order of
+        // Over the WHOLE order, «Дом» and «Задачи» included: an order of
         // those two alone is a choice this phone can read, and draws as
-        // «Начало» alone, as the web draws fewer than five.
+        // «Дом» alone, as the web draws fewer than five.
         guard !resolved.isEmpty else { return AppSurface.fallback(isOperator: isOperator) }
         // A mechanisator's bar is never drawn (their one screen is); it is
         // what their menu is worked out from, and stays as it was.
@@ -171,7 +171,7 @@ final class BottomTabsStore {
     ///
     /// The order is the WEB's bar too, and the phone does not show all of
     /// it: «Задачи» is never on the phone's bar, the web has ids this app
-    /// does not know, «Начало» cannot be moved here, and a sixth choice is
+    /// does not know, «Дом» cannot be moved here, and a sixth choice is
     /// past the phone's five. A save that wrote only what the phone shows
     /// would take all of those off the person's web bar — Задачи first,
     /// which the web's default has second.
@@ -209,17 +209,17 @@ final class BottomTabsStore {
         }
         // Never `[]`: on the web that is «no bar at all», and this app only
         // ever meets it (docs/bottom-tab-order.md in agri-saas). «Долна лента»
-        // cannot save «Начало» alone; were it ever asked to, «Начало» is the
+        // cannot save «Дом» alone; were it ever asked to, «Дом» is the
         // bar the phone was showing.
         return order.isEmpty ? [AppSurface.start.rawValue] : order
     }
 
-    /// The screens after «Начало» on the bar that saving `chosen` would draw:
+    /// The screens after «Дом» on the bar that saving `chosen` would draw:
     /// what «Долна лента» shows after each change (#714).
     ///
     /// `chosen` itself, unless the stored order holds more screens than the
     /// phone's five show — a bar arranged on the web, or one saved here
-    /// before «Начало» took a place. Those keep their places on a save, so a
+    /// before «Дом» took a place. Those keep their places on a save, so a
     /// removal brings the next of them up into the phone's bar. Shown in the
     /// editor before «Запази», not found on the bar after it.
     func arrangement(of chosen: [AppSurface], shown: Set<AppSurface>) -> [AppSurface] {

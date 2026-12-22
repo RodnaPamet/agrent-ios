@@ -152,7 +152,7 @@ struct AgrentApp: App {
 /// At most five tabs, and that is a ceiling rather than a coincidence: iOS
 /// collapses a sixth and everything after it into a "More" list, which buries
 /// real features behind an extra tap and reads as a bug to an operator.
-/// «Начало» takes the first for everyone but a mechanisator, and the person
+/// «Дом» takes the first for everyone but a mechanisator, and the person
 /// chooses the other four (owner, 2026-12-03, #714; `BottomTabsStore`).
 ///
 /// The auth gate stays in `AgrentApp` above — this type only routes.
@@ -164,7 +164,7 @@ struct MainTabView: View {
     @State private var notifications = NotificationsStore.shared
     @State private var foreground = ForegroundReturn()
     /// Here, not shared: `FarmGate` rebuilds this view per farm, so every
-    /// farm's tabs start at their roots, on «Начало» (see `AppRouter`).
+    /// farm's tabs start at their roots, on «Дом» (see `AppRouter`).
     @State private var router = AppRouter(tabs: BottomTabsStore.shared)
     /// A tapped notification, opened once these are its farm's tabs (#368).
     @State private var inbox = PushInbox.shared

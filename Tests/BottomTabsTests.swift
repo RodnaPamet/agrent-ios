@@ -37,7 +37,7 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(AppSurface.start, .dashboard)
         XCTAssertEqual(AppSurface.dashboard.label, "Дом")
         // Not the dashboard's word any more — but the trial's home HUB is
-        // «Начало» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
+        // «Дом» (agri-saas ADR 0003, owner 2026-12-20): a different screen,
         // which holds «Дом», on the bar only in the trial's layout B.
         XCTAssertFalse(AppSurface.allCases.contains { !$0.isHub && $0.label == "Начало" },
                        "the old word is still on a tab")
@@ -111,7 +111,7 @@ final class BottomTabsTests: XCTestCase {
     }
 
     /// An order of only «Табло» and «Задачи» is still a choice this phone
-    /// can read — the web would draw those two — so it draws «Начало»
+    /// can read — the web would draw those two — so it draws «Дом»
     /// alone, rather than the default the person never had.
     func testAnOrderOfOnlyStartAndTasksDrawsStartAlone() {
         XCTAssertEqual(store(["/dashboard"]).bottomTabs, [.dashboard])
@@ -119,7 +119,7 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(store(["/farm-tasks", "/inventory"]).bottomTabs, [.dashboard])
     }
 
-    /// What the editor offers to arrange: neither «Начало» nor «Задачи».
+    /// What the editor offers to arrange: neither «Дом» nor «Задачи».
     func testOnlyTheRestIsTheirsToArrange() {
         XCTAssertFalse(AppSurface.start.isChoosable)
         XCTAssertFalse(AppSurface.tasks.isChoosable)
@@ -151,7 +151,7 @@ final class BottomTabsTests: XCTestCase {
     /// AND `/dashboard` IS NO LONGER ONE OF THEM.
     ///
     /// It is the first entry in the web's default order, so every order ever
-    /// saved from a laptop carries it. Before «Табло» (now «Начало») those
+    /// saved from a laptop carries it. Before «Табло» (now «Дом») those
     /// orders silently dropped their first entry; now they resolve. Pinned
     /// because it is the visible consequence of adding a surface, and because
     /// the previous version of these tests treated it as permanently
@@ -197,7 +197,7 @@ final class BottomTabsTests: XCTestCase {
                        Set([AppSurface.calculator, .exchange, .locations, .tasks,
                             .trends, .farmRisk, .notifications, .documents,
                             .promotions].map(\.id)))
-        XCTAssertFalse(s.overflow.contains(.dashboard), "«Начало» is on the bar, so not in the menu")
+        XCTAssertFalse(s.overflow.contains(.dashboard), "«Дом» is on the bar, so not in the menu")
     }
 
     /// An empty array is a deliberate clear, and distinct from nil in the
@@ -276,7 +276,7 @@ final class BottomTabsSaveTests: XCTestCase {
                        ["/dashboard", "/farm-tasks", "/locations", "/news", "/journal"])
     }
 
-    /// «Начало» cannot be moved or removed here, so the web's «Табло» stays
+    /// «Дом» cannot be moved or removed here, so the web's «Табло» stays
     /// where it was — and is not added to a web bar that never had it.
     func testTheWebsDashboardIsNeitherMovedNorAdded() {
         XCTAssertEqual(store(["/journal", "/exchange"]).savedOrder(for: [.dashboard, .exchange, .journal]),
@@ -285,7 +285,7 @@ final class BottomTabsSaveTests: XCTestCase {
                        ["/exchange", "/journal", "/dashboard"])
     }
 
-    /// A fifth choice is past the phone's five once «Начало» takes one. The
+    /// A fifth choice is past the phone's five once «Дом» takes one. The
     /// person never saw it on this bar, so it keeps its place on the web's.
     func testAChoicePastThePhonesFiveKeepsItsPlace() {
         let s = store(["/journal", "/exchange", "/locations", "/trends", "/news"])
@@ -297,7 +297,7 @@ final class BottomTabsSaveTests: XCTestCase {
     }
 
     /// Never `[]`, which is the web's «no bar»: the editor cannot save
-    /// «Начало» alone, and if anything ever did, «Начало» is what is written.
+    /// «Дом» alone, and if anything ever did, «Дом» is what is written.
     func testNeverWritesTheWebsEmptyBar() {
         XCTAssertEqual(store(["/journal"]).savedOrder(for: [.dashboard]), ["/dashboard"])
     }
@@ -332,7 +332,7 @@ final class BottomTabsSaveTests: XCTestCase {
 
     // MARK: - What «Долна лента» shows before a save (#714)
 
-    /// The reviewer's case: a five-tab bar saved on the phone before «Начало»
+    /// The reviewer's case: a five-tab bar saved on the phone before «Дом»
     /// took a place, «Задачи» swapped for «Документи». The phone shows four
     /// of them and lists «Документи» under «В менюто»; the web shows all
     /// five. Removing «Карта» brings «Документи» up — in the editor, before
