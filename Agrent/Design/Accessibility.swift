@@ -225,6 +225,11 @@ enum A11y {
         static let block = spokenNames("Блокирай", "Block")
         static let unblock = spokenNames("Отблокирай", "Unblock")
         static let report = spokenNames("Сигнализирай", "Сигнал", "Report")
+        /// The AI consent's answers and Профил's switch (#852).
+        static let aiAgree = spokenNames("Съгласен съм", "Съгласна съм", "Agree")
+        static let aiNotNow = spokenNames("Не сега", "Not now")
+        static let aiEnable = spokenNames("Включване на функциите с ИИ", "Включване", "Turn on AI")
+        static let aiWithdraw = spokenNames("Оттегляне на съгласието", "Оттегляне", "Withdraw consent")
         static let blockPerson = spokenNames("Блокирай потребителя", "Блокирай", "Block user")
         /// Retract one of the person's OWN messages (per person since agri-saas #1323).
         static let retract = spokenNames("Премахни", "Remove")

@@ -4,6 +4,7 @@
 # exact lines. Read by .github/workflows/agri-saas-routes.yml, which runs on
 # fails when this differs from what the builders produce, and prints the
 # still calls.
+/api/account/ai-consent
 /api/account/assistant-conversations
 /api/account/assistant-conversations/{id}
 /api/account/assistant-memory

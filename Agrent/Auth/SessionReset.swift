@@ -77,6 +77,9 @@ import Foundation
 ///     · `PushInbox.shared`          — a tapped notification not yet opened
 ///                                      (#368): A's farm and task, never
 ///                                      opened for B.
+///     · `AIConsent.shared`          — whether A agreed to send AI requests to
+///                                      the provider (#852). B is asked for
+///                                      B's own answer.
 ///     · `PushPermission.shared`     — A's Профил switch, as read into memory.
 ///                                      A's stored choice stays under A's id,
 ///                                      for when A comes back; the iOS
@@ -187,6 +190,8 @@ enum SessionReset {
         PushPermission.shared.reset()
         // A farm's pending code prompt was this person's (#689).
         FarmSecondFactor.shared.reset()
+        // Whether this person agreed to AI processing (#852) is theirs.
+        AIConsent.shared.reset()
         // Usage events not yet sent were this person's (#493).
         UsageEvents.shared.reset()
         // A half-made farm's name does not stay on a shared phone after its

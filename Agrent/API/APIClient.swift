@@ -1119,6 +1119,11 @@ actor APIClient {
                               saysDeletion: path == MeAPI.path && cancelsBefore == deletionCancels,
                               erasesAt: env?.params?["erasesAt"].flatMap(BgDate.parseInstant))
             }
+            // AI CONSENT (#852, agri-saas #3728): the person has not agreed
+            // to send AI requests to the provider. Not the session's state —
+            // the rest of the app works — so nothing is marked; `AIConsent`
+            // learns of it and the next AI feature asks.
+            Self.noteAIConsent(status: http.statusCode, code: env?.code, params: env?.params)
             // A FARM owes its second factor (#689, agri-saas #3221): the
             // session is held per farm, so this is one farm's state, not the
             // session's. `FarmSecondFactor` asks for that farm's code when it
@@ -1242,6 +1247,8 @@ actor APIClient {
             for try await byte in bytes { data.append(byte) }
             if http.statusCode == 426 { throw APIError.clientTooOld }
             let env = Self.envelope(from: data)
+            // The assistant's stream is an AI route too (#852).
+            Self.noteAIConsent(status: http.statusCode, code: env?.code, params: env?.params)
             throw APIError.http(
                 status: http.statusCode, code: env?.code, message: env?.message,
                 params: env?.params, retryAfterSeconds: Self.retryAfterSeconds(for: http)
@@ -1491,6 +1498,19 @@ actor APIClient {
     /// were cleared; `AuthClient` takes a signed-in session to the sign-in
     /// screen.
     static let sessionRefusedNotification = Notification.Name("bg.agrent.app.sessionRefused")
+
+    /// Posted when an AI route answered `403 AI_CONSENT_REQUIRED` (#852), with
+    /// the server's `provider` and `currentVersion` in `userInfo` when it sent
+    /// them; `AIConsent` asks the person before the next AI request.
+    static let aiConsentNotification = Notification.Name("bg.agrent.app.aiConsent")
+
+    nonisolated static func noteAIConsent(status: Int, code: String?, params: [String: String]?) {
+        guard status == 403, code == "AI_CONSENT_REQUIRED" else { return }
+        var info: [String: String] = [:]
+        if let provider = params?["provider"] { info["provider"] = provider }
+        if let version = params?["currentVersion"] { info["currentVersion"] = version }
+        NotificationCenter.default.post(name: aiConsentNotification, object: nil, userInfo: info)
+    }
 
     /// Posted when a farm route answered `403 MFA_REQUIRED`, with the farm's
     /// slug as `userInfo["farm"]`; `FarmSecondFactor` asks for its code (#689).
