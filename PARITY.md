@@ -1185,6 +1185,7 @@ priority, due date, assignee and links. **iOS** asks what a phone needs:
   - **Assignee:** from `/users/assignable`, «Без изпълнител» by default as on the web, kept in memory only.
   - **Due day:** sent as UTC midnight of the day, as the web's `ymdToInstant` sends it.
   - **Type and severity:** the web's defaults, `TASK` and `MEDIUM`, sent as the web sends them. No priority (owner, 2026-10-09).
+- **In four boxes, the task page's own** (#886, owner 2026-12-22): «Какво» (title, description), «Кога» (due day), «Къде» (how many parcels are chosen, opening the parcels step), «Кой» (assignee). «Редактирай» has the same without «Къде». The task page always shows «Кой», with «Без изпълнител» when nobody is assigned.
 - **Opened from:** a **+ at the top right** of «Задачи», the navigation bar's rightmost item (owner, 2026-11-06). It was bottom right until 2026-11-01, then bottom left when the assistant's button took that corner. Offered only to someone who may write in the farm. A parcel's «Задачи» (from Блокове) has its own +, which opens the form with that parcel chosen.
 - **After a save:** the list reloads and the new task opens.
 - **Not idempotent:** the route honours no key, so a lost answer is said as possibly created, never retried.
@@ -1851,7 +1852,11 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
   - a block draws only when it is `ok` and has rows (owner, 2026-12-22): empty, `off` or `unavailable`, it is hidden, title and all. The web says «nothing here» instead;
   - a state this build doesn't know reads as `unavailable`.
 - **No prices or today on the farm.** The ruling's other two were dropped, and the server no longer sends them: «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back). An answer from an older server that still carries them decodes past them.
-- **Not yet:** a waiting row names its person once agri-saas #3772's `counterparty` reaches these items; until then it shows the message and its time.
+- **Who is waiting:** each waiting item's optional `from` is `{displayName, farmName}`, the same identity a direct message's sender carries (`DmPersonIdentity`, #878) and never an id.
+  - Named as #878 names a sender: «{name}, {farm}», whichever there is, or «Потребител» for neither.
+  - Shown on its own line above the message, first in what VoiceOver reads, and as the opened conversation's title.
+  - Missing `from` (an older server) or an unreadable one gives today's row with no name line; the row itself is never lost.
+  - The web also stops listing people the caller has blocked. That's the server's filter, and the phone shows what it's sent.
 - **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, neither block draws: a flag can switch either off, and «could not load» would advertise a feature the person may not have.
 - **Where:** in the default set, «Чакат отговор» right after the news and «Активни теми» after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
 - **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.
