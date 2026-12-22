@@ -463,6 +463,7 @@ final class RouteContractTests: XCTestCase {
             ("FarmBrandAPI.swift", [
                 FarmBrandAPI.draftPath, FarmBrandAPI.handlePath,
                 FarmBrandAPI.publicationPath, FarmBrandAPI.consentPath, FarmBrandAPI.shareCardPath,
+                FarmBrandAPI.promptPath,
             ]),
             // agrent-ios #323: the directory of published farms, anonymous.
             ("FarmDirectoryAPI.swift", [
@@ -479,6 +480,8 @@ final class RouteContractTests: XCTestCase {
                 DashboardAPI.agPath, DashboardAPI.taskTrendPath(),
                 DashboardAPI.taskTrendPath(days: 14), DashboardAPI.fieldBriefingPath,
             ]),
+            // P10.4's four «Дом» (home) blocks, agri-saas #3753.
+            ("HomeBlocks.swift", [HomeBlocksAPI.path]),
             ("CalculatorAPI.swift", [CalculatorAPI.path, CostsAPI.listPath, CostsAPI.defaultsPath,
                                      CostsAPI.cropDefaultsPath("wheat"),
                                      CostsAPI.machineryPath, CostsAPI.batchPath,

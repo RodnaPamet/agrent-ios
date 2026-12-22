@@ -57,8 +57,8 @@ enum RainfallAPI {
         components.host = "api.open-meteo.com"
         components.path = "/v1/forecast"
         components.queryItems = [
-            URLQueryItem(name: "latitude", value: String(latitude)),
-            URLQueryItem(name: "longitude", value: String(longitude)),
+            URLQueryItem(name: "latitude", value: OpenMeteoAPI.coordinate(latitude)),
+            URLQueryItem(name: "longitude", value: OpenMeteoAPI.coordinate(longitude)),
             URLQueryItem(name: "daily", value: "precipitation_sum"),
             URLQueryItem(name: "past_days", value: String(measuredDays)),
             URLQueryItem(name: "forecast_days", value: String(forecastDays + 1)),

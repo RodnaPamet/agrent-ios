@@ -23,7 +23,14 @@ import Foundation
 actor APIClient {
     static let shared = APIClient()
 
-    private var refreshTask: Task<Tokens, Error>?
+    /// The refresh in flight, and whose: another session's callers do not
+    /// join it (`Tokens.sessionID`).
+    private struct Refreshing {
+        let sessionID: String?
+        let task: Task<Tokens, Error>
+    }
+
+    private var refreshing: Refreshing?
     /// Cancels of the account's deletion that succeeded (#283). A `/me`
     /// refusal sent before one and answered after it may still carry the
     /// date the cancel just removed, so its word on the deletion is taken
@@ -1018,12 +1025,16 @@ actor APIClient {
         ifMatch: String? = nil, ifNoneMatch: String? = nil, contentType: String? = nil,
         session: URLSession
     ) async throws -> (data: Data, http: HTTPURLResponse) {
+        let asking = try? currentTokens().sessionID
         do {
             return try await sendWithResponseOnce(
                 path: path, method: method, body: body, idempotencyKey: idempotencyKey,
                 ifMatch: ifMatch, ifNoneMatch: ifNoneMatch, contentType: contentType, session: session)
         } catch where Self.retriesOnce(method: method, after: error) {
             try await Task.sleep(for: Self.getRetryDelay)
+            // Asked again only by the session that asked: somebody else may
+            // have signed in during the wait.
+            guard try currentTokens().sessionID == asking else { throw APIError.notSignedIn }
             return try await sendWithResponseOnce(
                 path: path, method: method, body: body, idempotencyKey: idempotencyKey,
                 ifMatch: ifMatch, ifNoneMatch: ifNoneMatch, contentType: contentType, session: session)
@@ -1570,7 +1581,8 @@ actor APIClient {
     }
 
     /// The new pair a refresh brought, carrying the stored pair's session
-    /// marks — the terms and the suspension. Pure, for the tests.
+    /// marks — the terms and the suspension — and its session: a rotation is
+    /// the same session. Pure, for the tests.
     static func rotated(_ stored: Tokens, to fresh: Tokens) -> Tokens {
         var next = fresh
         next.termsPending = stored.termsPending
@@ -1578,11 +1590,16 @@ actor APIClient {
         next.agePending = stored.agePending
         next.suspended = stored.suspended
         next.suspendedErasesAt = stored.suspendedErasesAt
+        next.sessionID = stored.sessionID
         return next
     }
 
+    /// A different stored refresh token means "rotated" only WITHIN a session.
+    /// The pair stored may be another person's, who signed in while this
+    /// request was out; taking it would send this caller's body again as them.
+    /// So another session's pair is a sign-out to this caller.
     static func refreshDecision(seen: Tokens, stored: Tokens?) -> RefreshDecision {
-        guard let stored else { return .signedOut }
+        guard let stored, stored.sessionID == seen.sessionID else { return .signedOut }
         return stored.refreshToken == seen.refreshToken
             ? .perform
             : .alreadyRotated(stored)
@@ -1603,8 +1620,8 @@ actor APIClient {
     ///
     ///   1. A and B both go out carrying the same expired access token.
     ///   2. Both come back 401.
-    ///   3. A refreshes, rotates, stores the new pair, clears `refreshTask`.
-    ///   4. B now calls refresh — and `refreshTask` is already nil, so the
+    ///   3. A refreshes, rotates, stores the new pair, clears `refreshing`.
+    ///   4. B now calls refresh — and `refreshing` is already nil, so the
     ///      guard does nothing. B sends the refresh token IT captured in
     ///      step 1, which A consumed 1.02 seconds ago.
     ///
@@ -1641,9 +1658,16 @@ actor APIClient {
             break
         }
 
-        if let inflight = refreshTask { return try await inflight.value }
+        // Only this session's: a sign-in's first refresh must not come back
+        // with the last person's pair because theirs was still out.
+        if let refreshing, refreshing.sessionID == seen.sessionID {
+            return try await refreshing.task.value
+        }
         let task = Task<Tokens, Error> {
-            defer { refreshTask = nil }
+            // Its own marker only: a newer session's refresh may have taken
+            // the place meanwhile, and clearing that one would let its token
+            // be sent twice.
+            defer { if refreshing?.sessionID == seen.sessionID { refreshing = nil } }
             Log.auth.info("token refresh starting")
             var req = URLRequest(url: Config.baseURL.appending(path: "/api/auth/token/refresh"))
             ClientHeader.stamp(&req)
@@ -1774,7 +1798,8 @@ actor APIClient {
             let fresh = Tokens(
                 accessToken: r.accessToken,
                 refreshToken: r.refreshToken,
-                expiresAt: Date().addingTimeInterval(TimeInterval(r.expiresIn))
+                expiresAt: Date().addingTimeInterval(TimeInterval(r.expiresIn)),
+                sessionID: seen.sessionID
             )
             // NOT saved if the session ended while this was in flight: that
             // would resurrect a signed-out user's tokens. The pair is still
@@ -1793,7 +1818,7 @@ actor APIClient {
             }
             return committed
         }
-        refreshTask = task
+        refreshing = Refreshing(sessionID: seen.sessionID, task: task)
         return try await task.value
     }
 }

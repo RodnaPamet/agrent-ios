@@ -12,26 +12,29 @@ struct ChannelAttachmentView: View {
     let postID: String
     let attachment: ChannelPost.Attachment
 
-    @State private var data: Data?
+    /// A voice note's bytes. A photo is decoded once, as it arrives, down to
+    /// what the screen shows: a small file can hold a very large picture, and
+    /// decoding it in `body` would do that again on every pass.
+    @State private var voiceNote: Data?
+    @State private var photo: UIImage?
+    @State private var unreadable = false
     @State private var refused = false
     @State private var failed = false
     @State private var player = VoiceNotePlayer()
 
     var body: some View {
         Group {
-            if let data {
-                if attachment.isVoice {
-                    voice(data)
-                } else if let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxHeight: 320)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .accessibilityLabel(VoiceNoteWords.photo)
-                } else {
-                    note("Снимката не може да бъде показана.")
-                }
+            if let voiceNote {
+                voice(voiceNote)
+            } else if let photo {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityLabel(VoiceNoteWords.photo)
+            } else if unreadable {
+                note("Снимката не може да бъде показана.")
             } else if refused {
                 note(VoiceNoteWords.membersOnly)
             } else if failed {
@@ -81,9 +84,16 @@ struct ChannelAttachmentView: View {
     }
 
     private func load() async {
-        guard data == nil else { return }
+        guard voiceNote == nil, photo == nil, !unreadable else { return }
         do {
-            data = try await ChannelsAPI.attachment(postID)
+            let data = try await ChannelsAPI.attachment(postID)
+            if attachment.isVoice {
+                voiceNote = data
+            } else if let image = AccountAvatarAPI.image(from: data, longestSide: AccountAvatarAPI.maxPhotoPixelSize) {
+                photo = image
+            } else {
+                unreadable = true
+            }
         } catch APIClient.APIError.http(let status, _, _, _, _) where status == 404 {
             refused = true
         } catch {

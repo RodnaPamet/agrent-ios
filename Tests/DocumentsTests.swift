@@ -295,6 +295,8 @@ final class DocumentsTests: XCTestCase {
         let body = app[initStart.lowerBound..<initEnd.upperBound]
         XCTAssertTrue(body.contains("PreviewFile.removeAll()"))
         XCTAssertTrue(body.contains("FarmRecordAPI.removeGenerated()"))
+        XCTAssertTrue(body.contains("ExportsAPI.removeKept()"))
+        XCTAssertTrue(body.contains("VoiceNoteRecorder.removeLeftovers()"))
         XCTAssertTrue(body.contains("NoURLCache.install()"), "positive control: this is the app's init")
     }
 

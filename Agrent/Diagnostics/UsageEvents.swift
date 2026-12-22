@@ -76,6 +76,10 @@ final class UsageEvents {
         // The share kit (P6.9, agri-saas #2772): which channel a farm's page
         // or a listing left by. The server's `SHARE_EVENT_NAMES.profile` and
         // `.listing`; never the handle, the listing or the recipient.
+        /// The publish prompt on «Дом» (agri-saas #2782, #3761): shown, and a
+        /// page made public. Counts only, as the web's.
+        case profilePromptShown = "profile_prompt_shown"
+        case profilePublished = "profile_published"
         case profileShareNative = "profile_share_native"
         case profileShareViber = "profile_share_viber"
         case profileShareWhatsApp = "profile_share_whatsapp"

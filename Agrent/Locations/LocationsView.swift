@@ -82,7 +82,7 @@ struct LocationsView: View {
             // Cheap the rest of the time: an unchanged list is a 304
             // (#329), and a failed read leaves the list on screen.
             .sheet(isPresented: $streetSlope) { StreetSlopeSheet() }
-            .sheet(isPresented: $exporting) { ExportsSheet(locationID: nil) }
+            .sheet(isPresented: $exporting, onDismiss: ExportsAPI.removeKept) { ExportsSheet(locationID: nil) }
             .sheet(isPresented: $importing, onDismiss: refreshBlocks) {
                 SpatialImportView(blocks: store.state.value ?? [], onFinished: refreshBlocks)
             }

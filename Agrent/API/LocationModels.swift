@@ -115,9 +115,8 @@ struct Location: Decodable, Equatable, Sendable, Identifiable {
 
 /// A geographic extent, decoded from a four-element GeoJSON-order array.
 ///
-/// THE ORDER IS LONGITUDE FIRST: `[minLon, minLat, maxLon, maxLat]`. Measured:
-/// `[24.2001, 43.1079, 24.3047, 43.1964]` for a farm in Pleven, which is ~43°N
-/// ~24°E.
+/// THE ORDER IS LONGITUDE FIRST: `[minLon, minLat, maxLon, maxLat]`. A farm at
+/// ~43°N ~24°E arrives as `[24.0, 43.0, 24.1, 43.1]`.
 ///
 /// This is a named type rather than `[Double]` precisely so the order cannot
 /// be applied positionally by a later reader. Fed straight into an
@@ -197,7 +196,7 @@ struct Parcel: Decodable, Equatable, Hashable, Sendable, Identifiable {
     let name: String
 
     /// The farmer's own name for the parcel (owner, 2026-11-17, #667) —
-    /// «Нивата до реката» where the papers say «20688.13». What the app and
+    /// «Нивата до реката» where the papers say «00000.13». What the app and
     /// Агрент call it; the ДНЕВНИК never prints it. Absent on a server
     /// before agri-saas#3170, and nil then, so a `var` with a default: the
     /// memberwise init keeps working and a rename can update it in place.
@@ -277,7 +276,7 @@ struct Parcel: Decodable, Equatable, Hashable, Sendable, Identifiable {
 /// NESTING IS FOUR DEEP: `coordinates[polygon][ring][point][lon, lat]`.
 ///
 /// Ring 0 of each polygon is the OUTER boundary; every further ring is a HOLE.
-/// This is not hypothetical — the owner's parcel `15655-19` is one polygon
+/// This is not hypothetical — the owner's parcel `00000-19` is one polygon
 /// with FIVE rings, so four holes, on day one. Flattening all rings into a
 /// single polygon draws those holes as solid land across a 32-hectare field.
 struct ParcelGeometry: Decodable, Equatable, Sendable {

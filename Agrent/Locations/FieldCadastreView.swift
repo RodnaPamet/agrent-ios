@@ -5,7 +5,7 @@ import SwiftUI
 /// (owner, 2026-12-07, #743).
 ///
 /// A farm's numbered parcel is often a whole масив or more — measured,
-/// «20688.13» is all 118 имоти of масив 13 — so it has no single full number
+/// «00000.13» is all 118 имоти of масив 13 — so it has no single full number
 /// to show. The field keeps its name, and this lists what is inside it, each
 /// with its own number, drawn over the field on the map.
 ///
@@ -328,7 +328,7 @@ enum FieldCadastreWords {
     static let noSettlement = "Не е ясно в кое населено място е блокът, затова парцелите не могат да бъдат показани."
     static let truncated = "Показани са само част от парцелите в блока."
 
-    /// «ФБ 20688-1365»: a physical block's screen.
+    /// «ФБ 00000-1365»: a physical block's screen.
     static func blockName(_ id: String) -> String { "ФБ \(id)" }
     static let blockHint = "Показва кадастралните парцели в този физически блок"
 
