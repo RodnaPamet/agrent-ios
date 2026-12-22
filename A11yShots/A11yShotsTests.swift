@@ -3852,7 +3852,7 @@ final class A11yShotsTests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", "Винаги първо")).firstMatch
         XCTAssertTrue(pinned.waitForExistence(timeout: 5), "no fixed row\n\(app.debugDescription)")
         XCTAssertTrue(pinned.label.hasPrefix("Дом"), "the fixed row is not «Дом»: \(pinned.label)")
-        XCTAssertFalse(app.buttons["Премахни Начало от долната лента"].exists, "«Дом» can be removed")
+        XCTAssertFalse(app.buttons["Премахни Дом от долната лента"].exists, "«Дом» can be removed")
         XCTAssertTrue(app.buttons["Премахни Дневник от долната лента"].exists,
                       "positive control: a chosen tab can be removed")
         Thread.sleep(forTimeInterval: 1)
@@ -3867,7 +3867,7 @@ final class A11yShotsTests: XCTestCase {
         for _ in 0..<6 where !(lastOffered.exists && lastOffered.isHittable) { app.swipeUp() }
         XCTAssertTrue(lastOffered.exists, "positive control: «В менюто» was read to its last row")
         XCTAssertFalse(tasksOffered.exists, "«Задачи» is offered for the bar")
-        XCTAssertFalse(app.buttons["Добави Начало в долната лента"].exists, "«Дом» is offered twice")
+        XCTAssertFalse(app.buttons["Добави Дом в долната лента"].exists, "«Дом» is offered twice")
         capture("10f-admin-bottom-bar-menu", app: app)
 
         // NOT «Запази».

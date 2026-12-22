@@ -205,7 +205,7 @@ struct TabCustomiserView: View {
                 .font(.footnote)
                 .foregroundStyle(Palette.secondaryText)
         }
-        // One element, read as «Начало, Винаги първо».
+        // One element, read as «Дом, Винаги първо».
         .accessibilityElement(children: .combine)
     }
 
