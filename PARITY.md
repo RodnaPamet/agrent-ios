@@ -2405,6 +2405,13 @@ be read outdoors fails before any parity gap matters.
 - **«Изтриване на профила»:** above the request, «Стопанства, които ще останат без собственик» and why.
   - Each farm with other people gets a «Нов собственик» picker and «Предай собствеността» (`POST /deletion/handover`). Machine operators aren't offered, with the reason under the farm. A farm that's only the person's is only mentioned.
   - The request is never blocked. With a farm still unhanded, the question warns for each one («Ако продължите, никой няма да може да управлява „{farm}“.»), and its button reads «Продължи без предаване».
+- **After screening web #3792:**
+  - The server leaves machine operators out of `candidates`. «Механизатор не може…» shows when there are fewer candidates than members, until the server adds an explicit count.
+  - «Само Вие сте…» shows only with no other members. With members but no candidates, the farm says nobody there can become owner right now.
+  - One confirmation before the handover names the person and the farm, and says the change takes effect at once and isn't reversed if the deletion is cancelled.
+  - The picker shows name and role. It adds the optional `email` when the name is missing or shared.
+  - `MFA_REQUIRED` gets a sentence naming the farm.
+  - The warning says administrators keep their rights, that the owner and the ability to appoint one are what's lost, and that the farm, its records and public page stay.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
 - **Strings:** all DRAFT, including `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE`. They're replaced by the web PR's.

@@ -36,7 +36,13 @@ enum FarmHandoverAPI {
         /// Other active members, owners or not. Zero: the farm is the
         /// person's alone, and only mentioned.
         let otherActiveMembers: Int
+        /// Those who can become owner. The server leaves machine operators
+        /// out, so fewer candidates than members means some were left out.
         let candidates: [Candidate]
+
+        /// Members left out of the candidates: machine operators, until the
+        /// server says how many (a count is being added to the answer).
+        var leftOut: Bool { candidates.count < otherActiveMembers }
 
         var id: String { tenantSlug }
 
@@ -67,19 +73,33 @@ enum FarmHandoverAPI {
         let userId: String
         let name: String?
         let role: String
+        /// Optional: said when the name is missing or two share it, so the
+        /// person can tell whom they are choosing.
+        var email: String? = nil
 
         var id: String { userId }
 
-        /// A machine operator can't own a farm: the server refuses it
-        /// (`HANDOVER_CANDIDATE_INELIGIBLE`), so it isn't offered.
+        /// The server leaves machine operators out already; kept as a second
+        /// line, since one handed over is refused
+        /// (`HANDOVER_CANDIDATE_INELIGIBLE`).
         var canOwn: Bool { role != "MECHANISATOR" }
 
-        /// The name, or what they are when they published none.
-        var label: String {
-            guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
-                return FarmHandoverText.person
-            }
+        /// The published name, trimmed, or nil.
+        var givenName: String? {
+            guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
             return name
+        }
+
+        /// The name, or what they are when they published none.
+        var label: String { givenName ?? FarmHandoverText.person }
+
+        /// As the picker says it, among `all`: name and role, and the email
+        /// when the name is missing or another candidate has the same one.
+        func choice(among all: [Candidate]) -> String {
+            let twin = givenName.map { mine in all.contains { $0.userId != userId && $0.givenName == mine } } ?? true
+            let mail = twin ? email?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+            return [label, ProfileView.roleLabel(role)?.lowercased(), mail.flatMap { $0.isEmpty ? nil : $0 }]
+                .compactMap { $0 }.joined(separator: ", ")
         }
     }
 
@@ -172,7 +192,13 @@ final class FarmHandoverStore {
             return true
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return false }
-            failure[farm.tenantSlug] = UserMessage.text(for: error)
+            // A farm that asks for a second factor asks it of this too: said
+            // with the farm's name, as the generic sentence has none.
+            if case APIClient.APIError.http(403, "MFA_REQUIRED"?, _, _, _) = error {
+                failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
+            } else {
+                failure[farm.tenantSlug] = UserMessage.text(for: error)
+            }
             return false
         }
     }
@@ -181,17 +207,27 @@ final class FarmHandoverStore {
 /// The words. DRAFT: the web PR's strings replace them when they land.
 enum FarmHandoverText {
     static let title = "Стопанства, които ще останат без собственик"
-    static let why = "След изтриването никой няма да може да управлява стопанството: да кани хора, да променя роли или да го изтрие."
+    static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството, записите му и публичната му страница остават."
     static let newOwner = "Нов собственик"
     static let choose = "Изберете"
     static let handOver = "Предай собствеността"
     static let continueWithout = "Продължи без предаване"
     static let mechanisatorCant = "Механизатор не може да стане собственик. Първо му дайте друга роля от „Членове“."
+    static func nobodyCan(_ farm: String) -> String {
+        "В „\(farm)“ има други хора, но никой от тях не може да стане собственик в момента."
+    }
+    static func confirmTitle(name: String, farm: String) -> String {
+        "\(name) да стане ли собственик на „\(farm)“?"
+    }
+    static let confirmMessage = "Промяната важи веднага. Ако после откажете изтриването на профила, тя няма да бъде отменена."
+    static func needsSecondFactor(_ farm: String) -> String {
+        "„\(farm)“ изисква потвърждение с втори фактор. Отворете стопанството в приложението, въведете кода и опитайте отново."
+    }
     static func alone(_ farm: String) -> String {
         "Само Вие сте в „\(farm)“. То ще остане без собственик, но в него няма други хора."
     }
     static func warning(_ farm: String) -> String {
-        "Ако продължите, никой няма да може да управлява „\(farm)“."
+        "Ако продължите, „\(farm)“ ще остане без собственик и никой няма да може да назначи нов."
     }
     static func handedOver(name: String, farm: String) -> String {
         "\(name) вече е собственик на „\(farm)“. Вие сте администратор до изтриването на профила."
@@ -206,6 +242,8 @@ enum FarmHandoverText {
 /// name, so a failed read shows nothing and the flow goes on as before.
 struct FarmHandoverSections: View {
     @Bindable var store: FarmHandoverStore
+    /// The farm whose handover waits for its one question.
+    @State private var confirming: FarmHandoverAPI.Farm?
 
     var body: some View {
         if let farms = store.farms, !farms.isEmpty {
@@ -218,7 +256,27 @@ struct FarmHandoverSections: View {
             ForEach(farms) { farm in
                 farmSection(farm)
             }
+            // Once, before the write: whom, which farm, and that it holds
+            // whatever becomes of the deletion.
+            .confirmationDialog(confirmTitle, isPresented: Binding(
+                get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                titleVisibility: .visible, presenting: confirming) { farm in
+                Button(FarmHandoverText.handOver, role: .destructive) {
+                    Task { await store.handOver(farm) }
+                }
+                .accessibilityInputLabels(A11y.Spoken.handOver)
+                Button("Отказ", role: .cancel) {}
+                    .accessibilityInputLabels(A11y.Spoken.cancel)
+            } message: { _ in
+                Text(FarmHandoverText.confirmMessage)
+            }
         }
+    }
+
+    private var confirmTitle: String {
+        guard let farm = confirming, let id = store.chosen[farm.tenantSlug],
+              let person = farm.candidates.first(where: { $0.userId == id }) else { return FarmHandoverText.handOver }
+        return FarmHandoverText.confirmTitle(name: person.label, farm: farm.farmName)
     }
 
     @ViewBuilder
@@ -228,20 +286,23 @@ struct FarmHandoverSections: View {
                 Label(FarmHandoverText.handedOver(name: name, farm: farm.farmName), systemImage: "checkmark.circle")
                     .foregroundStyle(Palette.success)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if farm.otherActiveMembers == 0 || farm.candidates.isEmpty {
+            } else if farm.otherActiveMembers == 0 {
                 Text(FarmHandoverText.alone(farm.farmName)).fixedSize(horizontal: false, vertical: true)
+            } else if farm.candidates.filter(\.canOwn).isEmpty {
+                Text(FarmHandoverText.nobodyCan(farm.farmName)).fixedSize(horizontal: false, vertical: true)
             } else {
                 Picker(FarmHandoverText.newOwner, selection: Binding(
                     get: { store.chosen[farm.tenantSlug] ?? "" },
                     set: { store.chosen[farm.tenantSlug] = $0.isEmpty ? nil : $0 })) {
                     Text(FarmHandoverText.choose).tag("")
-                    ForEach(farm.candidates.filter(\.canOwn)) { person in
-                        Text(person.label).tag(person.userId)
+                    let people = farm.candidates.filter(\.canOwn)
+                    ForEach(people) { person in
+                        Text(person.choice(among: people)).tag(person.userId)
                     }
                 }
                 .accessibilityInputLabels(A11y.Spoken.newOwner)
                 Button {
-                    Task { await store.handOver(farm) }
+                    confirming = farm
                 } label: {
                     if store.sending == farm.tenantSlug {
                         ProgressView()
@@ -262,7 +323,7 @@ struct FarmHandoverSections: View {
                     if store.handedOver[farm.tenantSlug] == nil, farm.otherActiveMembers > 0 {
                         Text(FarmHandoverText.warning(farm.farmName))
                     }
-                    if store.handedOver[farm.tenantSlug] == nil, farm.candidates.contains(where: { !$0.canOwn }) {
+                    if store.handedOver[farm.tenantSlug] == nil, farm.leftOut {
                         Text(FarmHandoverText.mechanisatorCant)
                     }
                     if let failure = store.failure[farm.tenantSlug] {

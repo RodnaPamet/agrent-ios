@@ -13,10 +13,12 @@ final class FarmHandoverTests: XCTestCase {
 
     private let answer = #"""
     {"farms":[
-      {"tenantSlug":"sintetichna","farmName":"Синтетична ферма","otherActiveMembers":2,
-       "candidates":[{"userId":"u-a","name":"Иван Тестов","role":"ADMIN"},
-                     {"userId":"u-m","name":"Петър Тестов","role":"MECHANISATOR"}]},
+      {"tenantSlug":"sintetichna","farmName":"Синтетична ферма","otherActiveMembers":4,
+       "candidates":[{"userId":"u-a","name":"Иван Тестов","role":"ADMIN","email":"a@example.invalid"},
+                     {"userId":"u-b","name":"Иван Тестов","role":"EDITOR","email":"b@example.invalid"},
+                     {"userId":"u-c","name":null,"role":"READER"}]},
       {"tenantSlug":"sama","farmName":"Тестово стопанство","otherActiveMembers":0,"candidates":[]},
+      {"tenantSlug":"nikoy","farmName":"Опитно поле","otherActiveMembers":1,"candidates":[]},
       {"farmName":"Без адрес"}
     ]}
     """#
@@ -29,11 +31,30 @@ final class FarmHandoverTests: XCTestCase {
 
     func testTheFarmsDecodeAndAnUnreadableOneCostsOnlyItself() throws {
         let farms = try farms()
-        XCTAssertEqual(farms.map(\.tenantSlug), ["sintetichna", "sama"])
-        XCTAssertEqual(farms[0].candidates.map(\.userId), ["u-a", "u-m"])
-        XCTAssertTrue(farms[0].candidates[0].canOwn)
-        XCTAssertFalse(farms[0].candidates[1].canOwn, "a machine operator is not offered")
+        XCTAssertEqual(farms.map(\.tenantSlug), ["sintetichna", "sama", "nikoy"])
+        XCTAssertEqual(farms[0].candidates.map(\.userId), ["u-a", "u-b", "u-c"])
+        XCTAssertEqual(farms[0].candidates[0].email, "a@example.invalid")
+        XCTAssertNil(farms[0].candidates[2].email, "the email is optional")
         XCTAssertEqual(farms[1].otherActiveMembers, 0)
+    }
+
+    /// The server leaves machine operators out of the candidates, so fewer
+    /// candidates than members is what says some were left out.
+    func testFewerCandidatesThanMembersSaysSomeWereLeftOut() throws {
+        let farms = try farms()
+        XCTAssertTrue(farms[0].leftOut, "4 members, 3 candidates")
+        XCTAssertFalse(farms[1].leftOut, "alone")
+        XCTAssertTrue(farms[2].leftOut, "1 member, nobody who can own")
+    }
+
+    /// Name and role; the email only when the name is missing or shared.
+    func testTheChoiceTellsPeopleApart() throws {
+        let people = try farms()[0].candidates
+        XCTAssertEqual(people[0].choice(among: people), "Иван Тестов, администратор, a@example.invalid")
+        XCTAssertEqual(people[1].choice(among: people), "Иван Тестов, редактор, b@example.invalid")
+        XCTAssertEqual(people[2].choice(among: people), "Потребител, читател")
+        let alone = [people[0]]
+        XCTAssertEqual(people[0].choice(among: alone), "Иван Тестов, администратор", "a unique name needs no email")
     }
 
     /// An older server, a refusal or an odd body: nothing to warn about, and
@@ -70,14 +91,15 @@ final class FarmHandoverTests: XCTestCase {
                                       })
         await store.load()
         let farm = try XCTUnwrap(store.farms?.first)
-        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["sintetichna"], "a farm with nobody else is only mentioned")
+        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["sintetichna", "nikoy"],
+                       "a farm with nobody else is only mentioned")
 
         let unchosen = await store.handOver(farm)
         XCTAssertFalse(unchosen)
-        store.chosen[farm.tenantSlug] = "u-m"
-        let operatorChosen = await store.handOver(farm)
-        XCTAssertFalse(operatorChosen)
-        XCTAssertTrue(seen.sent.isEmpty, "nothing sent without an owner who can be one")
+        store.chosen[farm.tenantSlug] = "u-nobody"
+        let stranger = await store.handOver(farm)
+        XCTAssertFalse(stranger)
+        XCTAssertTrue(seen.sent.isEmpty, "nothing sent without a candidate the server offered")
 
         store.chosen[farm.tenantSlug] = "u-a"
         let ok = await store.handOver(farm)
@@ -85,7 +107,7 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertEqual(seen.sent.map(\.0), ["sintetichna"])
         XCTAssertEqual(seen.sent.map(\.1), ["u-a"])
         XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
-        XCTAssertTrue(store.unhandedShared.isEmpty, "the confirmation no longer warns for it")
+        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["nikoy"], "the confirmation no longer warns for it")
     }
 
     func testAFailedHandoverSaysWhyAndLeavesTheWarning() async throws {
@@ -100,7 +122,21 @@ final class FarmHandoverTests: XCTestCase {
         let ok = await store.handOver(farm)
         XCTAssertFalse(ok)
         XCTAssertEqual(store.failure["sintetichna"], UserMessage.bulgarian["HANDOVER_CANDIDATE_INELIGIBLE"])
-        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["sintetichna"])
+        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["sintetichna", "nikoy"])
+    }
+
+    /// A farm that asks for a second factor: said with its name.
+    func testAFarmAskingForASecondFactorIsNamed() async throws {
+        let store = FarmHandoverStore(read: { [json = answer] in FarmHandoverAPI.decodeFarms(Data(json.utf8)) },
+                                      send: { _, _ in
+                                          throw APIClient.APIError.http(status: 403, code: "MFA_REQUIRED",
+                                                                        message: nil, params: nil, retryAfterSeconds: nil)
+                                      })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        _ = await store.handOver(farm)
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.needsSecondFactor("Синтетична ферма"))
     }
 
     func testAFailedReadShowsNothingAndNeverBlocks() async {
@@ -117,7 +153,9 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertEqual(DeleteAccountView.confirmMessage(leaving: ["Синтетична ферма"]),
                        "Ако продължите, никой няма да може да управлява „Синтетична ферма“. "
                        + AccountDeletionText.confirmMessage)
-        for sentence in [FarmHandoverText.why, FarmHandoverText.mechanisatorCant,
+        for sentence in [FarmHandoverText.why, FarmHandoverText.mechanisatorCant, FarmHandoverText.confirmMessage,
+                         FarmHandoverText.nobodyCan("Опитно поле"),
+                         FarmHandoverText.needsSecondFactor("Опитно поле"),
                          FarmHandoverText.alone("Тестово стопанство"), FarmHandoverText.warning("Тестово стопанство"),
                          FarmHandoverText.handedOver(name: "Иван Тестов", farm: "Тестово стопанство"),
                          UserMessage.bulgarian["FARM_NOT_OWNED"] ?? "",
@@ -143,6 +181,11 @@ final class FarmHandoverTests: XCTestCase {
         let without = try XCTUnwrap(view.range(of: "Button(FarmHandoverText.continueWithout, role: .destructive) {"))
         let delete = try XCTUnwrap(view.range(of: "Task { await delete() }", range: without.upperBound..<view.endIndex))
         XCTAssertLessThan(view.distance(from: without.upperBound, to: delete.lowerBound), 60)
+
+        // The handover itself asks once first, naming whom and which farm.
+        let step = try source("Agrent/Account/FarmHandover.swift")
+        XCTAssertTrue(step.contains("confirming = farm"))
+        XCTAssertTrue(step.contains("FarmHandoverText.confirmTitle(name: person.label, farm: farm.farmName)"))
 
         let pending = try source("Agrent/Auth/DeletionPendingView.swift")
         XCTAssertTrue(pending.contains("FarmHandoverSheet(store: handover)"), "the step from the recovery screen")
