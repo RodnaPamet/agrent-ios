@@ -185,10 +185,11 @@ enum AccountSuspensionText {
     static let cancelling = "Отменяне на изтриването"
     static let deletionCancelled = "Изтриването е отменено. Достъпът до профила остава спрян."
 
-    /// The person's own deletion, with the server's date, and — before they
-    /// choose — that cancelling it does not bring the farm back.
+    /// The person's own deletion, with the server's date, and that it can be
+    /// cancelled while suspended: agri-saas #3792's `suspended.erasure.pending`.
+    /// That the access stays suspended after is said once they cancel.
     static func deletionPending(erasesAt: Date) -> String {
-        "Заявили сте изтриване на профила. Той ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) "
-            + "Можете да отмените изтриването, но достъпът до профила ще остане спрян."
+        "Профилът Ви ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) "
+            + "Можете да отмените и докато достъпът е спрян."
     }
 }

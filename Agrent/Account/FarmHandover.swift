@@ -169,6 +169,9 @@ final class FarmHandoverStore {
     /// more: handed over, another owner's account usable again, or the farm
     /// deleted, in those same seconds. So no new owner is named.
     private(set) var settled: Set<String> = []
+    /// Farms whose lost answer the list could not settle either: «Провери
+    /// отново» reads it again.
+    private(set) var unchecked: Set<String> = []
 
     /// Nothing left to do for this farm: handed over on this screen, or
     /// gone from the list after a lost answer.
@@ -225,6 +228,7 @@ final class FarmHandoverStore {
               let person = farm.candidates.first(where: { $0.userId == userId }), person.canOwn else { return false }
         sending = farm.tenantSlug
         failure[farm.tenantSlug] = nil
+        unchecked.remove(farm.tenantSlug)
         defer { sending = nil }
         let epoch = SessionEpoch.current
         do {
@@ -240,13 +244,12 @@ final class FarmHandoverStore {
                 failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
                 owesFactor = farm.tenantSlug
                 retrying = farm.tenantSlug
-            } else if ChatPolicy.outcomeUnknown(error) {
-                // A timeout, a dropped connection or a gateway's 5xx says
-                // nothing about whether the server made the change, so «not
-                // handed over» would be a claim the app cannot support. It
-                // says so, and asks the server: the farm is still listed
-                // only while this person owns it.
-                failure[farm.tenantSlug] = FarmHandoverText.outcomeUnknown
+            } else if Self.answerLost(error) {
+                // «Not handed over» would be a claim the app cannot support:
+                // the change may have been made. It says so, and asks the
+                // server: the farm is still listed only while this person
+                // owns it.
+                failure[farm.tenantSlug] = FarmHandoverText.handoverUnknown(farm.farmName)
                 return await settle(farm, epoch: epoch)
             } else {
                 failure[farm.tenantSlug] = UserMessage.text(for: error)
@@ -263,11 +266,18 @@ final class FarmHandoverStore {
     /// Still in it, it was not handed over and can be sent again. A failed
     /// read leaves «unknown» on screen, which stays true.
     private func settle(_ farm: FarmHandoverAPI.Farm, epoch: Int) async -> Bool {
-        guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return false }
         let slug = farm.tenantSlug
+        guard let fresh = await read() else {
+            guard SessionEpoch.isCurrent(epoch) else { return false }
+            failure[slug] = FarmHandoverText.handoverUnknownStill(farm.farmName)
+            unchecked.insert(slug)
+            return false
+        }
+        guard SessionEpoch.isCurrent(epoch) else { return false }
+        unchecked.remove(slug)
         guard !fresh.contains(where: { $0.tenantSlug == slug }) else {
             farms = fresh
-            failure[slug] = FarmHandoverText.notHandedOver
+            failure[slug] = FarmHandoverText.handoverFailed
             return false
         }
         // Kept in its place, so the row can say who owns it now.
@@ -278,6 +288,32 @@ final class FarmHandoverStore {
         failure[slug] = nil
         settled.insert(slug)
         return true
+    }
+
+    /// The row says «unknown»: the list is being read, or couldn't be.
+    func isUncertain(_ slug: String) -> Bool { unchecked.contains(slug) || (sending == slug && failure[slug] != nil) }
+
+    /// «Провери отново»: the list read once more, nothing sent.
+    @discardableResult
+    func checkAgain(_ farm: FarmHandoverAPI.Farm) async -> Bool {
+        guard sending == nil, unchecked.contains(farm.tenantSlug) else { return false }
+        sending = farm.tenantSlug
+        defer { sending = nil }
+        failure[farm.tenantSlug] = FarmHandoverText.handoverUnknown(farm.farmName)
+        return await settle(farm, epoch: SessionEpoch.current)
+    }
+
+    /// The web's rule (#3792): no answer at all, a 401, a 5xx, or
+    /// `FARM_NOT_OWNED` — which another device's handover, made first or by
+    /// this very request, also answers — leaves whether it happened unknown.
+    /// A definite refusal (a 409's ineligible candidate) is not read again.
+    nonisolated static func answerLost(_ error: any Error) -> Bool {
+        if error is URLError { return true }
+        if case APIClient.APIError.notSignedIn = error { return true }
+        if case APIClient.APIError.http(let status, let code, _, _, _) = error {
+            return status == 401 || status >= 500 || code == "FARM_NOT_OWNED"
+        }
+        return false
     }
 }
 
@@ -300,17 +336,26 @@ extension FarmHandoverStore {
     func factorDismissed() { owesFactor = nil }
 }
 
-/// The words. DRAFT: the web PR's strings replace them when they land.
+/// The words: agri-saas #3792's `account.security.deletion.farms.*` at
+/// 41a50947, but for `noLongerNeeded`, `choose`, `open` and `person`, the
+/// phone's own.
 enum FarmHandoverText {
     static let title = "Стопанства, които ще останат без собственик"
     static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството и записите му остават, но публичната му страница ще бъде свалена."
     /// The handover's answer was lost; the list is being read again.
-    static let outcomeUnknown = "Не е ясно дали собствеността е предадена. Проверяваме отново."
+    static func handoverUnknown(_ farm: String) -> String {
+        "Не знаем дали „\(farm)“ е предадено — проверяваме."
+    }
+    /// …and that read failed too.
+    static func handoverUnknownStill(_ farm: String) -> String {
+        "Не успяхме да проверим дали „\(farm)“ е предадено. Проверете отново, преди да опитате пак."
+    }
+    static let checkAgain = "Провери отново"
     /// Read again after a lost answer: gone from the list. Neutral, because
     /// the list doesn't say whether the handover or something else did it.
     static let noLongerNeeded = "Стопанството вече има друг собственик или не изисква действие."
     /// Read again after a lost answer: still this person's farm.
-    static let notHandedOver = "Собствеността не е предадена. Опитайте отново."
+    static let handoverFailed = "Собствеността не беше предадена. Опитайте отново или изберете друг човек."
     static let newOwner = "Нов собственик"
     static let choose = "Изберете"
     static let handOver = "Предай собствеността"
@@ -322,7 +367,7 @@ enum FarmHandoverText {
     static func confirmTitle(name: String, farm: String) -> String {
         "\(name) да стане ли собственик на „\(farm)“?"
     }
-    static let enterCode = "Въведете кода"
+    static let enterCode = "Въведи кода"
     static let confirmMessage = "Промяната важи веднага. Ако после откажете изтриването на профила, тя няма да бъде отменена."
     static func needsSecondFactor(_ farm: String) -> String {
         "„\(farm)“ изисква код от приложението Ви за кодове. Въведете го, за да предадете собствеността."
@@ -447,6 +492,17 @@ struct FarmHandoverSections: View {
                 }
                 .disabled(store.sending != nil || store.chosen[farm.tenantSlug] == nil)
                 .accessibilityInputLabels(A11y.Spoken.handOver)
+                // The lost answer the list couldn't settle: read it again
+                // before sending again, as the sentence below asks.
+                if store.unchecked.contains(farm.tenantSlug) {
+                    Button {
+                        Task { await store.checkAgain(farm) }
+                    } label: {
+                        Label(FarmHandoverText.checkAgain, systemImage: "arrow.clockwise")
+                    }
+                    .disabled(store.sending != nil)
+                    .accessibilityInputLabels(A11y.Spoken.checkHandoverAgain)
+                }
             }
         } header: {
             SectionHeader(farm.farmName)
@@ -460,7 +516,9 @@ struct FarmHandoverSections: View {
                         Text(FarmHandoverText.mechanisatorCant)
                     }
                     if let failure = store.failure[farm.tenantSlug] {
-                        Text(failure).foregroundStyle(Palette.error)
+                        // Unknown is a warning, as on the web: nothing is
+                        // known to have failed.
+                        Text(failure).foregroundStyle(store.isUncertain(farm.tenantSlug) ? Palette.warning : Palette.error)
                     }
                 }
             }

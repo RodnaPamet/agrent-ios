@@ -1102,9 +1102,9 @@ enum UserMessage {
         // own: its wording is older than the server's, and re-reading this
         // build's text would not show the new one.
         // Handing a farm over before deleting the account (owner,
-        // 2026-12-22). DRAFT until the web PR's catalogue lands.
-        "FARM_NOT_OWNED": "Вече не сте единственият собственик на това стопанство.",
-        "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик на стопанството. Изберете друг.",
+        // 2026-12-22): agri-saas #3792's `errors.*` at 41a50947.
+        "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
+        "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик: трябва да е активен член, който не е механизатор и чийто профил не е спрян или заявен за изтриване.",
         "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
         "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
         "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",

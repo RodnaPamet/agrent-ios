@@ -701,7 +701,8 @@ final class AuthClient: NSObject {
     /// the sign-in screen instead of an alert, which that refused refresh
     /// could tear down before it is read.
     private func accountDeletionRequested(_ requested: AccountDeletionAPI.Requested) {
-        endSessionLocally(notice: AccountDeletionText.requested(erasesAt: requested.erasesAt))
+        endSessionLocally(notice: AccountDeletionText.requested(erasesAt: requested.erasesAt,
+                                                                       graceDays: requested.graceDays))
         Log.auth.info("account deletion requested; signed out")
     }
 

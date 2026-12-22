@@ -183,7 +183,7 @@ final class AccountSuspensionTests: XCTestCase {
         // follows: no second full stop, no missing one.
         XCTAssertTrue(before.contains("\(BgDate.fullEndingSentence(date)) Можете"), before)
         XCTAssertFalse(before.contains(".."), before)
-        XCTAssertTrue(before.contains("ще остане спрян"), "the offer hides that the suspension stays: \(before)")
+        XCTAssertTrue(before.contains("докато достъпът е спрян"), "the web's sentence (#3792): \(before)")
 
         let after = AccountSuspensionText.deletionCancelled
         XCTAssertTrue(after.contains("Изтриването е отменено"), after)

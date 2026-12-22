@@ -2427,14 +2427,17 @@ be read outdoors fails before any parity gap matters.
   - Until web #3792 is live, the freeze also refuses that verify route (`ACCOUNT_DELETION_PENDING`). That refusal is shown as an ordinary failure sentence.
   - Session-wide sign-in for a frozen person: `/api/auth/native/mfa` → `finishTokenSignIn` → `/me` → `stateAfterSignIn` lands on the recovery screen. The server exempts that route.
   - The warning says administrators keep their rights, and that the owner and the ability to appoint one are what's lost. The farm and its records stay, but its public page is taken down (coordinator, 2026-12-22).
-  - A handover whose answer is lost (a timeout, a dropped connection or a 5xx) never says "not handed over". It says the outcome is unknown and reads the list again, and that read decides:
+  - A handover whose answer is lost never says "not handed over". Lost means no answer, a 401, a 5xx or `FARM_NOT_OWNED`, as on the web (#3792); another device's handover also answers `FARM_NOT_OWNED`. The row says «Не знаем дали „…“ е предадено — проверяваме.» in the warning colour, and reads the list again. That read decides:
     - farm gone from the list: nothing is needed before the deletion any more. The row says «Стопанството вече има друг собственик или не изисква действие.» in place, naming nobody. The server lists a farm only while the person is an active owner and no other owner has a usable account, so the farm also leaves the list when another owner becomes usable or the farm is deleted. The new owner is named only after a confirmed 200;
-    - farm still listed: «Собствеността не е предадена. Опитайте отново.»;
-    - the read fails: the "unknown" sentence stays.
+    - farm still listed: «Собствеността не беше предадена. Опитайте отново или изберете друг човек.»;
+    - the read fails: «Не успяхме да проверим дали „…“ е предадено. Проверете отново, преди да опитате пак.», with «Провери отново», which reads the list again and sends nothing.
+  - A definite refusal (a 409's ineligible candidate) is said at once and the list isn't read again.
+  - A deletion request whose answer is lost to a timeout or a 5xx says «Не знаем дали заявката е получена — може да е записана. Влезте отново, за да проверите.», in the warning colour, with «Влезте отново» (sign-out; signing in shows the recovery screen if it was recorded). A 401 already ends the session with «Сесията Ви е прекратена…».
+  - The sign-in screen after a recorded request uses #3792's `login.deletionRequested` and `…NoDate` (with the server's `graceDays`). The way back is the phone's own, «влезте отново и възстановете профила»: the web's «Профил» → «Сигурност» is its own page. The suspended screen uses `suspended.erasure.pending`.
   - After a successful cancel, no "scheduled for deletion" notice stays. The recovery screen gives way to the farm, and a pending deletion still on the held `/me` (if the refresh failed) is dropped in the same turn. A suspended person sees «Изтриването е отменено…» without the date. Checked in code (`AuthClient.restoreAccount`, `CurrentUserStore.deletionCancelled`); unchanged here.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
-- **Strings:** all DRAFT, including `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE`. They're replaced by the web PR's.
+- **Strings:** from agri-saas #3792 at 41a50947, `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Потребител» (a member with no name), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
 - **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
 ### Built — a page taken down by moderation (agri-saas #3759)

@@ -36,6 +36,8 @@ struct DeleteAccountView: View {
     @Environment(AuthClient.self) private var auth
     @State private var confirming = false
     @State private var failure: String?
+    /// The request's answer was lost: it may have been recorded.
+    @State private var unknown = false
     @State private var handover = FarmHandoverStore()
 
     private typealias Words = AccountDeletionText
@@ -86,10 +88,18 @@ struct DeleteAccountView: View {
                 } message: {
                     Text(Self.confirmMessage(leaving: handover.unhandedShared.map(\.farmName)))
                 }
+                // As the web offers its sign-in link: signing in again shows
+                // which it was — the recovery screen if it was recorded.
+                if unknown {
+                    Button(Words.signInAgain) { auth.signOut() }
+                        .accessibilityInputLabels(A11y.Spoken.signInAgain)
+                }
             } footer: {
                 SectionFooter {
                     if let failure {
-                        Text(failure).foregroundStyle(Palette.error)
+                        // Unknown is a warning, as on the web: nothing is
+                        // known to have failed.
+                        Text(failure).foregroundStyle(unknown ? Palette.warning : Palette.error)
                     }
                 }
             }
@@ -118,10 +128,15 @@ struct DeleteAccountView: View {
     /// clock for a second request.
     private func delete() async {
         failure = nil
+        unknown = false
         do {
             try await auth.requestAccountDeletion()
         } catch {
-            failure = UserMessage.text(for: error)
+            // No answer, or a 5xx, which can come after the write committed
+            // (agri-saas #3792): not «not recorded». A 401 never reaches
+            // here — `AuthClient` ends the session on it.
+            unknown = ChatPolicy.outcomeUnknown(error)
+            failure = unknown ? Words.requestUnknown : UserMessage.text(for: error)
         }
     }
 }
@@ -176,15 +191,26 @@ enum AccountDeletionText {
     /// recovery screen if it was.
     static let sessionEnded = "Сесията Ви е прекратена и заявката за изтриване вероятно е приета. "
         + "Влезте отново, за да видите състоянието на профила."
+    /// The request's answer was lost to a timeout or a 5xx: agri-saas
+    /// #3792's `requestOutcome.unknown` and `signInAgain`.
+    static let requestUnknown = "Не знаем дали заявката е получена — може да е записана. Влезте отново, за да проверите."
+    static let signInAgain = "Влезте отново"
 
     /// On the sign-in screen once the request is recorded: the server's date,
-    /// never one computed here, and how to undo it.
-    static func requested(erasesAt: Date?) -> String {
-        guard let erasesAt else {
-            return "Профилът Ви ще бъде изтрит. Докато срокът тече, можете да влезете отново "
-                + "и да го възстановите."
+    /// or its number of days, never one computed here, and how to undo it.
+    ///
+    /// agri-saas #3792's `login.deletionRequested` / `…NoDate`, but for the
+    /// way back: the web's «отменете от „Профил“ → „Сигурност“» is the web's
+    /// page, and on the phone signing in opens «Възстанови профила» itself.
+    static func requested(erasesAt: Date?, graceDays: Int? = nil) -> String {
+        let back = " Ако промените решението си, влезте отново и възстановете профила."
+        if let erasesAt {
+            return "Заявката за изтриване е записана. Профилът Ви ще бъде изтрит на "
+                + BgDate.fullEndingSentence(erasesAt) + back
         }
-        return "Профилът Ви ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) Дотогава можете "
-            + "да влезете отново и да го възстановите."
+        if let graceDays, graceDays > 0 {
+            return "Заявката за изтриване е записана. Профилът Ви ще бъде изтрит след \(graceDays) дни." + back
+        }
+        return "Заявката за изтриване е записана." + back
     }
 }

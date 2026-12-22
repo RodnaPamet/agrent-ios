@@ -279,7 +279,9 @@ enum A11y {
         static let deleteAccount = spokenNames("Изтрий профила", "Delete account", "Delete profile")
         /// The recovery screen's way back (#281).
         static let newOwner = spokenNames("Нов собственик", "New owner")
-        static let enterFarmCode = spokenNames("Въведете кода", "Код", "Enter code")
+        static let enterFarmCode = spokenNames("Въведи кода", "Въведете кода", "Код", "Enter code")
+        static let signInAgain = spokenNames("Влезте отново", "Влез", "Sign in again")
+        static let checkHandoverAgain = spokenNames("Провери отново", "Провери", "Check again")
         static let handOver = spokenNames("Предай собствеността", "Предай", "Hand over")
         static let farmHandover = spokenNames("Предай стопанствата си", "Стопанства", "Hand over farms")
         static let continueWithoutHandover = spokenNames("Продължи без предаване", "Продължи", "Continue")

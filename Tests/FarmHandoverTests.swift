@@ -194,7 +194,7 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertTrue(store.settled.contains("sintetichna"))
         XCTAssertTrue(store.isDone("sintetichna"))
         XCTAssertNil(store.failure["sintetichna"])
-        XCTAssertEqual(store.farms?.map(\.tenantSlug), ["sintetichna", "nikoy"], "kept in its place")
+        XCTAssertEqual(store.farms?.map(\.tenantSlug), ["sintetichna", "sama", "nikoy"], "kept in its place")
         XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["nikoy"])
     }
 
@@ -209,8 +209,44 @@ final class FarmHandoverTests: XCTestCase {
         store.chosen[farm.tenantSlug] = "u-a"
         let ok = await store.handOver(farm)
         XCTAssertFalse(ok)
-        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.notHandedOver)
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.handoverFailed)
         XCTAssertNil(store.handedOver["sintetichna"])
+        XCTAssertFalse(store.unchecked.contains("sintetichna"))
+    }
+
+    /// The web's rule (#3792): no answer, a 401, a 5xx or FARM_NOT_OWNED is
+    /// unknown; a definite refusal is not, and is not read again.
+    func testWhichAnswersAreLost() {
+        func http(_ status: Int, _ code: String?) -> APIClient.APIError {
+            .http(status: status, code: code, message: nil, params: nil, retryAfterSeconds: nil)
+        }
+        XCTAssertTrue(FarmHandoverStore.answerLost(URLError(.timedOut)))
+        XCTAssertTrue(FarmHandoverStore.answerLost(URLError(.networkConnectionLost)))
+        XCTAssertTrue(FarmHandoverStore.answerLost(APIClient.APIError.notSignedIn))
+        XCTAssertTrue(FarmHandoverStore.answerLost(http(401, nil)))
+        XCTAssertTrue(FarmHandoverStore.answerLost(http(503, nil)))
+        XCTAssertTrue(FarmHandoverStore.answerLost(http(404, "FARM_NOT_OWNED")))
+        XCTAssertFalse(FarmHandoverStore.answerLost(http(409, "HANDOVER_CANDIDATE_INELIGIBLE")))
+        XCTAssertFalse(FarmHandoverStore.answerLost(http(403, "MFA_REQUIRED")))
+    }
+
+    /// A definite refusal says why at once and reads nothing again.
+    func testARefusalIsNotReadAgain() async throws {
+        let reads = Seen()
+        reads.sent = []
+        let store = FarmHandoverStore(read: { [json = answer] in
+            reads.sent.append(("read", ""))
+            return FarmHandoverAPI.decodeFarms(Data(json.utf8))
+        }, send: { _, _ in
+            throw APIClient.APIError.http(status: 409, code: "HANDOVER_CANDIDATE_INELIGIBLE", message: nil,
+                                          params: nil, retryAfterSeconds: nil)
+        })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        _ = await store.handOver(farm)
+        XCTAssertEqual(reads.sent.count, 1, "only the first read")
+        XCTAssertEqual(store.failure["sintetichna"], UserMessage.bulgarian["HANDOVER_CANDIDATE_INELIGIBLE"])
     }
 
     func testALostAnswerWithNoListStaysUnknown() async throws {
@@ -226,12 +262,24 @@ final class FarmHandoverTests: XCTestCase {
         store.chosen[farm.tenantSlug] = "u-a"
         let ok = await store.handOver(farm)
         XCTAssertFalse(ok)
-        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.outcomeUnknown,
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.handoverUnknownStill("Синтетична ферма"),
                        "never «not handed over» without the server saying so")
-        XCTAssertEqual(store.farms?.count, 2, "the list stays on screen")
+        XCTAssertTrue(store.unchecked.contains("sintetichna"), "«Провери отново» is offered")
+        XCTAssertTrue(store.isUncertain("sintetichna"))
+        XCTAssertEqual(store.farms?.count, 3, "the list stays on screen")
         XCTAssertTrue(store.settled.isEmpty)
-        for text in [FarmHandoverText.outcomeUnknown, FarmHandoverText.notHandedOver, FarmHandoverText.noLongerNeeded,
-                     FarmHandoverText.why] {
+
+        // «Провери отново»: read again, and this time it answers, still listed.
+        reads.refuse = false
+        let checked = await store.checkAgain(farm)
+        XCTAssertFalse(checked)
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.handoverFailed)
+        XCTAssertFalse(store.unchecked.contains("sintetichna"))
+        XCTAssertFalse(store.isUncertain("sintetichna"))
+
+        for text in [FarmHandoverText.handoverUnknown("Синтетична ферма"),
+                     FarmHandoverText.handoverUnknownStill("Синтетична ферма"), FarmHandoverText.handoverFailed,
+                     FarmHandoverText.noLongerNeeded, FarmHandoverText.why] {
             XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
         }
         XCTAssertTrue(FarmHandoverText.why.contains("публичната му страница ще бъде свалена"))
