@@ -60,7 +60,7 @@ not.
 ## The app switcher (2026-12-21)
 
 While somebody is signed in, the app's picture in the switcher is the page
-colour and the leaf (`PrivacyCover`): a window put up when the app goes to the
+colour and the leaf (`AppSwitcherCover`): a window put up when the app goes to the
 background and taken off on the return, over sheets too. Never on `inactive`,
 so Face ID, a passkey and permission alerts are not covered. The web has no
 equivalent.

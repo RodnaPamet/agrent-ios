@@ -61,7 +61,7 @@ enum CachedResource {
         // No known user, no cache — see `CacheScope`. The network answer is
         // still published, so the screen works; it is just not remembered.
         guard let scope = CacheScope.current(for: pathAndQuery) else {
-            await publish(await load(pathAndQuery, decode: decode))
+            await publish(await load(pathAndQuery, decode: decode, keeping: keeping))
             return
         }
         let key = ResponseCache.key(scope: scope, pathAndQuery: pathAndQuery)
@@ -153,7 +153,7 @@ enum CachedResource {
             // the entry goes, and the list is asked for once more, outright.
             if tag != nil {
                 if let key { await ResponseCache.shared.remove(key) }
-                return await load(pathAndQuery, conditional: false, decode: decode)
+                return await load(pathAndQuery, conditional: false, decode: decode, keeping: keeping)
             }
             // A 304 nobody asked for: a proxy's. Nothing to show.
             return .failed(UserMessage.text(for: APIClient.APIError.notModified))

@@ -29,9 +29,9 @@ import UIKit
 ///
 /// Not observed on a phone yet: `PARITY.md` lists the check.
 @MainActor
-final class PrivacyCover: NSObject {
+final class AppSwitcherCover: NSObject {
     /// The stored identity answers without waiting on anything, offline too.
-    static let shared = PrivacyCover(signedIn: { SessionIdentity.shared.userID != nil })
+    static let shared = AppSwitcherCover(signedIn: { SessionIdentity.shared.userID != nil })
 
     private let signedIn: () -> Bool
     private var covers: [ObjectIdentifier: UIWindow] = [:]
@@ -70,7 +70,7 @@ final class PrivacyCover: NSObject {
         window.windowLevel = .alert + 1
         // «Тема» is set on the app's own window (`preferredColorScheme`).
         window.overrideUserInterfaceStyle = scene.windows.first?.overrideUserInterfaceStyle ?? .unspecified
-        window.rootViewController = PrivacyCoverController()
+        window.rootViewController = AppSwitcherCoverController()
         window.isHidden = false
         covers[ObjectIdentifier(scene)] = window
     }
@@ -83,7 +83,7 @@ final class PrivacyCover: NSObject {
 }
 
 /// Plain UIKit, so it is drawn in the same pass that adds the window.
-private final class PrivacyCoverController: UIViewController {
+private final class AppSwitcherCoverController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(Palette.Surface.page)
