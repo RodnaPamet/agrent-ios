@@ -41,12 +41,13 @@ final class FormBoxTests: XCTestCase {
         return out
     }
 
-    /// The sample's corners (owner, 2026-12-21): a wide gap, and STRAIGHT
-    /// rules — the phone's ends bent down toward the corner and the sample's
+    /// The chosen corners: a small opening (owner, 2026-12-22, sample «В»:
+    /// «close the borders at the corners a bit more», 20 before) that is still
+    /// an opening, and STRAIGHT rules (2026-12-21) — the phone's ends bent down toward the corner and the sample's
     /// do not («the curved upper borders on the phone and the straight
     /// borders on the sample»). The ends soften by thinning instead.
-    func testTheCornersAreTheSamplesWideAndStraight() throws {
-        XCTAssertGreaterThanOrEqual(OpenCornerEdge.gap, 20, "the corner gap is narrower than the sample's")
+    func testTheCornersAreNearlyClosedAndStraight() throws {
+        XCTAssertEqual(OpenCornerEdge.gap, 6, "the corner opening is not the sample's")
         XCTAssertEqual(OpenCornerEdge.curl, 0, "the rule ends bend instead of running straight")
         let rect = CGRect(x: 0, y: 0, width: 320, height: 200)
         let runs = OpenCornerEdge().runs(in: rect)
@@ -127,6 +128,22 @@ final class FormBoxTests: XCTestCase {
         XCTAssertEqual(edge.width(along: 0, of: 44, run: last), 1, accuracy: 0.001)
     }
 
+    /// The heading row draws the start of the sides, and the first row of
+    /// content goes on from there: the two weights meet where the rows do.
+    func testAFadeStartedInTheHeadingRowGoesOnInTheNext() throws {
+        let edge = OpenCornerEdge().tapered(width: 1)
+        let heading = try XCTUnwrap(OpenCornerEdge(bottom: false, topAtMiddle: true)
+            .runs(in: CGRect(x: 0, y: 0, width: 320, height: 32)).dropFirst().first, "the heading row draws no side")
+        let drawn = try XCTUnwrap(heading.points.last).y - heading.points[0].y
+        XCTAssertEqual(drawn, 16 - OpenCornerEdge.gap, accuracy: 0.01)
+        let next = try XCTUnwrap(OpenCornerEdge(top: false, bottom: false, sidesFadeIn: true, fadedAbove: drawn)
+            .runs(in: CGRect(x: 0, y: 0, width: 320, height: 44)).first)
+        XCTAssertEqual(edge.width(along: 0, of: 44, run: next), edge.width(along: drawn, of: drawn, run: heading),
+                       accuracy: 0.001, "the sides start over under the heading")
+        // Positive control: the fade is still running where the rows meet.
+        XCTAssertLessThan(edge.width(along: 0, of: 44, run: next), 0.9)
+    }
+
     /// The List boxes tell their first and last rows where they are.
     func testTheListBoxMarksItsFirstAndLastRows() throws {
         let source = try String(contentsOf: Self.root.appendingPathComponent(Self.primitives), encoding: .utf8)
@@ -138,11 +155,12 @@ final class FormBoxTests: XCTestCase {
     /// 2026-12-21: «center the 'what' and all relevant words»).
     func testTheHeadingIsCentredInTheTopRule() throws {
         let source = try String(contentsOf: Self.root.appendingPathComponent(Self.primitives), encoding: .utf8)
-        XCTAssertTrue(source.contains(".overlay(alignment: .top) {\n            if let title {\n                FormLegend(title)"),
+        XCTAssertTrue(source.contains("subviews[1].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top"),
                       "the scroll box's heading is not centred")
-        XCTAssertFalse(source.contains(".overlay(alignment: .topLeading) {\n            if let title"), "the scroll box's heading sits at the leading edge")
-        XCTAssertTrue(source.contains("FormLegend(title)\n            .frame(maxWidth: .infinity, alignment: .center)"),
+        let heading = try XCTUnwrap(source.range(of: "struct FormListHeading").map { source[$0.lowerBound...] })
+        XCTAssertTrue(heading.prefix(1700).contains(".frame(maxWidth: .infinity, alignment: .center)"),
                       "the List box's heading is not centred")
+        XCTAssertTrue(source.contains(".multilineTextAlignment(.center)"), "a heading on two lines is not centred")
     }
 
     // MARK: - The sources
@@ -206,7 +224,18 @@ final class FormBoxTests: XCTestCase {
         XCTAssertTrue(sectionBody.contains("FormLegend(title)"))
         XCTAssertFalse(sectionBody.contains("FormRule()"), "a rule under the heading: the heading is on its own row again")
         let heading = try XCTUnwrap(primitives.range(of: "struct FormListHeading").map { String(primitives[$0.lowerBound...]) })
-        XCTAssertTrue(heading.prefix(1500).contains("FormLegend(title)") && heading.prefix(1500).contains("legend: true"))
+        XCTAssertTrue(heading.prefix(1700).contains("FormLegend(title)") && heading.prefix(1700).contains("legend: true"))
+    }
+
+    /// A page with more than one box stacks them in `FormSections`, so every
+    /// page has the same distance between them (owner, 2026-12-22).
+    func testAPageOfBoxesStacksThemAtTheOneDistance() {
+        let pages = appSources().filter {
+            $0.0 != Self.primitives && $0.1.components(separatedBy: "FormSection(").count > 2
+        }
+        XCTAssertGreaterThan(pages.count, 3, "positive control: the scrolling pages were found")
+        XCTAssertEqual(pages.filter { !$0.1.contains("FormSections {") }.map(\.0), [],
+                       "boxes stacked at a page's own distance")
     }
 
     /// A page with list boxes uses `formList()`: an inset list clips the

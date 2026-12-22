@@ -253,48 +253,50 @@ struct TaskDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     epordReminder(item)
-                    // Only the record's questions, each in a box, as the
-                    // journal's (owner, 2026-12-20: «only those» — what, when,
-                    // where — «add Who»). Comments close «Какво».
-                    FormSection(TaskDetailWords.what) {
-                        what(item)
-                        TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
-                        related(item)
-                        TaskCommentsSection(
-                            comments: item.comments,
-                            mayComment: TaskCommentRules.mayComment(people.user),
-                            draft: $commentDraft,
-                            sending: store.commenting,
-                            failure: store.commentError
-                        ) { text in
-                            if await store.addComment(text) { commentDraft = "" }
-                        }
-                    }
-                    let when = whenRows(item)
-                    if !when.isEmpty || item.sla?.isBreached == true {
-                        FormSection(TaskDetailWords.when) {
-                            factRows(when)
-                            // The server sends an `sla.label` too. It is not
-                            // rendered — it is a server-authored string and
-                            // nothing establishes it is Bulgarian. The breach
-                            // is stated in words this app owns.
-                            if item.sla?.isBreached == true {
-                                RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
+                    FormSections {
+                        // Only the record's questions, each in a box, as the
+                        // journal's (owner, 2026-12-20: «only those» — what, when,
+                        // where — «add Who»). Comments close «Какво».
+                        FormSection(TaskDetailWords.what) {
+                            what(item)
+                            TaskMachinesSection(store: machines, mayManage: people.user?.permissions?.canAdmin == true)
+                            related(item)
+                            TaskCommentsSection(
+                                comments: item.comments,
+                                mayComment: TaskCommentRules.mayComment(people.user),
+                                draft: $commentDraft,
+                                sending: store.commenting,
+                                failure: store.commentError
+                            ) { text in
+                                if await store.addComment(text) { commentDraft = "" }
                             }
                         }
-                    }
-                    // A field operation's lines are its parcels, each with
-                    // what is done on it; every other task lists its parcels
-                    // on their map.
-                    if lines != nil || parcels != nil {
-                        FormSection(TaskDetailWords.whereTitle) {
-                            if let lines { FieldOperationSection(store: lines) }
-                            if let parcels { TaskParcelsSection(store: parcels) }
+                        let when = whenRows(item)
+                        if !when.isEmpty || item.sla?.isBreached == true {
+                            FormSection(TaskDetailWords.when) {
+                                factRows(when)
+                                // The server sends an `sla.label` too. It is not
+                                // rendered — it is a server-authored string and
+                                // nothing establishes it is Bulgarian. The breach
+                                // is stated in words this app owns.
+                                if item.sla?.isBreached == true {
+                                    RefusalNote(text: "Просрочен срок за реакция.", icon: "exclamationmark.triangle")
+                                }
+                            }
                         }
+                        // A field operation's lines are its parcels, each with
+                        // what is done on it; every other task lists its parcels
+                        // on their map.
+                        if lines != nil || parcels != nil {
+                            FormSection(TaskDetailWords.whereTitle) {
+                                if let lines { FieldOperationSection(store: lines) }
+                                if let parcels { TaskParcelsSection(store: parcels) }
+                            }
+                        }
+                        // Always: «who» nobody is doing it is an answer too
+                        // (owner, 2026-12-22, #886).
+                        FormSection(TaskDetailWords.who) { factRows(whoRows(item)) }
                     }
-                    // Always: «who» nobody is doing it is an answer too
-                    // (owner, 2026-12-22, #886).
-                    FormSection(TaskDetailWords.who) { factRows(whoRows(item)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
