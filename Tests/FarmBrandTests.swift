@@ -237,8 +237,8 @@ final class FarmBrandTests: XCTestCase {
     func testTheConsentIsTheWebsTextAtItsVersion() {
         XCTAssertEqual(PublishingConsent.version, "v3")
         let hash = SHA256.hash(data: Data(PublishingConsent.body.utf8)).map { String(format: "%02x", $0) }.joined()
-        // v3 (agri-saas #3802, owner ruling 2026-12-22): the logo named among
-        // what is public. DRAFT until #3802 is final; the hash moves with it.
+        // v3 (agri-saas #3802 at 64befd1e, owner ruling 2026-12-22): the logo
+        // named among what is public, byte-identical to the web's.
         XCTAssertEqual(hash, "a3b9695a2ea1cf887889fe65ecebadfec2b4b5188ec916649cb6215891437cb1",
                        "the consent text changed: copy the web's text AND its version together")
         XCTAssertTrue(PublishingConsent.body.contains("ЕИК"), "positive control: it is the consent text")
@@ -276,17 +276,30 @@ final class FarmBrandTests: XCTestCase {
     /// A live page whose logo the server withholds (agri-saas #3802): read
     /// tolerantly, and offered the current text from the published section.
     func testAWithheldLogoIsReadAndOffered() throws {
-        let json = #"{"handle":"pobeda","published":true,"consentTextVersion":"v2","imagesWithheld":true}"#
-        XCTAssertTrue(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(json.utf8))).imagesWithheld)
-        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"handle":"pobeda"}"#.utf8))).imagesWithheld,
+        let json = #"{"handle":"pobeda","published":true,"consentTextVersion":"v2","logoWithheld":true}"#
+        XCTAssertTrue(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(json.utf8))).logoWithheld)
+        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"handle":"pobeda"}"#.utf8))).logoWithheld,
                        "absent, from a server before it")
-        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"imagesWithheld":"yes"}"#.utf8)))
-            .imagesWithheld, "odd")
-        XCTAssertTrue(UserMessage.isBulgarianSentence(PublishingConsent.imagesWithheld))
+        XCTAssertFalse(try XCTUnwrap(FarmBrandAPI.decodeDraft(from: Data(#"{"logoWithheld":"yes"}"#.utf8)))
+            .logoWithheld, "odd")
+        XCTAssertTrue(UserMessage.isBulgarianSentence(PublishingConsent.logoWithheld))
         let view = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Agrent/Admin/PublicProfileView.swift"), encoding: .utf8)
-        XCTAssertTrue(view.contains("if draft.imagesWithheld {"), "positive control")
-        XCTAssertTrue(view.contains("Button(PublishingConsent.imagesWithheldAction) { askingConsent = true }"))
+        XCTAssertTrue(view.contains("if draft.logoWithheld {"), "positive control")
+        XCTAssertTrue(view.contains("Button(PublishingConsent.logoWithheldAction) { askingConsent = true }"))
+    }
+
+    /// Logo only (owner, 2026-12-22): photographs are refused by the server
+    /// (400 FARM_BRAND_PHOTOS_UNAVAILABLE), so the phone never sends their
+    /// hashes, and a public page with none draws no gallery.
+    func testNoPhotographIsSentOrExpected() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let api = try String(contentsOf: root.appendingPathComponent("Agrent/API/FarmBrandAPI.swift"), encoding: .utf8)
+        XCTAssertTrue(api.contains("logoWithheld"), "positive control: the brand API")
+        XCTAssertFalse(api.contains("photoMediaHashes"))
+        let page = try String(contentsOf: root.appendingPathComponent("Agrent/PublicFarm/PublicFarmView.swift"),
+                              encoding: .utf8)
+        XCTAssertTrue(page.contains("if !farm.photoUrls.isEmpty {"))
     }
 
     func testTheDraftReadsTheConsentVersion() throws {

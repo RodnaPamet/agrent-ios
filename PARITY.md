@@ -2412,8 +2412,9 @@ be read outdoors fails before any parity gap matters.
 
 - **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.
 - **A farm that agreed to v2** sees v3, with «Текстът за съгласие е обновен…», before its next publication.
-- **`imagesWithheld`:** on a live page whose logo the server keeps off, «Публикуване» shows the web's notice and «Прочети и потвърди». That opens the consent sheet, which records v3 and publishes again. The field reads tolerantly: missing or odd is false.
-- **DRAFT:** the v3 sentence is the coordinator's copy of the final web text. It's confirmed once #3802 is pushed.
+- **`logoWithheld`:** on a live page whose logo the server keeps off, «Публикуване» shows the web's notice and «Прочети и потвърди». That opens the consent sheet, which records v3 and publishes again. The field reads tolerantly: missing or odd is false.
+- **Final web text:** the v3 body is byte-identical to agri-saas #3802 at 64befd1e. The notice and its button are the web's final Bulgarian. The phone ships Bulgarian only, so the English v3 body isn't copied.
+- **No photographs:** the phone never sends `photoMediaHashes`; any value is now refused with 400 `FARM_BRAND_PHOTOS_UNAVAILABLE`. «Публична страница» draws the gallery only when `photoUrls` isn't empty, and an empty list is the expected answer.
 - **Not built:** uploading or showing the logo on the phone.
 
 ### Built — a page taken down by moderation (agri-saas #3759)

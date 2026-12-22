@@ -244,14 +244,14 @@ struct PublicProfileView: View {
                 // Live without its logo: the agreement on record predates the
                 // text naming it. The consent sheet records the current one
                 // and publishes again, which brings the logo back.
-                if draft.imagesWithheld {
+                if draft.logoWithheld {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label(PublishingConsent.imagesWithheld, systemImage: "exclamationmark.circle")
+                        Label(PublishingConsent.logoWithheld, systemImage: "exclamationmark.circle")
                             .foregroundStyle(Palette.warning)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button(PublishingConsent.imagesWithheldAction) { askingConsent = true }
+                        Button(PublishingConsent.logoWithheldAction) { askingConsent = true }
                             .buttonStyle(.bordered)
-                            .accessibilityInputLabels(A11y.spokenNames(PublishingConsent.imagesWithheldAction,
+                            .accessibilityInputLabels(A11y.spokenNames(PublishingConsent.logoWithheldAction,
                                                                        "Прочети", "Read and confirm"))
                     }
                 }
