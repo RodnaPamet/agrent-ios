@@ -69,6 +69,19 @@ equivalent.
 screen, that nothing of it remains after a return, and a return in the middle
 of the photo picker, the document scanner and a passkey.
 
+## Server contract agri-saas #3818 (2026-12-22)
+
+- **Queued work waits** on `ENTRA_GROUP_REQUIRED` and `AGE_CONFIRMATION_REQUIRED`, which were already in `OutboxStore.sessionStateCodes`: either gate can lift, so neither marks the work refused.
+- **Said in Bulgarian:**
+  - `ROLE_PERMISSION_WITHHELD`, the web's words. `params.permission` isn't said: its wire name means nothing to a farmer.
+  - `TERMINAL_EXPORT_TOO_MANY_PARCELS`, with `max` and `count`.
+  - Already present: `WRITE_FORBIDDEN_FOR_ROLE` (the phone's role-naming sentence, not the web's generic one), `TASK_EDIT_NOT_PERMITTED`, `TREATMENT_EDIT_NOT_PERMITTED` / `TREATMENT_DELETE_NOT_PERMITTED`, `CHAT_MEDIA_QUOTA_EXCEEDED` (the code beats the 413's «Файлът е твърде голям.») and `SERVER_BUSY`.
+- **A 503 with `Retry-After`** (`SERVER_BUSY`: nothing stored): `IdempotentRetry` waits the server's value instead of 1 s and 3 s, up to 30 s; longer is said.
+  - The uploads themselves (photo, voice, document) are not retried automatically. The person sends again, and hears `SERVER_BUSY`'s sentence.
+- **The assistant's endings:** `ASSISTANT_FARM_NOT_VERIFIED` is a refusal, in the web's words. `ASSISTANT_BUDGET_IN_USE` and `ASSISTANT_PAUSED` were already there.
+- **`mayEdit` / `mayDelete` on `GET /journal/{id}`:** the phone doesn't read that route. The entry's screen uses the list's row, which doesn't carry them, and its «Изтрий» stays on the folded treatment's `mayDelete`.
+- **Push registration** that fails for no signal or a 5xx is tried again after 30 s and after 2 minutes, in the same session only. The server now drops a phone's row when its old session ends. Изход cancels a waiting pass.
+
 ## Calculator
 
 Web `grain/calculator` (1705 lines) · iOS `Calculator/CalculatorView.swift`
