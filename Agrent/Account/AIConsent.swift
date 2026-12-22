@@ -223,6 +223,10 @@ final class AIConsent {
     /// A fresh read of our own is on its way: what waits on the answer shows
     /// that, rather than a question it may not need to ask.
     private(set) var reading = false
+    /// Our own last read failed (not cancelled) and nothing has said since:
+    /// what waits on the answer says so and offers to try again, rather than
+    /// waiting for an answer that is not coming.
+    private(set) var readFailed = false
 
     /// Moves at the start AND the end of every consent write. A read — a
     /// `/me` or our own — records it when it starts and is adopted only if it
@@ -323,19 +327,26 @@ final class AIConsent {
         let mark = writeMark
         reading = true
         defer { reading = false }
-        guard let answer = try? await read(), SessionEpoch.isCurrent(epoch) else { return nil }
+        let answer: AIConsentState
+        do {
+            answer = try await read()
+        } catch {
+            if SessionEpoch.isCurrent(epoch), !Task.isCancelled { readFailed = true }
+            return nil
+        }
+        guard SessionEpoch.isCurrent(epoch) else { return nil }
+        readFailed = false
         adopt(answer, readAt: mark)
         return mark == writeMark ? answer : nil
     }
 
     /// Right before the app sends farm facts it wrote itself («Анализ на
     /// риска»): the second answer as the server holds it NOW. True only on a
-    /// fresh yes; a failed read says so and sends nothing.
+    /// fresh yes. A failed read sends nothing and sets no shared `failure`:
+    /// the sheet says it itself, and a read cancelled by the sheet closing
+    /// must not surface later as an error in Профил.
     func confirmFarmData() async -> Bool {
-        guard let answer = await readFresh() else {
-            if state != nil { failure = AIConsentText.loadFailed }
-            return false
-        }
+        guard let answer = await readFresh() else { return false }
         return answer.farmDataOn
     }
 
@@ -455,6 +466,7 @@ final class AIConsent {
         state = nil
         saving = false
         reading = false
+        readFailed = false
         failure = nil
     }
 

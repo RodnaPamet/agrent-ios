@@ -293,8 +293,52 @@ final class AIConsentTests: XCTestCase {
         server.fails = true
         let unread = await consent.confirmFarmData()
         XCTAssertFalse(unread, "a failed read sends nothing")
-        XCTAssertEqual(consent.failure, AIConsentText.loadFailed)
+        XCTAssertNil(consent.failure, "the sheet says it; the shared failure would greet the person in Профил")
+        XCTAssertTrue(consent.readFailed)
         XCTAssertTrue(consent.farmDataOn, "and changes nothing it did not learn")
+        XCTAssertTrue(RiskAnalysisSheet.unread(consent, checkFailed: true))
+    }
+
+    /// A check cancelled by the sheet closing (or the task id moving) is no
+    /// failure: nothing is said, here or later in Профил.
+    func testACancelledCheckIsNoFailure() async {
+        let consent = store(read: {
+            try await Task.sleep(for: .seconds(30))
+            return consentState(required: false, farmData: true)
+        })
+        consent.adopt(consentState(required: false, farmData: true))
+        let check = Task { await consent.confirmFarmData() }
+        await Task.yield()
+        check.cancel()
+        let sent = await check.value
+        XCTAssertFalse(sent)
+        XCTAssertNil(consent.failure)
+        XCTAssertFalse(consent.readFailed, "a cancelled read is not a failed one")
+    }
+
+    /// The first read of all fails while nothing is known: the sheet says so
+    /// and «Опитайте отново» reads again, though `maySend` is still false.
+    func testAnUnreadableAnswerIsSaidAndRetried() async {
+        final class Server: @unchecked Sendable { var fails = true }
+        let server = Server()
+        let consent = store(read: {
+            if server.fails { throw URLError(.notConnectedToInternet) }
+            return consentState(required: false, farmData: true)
+        })
+        XCTAssertFalse(RiskAnalysisSheet.unread(consent, checkFailed: false), "nothing read yet: nothing said")
+        await consent.refreshIfUnknown()
+        XCTAssertNil(consent.state)
+        XCTAssertTrue(RiskAnalysisSheet.unread(consent, checkFailed: false))
+        XCTAssertTrue(RiskAnalysisSheet.asks(consent, checkFailed: false), "said in the intro's place")
+        XCTAssertFalse(RiskAnalysisSheet.maySend(consent))
+
+        server.fails = false
+        await consent.refreshIfUnknown()
+        XCTAssertFalse(RiskAnalysisSheet.unread(consent, checkFailed: false))
+        XCTAssertTrue(RiskAnalysisSheet.maySend(consent), "the retry's answer lets the question go")
+        let sheet = try? String(contentsOf: Self.source("Agrent/Assistant/RiskAnalysisSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet?.contains("if consent.state == nil {\n            Task { await consent.refreshIfUnknown() }") ?? false,
+                      "«Опитайте отново» reads again when nothing is known")
     }
 
     /// A `/me` that started before a consent write never undoes it.

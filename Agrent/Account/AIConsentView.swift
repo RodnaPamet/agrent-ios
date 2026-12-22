@@ -167,8 +167,11 @@ struct AIConsentGate<Content: View>: View {
 /// a switch turned on from a sentence about one field. Where it lives is
 /// said, so it can be found to turn off.
 struct AssistantFarmDataAsk: View {
-    /// The switch is on but the check before sending could not read it:
-    /// the button tries the read again instead.
+    /// The answer could not be read — the check before sending, or the
+    /// first read of all: the button tries the read again instead, under
+    /// the web's «Настройката не можа да се зареди…». Said here, from this
+    /// view's own state, never through the shared `failure`, which Профил
+    /// would show later as an error of its own.
     var checkAgain: (() -> Void)? = nil
 
     @State private var consent = AIConsent.shared
@@ -178,6 +181,10 @@ struct AssistantFarmDataAsk: View {
             Text(AIConsentText.farmDataAsk)
                 .fixedSize(horizontal: false, vertical: true)
             if let checkAgain {
+                Text(AIConsentText.loadFailed)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.error)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(action: checkAgain) {
                     Label(AIConsentText.retry, systemImage: "arrow.clockwise")
                 }
@@ -209,8 +216,13 @@ struct AssistantFarmDataAsk: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onChange(of: consent.failure) { _, failure in
+        // `initial`: the failure may be there before this view is, and would
+        // otherwise never be said.
+        .onChange(of: consent.failure, initial: true) { _, failure in
             if let failure { AccessibilityNotification.Announcement(failure).post() }
+        }
+        .onChange(of: checkAgain != nil, initial: true) { _, unread in
+            if unread { AccessibilityNotification.Announcement(AIConsentText.loadFailed).post() }
         }
         .onDisappear { consent.clearFailure() }
     }
