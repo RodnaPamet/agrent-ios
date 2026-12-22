@@ -89,13 +89,13 @@ final class A11yShotsTests: XCTestCase {
     /// so the items #97 settles from this capture were not on it. `-key
     /// value` puts the blocks in NSArgumentDomain for THIS process only.
     ///
-    /// The set is «Начало»'s (#715), spelled as `DashboardBlock.defaultOrder`'s
+    /// The set is «Дом»'s (#715), spelled as `DashboardBlock.defaultOrder`'s
     /// raw values and copied for the same can-not-link reason as
     /// `seamArgument`. The one-time reset's flag rides along, so the app
     /// takes the pinned arrangement as one made after the reset and writes
     /// nothing to its defaults either way: the next manual launch sees the
     /// simulator's own choice.
-    private static let nachaloBlocks = [
+    private static let homeBlocks = [
         "-dashboard.blocks", "(news, weather, rainfall, grainPrice, costs, mzhDocuments, campaign, tasks)",
         "-dashboard.nachaloSet2026", "YES",
     ]
@@ -155,10 +155,10 @@ final class A11yShotsTests: XCTestCase {
         // list leading to the thing worth showing (the block's map, the
         // agronomic calendar).
         let screens: [(name: String, label: String, deeper: String?)] = [
-            // «Начало», the first tab and the screen the app opens on since
+            // «Дом», the first tab and the screen the app opens on since
             // #714 (owner, 2026-12-03); «Табло» before. «Задачи» is a menu
             // screen now, and the loop below finds it there.
-            ("AS-1-nachalo", "Дом", nil),
+            ("AS-1-home", "Дом", nil),
             ("AS-2-karta", "Карта", "Synthetic Land"),
             ("AS-3-dnevnik", "Дневник", nil),
             ("AS-4-zadachi", "Задачи", nil),
@@ -168,9 +168,9 @@ final class A11yShotsTests: XCTestCase {
         for screen in screens {
             let app = XCUIApplication()
             app.launchArguments.append(Self.seamArgument)
-            app.launchArguments += Self.nachaloBlocks
+            app.launchArguments += Self.homeBlocks
             // A listing shows the app, not iOS's one-time invitation to turn
-            // on notifications, which «Начало» carries until it is answered
+            // on notifications, which «Дом» carries until it is answered
             // (#714). Argument domain only: nothing is written to defaults.
             app.launchArguments += ["-push.cardClosed", "YES"]
             app.launch()
@@ -206,8 +206,8 @@ final class A11yShotsTests: XCTestCase {
     func testCaptureTheScreensThatCarryTheChecklist() {
         let app = XCUIApplication()
         app.launchArguments.append(Self.seamArgument)
-        // «Начало»'s set, pinned (`nachaloBlocks`).
-        app.launchArguments += Self.nachaloBlocks
+        // «Дом»'s set, pinned (`homeBlocks`).
+        app.launchArguments += Self.homeBlocks
         app.launch()
 
         assertSeamActive(app)
@@ -222,13 +222,13 @@ final class A11yShotsTests: XCTestCase {
         // cannot quietly cost a run of every screen.
         if let only = Self.only {
             // The fixture world is told by Дневник's rows, and the app opens
-            // on «Начало» (#714).
+            // on «Дом» (#714).
             openJournal(app)
             assertFixtureWorld(app)
             switch only {
             // In the menu on the phone, never on the bar (#714).
             case "08-tasks": captureFromMenu("08-tasks", label: "Задачи", app: app)
-            // «Начало» (#714), its set of blocks (#715), from its tab.
+            // «Дом» (#714), its set of blocks (#715), from its tab.
             case "07-dashboard": captureStart(app)
             case "09-overhead-costs": captureOverheadCosts(app)
             case "09a-crop-costs": captureCropCosts(app)
@@ -267,7 +267,7 @@ final class A11yShotsTests: XCTestCase {
             return
         }
 
-        // «Начало», the launch screen since #714 (owner, 2026-12-03): the
+        // «Дом», the launch screen since #714 (owner, 2026-12-03): the
         // first tab, selected, and «Задачи» nowhere on the bar.
         assertOpensOnStart(app)
         captureStart(app)
@@ -298,7 +298,7 @@ final class A11yShotsTests: XCTestCase {
         // sheets from the menu. Админ is an unconditional menu row. That means
         // the menu is the only read-only route to them — moving a surface into
         // the bar goes through `BottomTabsStore.save()`, which is a PUT.
-        // «Начало» was photographed from its tab above.
+        // «Дом» was photographed from its tab above.
         captureFromMenu("05-risk", label: "Риск", app: app)
         captureNews(app)
         captureAdmin(app)
@@ -1225,7 +1225,7 @@ final class A11yShotsTests: XCTestCase {
         app.launchArguments.append(Self.seamArgument)
         app.launch()
         assertSeamActive(app)
-        XCTAssertTrue(openMenu(app), "no «Меню» button on «Начало»")
+        XCTAssertTrue(openMenu(app), "no «Меню» button on «Дом»")
         XCTAssertTrue(tapMenuRow("Задачи", in: app), "«Задачи» is not in the menu")
         let add = app.navigationBars["Задачи"].buttons["Нова задача"]
         XCTAssertTrue(add.waitForExistence(timeout: 20), "«Задачи» has no «Нова задача»")
@@ -1308,7 +1308,7 @@ final class A11yShotsTests: XCTestCase {
         captureFromMenu(name, label: label, app: app)
     }
 
-    /// «Начало» from its tab, down its whole set of blocks (#715): the top —
+    /// «Дом» from its tab, down its whole set of blocks (#715): the top —
     /// the notifications card, the news strip, the weather — then a capture
     /// per screenful, so all eight are photographed: «Разходи»'s figures and
     /// graphs, «Ново от МЗХ»'s rows with and without a summary, «В страната»
@@ -1320,7 +1320,7 @@ final class A11yShotsTests: XCTestCase {
     /// rows a touch could open: a МЗХ document opens МЗХ's site in Safari.
     private func captureStart(_ app: XCUIApplication) {
         let tab = labelled("Дом", in: app.tabBars.buttons)
-        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Начало» in the tab bar")
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no «Дом» in the tab bar")
         tab.tap()
         XCTAssertTrue(app.navigationBars["Дом"].waitForExistence(timeout: 20), "the «Дом» tab showed nothing")
         // The set's first block, and the one read last (topics, then the feed).
@@ -1334,7 +1334,7 @@ final class A11yShotsTests: XCTestCase {
         capture("07-dashboard", app: app)
 
         let list = app.collectionViews.firstMatch
-        XCTAssertTrue(list.exists, "«Начало» is not a list")
+        XCTAssertTrue(list.exists, "«Дом» is not a list")
         // As many screenfuls as the text size needs: three at the default
         // size, many more at AX5, where one МЗХ row with its summary can fill
         // a screen. Bounded, so a list that never ends fails rather than
@@ -1354,7 +1354,7 @@ final class A11yShotsTests: XCTestCase {
             sawStrip = sawStrip || strip.exists
             reached = lastBlock()
         }
-        XCTAssertTrue(sawStrip, "no news strip on «Начало»")
+        XCTAssertTrue(sawStrip, "no news strip on «Дом»")
         // The set's last block: the positive control that the walk reached
         // the end of it.
         XCTAssertTrue(reached, "the walk did not reach «Моите задачи»\n\(app.debugDescription)")
@@ -1370,7 +1370,7 @@ final class A11yShotsTests: XCTestCase {
                       "the menu opened no «Задачи»", file: file, line: line)
     }
 
-    /// Дневник, from its tab: the app opens on «Начало» since #714, and the
+    /// Дневник, from its tab: the app opens on «Дом» since #714, and the
     /// steps that read Дневник's rows start here.
     private func openJournal(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let tab = app.tabBars.buttons["Дневник"]
@@ -2461,7 +2461,7 @@ final class A11yShotsTests: XCTestCase {
     ///      json` carries a type this build does not know, rendered «Друг вид»,
     ///      which the live tenant's journal does not contain. Seeing it is the
     ///      evidence this is the fixture world.
-    /// Holding a finger on «Начало»'s temperature curve and sliding it froze
+    /// Holding a finger on «Дом»'s temperature curve and sliding it froze
     /// the app until the watchdog killed it (owner's phone, 2026-12-04,
     /// 0x8BADF00D with the main thread inside SwiftUI's update loop). After a
     /// slow hold-and-slide across the chart, the app must still answer.
@@ -2472,7 +2472,7 @@ final class A11yShotsTests: XCTestCase {
         assertSeamActive(app)
         let chart = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 48 часа'")).firstMatch
-        XCTAssertTrue(chart.waitForExistence(timeout: 20), "no temperature chart on «Начало»\n\(app.debugDescription)")
+        XCTAssertTrue(chart.waitForExistence(timeout: 20), "no temperature chart on «Дом»\n\(app.debugDescription)")
         let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
         let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         start.press(forDuration: 0.6, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1.0)
@@ -2546,7 +2546,7 @@ final class A11yShotsTests: XCTestCase {
         online.launchArguments.append(Self.seamArgument)
         online.launch()
         assertSeamActive(online)
-        // The app opens on «Начало» (#714); «Нов запис» is Дневник's.
+        // The app opens on «Дом» (#714); «Нов запис» is Дневник's.
         openJournal(online)
         walkToCheck(online, named: "20-treatment-check-online")
         online.terminate()
@@ -3796,9 +3796,9 @@ final class A11yShotsTests: XCTestCase {
         capture("09f-calculator-section-titles-gold", app: app)
     }
 
-    /// «Начало» and «Задачи» (owner, 2026-12-03, #714): the app opens on
-    /// «Начало», first on the bar; «Задачи» is in the menu, not on the bar;
-    /// and «Долна лента» shows «Начало» fixed first and offers no «Задачи».
+    /// «Дом» and «Задачи» (owner, 2026-12-03, #714): the app opens on
+    /// «Дом», first on the bar; «Задачи» is in the menu, not on the bar;
+    /// and «Долна лента» shows «Дом» fixed first and offers no «Задачи».
     /// The editor is opened, photographed and left by «Отказ» — «Запази» is
     /// a PUT, and the first real one is the owner's.
     func testStartIsPinnedAndTasksIsInTheMenu() {
@@ -3812,12 +3812,12 @@ final class A11yShotsTests: XCTestCase {
         assertSeamActive(app)
         assertOpensOnStart(app)
         XCTAssertTrue(app.navigationBars["Дом"].waitForExistence(timeout: 15),
-                      "the first screen is not «Начало»\n\(app.debugDescription)")
-        // The card at the top of «Начало» (#714) — shown while this
+                      "the first screen is not «Дом»\n\(app.debugDescription)")
+        // The card at the top of «Дом» (#714) — shown while this
         // simulator has never answered iOS's question for the app.
         let hide = app.buttons["Скрий поканата"]
         XCTAssertTrue(hide.waitForExistence(timeout: 10),
-                      "no notifications card on «Начало» — or this simulator answered iOS's question\n\(app.debugDescription)")
+                      "no notifications card on «Дом» — or this simulator answered iOS's question\n\(app.debugDescription)")
         capture("07b-start-at-launch", app: app)
 
         // «Задачи» from the menu, under «Стопанство», and back. The card is
@@ -3847,12 +3847,12 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Раздели"].waitForExistence(timeout: 10), "«Долна лента» opened no editor")
 
         // By the words the row adds: the tab bar under the sheets has a
-        // «Начало» of its own.
+        // «Дом» of its own.
         let pinned = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Винаги първо")).firstMatch
         XCTAssertTrue(pinned.waitForExistence(timeout: 5), "no fixed row\n\(app.debugDescription)")
         XCTAssertTrue(pinned.label.hasPrefix("Дом"), "the fixed row is not «Дом»: \(pinned.label)")
-        XCTAssertFalse(app.buttons["Премахни Начало от долната лента"].exists, "«Начало» can be removed")
+        XCTAssertFalse(app.buttons["Премахни Дом от долната лента"].exists, "«Дом» can be removed")
         XCTAssertTrue(app.buttons["Премахни Дневник от долната лента"].exists,
                       "positive control: a chosen tab can be removed")
         Thread.sleep(forTimeInterval: 1)
@@ -3867,7 +3867,7 @@ final class A11yShotsTests: XCTestCase {
         for _ in 0..<6 where !(lastOffered.exists && lastOffered.isHittable) { app.swipeUp() }
         XCTAssertTrue(lastOffered.exists, "positive control: «В менюто» was read to its last row")
         XCTAssertFalse(tasksOffered.exists, "«Задачи» is offered for the bar")
-        XCTAssertFalse(app.buttons["Добави Начало в долната лента"].exists, "«Начало» is offered twice")
+        XCTAssertFalse(app.buttons["Добави Дом в долната лента"].exists, "«Дом» is offered twice")
         capture("10f-admin-bottom-bar-menu", app: app)
 
         // NOT «Запази».

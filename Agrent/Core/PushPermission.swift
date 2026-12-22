@@ -9,7 +9,7 @@ import UserNotifications
 /// iOS shows its permission prompt ONCE; after a «Не разрешавай» only the
 /// Settings app can change it. So the prompt appears only after the person
 /// has read why and pressed «Включи» on the card — in «Задачи», where the
-/// task assignments they would be told about are, and on «Начало», where
+/// task assignments they would be told about are, and on «Дом», where
 /// the app opens (#714). The card can be closed, and Профил's switch does
 /// the same thing later.
 ///
@@ -38,7 +38,7 @@ final class PushPermission {
 
     private(set) var standing: Standing = .unknown
 
-    /// The card was closed on this phone — on «Задачи» or «Начало», as one.
+    /// The card was closed on this phone — on «Задачи» or «Дом», as one.
     private(set) var cardClosed: Bool
 
     /// The signed-in person switched notifications off in Профил, here.

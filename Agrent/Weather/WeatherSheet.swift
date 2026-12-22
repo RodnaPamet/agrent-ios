@@ -164,7 +164,7 @@ struct WeatherSheet: View {
 
     // MARK: - 48 hours
 
-    /// The shared chart (`TemperatureChart`), which «Начало» draws too.
+    /// The shared chart (`TemperatureChart`), which «Дом» draws too.
     @ViewBuilder
     private func temperatureChart(_ hours: [WeatherReport.Hour]) -> some View {
         SectionTitle("Температура, 48 часа")

@@ -40,7 +40,7 @@ final class DashboardStore {
     private(set) var cropTiles: [CropPriceTile] = []
     private var blocks: [Location] = []
 
-    // ── «Начало»'s blocks (#715, owner 2026-12-03) ──
+    // ── «Дом»'s blocks (#715, owner 2026-12-03) ──
 
     /// The news strip's feed: «Новини»'s own store, so the strip reads the
     /// person's topics and their feed exactly as that screen does.

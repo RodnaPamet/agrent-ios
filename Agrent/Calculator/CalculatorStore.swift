@@ -79,10 +79,10 @@ final class CostsStore {
         heldSummary = nil
     }
 
-    /// The totals alone, for «Начало»'s «Разходи» (#715), which draws
+    /// The totals alone, for «Дом»'s «Разходи» (#715), which draws
     /// figures and graphs and no rows. The same request as `load`'s, so the
     /// same cache entry: a summary «Разходи» read offline is there for
-    /// «Начало», and the other way round. Not paired with a list, because
+    /// «Дом», and the other way round. Not paired with a list, because
     /// nothing on that screen could disagree with one.
     func loadSummary(showCachedFirst: Bool = true) async {
         if summary.value == nil { summary = .loading }

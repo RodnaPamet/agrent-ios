@@ -21,13 +21,13 @@ import SwiftUI
 /// screen's own store, which nothing outside that screen should hold. The
 /// type-erased path takes the screen's own value beside the app's routes.
 ///
-/// ── The app opens on «Начало» (owner, 2026-12-03, #714) ──
+/// ── The app opens on «Дом» (owner, 2026-12-03, #714) ──
 ///
 /// At every cold start and every farm switch — both build a new router —
 /// and back from the background on whatever tab was open, as this router
 /// simply lives on. Until a tab is chosen (by the person, or by a link that
-/// selects one) every bar adopted keeps the app on «Начало», so a `/me` that
-/// answers late cannot move it. A mechanisator's bar has no «Начало», and
+/// selects one) every bar adopted keeps the app on «Дом», so a `/me` that
+/// answers late cannot move it. A mechanisator's bar has no «Дом», and
 /// their one screen opens as before.
 ///
 /// ── A link or a notification lands where it can be seen (#714) ──
@@ -82,7 +82,7 @@ final class AppRouter {
 
     /// A tab was chosen since this router was built — a press, or a link
     /// that opened on its tab. Until then every adopted bar keeps the app on
-    /// «Начало». Not observed: no view draws from it.
+    /// «Дом». Not observed: no view draws from it.
     @ObservationIgnored private var tabChosen = false
 
     /// The sheets up over the bar that said so, frontmost last (#714). Not
@@ -145,7 +145,7 @@ final class AppRouter {
         self.init(bar: tabs.bottomTabs, menu: tabs.isOperator ? [] : tabs.overflow)
     }
 
-    /// Where the app is on `bar` before anyone chose: «Начало» wherever it
+    /// Where the app is on `bar` before anyone chose: «Дом» wherever it
     /// sits, else the bar's first tab (a mechanisator's one screen).
     static func landing(on bar: [AppSurface]) -> AppSurface {
         bar.contains(AppSurface.start) ? AppSurface.start : bar.first ?? AppSurface.start
@@ -196,7 +196,7 @@ final class AppRouter {
         // sheet with a stack of its own. Its pushes kept here would reappear,
         // out of nowhere, the day it came back to the bar.
         paths = paths.filter { newBar.contains($0.key) }
-        // Nobody chose yet: «Начало», whenever the bar arrives (#714). A
+        // Nobody chose yet: «Дом», whenever the bar arrives (#714). A
         // chosen tab stays chosen while it is on the bar.
         if !tabChosen || !newBar.contains(selected) {
             selected = Self.landing(on: newBar)
