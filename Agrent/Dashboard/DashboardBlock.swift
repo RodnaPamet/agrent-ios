@@ -112,9 +112,12 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .news: .news
         case .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
              .taskTrend, .tasks, .lowStock, .achievements: nil
-        // The server gates these itself (a flag, a module, the past-due
-        // rule) and says so in each block's `state`; `off` draws nothing.
-        case .awaitingAnswer, .topThreads: nil
+        // «Борса», where the inbox and the channels live. The server says a
+        // flag is off through each block's `state`, but it refuses
+        // `/dashboard/home` outright to a MECHANISATOR (`isOperatorAllowedPath`
+        // allows no `/dashboard`), so the read follows the screen the blocks
+        // open, as «Разходи» follows «Калкулатор».
+        case .awaitingAnswer, .topThreads: .exchange
         }
     }
 

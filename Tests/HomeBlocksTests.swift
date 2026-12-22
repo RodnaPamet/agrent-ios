@@ -89,7 +89,11 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(DashboardBlock.homeBlocks, [.awaitingAnswer, .topThreads])
         XCTAssertEqual(DashboardBlock.awaitingAnswer.label, "Чакат отговор")
         XCTAssertEqual(DashboardBlock.topThreads.label, "Активни теми")
-        XCTAssertTrue(DashboardBlock.homeBlocks.allSatisfy { $0.gatingModule == nil && $0.surface == nil })
+        XCTAssertTrue(DashboardBlock.homeBlocks.allSatisfy { $0.gatingModule == nil })
+        // The server refuses `/dashboard/home` to a MECHANISATOR, so the
+        // blocks follow «Борса», which that role is never given.
+        XCTAssertTrue(DashboardBlock.homeBlocks.allSatisfy { $0.surface == .exchange })
+        XCTAssertFalse(AppSurface.exchange.isOperatorAllowed)
     }
 
     // MARK: - Added once to a saved arrangement
