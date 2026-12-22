@@ -103,7 +103,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// inventing a second answer that could drift from the first.
     ///
     /// «Новини» is under the same rule for the same reason: the strip is
-    /// that screen's feed. A mechanisator never meets «Начало» at all — their
+    /// that screen's feed. A mechanisator never meets «Дом» at all — their
     /// one screen is all they have — so for them the rule is defence, not
     /// behaviour.
     var surface: AppSurface? {
@@ -189,7 +189,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// REPLACED on 2026-11-17 (#671): the owner asked for Табло "entirely"
     /// revamped — minimum text, more graphs, weather and rainfall.
     ///
-    /// REPLACED again on 2026-12-03 (#715), for «Начало», the screen the app
+    /// REPLACED again on 2026-12-03 (#715), for «Дом», the screen the app
     /// now opens on: the news strip on top, the weather, the rainfall, the
     /// farm's crop prices, this campaign's costs, МЗХ's new documents, «В
     /// страната» and the person's tasks, in that order. Everyone is moved
@@ -239,9 +239,13 @@ final class DashboardPreferences {
 
     private static let blocksKey = "dashboard.blocks"
     private static let priceCommodityKey = "dashboard.priceCommodity"
-    /// «Начало»'s set (#715), applied once per phone. `internal` for the
+    /// «Дом»'s set (#715), applied once per phone. `internal` for the
     /// tests, which play a device that has and has not met it.
-    static let nachaloSetKey = "dashboard.nachaloSet2026"
+    ///
+    /// The STORED string keeps the screen's old name: renaming it would make
+    /// every phone that already met the set meet it again and lose the
+    /// arrangement made since.
+    static let homeSetKey = "dashboard.nachaloSet2026"
     /// Prices moved above the rainfall on a saved arrangement, once.
     static let pricesAboveRainfallKey = "dashboard.pricesAboveRainfall2026"
     /// P10.4's two added to a saved arrangement, once.
@@ -267,7 +271,7 @@ final class DashboardPreferences {
 
         // «НАЧАЛО»'S SET (#715) replaces a saved arrangement ONCE, on every
         // phone that has one: the owner chose a reset for everyone over adding
-        // the new blocks to what people had (2026-12-03), because «Начало» is
+        // the new blocks to what people had (2026-12-03), because «Дом» is
         // now the screen the app opens on and an arrangement of the old
         // Табло would keep the news, the costs and МЗХ's documents from
         // everyone who ever touched the picker. The flag is what makes it
@@ -284,12 +288,12 @@ final class DashboardPreferences {
         // A phone with nothing saved needs no reset — it already starts from
         // the default — but is flagged too, so that an arrangement made
         // after today is never taken for one made before it.
-        if !defaults.bool(forKey: Self.nachaloSetKey) {
+        if !defaults.bool(forKey: Self.homeSetKey) {
             if restored != nil {
                 arranged = DashboardBlock.defaultOrder
                 defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey)
             }
-            defaults.set(true, forKey: Self.nachaloSetKey)
+            defaults.set(true, forKey: Self.homeSetKey)
         }
         // PRICES ABOVE THE RAINFALL (owner, 2026-12-21), once on a saved
         // arrangement too: the default alone would not reach anybody who has

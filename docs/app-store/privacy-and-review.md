@@ -71,8 +71,8 @@ Paste these. For every row the answers are **Used for tracking: No**, and **Purp
 
 | Category → Data type | Collected | Linked to user | Purposes | Where in the code |
 |---|---|---|---|---|
-| Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google or Microsoft sign-in gives the server (`User.name`, stored encrypted). |
-| Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google and Microsoft sign-in give the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
+| Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google sign-in gives the server (`User.name`, stored encrypted). |
+| Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google sign-in gives the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
 | Contact Info → Phone Number | **No** | — | — | Nothing the app sends carries a phone number. The only phone field in the app is `contactPhone` on a supplier company, typed by the platform operator in `AdminCompaniesView` (operator-only). It is a business's number, not the user's. The referral lead form with a phone is web-only. |
 | Contact Info → Physical Address | **No** *(see note)* | — | — | The farm profile has the registered business address (`FarmProfileText.address`). It is the farm's address for the legally required spray diary (БАБХ), so it is declared under Other User Content. |
 | User Content → **Emails or Text Messages** | No | — | — | Messages are declared under Other User Content (owner, 2026-10-20). |
@@ -148,7 +148,7 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ### Guideline 4.8: Sign in with Apple
 
-✔ Sign in with Apple is offered next to Google and Microsoft (`AppleSignIn.swift`, `AuthClient`). It asks for the email scope only, so the user can hide the address with Apple's private relay (`User.isPrivateRelay` on the server). The button uses the system style and is labelled in Bulgarian (`developmentLanguage: bg`, agrent-ios #201).
+✔ Sign in with Apple is offered next to Google (`AppleSignIn.swift`, `AuthClient`). It asks for the email scope only, so the user can hide the address with Apple's private relay (`User.isPrivateRelay` on the server). The button uses the system style and is labelled in Bulgarian (`developmentLanguage: bg`, agrent-ios #201). «Вход с Microsoft» was removed from the app (owner, 2026-12-21), because production's Entra app admits a single directory (agri-saas #2140).
 
 ### Guideline 3.1.1: payments
 

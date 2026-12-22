@@ -104,7 +104,7 @@ final class HomeBlocksTests: XCTestCase {
     func testTheHomeBlocksAreAddedOnceToASavedArrangement() throws {
         let saved = ["tasks", "news", "weather", "grainPrice", "rainfall", "costs"]
         let defaults = try phone(saved: saved,
-                                 flags: [DashboardPreferences.nachaloSetKey, DashboardPreferences.pricesAboveRainfallKey])
+                                 flags: [DashboardPreferences.homeSetKey, DashboardPreferences.pricesAboveRainfallKey])
         let first = DashboardPreferences(defaults: defaults)
         let expected: [DashboardBlock] = [.tasks, .news, .awaitingAnswer, .weather, .grainPrice, .rainfall,
                                           .topThreads, .costs]

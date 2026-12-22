@@ -36,7 +36,7 @@ final class NewsTapeLayoutTests: XCTestCase {
                           "the tape re-rendered \(NewsTapeRenders.count) times in 1.5 s: a layout loop")
     }
 
-    /// THE TAPE TAKES ONE LINE OF HEIGHT (2026-12-06). Pinned over «Начало»
+    /// THE TAPE TAKES ONE LINE OF HEIGHT (2026-12-06). Pinned over «Дом»
     /// in a `safeAreaInset`, the tape filled the whole screen on the owner's
     /// phone: its scroll view has no height of its own, a List row had been
     /// what sized it, and the inset gave it everything it was offered. Asked

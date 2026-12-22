@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// «Начало» — the blocks this farmer chose, in the order they chose. The
+/// «Дом» — the blocks this farmer chose, in the order they chose. The
 /// app's first tab and the screen it opens on (owner, 2026-12-03, #714);
 /// «Табло» until then, and still on the web.
 ///
@@ -70,7 +70,7 @@ struct DashboardView: View {
             .listStyle(.plain)
             .pageBackground()
             // THE NEWS TAPE IS THE BAND AT THE TOP (owner, 2026-12-06, #732).
-            // The band pinned over «Начало» used to be whichever block's
+            // The band pinned over «Дом» used to be whichever block's
             // title the list had scrolled to — «Времето», «Валежи», «Цени»,
             // a plain List's headers stick. Now the tape is there, always,
             // and the blocks' titles are rows that scroll away with their
@@ -79,7 +79,7 @@ struct DashboardView: View {
             // A SMALL TITLE IN THE BAR, NOT A LARGE ONE (owner, 2026-12-20).
             // A large title over a list with a band inset at its top never
             // showed: iOS read the inset as the page already scrolled and
-            // kept the title collapsed, so «Начало» appeared only on a pull
+            // kept the title collapsed, so «Дом» appeared only on a pull
             // to refresh. The owner chose the band staying pinned over the
             // large title; the title keeps the bar's system face, as
             // «Земеделски дневник».
@@ -143,7 +143,7 @@ struct DashboardView: View {
                 if phase == .active { Task { await permission.refresh() } }
             }
             // The weather is for where the phone is, rounded to ~5 km
-            // (#671): locate while «Начало» is open, and redraw when the
+            // (#671): locate while «Дом» is open, and redraw when the
             // first fix arrives after the farm's weather was shown.
             .onAppear { WeatherPlace.startLocating() }
             .onDisappear { WeatherPlace.stopLocating() }
@@ -193,7 +193,7 @@ struct DashboardView: View {
     /// `action` when there is one.
     ///
     /// A ROW, NOT A HEADER (#732). A plain List pins its headers, and the
-    /// pinned title was the band at the top of «Начало»; the band is the news
+    /// pinned title was the band at the top of «Дом»; the band is the news
     /// tape now. A title in the header would pin under the tape, two bands
     /// where the owner asked for one.
     @ViewBuilder
@@ -312,7 +312,7 @@ struct DashboardView: View {
 
     // MARK: - «Новини», «Разходи», «Ново от МЗХ» (#715)
 
-    /// The news tape in the band pinned over «Начало» (#732): shown while
+    /// The news tape in the band pinned over «Дом» (#732): shown while
     /// «Новини» is one of this person's blocks and the feed has something,
     /// wherever the block stands in their order.
     @ViewBuilder
@@ -869,7 +869,7 @@ struct DashboardView: View {
 /// Which blocks appear, and in what order (#715: each can be taken off, put
 /// back and moved, as «Долна лента» arranges the bar).
 ///
-/// Two sections: the blocks on «Начало», in their order, each with a handle
+/// Two sections: the blocks on «Дом», in their order, each with a handle
 /// to drag and a minus to take it off; then the others, each with a plus that
 /// puts it at the end. A change is kept at once, as it always was here —
 /// there is no «Запази» to forget.
@@ -941,7 +941,7 @@ struct DashboardBlockPicker: View {
         }
     }
 
-    /// The blocks on «Начало», in their order.
+    /// The blocks on «Дом», in their order.
     private var shown: [DashboardBlock] { preferences.shown(in: permitted) }
 
     /// The blocks this person could add, in the enum's order.
@@ -979,14 +979,14 @@ struct DashboardBlockPicker: View {
         static let footer = "Плъзнете блок, за да го преместите. Блок без данни не се показва."
         static let moveUp = "Премести нагоре"
         static let moveDown = "Премести надолу"
-        static func remove(_ label: String) -> String { "Премахни \(label) от Начало" }
-        static func add(_ label: String) -> String { "Добави \(label) към Начало" }
+        static func remove(_ label: String) -> String { "Премахни \(label) от Дом" }
+        static func add(_ label: String) -> String { "Добави \(label) към Дом" }
     }
 }
 
 private extension View {
     /// The block's body opens what its title opens, for a finger (owner,
-    /// 2026-12-03: everything on «Начало» opens something). The title is the
+    /// 2026-12-03: everything on «Дом» opens something). The title is the
     /// control VoiceOver, Voice Control and Switch Control reach
     /// (`Section(titled:opens:)`). nil leaves the body as it was.
     ///

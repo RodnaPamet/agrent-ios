@@ -14,7 +14,8 @@ import SwiftUI
 /// ── What it does and doesn't do ──
 ///
 /// It edits the five fields, claims the web address, publishes, and for a
-/// published page shares the link, opens the server's A6 card to print
+/// published page shares the link through the share kit (`ShareKitButtons`:
+/// Viber, WhatsApp, the share sheet, copy), opens the server's A6 card to print
 /// (P6.7) and takes the page down. Publishing asks for consent to the web's
 /// text first, unless the farm has agreed to that version already
 /// (`PublishConsentSheet`). Taking the page down never asks.
@@ -236,10 +237,9 @@ struct PublicProfileView: View {
             Section {
                 Label(SoftHyphens.display(Self.publishedState), systemImage: "globe")
                     .accessibilityLabel(Self.publishedState)
-                ShareLink(item: url, message: Text(draft.displayName ?? "")) {
-                    Label("Сподели", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityInputLabels(A11y.spokenNames("Сподели", "Share"))
+                // The share kit (P6.9): Viber when installed, WhatsApp, the
+                // share sheet and copy, the farm's name then its link.
+                ShareKitButtons(kit: ShareKit(text: draft.displayName ?? "", url: url), subject: .profile)
                 Button {
                     Task { await printCard(handle) }
                 } label: {
@@ -380,6 +380,7 @@ struct PublicProfileView: View {
         defer { printingCard = false }
         do {
             card = try await FarmBrandAPI.shareCard(handle: handle)
+            UsageEvents.shared.record(.profileCardDownloaded)
         } catch {
             failure = UserMessage.text(for: error)
         }

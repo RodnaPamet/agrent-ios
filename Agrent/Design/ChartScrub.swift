@@ -66,7 +66,7 @@ extension View {
     /// reading for VoiceOver.
     ///
     /// `onTap`, when given, is what a short tap on the chart does: a chart on
-    /// «Начало» opens its screen, and a tap must not be eaten by the hold.
+    /// «Дом» opens its screen, and a tap must not be eaten by the hold.
     func chartScrub(
         dates: [Date],
         label: String,
@@ -213,7 +213,7 @@ private struct ChartTouches: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) {
         context.coordinator.parent = self
         // No action, no recognizer: a tap then reaches whatever is around
-        // the chart (a «Начало» card takes its own).
+        // the chart (a «Дом» card takes its own).
         context.coordinator.tap?.isEnabled = onTap != nil
     }
 
