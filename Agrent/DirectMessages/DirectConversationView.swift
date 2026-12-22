@@ -33,7 +33,7 @@ struct DirectConversationView: View {
         VStack(spacing: 0) {
             content
         }
-        .inlineTitle(title)
+        .inlineTitle(shownTitle)
         .pageBackground()
         .toolbar {
             if blockable != nil {
@@ -73,6 +73,11 @@ struct DirectConversationView: View {
             Text("Това е окончателно. Същият човек няма да може да ви пише отново.")
         }
     }
+
+    /// Who this is with: the server's name for them once the page is read
+    /// (agri-saas #3772), until then the one the inbox row or push carried.
+    /// The navigation title, so VoiceOver reads it on arrival.
+    private var shownTitle: String { store.page?.counterparty?.label ?? title }
 
     /// The other person, once they have written and while blocking is on.
     private var blockable: String? {
