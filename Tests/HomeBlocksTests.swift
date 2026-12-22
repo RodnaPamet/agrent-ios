@@ -4,17 +4,13 @@ import XCTest
 /// P10.4: «Дом»'s two server blocks from `/dashboard/home` (agri-saas #3753).
 /// Synthetic farms, crops and words only; no real conversation or person.
 final class HomeBlocksTests: XCTestCase {
-    /// The server's whole answer, `prices` and `farmToday` included: the
-    /// phone does not read those two, and must decode past them.
+    /// The server's answer: two blocks, after #3753 dropped `prices` and
+    /// `farmToday`.
     private let full = #"""
     {"today":"2026-12-21","generatedAt":"2026-12-21T08:00:00.000Z",
      "awaitingAnswer":{"state":"ok","truncated":true,"items":[
         {"conversationId":"dm-1","lastMessageAt":"2026-12-21T07:30:00.000Z","preview":"Здравейте, има ли още?"},
         {"conversationId":"dm-2","lastMessageAt":"2026-12-20T07:30:00.000Z","preview":null}]},
-     "prices":{"state":"ok","missing":[],"items":[
-        {"commodity":"wheat","pricePerTonne":212.5,"currency":"EUR","observedAt":"2026-12-19","source":"test-source","stale":false}]},
-     "farmToday":{"state":"ok","tasks":{"dueToday":0,"overdue":0,"items":[]},
-        "journal":{"state":"ok","count":0,"items":[]}},
      "topThreads":{"state":"ok","items":[
         {"postId":"p-1","channelId":"c-1","channelNameBg":"Пшеница","channelNameEn":"Wheat","kind":"QUESTION",
          "body":"","replyCount":4,"createdAt":"2026-12-20T09:00:00.000Z","resolved":false}]}}
@@ -35,12 +31,18 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(home.topThreads.items.first?.replyCount, 4)
     }
 
-    /// A server that stops sending the blocks the phone ignores breaks nothing.
-    func testDecodesWithoutTheBlocksThePhoneIgnores() throws {
+    /// A server deployed before the two were dropped still sends them; the
+    /// phone decodes past them.
+    func testDecodesPastTheDroppedBlocks() throws {
         let json = #"""
         {"today":"2026-12-21","awaitingAnswer":{"state":"ok","items":[],"truncated":false},
+         "prices":{"state":"ok","missing":[],"items":[
+            {"commodity":"wheat","pricePerTonne":212.5,"currency":"EUR","observedAt":"2026-12-19","source":"test-source","stale":false}]},
+         "farmToday":{"state":"ok","tasks":{"dueToday":0,"overdue":0,"items":[]},
+            "journal":{"state":"ok","count":0,"items":[]}},
          "topThreads":{"state":"ok","items":[]}}
         """#
+        XCTAssertTrue(json.contains(#""prices""#), "positive control: the old blocks are there")
         XCTAssertEqual(try decode(json).awaitingAnswer.state, .ok)
     }
 

@@ -6,12 +6,13 @@ import Foundation
 ///   «Чакат отговор»   direct messages waiting for THIS person's answer
 ///   «Активни теми»    the busiest threads in channels the person joined
 ///
-/// The same read also answers `prices` and `farmToday`, which the phone does
-/// NOT decode: «Дом» already has «Цени на моите култури» (opening
-/// «Тенденции») and «Моите задачи» in its default set, with «Последни
-/// записи» in the picker, so a second prices block and a second today's-work
-/// block would only repeat them (coordinator, 2026-12-22, after the owner
-/// pointed it out). Followed farms are absent too: the ruling dropped them.
+/// The ruling's other two, today's grain prices and today on the farm, were
+/// dropped on 2026-12-22 (coordinator, after the owner pointed it out):
+/// «Дом» already has «Цени на моите култури» (opening «Тенденции») and
+/// «Моите задачи» in its default set, with «Последни записи» in the picker.
+/// The server stops sending `prices` and `farmToday`; the phone never read
+/// them, so a server that still does is decoded past. Followed farms are
+/// absent too: the ruling dropped them.
 ///
 /// ── Each block answers for itself ──
 ///
