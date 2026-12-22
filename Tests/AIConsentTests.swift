@@ -356,8 +356,15 @@ final class AIConsentTests: XCTestCase {
         XCTAssertEqual(UserMessage.interpolated(code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: ["provider": "Anthropic"]),
                        "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, Anthropic.")
         XCTAssertNil(UserMessage.interpolated(code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: nil))
-        // The one sentence #3789 changed after this branch was first built.
-        XCTAssertEqual(AIConsentText.sent[3], "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.")
+        // The sentences #3789 changed before it went live (merge f6a767457).
+        XCTAssertEqual(AIConsentText.sent[3], "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за днес и утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.")
+        XCTAssertEqual(AIConsentText.aiLead, "Изпраща се само следното:")
+        let body = AIConsentText.farmDataBody("Доставчик")
+        XCTAssertEqual(body.components(separatedBy: "Доставчик").count - 1, 2, "the provider is named twice")
+        XCTAssertTrue(body.contains("обявите в „Борса“"))
+        XCTAssertTrue(body.contains("За да състави бележките, асистентът автоматично изпраща и Вашите съобщения от приключили разговори, включително отпреди да включите настройката."))
+        XCTAssertTrue(body.contains("когато отворите „Табло“ (в приложението за телефон: „Дом“)"))
+        XCTAssertFalse(body.contains("{provider}"), "positive control: no placeholder left unfilled")
     }
 
     func testProfileSaysWhenAndToWhom() {

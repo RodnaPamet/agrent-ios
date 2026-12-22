@@ -2448,12 +2448,17 @@ be read outdoors fails before any parity gap matters.
   - With the first switch on and the second off, the block explains why and offers «Включване», the same setting as in Профил. The overview is read once that's on.
   - The server refuses it with `AI_EXTRA_DATA_CONSENT_REQUIRED`, with `{provider, currentVersion}`. That code's sentence names the provider, and it turns only the second answer off locally.
 - **Still on the first switch:** the photo hint (the person's photo) and the invoice scan (the file the person chose).
-- **Words:** `aiConsent.*` and the three `errors` codes are word for word from agri-saas #3789 at 2a23fead. The sheet follows the web's order:
+- **Words:** `aiConsent.*` and the three `errors` codes are word for word from agri-saas #3789's merge f6a767457 (live 2026-12-22). The sheet follows the web's order:
   - the intro;
   - «Функции с ИИ» over its list of what each feature sends;
   - «Асистентът да вижда данните на стопанството» over what it adds;
   - the training sentence, «Можете да промените…» and the privacy link.
   - In Профил: «Включени от {date}.», «Включено от {date}.» and «Първо включете „Функции с ИИ“.»
+- **Contract, checked against the spec at f6a767457:**
+  - `POST /ai-consent` always sends `extraData`. Both POSTs answer an outdated or missing field with `400 AI_CONSENT_VERSION_MISMATCH` carrying `currentVersion`, not a 409.
+  - `POST /ai-consent/extra-data` is refused with `403 AI_CONSENT_REQUIRED` while the first switch isn't current.
+  - `AI_EXTRA_DATA_CONSENT_REQUIRED` is reachable only on the field briefing.
+  - The route snapshot is refreshed at that commit; it adds `/api/account/ai-consent/extra-data`.
 - **The phone's own words:**
   - A wording newer than this build's says «Обновете приложението» where the web says to reload the page. `AI_CONSENT_VERSION_MISMATCH` says the same.
   - A server older than this build's wording is refused locally: «Функциите с ИИ не могат да се включат в момента.»
