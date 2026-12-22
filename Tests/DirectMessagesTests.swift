@@ -113,3 +113,129 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertTrue(json.contains("\"idempotencyKey\":\"k1\""), "a repeat with this key returns the first message")
     }
 }
+
+/// Who a direct message is from (owner ruling 2026-12-22, agri-saas #3772):
+/// the published name and the farm, either alone, or «Потребител». Synthetic
+/// names and farms only.
+final class DirectSenderIdentityTests: XCTestCase {
+    private func decoder() -> JSONDecoder {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }
+
+    func testTheLabelIsNameAndFarmOrWhicheverThereIs() {
+        XCTAssertEqual(DirectWords.person(displayName: "Иван Тестов", farmName: "Тестово стопанство"),
+                       "Иван Тестов, Тестово стопанство")
+        XCTAssertEqual(DirectWords.person(displayName: "Иван Тестов", farmName: nil), "Иван Тестов")
+        XCTAssertEqual(DirectWords.person(displayName: nil, farmName: "Тестово стопанство"), "Тестово стопанство")
+        XCTAssertEqual(DirectWords.person(displayName: "  ", farmName: ""), "Потребител", "never empty")
+        XCTAssertEqual(DirectWords.person(displayName: nil, farmName: nil), "Потребител")
+    }
+
+    func testTheInboxNamesThePersonAndShowsTheTitleAsThePreview() throws {
+        let json = #"""
+        {"items":[
+          {"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":true,"awaitingMyAnswer":null,
+           "title":"Имате ли люцерна?","counterparty":{"userId":"u-2","displayName":null,"farmName":"Тестово стопанство"}},
+          {"source":"dm","id":"d2","lastMessageAt":"2026-12-22T07:00:00.000Z","unread":false,"awaitingMyAnswer":null,
+           "title":"Синтетична ферма"}
+        ],"nextCursor":null,"hasMore":false}
+        """#
+        let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
+        XCTAssertEqual(rows.map(\.name), ["Тестово стопанство", "Синтетична ферма"])
+        XCTAssertEqual(rows[0].preview, "Имате ли люцерна?")
+        XCTAssertNil(rows[1].preview, "an older server's title is the name, not a preview")
+    }
+
+    func testAnUnreadableCounterpartyCostsTheNameNotTheRow() throws {
+        let json = #"""
+        {"items":[{"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":false,
+                   "title":"Синтетична ферма","counterparty":{"displayName":7}}],"nextCursor":null,"hasMore":false}
+        """#
+        let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
+        XCTAssertEqual(rows.map(\.id), ["d1"])
+        XCTAssertEqual(rows.first?.name, "Синтетична ферма")
+    }
+
+    func testTheConversationNamesTheOtherPersonAndTheirMessages() throws {
+        let json = #"""
+        {"id":"c1","state":"ACCEPTED","initiatedByUserId":"them","olderCursor":null,
+         "counterparty":{"userId":"them","displayName":"Иван Тестов","farmName":"Тестово стопанство"},
+         "messages":[
+          {"id":"m1","senderUserId":"them","body":"Здравейте","createdAt":"2026-12-22T08:00:00Z","deletedAt":null,
+           "sender":{"displayName":"Иван Тестов","farmName":"Тестово стопанство"}},
+          {"id":"m2","senderUserId":"me","body":"Добър ден","createdAt":"2026-12-22T08:01:00Z","deletedAt":null,
+           "sender":{"displayName":null,"farmName":"Моето стопанство"}},
+          {"id":"m3","senderUserId":"them","body":null,"createdAt":"2026-12-22T08:02:00Z","deletedAt":"2026-12-22T08:03:00Z",
+           "sender":{"displayName":null,"farmName":null}}]}
+        """#
+        let page = try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        XCTAssertEqual(page.counterparty?.label, "Иван Тестов, Тестово стопанство")
+        XCTAssertEqual(page.messages[0].displayName, "Иван Тестов, Тестово стопанство")
+        XCTAssertNil(page.messages[1].senderName, "mine stays «Вие»")
+        XCTAssertEqual(page.messages[2].senderName, "Потребител", "a deleted message keeps its sender")
+        XCTAssertEqual(page.messages[2].tombstoned().senderName, "Потребител")
+    }
+
+    /// An older server sends neither field: the page decodes and the
+    /// caption says «the other side», as before.
+    func testAnOlderServerStillDecodes() throws {
+        let json = #"""
+        {"id":"c1","state":"ACCEPTED","initiatedByUserId":"them","olderCursor":null,
+         "messages":[{"id":"m1","senderUserId":"them","body":"Здравейте","createdAt":"2026-12-22T08:00:00Z","deletedAt":null}]}
+        """#
+        let page = try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        XCTAssertNil(page.counterparty)
+        XCTAssertNil(page.messages[0].senderName)
+        XCTAssertEqual(page.counterpartUserID, "them")
+    }
+
+    /// Blocking stays for someone who has written, though the server now
+    /// names them first.
+    func testANamedButSilentPersonIsStillNotBlockable() throws {
+        let json = #"""
+        {"id":"c1","state":"REQUEST","initiatedByUserId":"me","olderCursor":null,
+         "counterparty":{"userId":"them","displayName":null,"farmName":"Тестово стопанство"},
+         "messages":[{"id":"m1","senderUserId":"me","body":"Здравейте","createdAt":"2026-12-22T08:00:00Z","deletedAt":null}]}
+        """#
+        let page = try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        XCTAssertEqual(page.counterparty?.userId, "them", "positive control: the server named them")
+        XCTAssertNil(page.counterpartUserID)
+    }
+
+    func testTheFarmTravelsWithOpenAndSendOnlyWhenThereIsOne() throws {
+        XCTAssertEqual(DirectMessagesAPI.openBody(handle: "test-farm", farmSlug: "my-farm"),
+                       ["handle": "test-farm", "tenantSlug": "my-farm"])
+        XCTAssertEqual(DirectMessagesAPI.openBody(handle: "test-farm", farmSlug: nil), ["handle": "test-farm"])
+        XCTAssertEqual(DirectMessagesAPI.openBody(handle: "test-farm", farmSlug: ""), ["handle": "test-farm"])
+
+        func json(_ body: SendDirectMessage) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        }
+        XCTAssertEqual(try json(SendDirectMessage(body: "Здравейте", idempotencyKey: "k1", farmSlug: "my-farm"))["tenantSlug"]
+                       as? String, "my-farm")
+        XCTAssertNil(try json(SendDirectMessage(body: "Здравейте", idempotencyKey: "k1"))["tenantSlug"],
+                     "left out, not null")
+    }
+
+    /// The farm is the one the screen opened under: a retry of the same key
+    /// carries it even if another farm is active by then.
+    func testTheTransportKeepsTheFarmItWasOpenedUnder() {
+        let saved = ActiveFarm.shared.farm
+        defer { ActiveFarm.shared.set(saved) }
+        ActiveFarm.shared.set(Farm(slug: "first-farm", name: nil))
+        let transport = DirectChatTransport(conversationID: "c1", me: "me")
+        ActiveFarm.shared.set(Farm(slug: "second-farm", name: nil))
+        XCTAssertEqual(transport.farmSlug, "first-farm")
+        XCTAssertEqual(DirectChatTransport(conversationID: "c1", me: "me").farmSlug, "second-farm",
+                       "positive control: a new screen takes the farm active now")
+    }
+
+    func testRefusedFarmIsSaidInBulgarian() {
+        let error = APIClient.APIError.http(status: 403, code: "NOT_A_MEMBER_OF_THAT_FARM", message: nil)
+        let text = UserMessage.text(for: error)
+        XCTAssertTrue(text.hasPrefix("Не сте член на това стопанство"), text)
+        XCTAssertTrue(text.hasSuffix("."))
+    }
+}

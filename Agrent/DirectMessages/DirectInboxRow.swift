@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A personal conversation in «Съобщения» (#593): who it is with, «Лично» so
-/// it is not mistaken for a listing's thread, «Ново», and «Чака вашия
-/// отговор» on a request that is mine to answer.
+/// A personal conversation in «Съобщения» (#593): who it is with — their
+/// published name and farm (agri-saas #3772) — «Лично» so it is not mistaken
+/// for a listing's thread, «Ново», «Чака вашия отговор» on a request that is
+/// mine to answer, and the newest message's text.
 struct DirectInboxRow: View {
     let item: DirectInboxItem
 
@@ -18,6 +19,12 @@ struct DirectInboxRow: View {
                 }
                 CategoryChip(text: DirectWords.kind, foreground: Palette.Chip.neutralText,
                              background: Palette.Chip.neutralFill)
+            }
+            if let preview = item.preview {
+                Text(preview)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(2)
             }
             if item.awaitingMyAnswer == true {
                 Label(DirectWords.awaiting, systemImage: "person.badge.clock")
@@ -36,6 +43,7 @@ struct DirectInboxRow: View {
                 item.unread ? "ново" : nil,
                 DirectWords.kind.lowercased(),
                 item.awaitingMyAnswer == true ? DirectWords.awaiting.lowercased() : nil,
+                item.preview,
                 time,
             ]),
             saying: A11y.spokenNames(item.name)
