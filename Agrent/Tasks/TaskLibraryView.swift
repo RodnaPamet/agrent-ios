@@ -86,35 +86,37 @@ struct TaskLibraryView: View {
         case .loaded(let library, _):
             let own = TaskLibraryFilter.own(library.own, query: query)
             let standard = TaskLibraryFilter.standard(library.standard, query: query)
-            if !own.isEmpty {
-                FormSection(Self.ownTitle) {
-                    ForEach(Array(own.enumerated()), id: \.element.id) { index, template in
-                        if index > 0 { FormRule() }
-                        HStack(alignment: .top) {
-                            row(template.title, template.description) { onChoose(TaskSeed(template)) }
-                            Button {
-                                deleting = template
-                                askingDelete = true
-                            } label: {
-                                Label("Изтрий шаблона «\(template.title)»", systemImage: "trash")
-                                    .labelStyle(.iconOnly)
-                                    .foregroundStyle(Palette.secondaryText)
-                                    .frame(minWidth: 44, minHeight: 44)
+            FormSections {
+                if !own.isEmpty {
+                    FormSection(Self.ownTitle) {
+                        ForEach(Array(own.enumerated()), id: \.element.id) { index, template in
+                            if index > 0 { FormRule() }
+                            HStack(alignment: .top) {
+                                row(template.title, template.description) { onChoose(TaskSeed(template)) }
+                                Button {
+                                    deleting = template
+                                    askingDelete = true
+                                } label: {
+                                    Label("Изтрий шаблона «\(template.title)»", systemImage: "trash")
+                                        .labelStyle(.iconOnly)
+                                        .foregroundStyle(Palette.secondaryText)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityInputLabels(A11y.spokenNames("Изтрий шаблона", "Delete template"))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityInputLabels(A11y.spokenNames("Изтрий шаблона", "Delete template"))
                         }
                     }
                 }
-            }
-            FormSection(Self.standardTitle) {
-                if standard.isEmpty {
-                    Text("Няма задача с това име.")
-                        .foregroundStyle(Palette.secondaryText)
-                }
-                ForEach(Array(standard.enumerated()), id: \.element.id) { index, task in
-                    if index > 0 { FormRule() }
-                    row(task.title.bg, task.description.bg) { onChoose(TaskSeed(task)) }
+                FormSection(Self.standardTitle) {
+                    if standard.isEmpty {
+                        Text("Няма задача с това име.")
+                            .foregroundStyle(Palette.secondaryText)
+                    }
+                    ForEach(Array(standard.enumerated()), id: \.element.id) { index, task in
+                        if index > 0 { FormRule() }
+                        row(task.title.bg, task.description.bg) { onChoose(TaskSeed(task)) }
+                    }
                 }
             }
         }

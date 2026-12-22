@@ -592,7 +592,9 @@ final class SignOutHygieneTests: XCTestCase {
         }
         // Reaching this line at all is the assertion: the call did not wait.
         XCTAssertNotNil(task, "a present token sends a request")
-        await fulfillment(of: [started], timeout: 5)
+        // A limit for a hang, not a measurement: the send runs at `.utility`,
+        // and a busy CI machine took more than 5 s to start it.
+        await fulfillment(of: [started], timeout: 60)
         task?.cancel()
 
         // Nothing to present → no request, and nothing to wait on either.

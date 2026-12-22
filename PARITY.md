@@ -69,6 +69,19 @@ equivalent.
 screen, that nothing of it remains after a return, and a return in the middle
 of the photo picker, the document scanner and a passkey.
 
+## Server contract agri-saas #3818 (2026-12-22)
+
+- **Queued work waits** on `ENTRA_GROUP_REQUIRED` and `AGE_CONFIRMATION_REQUIRED`, which were already in `OutboxStore.sessionStateCodes`: either gate can lift, so neither marks the work refused.
+- **Said in Bulgarian:**
+  - `ROLE_PERMISSION_WITHHELD`, the web's words. `params.permission` isn't said: its wire name means nothing to a farmer.
+  - `TERMINAL_EXPORT_TOO_MANY_PARCELS`, with `max` and `count`.
+  - Already present: `WRITE_FORBIDDEN_FOR_ROLE` (the phone's role-naming sentence, not the web's generic one), `TASK_EDIT_NOT_PERMITTED`, `TREATMENT_EDIT_NOT_PERMITTED` / `TREATMENT_DELETE_NOT_PERMITTED`, `CHAT_MEDIA_QUOTA_EXCEEDED` (the code beats the 413's «Файлът е твърде голям.») and `SERVER_BUSY`.
+- **A 503 with `Retry-After`** (`SERVER_BUSY`: nothing stored): `IdempotentRetry` waits the server's value instead of 1 s and 3 s, up to 30 s; longer is said.
+  - The uploads themselves (photo, voice, document) are not retried automatically. The person sends again, and hears `SERVER_BUSY`'s sentence.
+- **The assistant's endings:** `ASSISTANT_FARM_NOT_VERIFIED` is a refusal, in the web's words. `ASSISTANT_BUDGET_IN_USE` and `ASSISTANT_PAUSED` were already there.
+- **`mayEdit` / `mayDelete` on `GET /journal/{id}`:** the phone doesn't read that route. The entry's screen uses the list's row, which doesn't carry them, and its «Изтрий» stays on the folded treatment's `mayDelete`.
+- **Push registration** that fails for no signal or a 5xx is tried again after 30 s and after 2 minutes, in the same session only. The server now drops a phone's row when its old session ends. Изход cancels a waiting pass.
+
 ## Calculator
 
 Web `grain/calculator` (1705 lines) · iOS `Calculator/CalculatorView.swift`
@@ -1853,7 +1866,11 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
   - a block draws only when it is `ok` and has rows (owner, 2026-12-22): empty, `off` or `unavailable`, it is hidden, title and all. The web says «nothing here» instead;
   - a state this build doesn't know reads as `unavailable`.
 - **No prices or today on the farm.** The ruling's other two were dropped, and the server no longer sends them: «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back). An answer from an older server that still carries them decodes past them.
-- **Not yet:** a waiting row names its person once agri-saas #3772's `counterparty` reaches these items; until then it shows the message and its time.
+- **Who is waiting:** each waiting item's optional `from` is `{displayName, farmName}`, the same identity a direct message's sender carries (`DmPersonIdentity`, #878) and never an id.
+  - Named as #878 names a sender: «{name}, {farm}», whichever there is, or «Потребител» for neither.
+  - Shown on its own line above the message, first in what VoiceOver reads, and as the opened conversation's title.
+  - Missing `from` (an older server) or an unreadable one gives today's row with no name line; the row itself is never lost.
+  - The web also stops listing people the caller has blocked. That's the server's filter, and the phone shows what it's sent.
 - **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, neither block draws: a flag can switch either off, and «could not load» would advertise a feature the person may not have.
 - **Where:** in the default set, «Чакат отговор» right after the news and «Активни теми» after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
 - **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.
@@ -2449,3 +2466,11 @@ be read outdoors fails before any parity gap matters.
 - **✨ (#868):** under the magnifier only while the map is full screen. In the page it keeps the page's bottom-right corner, below the map (`placesAssistantBelow(mapFullScreen)`).
 - **White areas (#845):** МЗХ flies the country in parts, a part a year, and one year's image is white outside its part. A tile across two parts came back half white at zooms 10 to 12. The server now fills it from the other years; where no year has a photo it is plain ground.
 - The phone kept tiles for 60 days, so the folder moved to `ortho-tiles-v2` and the old one is deleted on the first write.
+
+### Decided — the boxes' spacing and corners (owner, 2026-12-22, #892)
+
+- **32 pt between two boxes**, bottom rule to top rule, on every page with boxes (it was 16 to 18). The owner's words on «Наклон»: «Increase the spacing between the sections a bit more and close the borders at the corners a bit more»; sample «В» of four.
+- **6 pt open at each corner** (it was 20). The rules stay straight and thin toward their ends.
+- **A heading on two lines** is centred on its rule and takes real room, so it no longer touches the box above.
+- **One place:** a scrolling page stacks its boxes in `FormSections`, a List uses `FormListSection`. `FormLegendPlacementTests` measures both as drawn; `FormBoxTests` fails on a page that spaces its own.
+- **The map marker's two sheets** drew their boxes inside a form's card, with a patch of the page's colour behind each heading. They now sit on the page like the others.

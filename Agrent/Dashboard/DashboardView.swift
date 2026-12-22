@@ -572,6 +572,13 @@ struct DashboardView: View {
                     // by side, the two cut each other short at the larger
                     // accessibility sizes.
                     VStack(alignment: .leading, spacing: 2) {
+                        // Who wrote, on its own line above what they wrote
+                        // (as the inbox rows, #878); none from an older server.
+                        if let name = item.name {
+                            Text(name)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(2)
+                        }
                         Text(preview)
                             .font(.subheadline)
                             .lineLimit(2)
@@ -581,10 +588,12 @@ struct DashboardView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(A11y.sentence([preview, when]))
-                    // The conversation itself, as a push opens it.
+                    // The name first, as it is read on the screen.
+                    .accessibilityLabel(A11y.sentence([item.name, preview, when]))
+                    // The conversation itself, as a push opens it, titled
+                    // with the person as the inbox titles it.
                     .opens(router == nil ? nil : {
-                        open(.directConversation(id: item.conversationId, title: nil))
+                        open(.directConversation(id: item.conversationId, title: item.name))
                     })
                     .leadsBlock(item.id == block.items.first?.id)
                     .pageRow()

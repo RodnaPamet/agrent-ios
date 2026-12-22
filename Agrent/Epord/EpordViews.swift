@@ -187,40 +187,42 @@ struct EpordNewNoticeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    FormSection(EpordWords.when) {
-                        DatePicker(EpordWords.day, selection: $day, in: Date.now..., displayedComponents: .date)
-                            .environment(\.locale, BgDate.locale)
-                            .tint(Palette.DatePill.tint)
-                        FormRule()
-                        Picker(EpordWords.from, selection: $fromHour) {
-                            ForEach(0..<24, id: \.self) { Text(String(format: "%02d:00", $0)).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                        Picker(EpordWords.to, selection: $toHour) {
-                            ForEach(1..<25, id: \.self) { Text(String(format: "%02d:00", $0 % 24)).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    FormSection(EpordWords.what) {
-                        ForEach(products.indices, id: \.self) { i in
-                            if i > 0 { FormRule() }
-                            TextField(EpordWords.product, text: $products[i].productName,
-                                      prompt: .fieldPrompt(EpordWords.product))
-                            HStack {
-                                TextField(EpordWords.dose, text: $doses[i], prompt: .fieldPrompt(EpordWords.dose))
-                                    .keyboardType(.decimalPad)
-                                TextField(EpordWords.unit, text: Binding(
-                                    get: { products[i].doseUnit ?? "" },
-                                    set: { products[i].doseUnit = $0.isEmpty ? nil : $0 }),
-                                    prompt: .fieldPrompt(EpordWords.unit))
-                                    .frame(maxWidth: 80)
+                    FormSections {
+                        FormSection(EpordWords.when) {
+                            DatePicker(EpordWords.day, selection: $day, in: Date.now..., displayedComponents: .date)
+                                .environment(\.locale, BgDate.locale)
+                                .tint(Palette.DatePill.tint)
+                            FormRule()
+                            Picker(EpordWords.from, selection: $fromHour) {
+                                ForEach(0..<24, id: \.self) { Text(String(format: "%02d:00", $0)).tag($0) }
                             }
+                            .pickerStyle(.menu)
+                            Picker(EpordWords.to, selection: $toHour) {
+                                ForEach(1..<25, id: \.self) { Text(String(format: "%02d:00", $0 % 24)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
                         }
-                        Button(EpordWords.addProduct, systemImage: "plus") {
-                            products.append(EpordAPI.Product(productName: "", dosePerDka: 0, doseUnit: "мл"))
-                            doses.append("")
+                        FormSection(EpordWords.what) {
+                            ForEach(products.indices, id: \.self) { i in
+                                if i > 0 { FormRule() }
+                                TextField(EpordWords.product, text: $products[i].productName,
+                                          prompt: .fieldPrompt(EpordWords.product))
+                                HStack {
+                                    TextField(EpordWords.dose, text: $doses[i], prompt: .fieldPrompt(EpordWords.dose))
+                                        .keyboardType(.decimalPad)
+                                    TextField(EpordWords.unit, text: Binding(
+                                        get: { products[i].doseUnit ?? "" },
+                                        set: { products[i].doseUnit = $0.isEmpty ? nil : $0 }),
+                                        prompt: .fieldPrompt(EpordWords.unit))
+                                        .frame(maxWidth: 80)
+                                }
+                            }
+                            Button(EpordWords.addProduct, systemImage: "plus") {
+                                products.append(EpordAPI.Product(productName: "", dosePerDka: 0, doseUnit: "мл"))
+                                doses.append("")
+                            }
+                            .font(.subheadline)
                         }
-                        .font(.subheadline)
                     }
                     Text(Epord.hint)
                         .font(.footnote)
@@ -311,8 +313,10 @@ struct EpordPreviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 windowNote
-                ForEach(preview.blocks) { block in
-                    EpordBlockFacts(block: block, startAt: input.startAt, endAt: input.endAt, products: preview.products)
+                FormSections {
+                    ForEach(preview.blocks) { block in
+                        EpordBlockFacts(block: block, startAt: input.startAt, endAt: input.endAt, products: preview.products)
+                    }
                 }
                 if !preview.unplaced.isEmpty {
                     Text(EpordWords.unplaced(preview.unplaced.map(\.name)))
@@ -395,14 +399,16 @@ struct EpordNoticeView: View {
                 if notice.window.state == "tooEarly" {
                     Text(EpordWords.opensAt(notice.window.opensAt)).foregroundStyle(Palette.warning)
                 }
-                ForEach(notice.blocks) { block in
-                    EpordBlockFacts(block: block, startAt: notice.startAt, endAt: notice.endAt, products: notice.products) {
-                        FormRule()
-                        Button(EpordWords.fillInEpord, systemImage: "square.and.pencil") { filling = block }
-                            .prominentButton()
-                        Toggle(EpordWords.submitted, isOn: Binding(
-                            get: { block.submittedAt != nil },
-                            set: { on in Task { await mark(block, on) } }))
+                FormSections {
+                    ForEach(notice.blocks) { block in
+                        EpordBlockFacts(block: block, startAt: notice.startAt, endAt: notice.endAt, products: notice.products) {
+                            FormRule()
+                            Button(EpordWords.fillInEpord, systemImage: "square.and.pencil") { filling = block }
+                                .prominentButton()
+                            Toggle(EpordWords.submitted, isOn: Binding(
+                                get: { block.submittedAt != nil },
+                                set: { on in Task { await mark(block, on) } }))
+                        }
                     }
                 }
                 if let failure { Text(failure).foregroundStyle(Palette.error) }
