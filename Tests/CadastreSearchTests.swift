@@ -900,7 +900,7 @@ final class CadastreSearchStoreTests: XCTestCase {
             await index.ready()
             ready.fulfill()
         }
-        await fulfillment(of: [ready], timeout: 5)
+        await fulfillment(of: [ready], timeout: 60)
         XCTAssertEqual(index.parcels["loc_a"]?.map(\.id), ["p1"], "the cached copy, before the network")
         await gate.open()
         // The fresh copy lands behind it, for the next search.

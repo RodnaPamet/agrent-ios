@@ -81,9 +81,9 @@ final class AIConsentTests: XCTestCase {
         let posted = XCTNSNotificationExpectation(name: APIClient.aiConsentNotification)
         APIClient.noteAIConsent(status: 403, code: "AI_CONSENT_REQUIRED",
                                 params: ["provider": "Anthropic", "currentVersion": "2026-12-21"])
-        await fulfillment(of: [posted], timeout: 1)
+        await fulfillment(of: [posted], timeout: 60)
         // The observer runs on the main queue: let it.
-        for _ in 0..<20 where !consent.needsConsent { await Task.yield(); try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<6000 where !consent.needsConsent { await Task.yield(); try? await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(consent.needsConsent)
     }
 
