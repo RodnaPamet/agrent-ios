@@ -337,8 +337,8 @@ extension FarmHandoverStore {
 }
 
 /// The words: agri-saas #3792's `account.security.deletion.farms.*` at
-/// 41a50947, but for `noLongerNeeded`, `choose`, `open` and `person`, the
-/// phone's own.
+/// 41a50947, but for `noLongerNeeded`, `choose` and `open`, the phone's
+/// own.
 enum FarmHandoverText {
     static let title = "Стопанства, които ще останат без собственик"
     static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството и записите му остават, но публичната му страница ще бъде свалена."
@@ -381,8 +381,8 @@ enum FarmHandoverText {
     static func handedOver(name: String, farm: String) -> String {
         "\(name) вече е собственик на „\(farm)“. Вие сте администратор до изтриването на профила."
     }
-    /// A member with no published name, as a channel post names one.
-    static let person = "Потребител"
+    /// A member with no name: the web's `unnamedMember` (#3792).
+    static let person = "Член без име"
     /// On the recovery screen, to open the step.
     static let open = "Предай стопанствата си"
 }

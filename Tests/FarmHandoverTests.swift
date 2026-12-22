@@ -114,7 +114,7 @@ final class FarmHandoverTests: XCTestCase {
     func testAPersonWithNoNameIsSaidAsOne() throws {
         let json = Data(#"{"userId":"u-x","name":null,"role":"MEMBER"}"#.utf8)
         let person = try JSONDecoder().decode(FarmHandoverAPI.Candidate.self, from: json)
-        XCTAssertEqual(person.label, "Потребител")
+        XCTAssertEqual(person.label, "Член без име", "the web's unnamedMember")
     }
 
     func testTheHandoverSaysWhichFarmAndWhom() throws {

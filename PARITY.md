@@ -2437,7 +2437,7 @@ be read outdoors fails before any parity gap matters.
   - After a successful cancel, no "scheduled for deletion" notice stays. The recovery screen gives way to the farm, and a pending deletion still on the held `/me` (if the refresh failed) is dropped in the same turn. A suspended person sees «Изтриването е отменено…» without the date. Checked in code (`AuthClient.restoreAccount`, `CurrentUserStore.deletionCancelled`); unchanged here.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
-- **Strings:** from agri-saas #3792 at 41a50947, `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Потребител» (a member with no name), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
+- **Strings:** from agri-saas #3792 at 41a50947, `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
 - **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
 ### Built — a page taken down by moderation (agri-saas #3759)
