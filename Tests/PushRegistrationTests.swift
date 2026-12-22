@@ -132,10 +132,11 @@ final class PushRegistrationTests: XCTestCase {
             farms: { ["ferma-1", "ferma-2"] }, wanted: { true },
             pause: { waits.seen.append($0) })
         await push.adopt(token).value
-        XCTAssertEqual(sent.calls, ["ferma-1", "ferma-2"])
-        // Still refused: both passes go, then it stops.
-        await push.pendingRetry?.value
-        await push.pendingRetry?.value
+        // Still refused: both passes go, then it stops. With no wait, a pass
+        // may already have run by now, so follow the chain to its end rather
+        // than count the passes awaited — each one arms the next before it
+        // finishes.
+        while let pass = push.pendingRetry { await pass.value }
         XCTAssertNil(push.pendingRetry, "no third pass")
         XCTAssertEqual(waits.seen, PushRegistrar.retryDelays)
         XCTAssertEqual(sent.calls, ["ferma-1", "ferma-2", "ferma-2", "ferma-2"], "only the farm that failed")
