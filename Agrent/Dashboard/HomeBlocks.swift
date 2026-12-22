@@ -67,12 +67,36 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
             let lastMessageAtRaw: String
             /// The newest message's text, or nil when it was deleted.
             let preview: String?
+            /// Who wrote: the same identity a direct message's sender carries
+            /// (`DmPersonIdentity`, agri-saas #3772) — a name and a farm,
+            /// never an id. Nil from a server before it, or one this build
+            /// cannot read: the row is then as it was, with no name line.
+            let from: DmPersonIdentity?
 
             var id: String { conversationId }
             var lastMessageAt: Date? { BgDate.parseInstantOrDay(lastMessageAtRaw) }
+            /// «{name}, {farm}», whichever there is, «Потребител» for neither
+            /// (as #878 names a sender); nil only when `from` is missing.
+            var name: String? { from?.label }
+
+            init(conversationId: String, lastMessageAtRaw: String, preview: String?, from: DmPersonIdentity? = nil) {
+                self.conversationId = conversationId
+                self.lastMessageAtRaw = lastMessageAtRaw
+                self.preview = preview
+                self.from = from
+            }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                conversationId = try c.decode(String.self, forKey: .conversationId)
+                lastMessageAtRaw = try c.decode(String.self, forKey: .lastMessageAtRaw)
+                preview = try c.decodeIfPresent(String.self, forKey: .preview)
+                // An odd `from` costs the name, never the row.
+                from = (try? c.decodeIfPresent(DmPersonIdentity.self, forKey: .from)) ?? nil
+            }
 
             enum CodingKeys: String, CodingKey {
-                case conversationId, preview
+                case conversationId, preview, from
                 case lastMessageAtRaw = "lastMessageAt"
             }
         }
