@@ -36,24 +36,33 @@ enum FarmHandoverAPI {
         /// Other active members, owners or not. Zero: the farm is the
         /// person's alone, and only mentioned.
         let otherActiveMembers: Int
-        /// Those who can become owner. The server leaves machine operators
-        /// out, so fewer candidates than members means some were left out.
+        /// Those who can become owner. Empty for two reasons the answer
+        /// tells apart: nobody eligible, or the farm's code still owed
+        /// (`needsSecondFactor`).
         let candidates: [Candidate]
-
-        /// Members left out of the candidates: machine operators, until the
-        /// server says how many (a count is being added to the answer).
-        var leftOut: Bool { candidates.count < otherActiveMembers }
+        /// Machine operators the server left out of `candidates`: the note
+        /// that one can't own a farm is shown only when there are some.
+        let excludedMechanisators: Int
+        /// The farm's second factor is owed in this session, so the server
+        /// lists nobody yet. The code is asked first, then the list is read
+        /// again. Never "nobody can".
+        let needsSecondFactor: Bool
 
         var id: String { tenantSlug }
 
-        init(tenantSlug: String, farmName: String, otherActiveMembers: Int, candidates: [Candidate]) {
+        init(tenantSlug: String, farmName: String, otherActiveMembers: Int, candidates: [Candidate],
+             excludedMechanisators: Int = 0, needsSecondFactor: Bool = false) {
             self.tenantSlug = tenantSlug
             self.farmName = farmName
             self.otherActiveMembers = otherActiveMembers
             self.candidates = candidates
+            self.excludedMechanisators = excludedMechanisators
+            self.needsSecondFactor = needsSecondFactor
         }
 
-        private enum CodingKeys: String, CodingKey { case tenantSlug, farmName, otherActiveMembers, candidates }
+        private enum CodingKeys: String, CodingKey {
+            case tenantSlug, farmName, otherActiveMembers, candidates, excludedMechanisators, needsSecondFactor
+        }
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -66,6 +75,10 @@ enum FarmHandoverAPI {
             candidates = (people ?? []).compactMap(\.value)
             otherActiveMembers = (try? c.decodeIfPresent(Int.self, forKey: .otherActiveMembers)).flatMap { $0 }
                 ?? candidates.count
+            // Newer fields, read tolerantly: missing or odd is 0 and false.
+            excludedMechanisators = max(0, (try? c.decodeIfPresent(Int.self, forKey: .excludedMechanisators))
+                .flatMap { $0 } ?? 0)
+            needsSecondFactor = (try? c.decodeIfPresent(Bool.self, forKey: .needsSecondFactor)).flatMap { $0 } ?? false
         }
     }
 
@@ -177,6 +190,19 @@ final class FarmHandoverStore {
         farms = await read()
     }
 
+    /// Read again after a farm's code was accepted: its candidates come now.
+    /// A failed read keeps the list on screen.
+    func reload() async {
+        let epoch = SessionEpoch.current
+        guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return }
+        farms = fresh
+    }
+
+    /// «Въведете кода» on a farm whose code is owed before anyone is listed.
+    func askFactor(for farm: FarmHandoverAPI.Farm) {
+        owesFactor = farm.tenantSlug
+    }
+
     /// Farms that will be left with nobody to run them, and have people in
     /// them: the confirmation names these.
     var unhandedShared: [FarmHandoverAPI.Farm] {
@@ -214,13 +240,17 @@ final class FarmHandoverStore {
 }
 
 extension FarmHandoverStore {
-    /// The code was accepted: the same handover, already confirmed, again.
-    /// The server recomputes what the session owes on every request, so no
-    /// new tokens are needed first.
-    func retryAfterFactor() async {
-        guard let slug = retrying, let farm = farms?.first(where: { $0.tenantSlug == slug }) else { return }
-        retrying = nil
+    /// The code was accepted. A handover it was refused for goes again,
+    /// already confirmed; otherwise the list is read again, now with the
+    /// farm's candidates. The server recomputes what the session owes on
+    /// every request, so no new tokens are needed first.
+    func factorAccepted() async {
         owesFactor = nil
+        guard let slug = retrying, let farm = farms?.first(where: { $0.tenantSlug == slug }) else {
+            await reload()
+            return
+        }
+        retrying = nil
         await handOver(farm)
     }
 
@@ -243,6 +273,7 @@ enum FarmHandoverText {
     static func confirmTitle(name: String, farm: String) -> String {
         "\(name) да стане ли собственик на „\(farm)“?"
     }
+    static let enterCode = "Въведете кода"
     static let confirmMessage = "Промяната важи веднага. Ако после откажете изтриването на профила, тя няма да бъде отменена."
     static func needsSecondFactor(_ farm: String) -> String {
         "„\(farm)“ изисква код от приложението Ви за кодове. Въведете го, за да предадете собствеността."
@@ -307,7 +338,7 @@ struct FarmHandoverSections: View {
                 FarmSecondFactorView(prompt: factor)
             }
             .onChange(of: factor.releases) {
-                Task { await store.retryAfterFactor() }
+                Task { await store.factorAccepted() }
             }
         }
     }
@@ -327,6 +358,17 @@ struct FarmHandoverSections: View {
                     .fixedSize(horizontal: false, vertical: true)
             } else if farm.otherActiveMembers == 0 {
                 Text(FarmHandoverText.alone(farm.farmName)).fixedSize(horizontal: false, vertical: true)
+            } else if farm.needsSecondFactor {
+                // Nobody is listed until the farm's code is given — which is
+                // not "nobody can".
+                Text(FarmHandoverText.needsSecondFactor(farm.farmName)).fixedSize(horizontal: false, vertical: true)
+                Button {
+                    store.askFactor(for: farm)
+                } label: {
+                    Label(FarmHandoverText.enterCode, systemImage: "lock.shield")
+                }
+                .disabled(store.sending != nil)
+                .accessibilityInputLabels(A11y.Spoken.enterFarmCode)
             } else if farm.candidates.filter(\.canOwn).isEmpty {
                 Text(FarmHandoverText.nobodyCan(farm.farmName)).fixedSize(horizontal: false, vertical: true)
             } else {
@@ -362,7 +404,7 @@ struct FarmHandoverSections: View {
                     if store.handedOver[farm.tenantSlug] == nil, farm.otherActiveMembers > 0 {
                         Text(FarmHandoverText.warning(farm.farmName))
                     }
-                    if store.handedOver[farm.tenantSlug] == nil, farm.leftOut {
+                    if store.handedOver[farm.tenantSlug] == nil, farm.excludedMechanisators > 0 {
                         Text(FarmHandoverText.mechanisatorCant)
                     }
                     if let failure = store.failure[farm.tenantSlug] {

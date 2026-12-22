@@ -14,12 +14,14 @@ final class FarmHandoverTests: XCTestCase {
 
     private let answer = #"""
     {"farms":[
-      {"tenantSlug":"sintetichna","farmName":"Синтетична ферма","otherActiveMembers":4,
+      {"tenantSlug":"sintetichna","farmName":"Синтетична ферма","otherActiveMembers":4,"excludedMechanisators":1,
+       "needsSecondFactor":false,
        "candidates":[{"userId":"u-a","name":"Иван Тестов","role":"ADMIN","email":"a@example.invalid"},
                      {"userId":"u-b","name":"Иван Тестов","role":"EDITOR","email":"b@example.invalid"},
                      {"userId":"u-c","name":null,"role":"READER"}]},
       {"tenantSlug":"sama","farmName":"Тестово стопанство","otherActiveMembers":0,"candidates":[]},
-      {"tenantSlug":"nikoy","farmName":"Опитно поле","otherActiveMembers":1,"candidates":[]},
+      {"tenantSlug":"nikoy","farmName":"Опитно поле","otherActiveMembers":1,"candidates":[],
+       "excludedMechanisators":"odd","needsSecondFactor":null},
       {"farmName":"Без адрес"}
     ]}
     """#
@@ -39,13 +41,56 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertEqual(farms[1].otherActiveMembers, 0)
     }
 
-    /// The server leaves machine operators out of the candidates, so fewer
-    /// candidates than members is what says some were left out.
-    func testFewerCandidatesThanMembersSaysSomeWereLeftOut() throws {
+    /// The newer fields, read tolerantly: missing or odd is 0 and false.
+    func testTheNewerFieldsAreReadTolerantly() throws {
         let farms = try farms()
-        XCTAssertTrue(farms[0].leftOut, "4 members, 3 candidates")
-        XCTAssertFalse(farms[1].leftOut, "alone")
-        XCTAssertTrue(farms[2].leftOut, "1 member, nobody who can own")
+        XCTAssertEqual(farms.map(\.excludedMechanisators), [1, 0, 0], "given, missing, odd")
+        XCTAssertEqual(farms.map(\.needsSecondFactor), [false, false, false], "given, missing, null")
+        let owed = try XCTUnwrap(FarmHandoverAPI.decodeFarms(Data(Self.owedAnswer.utf8))?.first)
+        XCTAssertTrue(owed.needsSecondFactor)
+        XCTAssertTrue(owed.candidates.isEmpty, "nobody listed while the code is owed — not nobody eligible")
+    }
+
+    private static let owedAnswer = #"""
+    {"farms":[{"tenantSlug":"kod","farmName":"Ферма с код","otherActiveMembers":2,"candidates":[],
+               "excludedMechanisators":0,"needsSecondFactor":true}]}
+    """#
+
+    /// A farm whose code is owed: «Въведете кода» opens the prompt, and an
+    /// accepted code reads the list again, now with the candidates. Nothing
+    /// is handed over by it.
+    func testAnOwedCodeIsAskedFirstThenTheListIsReadAgain() async throws {
+        let seen = Seen()
+        let store = FarmHandoverStore(read: {
+            if seen.refuse {
+                seen.refuse = false
+                return FarmHandoverAPI.decodeFarms(Data(Self.owedAnswer.utf8))
+            }
+            return [FarmHandoverAPI.Farm(tenantSlug: "kod", farmName: "Ферма с код", otherActiveMembers: 2,
+                                         candidates: [.init(userId: "u-a", name: "Иван Тестов", role: "ADMIN")])]
+        }, send: { slug, user in
+            seen.sent.append((slug, user))
+            return FarmHandoverAPI.Handover(tenantSlug: slug, newOwnerUserId: user)
+        })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.askFactor(for: farm)
+        XCTAssertEqual(store.owesFactor, "kod")
+        await store.factorAccepted()
+        XCTAssertNil(store.owesFactor)
+        XCTAssertEqual(store.farms?.first?.candidates.map(\.userId), ["u-a"])
+        XCTAssertFalse(store.farms?.first?.needsSecondFactor ?? true)
+        XCTAssertTrue(seen.sent.isEmpty, "a code given hands nothing over")
+    }
+
+    /// The view: the owed code's sentence and button, never «nobody can»,
+    /// and the operators' note only on the server's count.
+    func testTheOwedCodeIsNeverNobodyCan() throws {
+        let step = try source("Agrent/Account/FarmHandover.swift")
+        let owed = try XCTUnwrap(step.range(of: "} else if farm.needsSecondFactor {"))
+        let nobody = try XCTUnwrap(step.range(of: "} else if farm.candidates.filter(\\.canOwn).isEmpty {"))
+        XCTAssertLessThan(owed.lowerBound, nobody.lowerBound, "the owed code is said before «nobody can» is reached")
+        XCTAssertTrue(step.contains("farm.excludedMechanisators > 0"))
     }
 
     /// Name and role; the email only when the name is missing or shared.
@@ -161,12 +206,12 @@ final class FarmHandoverTests: XCTestCase {
         store.chosen[farm.tenantSlug] = "u-a"
         _ = await store.handOver(farm)
         store.factorDismissed()
-        await store.retryAfterFactor()
+        await store.factorAccepted()
         XCTAssertEqual(seen.sent.map(\.1), ["u-a", "u-a"])
         XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
         XCTAssertNil(store.owesFactor)
         // Nothing to send again a second time.
-        await store.retryAfterFactor()
+        await store.factorAccepted()
         XCTAssertEqual(seen.sent.count, 2)
     }
 

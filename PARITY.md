@@ -2406,7 +2406,10 @@ be read outdoors fails before any parity gap matters.
   - Each farm with other people gets a «Нов собственик» picker and «Предай собствеността» (`POST /deletion/handover`). Machine operators aren't offered, with the reason under the farm. A farm that's only the person's is only mentioned.
   - The request is never blocked. With a farm still unhanded, the question warns for each one («Ако продължите, никой няма да може да управлява „{farm}“.»), and its button reads «Продължи без предаване».
 - **After screening web #3792:**
-  - The server leaves machine operators out of `candidates`. «Механизатор не може…» shows when there are fewer candidates than members, until the server adds an explicit count.
+  - The server leaves machine operators out of `candidates`. «Механизатор не може…» shows only when `excludedMechanisators` > 0.
+  - `needsSecondFactor`: the farm's code is owed, so `candidates` is empty, which doesn't mean nobody is eligible. The farm says so and offers «Въведете кода», which opens the farm's code prompt. After an accepted code the list is read again, and the person chooses as usual. «Никой не може…» is never shown for it. `MFA_REQUIRED` on the POST stays as a fallback.
+  - New fields are decoded tolerantly: missing or odd reads as 0, nil or false.
+  - A farm is also listed when its only other owner is suspended, leaving or erased. Erased accounts don't count in `otherActiveMembers`. That's the server's rule; the phone shows what it's sent.
   - «Само Вие сте…» shows only with no other members. With members but no candidates, the farm says nobody there can become owner right now.
   - One confirmation before the handover names the person and the farm, and says the change takes effect at once and isn't reversed if the deletion is cancelled.
   - The picker shows name and role. It adds the optional `email` when the name is missing or shared.
