@@ -49,6 +49,13 @@ struct DashboardView: View {
                     PushInviteRow()
                         .cardRow()
                 }
+                // Asked once per farm, as the web's dashboard asks (#2782);
+                // whether at all is the server's answer, never decided here.
+                if store.profilePrompt {
+                    PublicProfilePromptRow(notNow: { store.dismissProfilePrompt() })
+                        .cardRow()
+                        .onAppear { store.profilePromptShown() }
+                }
                 // «Новини» is not a row any more: it is the band pinned over
                 // the list (#732), drawn by `newsBand`.
                 ForEach(preferences.blocks.filter { $0 != .news }) { block in
