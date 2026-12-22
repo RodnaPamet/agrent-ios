@@ -415,6 +415,9 @@ final class OutboxStore {
         "ACCOUNT_SUSPENDED",
         "ACCOUNT_DELETION_PENDING",
         "PAST_DUE_RESTRICTED",
+        // The farm's Microsoft group gate: membership of the group can come
+        // back, and the work waits for it.
+        "ENTRA_GROUP_REQUIRED",
     ]
 
     private func drain() async {
