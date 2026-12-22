@@ -268,6 +268,7 @@ struct DashboardView: View {
         case .tasks: !(store.ag.value?.myTasks.isEmpty ?? true)
         case .lowStock: !(store.ag.value?.lowStock.isEmpty ?? true)
         case .achievements: store.ag.value?.achievements != nil
+        case .awaitingAnswer, .topThreads: homeHasData(block)
         }
     }
 
@@ -311,6 +312,8 @@ struct DashboardView: View {
         case .tasks: tasksSection
         case .lowStock: lowStockSection
         case .achievements: achievementsSection
+        case .awaitingAnswer: awaitingSection
+        case .topThreads: topThreadsSection
         }
     }
 
@@ -528,6 +531,102 @@ struct DashboardView: View {
             blockSection("Цени", opens: opening(.trends)) {
                 CropPriceTiles(tiles: store.cropTiles, onOpen: openTrends)
                     .pageRow()
+            }
+        }
+    }
+
+    // MARK: - P10.4: «Чакат отговор», «Активни теми»
+
+    /// Whether a P10.4 block draws anything. `off` never does. Before the
+    /// read has answered, nothing; and if the whole read failed, nothing
+    /// either: both blocks can be switched off by a flag, so a block that
+    /// says «could not load» might advertise a feature this person does not
+    /// have. A refresh that fails keeps what was shown (`DashboardStore`).
+    private func homeHasData(_ block: DashboardBlock) -> Bool {
+        guard let home = store.home.value else { return false }
+        switch block {
+        case .awaitingAnswer: return home.awaitingAnswer.state != .off
+        case .topThreads: return home.topThreads.state != .off
+        default: return false
+        }
+    }
+
+    /// A block's sentence in place of its rows: the past-due notice, «could
+    /// not load», or its own «nothing here» — only for `ok` with nothing.
+    private func homeNote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .pageRow()
+    }
+
+    @ViewBuilder
+    private var awaitingSection: some View {
+        if let block = store.home.value?.awaitingAnswer, block.state != .off {
+            blockSection(HomeBlockWords.awaitingTitle, opens: router == nil ? nil : { open(.exchangeInbox) }) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else if block.items.isEmpty {
+                    homeNote(HomeBlockWords.awaitingEmpty)
+                } else {
+                    ForEach(block.items) { item in
+                        let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
+                        let when = item.lastMessageAt.map { BgDate.messageTime($0) }
+                        // The time under the message, as on the thread rows: side
+                        // by side, the two cut each other short at the larger
+                        // accessibility sizes.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(preview)
+                                .font(.subheadline)
+                                .lineLimit(2)
+                            if let when {
+                                Text(when).font(.caption).foregroundStyle(Palette.secondaryText)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(A11y.sentence([preview, when]))
+                        // The conversation itself, as a push opens it.
+                        .opens(router == nil ? nil : {
+                            open(.directConversation(id: item.conversationId, title: nil))
+                        })
+                        .pageRow()
+                    }
+                }
+                if block.state == .ok, block.truncated {
+                    homeNote(HomeBlockWords.awaitingTruncated)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var topThreadsSection: some View {
+        if let block = store.home.value?.topThreads, block.state != .off {
+            blockSection(HomeBlockWords.threadsTitle, opens: nil) {
+                if let notice = HomeBlockWords.notice(for: block.state) {
+                    homeNote(notice)
+                } else if block.items.isEmpty {
+                    homeNote(HomeBlockWords.threadsEmpty)
+                } else {
+                    ForEach(block.items) { thread in
+                        let text = thread.body.recorded ?? HomeBlockWords.threadNoText
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(text).font(.subheadline).lineLimit(2)
+                            Text(A11y.sentence([thread.channelNameBg, HomeBlockWords.replies(thread.replyCount)]))
+                                .font(.caption)
+                                .foregroundStyle(Palette.secondaryText)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(A11y.sentence([
+                            text, thread.channelNameBg, HomeBlockWords.replies(thread.replyCount),
+                        ]))
+                        // The post's thread in its channel, as a reply push opens it.
+                        .opens(router == nil ? nil : { open(.channelID(thread.channelId, post: thread.postId)) })
+                        .pageRow()
+                    }
+                }
             }
         }
     }
