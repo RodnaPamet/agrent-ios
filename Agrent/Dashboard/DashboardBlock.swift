@@ -42,6 +42,12 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     case tasks
     case lowStock
     case achievements
+    /// P10.4 (owner ruling 2026-12-21, agri-saas #3753): four blocks from one
+    /// read, `/dashboard/home` (`HomeBlocks`). Each says its own state.
+    case awaitingAnswer
+    case todayPrices
+    case farmToday
+    case topThreads
 
     var id: String { rawValue }
 
@@ -60,6 +66,10 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .tasks: "Моите задачи"
         case .lowStock: "Ниски наличности"
         case .achievements: "Постижения"
+        case .awaitingAnswer: HomeBlockWords.awaitingTitle
+        case .todayPrices: HomeBlockWords.pricesTitle
+        case .farmToday: HomeBlockWords.farmTodayTitle
+        case .topThreads: HomeBlockWords.threadsTitle
         }
     }
 
@@ -78,6 +88,10 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .tasks: "checklist"
         case .lowStock: "shippingbox"
         case .achievements: "rosette"
+        case .awaitingAnswer: "bubble.left.and.exclamationmark.bubble.right"
+        case .todayPrices: "eurosign.square"
+        case .farmToday: "sun.max"
+        case .topThreads: "text.bubble"
         }
     }
 
@@ -104,6 +118,9 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .news: .news
         case .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
              .taskTrend, .tasks, .lowStock, .achievements: nil
+        // The server gates these itself (a flag, a module, the past-due
+        // rule) and says so in each block's `state`; `off` draws nothing.
+        case .awaitingAnswer, .todayPrices, .farmToday, .topThreads: nil
         }
     }
 
@@ -161,6 +178,8 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .costs: "GRAIN"
         case .news, .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign,
              .taskTrend, .tasks, .achievements: nil
+        // Their gating is in the server's `state`, which says it better.
+        case .awaitingAnswer, .todayPrices, .farmToday, .topThreads: nil
         }
     }
 
@@ -185,9 +204,19 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     ///
     /// The crop prices ABOVE the rainfall (owner, 2026-12-21: «move prices
     /// above rainfall in the home page»).
+    ///
+    /// P10.4's four joined it on 2026-12-21 (owner ruling): what waits for
+    /// the person and today on the farm right under the news, today's grain
+    /// prices beside the crop prices, the channels' busiest threads after the
+    /// rainfall. Added once to an arrangement already saved
+    /// (`DashboardPreferences.withHomeBlocks`).
     static let defaultOrder: [DashboardBlock] = [
-        .news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks,
+        .news, .awaitingAnswer, .farmToday, .weather, .todayPrices, .grainPrice, .rainfall, .topThreads,
+        .costs, .mzhDocuments, .campaign, .tasks,
     ]
+
+    /// P10.4's blocks, which `/dashboard/home` answers for.
+    static let homeBlocks: Set<DashboardBlock> = [.awaitingAnswer, .todayPrices, .farmToday, .topThreads]
 }
 
 /// Which blocks are on, and which crop the price block follows.
@@ -222,6 +251,8 @@ final class DashboardPreferences {
     static let nachaloSetKey = "dashboard.nachaloSet2026"
     /// Prices moved above the rainfall on a saved arrangement, once.
     static let pricesAboveRainfallKey = "dashboard.pricesAboveRainfall2026"
+    /// P10.4's four added to a saved arrangement, once.
+    static let homeBlocksKey = "dashboard.homeBlocks2026"
 
     private(set) var blocks: [DashboardBlock]
     private(set) var priceCommodity: ChartableCommodity
@@ -277,6 +308,16 @@ final class DashboardPreferences {
             if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
             defaults.set(true, forKey: Self.pricesAboveRainfallKey)
         }
+        // P10.4'S FOUR (owner ruling 2026-12-21), once on a saved arrangement:
+        // otherwise only a phone with nothing saved would ever see them, and
+        // after #715 every phone has something saved. Each goes where the
+        // default puts it relative to the blocks the person kept; the rest of
+        // their order is untouched, and the flag keeps a later removal.
+        if !defaults.bool(forKey: Self.homeBlocksKey) {
+            arranged = Self.withHomeBlocks(arranged)
+            if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
+            defaults.set(true, forKey: Self.homeBlocksKey)
+        }
         blocks = arranged
 
         let commodity = defaults.string(forKey: Self.priceCommodityKey)
@@ -308,6 +349,20 @@ final class DashboardPreferences {
         moved.remove(at: price)
         moved.insert(.grainPrice, at: rain)
         return moved
+    }
+
+    /// P10.4's four put into `order` where the default has them: each right
+    /// after the nearest block before it in `defaultOrder` that `order`
+    /// holds, or first when it holds none. Ones already there stay put.
+    static func withHomeBlocks(_ order: [DashboardBlock]) -> [DashboardBlock] {
+        var result = order
+        for block in DashboardBlock.defaultOrder where DashboardBlock.homeBlocks.contains(block) {
+            guard !result.contains(block), let at = DashboardBlock.defaultOrder.firstIndex(of: block) else { continue }
+            let anchor = DashboardBlock.defaultOrder[..<at].last { result.contains($0) }
+            let index = anchor.flatMap { result.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            result.insert(block, at: index)
+        }
+        return result
     }
 
     func isOn(_ block: DashboardBlock) -> Bool { blocks.contains(block) }
