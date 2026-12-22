@@ -3262,8 +3262,30 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10), "no «Заглавие»\n\(app.debugDescription)")
         title.tap()
         title.typeText("Синтетична задача")
-        app.buttons["Напред"].tap()
-        XCTAssertTrue(app.navigationBars["Парцели"].waitForExistence(timeout: 10), "«Напред» opened no «Парцели»")
+        // The page's four boxes (#886): «Къде» opens the parcels as «Напред»
+        // does, and says how many are chosen once back.
+        let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Парцели'")).firstMatch
+        capture("08d-new-task-form", app: app)
+        // At the largest text the row is under the keyboard, or not built yet.
+        // By the page's margin: a swipe that starts on the focused title
+        // moves its cursor, not the page.
+        func scrollForm() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.56))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)))
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        // Under the keyboard a row still says it is hittable, and the tap
+        // types a letter.
+        func aboveKeyboard(_ element: XCUIElement) -> Bool {
+            let keys = app.keyboards.firstMatch
+            return element.exists && element.isHittable && (!keys.exists || element.frame.maxY < keys.frame.minY)
+        }
+        for _ in 0..<8 where !aboveKeyboard(place) { scrollForm() }
+        XCTAssertTrue(place.waitForExistence(timeout: 5), "the form has no «Парцели» row\n\(app.debugDescription)")
+        XCTAssertTrue(place.isEnabled, "«Парцели» dimmed on a titled task")
+        capture("08d2-new-task-form-place", app: app)
+        place.tap()
+        XCTAssertTrue(app.navigationBars["Парцели"].waitForExistence(timeout: 10), "«Парцели» opened no parcels")
         let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Избери всички'")).firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 15), "the one block's parcels weren't listed\n\(app.debugDescription)")
         all.tap()
@@ -3271,6 +3293,14 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(counted.waitForExistence(timeout: 5), "the chosen parcels aren't counted")
         XCTAssertTrue(app.buttons["Създай"].exists, "no «Създай» on «Парцели»")
         capture("08e-new-task-parcels", app: app)
+        // Back on the form, «Къде» counts them, and «Кой» is under it.
+        goBack(app, to: "Нова задача")
+        XCTAssertTrue(app.navigationBars["Нова задача"].waitForExistence(timeout: 10), "no way back to the form")
+        let counting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Парцели' AND label MATCHES '.*[0-9]+ парцел.*'")).firstMatch
+        for _ in 0..<8 where !counting.exists { scrollForm() }
+        XCTAssertTrue(counting.exists, "«Къде» doesn't count the chosen parcels\n\(app.debugDescription)")
+        for _ in 0..<3 { scrollForm() }
+        capture("08f-new-task-form-who", app: app)
     }
 
     // MARK: - «Виж на картата» on a recorded treatment (agrent-ios#399)

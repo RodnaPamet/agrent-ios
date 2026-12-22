@@ -25,10 +25,11 @@ enum ParcelHistoryCopy {
     /// case since 2026-11-06, when the owner asked why they shouted beside
     /// «Задачи» and «Коментари» on the same screen. Their own lists were
     /// already titled so (`drillInTitle`).
-    // The page's boxes, the journal's questions (owner, 2026-12-20).
-    static let whereTitle = JournalSections.whereTitle
-    static let whatTitle = JournalSections.what
-    static let whenTitle = JournalSections.when
+    // The page's boxes in the owner's own words (2026-12-22): the land, the
+    // care for it, what it gave. No longer the journal's questions.
+    static let land = "Земя"
+    static let care = "Грижа"
+    static let yield = "Добив"
     static let seasons = "Реколти"
     static let operations = "Дейности"
     static let weeds = "Плевели"
