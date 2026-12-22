@@ -50,6 +50,15 @@ final class DashboardStore {
     /// entries too.
     let calculator = CalculatorStore()
     let costs = CostsStore()
+    /// Whether to show «Публикувайте стопанството си» (#2782): the server's
+    /// answer (`FarmBrandAPI.shouldPrompt`), false until it has one.
+    private(set) var profilePrompt = false
+    /// Counted once per screen, as the web counts once per mount: a list
+    /// row's `onAppear` fires again on every scroll back.
+    @ObservationIgnored private var profilePromptCounted = false
+    /// The prompt opened the editor: on the way back, ask the server again.
+    @ObservationIgnored var profileEditorOpened = false
+
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
 
@@ -124,9 +133,34 @@ final class DashboardStore {
         async let newsTask: Void = loadNews(if: wanted)
         async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
         async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
+        async let promptTask: Void = loadProfilePrompt()
 
         _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
-                   newsTask, costsTask, mzhTask)
+                   newsTask, costsTask, mzhTask, promptTask)
+    }
+
+    /// Asked only while the public profile is on for this person: the server
+    /// would answer false anyway, and a dark-launched flag costs no request.
+    func loadProfilePrompt() async {
+        guard FeatureFlags.shared.isOn(FarmBrandAPI.flag) else {
+            profilePrompt = false
+            return
+        }
+        profilePrompt = await FarmBrandAPI.shouldPrompt()
+    }
+
+    /// The card was drawn: counted once for this screen.
+    func profilePromptShown() {
+        guard !profilePromptCounted else { return }
+        profilePromptCounted = true
+        UsageEvents.shared.record(.profilePromptShown)
+    }
+
+    /// «Не сега»: gone at once, the write not awaited for that, as on the
+    /// web. A failed write costs at most one more prompt.
+    func dismissProfilePrompt() {
+        profilePrompt = false
+        Task { try? await FarmBrandAPI.dismissPrompt() }
     }
 
     /// The catalogue, the person's topics, then their feed — `NewsStore

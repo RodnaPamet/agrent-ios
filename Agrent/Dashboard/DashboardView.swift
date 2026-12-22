@@ -49,6 +49,14 @@ struct DashboardView: View {
                     PushInviteRow()
                         .cardRow()
                 }
+                // Asked once per farm, as the web's dashboard asks (#2782);
+                // whether at all is the server's answer, never decided here.
+                if store.profilePrompt {
+                    PublicProfilePromptRow(opened: { store.profileEditorOpened = true },
+                                           notNow: { store.dismissProfilePrompt() })
+                        .cardRow()
+                        .onAppear { store.profilePromptShown() }
+                }
                 // «Новини» is not a row any more: it is the band pinned over
                 // the list (#732), drawn by `newsBand`.
                 ForEach(preferences.blocks.filter { $0 != .news }) { block in
@@ -69,6 +77,14 @@ struct DashboardView: View {
             }
             .listStyle(.plain)
             .pageBackground()
+            // Back from the editor the prompt opened, the server says again
+            // whether to ask: a page published there ends the card. Only
+            // then, so an ordinary return to «Дом» costs no request.
+            .onAppear {
+                guard store.profileEditorOpened else { return }
+                store.profileEditorOpened = false
+                Task { await store.loadProfilePrompt() }
+            }
             // THE NEWS TAPE IS THE BAND AT THE TOP (owner, 2026-12-06, #732).
             // The band pinned over «Дом» used to be whichever block's
             // title the list had scrolled to — «Времето», «Валежи», «Цени»,

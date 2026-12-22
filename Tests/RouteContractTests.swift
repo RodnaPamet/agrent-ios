@@ -463,6 +463,7 @@ final class RouteContractTests: XCTestCase {
             ("FarmBrandAPI.swift", [
                 FarmBrandAPI.draftPath, FarmBrandAPI.handlePath,
                 FarmBrandAPI.publicationPath, FarmBrandAPI.consentPath, FarmBrandAPI.shareCardPath,
+                FarmBrandAPI.promptPath,
             ]),
             // agrent-ios #323: the directory of published farms, anonymous.
             ("FarmDirectoryAPI.swift", [

@@ -155,6 +155,7 @@
 /api/t/{tenantSlug}/farm-brand
 /api/t/{tenantSlug}/farm-brand/consent
 /api/t/{tenantSlug}/farm-brand/handle
+/api/t/{tenantSlug}/farm-brand/prompt
 /api/t/{tenantSlug}/farm-brand/publication
 /api/t/{tenantSlug}/farm-brand/share-card
 /api/t/{tenantSlug}/farm-logo

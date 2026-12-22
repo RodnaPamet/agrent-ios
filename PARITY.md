@@ -2388,7 +2388,16 @@ be read outdoors fails before any parity gap matters.
 - **Refusals on a listing:** `PAST_DUE_RESTRICTED` is a statement, no payment route (App Store 3.1.1). `LISTING_NOT_FOUND` (any hidden state) says the listing is no longer active. Either way the control goes. Any other failure keeps it, to try again.
 - **Usage:** `profile_share_native` / `_viber` / `_whatsapp` / `_copied`, `profile_card_downloaded`, and the four `listing_share_*`. Never the handle, the listing or the recipient. The share sheet is counted on the tap, as `ShareLink` reports no completion.
 - **Not mirrored:** the web's on-screen QR. The phone's QR is the server's A6 card, one encoder for the one address, and a listing has none.
-- **Held for the server:** the publish prompt («Публикувайте стопанството си», agri-saas #2782). `PUT /farm-brand/prompt` records the decline, but nothing tells a client whether to ask (`shouldPromptPublicProfile` is read only by the web's dashboard page). Asked of the coordinator 2026-12-21; the phone adds the card once a read exists.
+- **The publish prompt** («Публикувайте стопанството си», agri-saas #2782): built once the read arrived (#3761, `GET /farm-brand/prompt`). See the next section.
+
+### Built — the publish prompt on «Дом» (agri-saas #2782, #3761)
+
+- **Whether to ask is the server's.** `GET /farm-brand/prompt` → `{prompt}`, true only for an owner or admin, with the flag on, on a farm that has neither published nor declined. The card has no rule of its own. It is asked only while `social.public-profile` is on, and any failure or odd body means "don't ask".
+- **Where:** a card row at the top of «Дом», under the notification ask. The web's words, its two lines and its two ways out:
+  - «Към публичния профил» pushes the editor (`AppRoute.publicProfileEditor`). Coming back, «Дом» asks the server again, so a page published there ends the card. The card itself publishes nothing, because the consent is shown in full only in the editor.
+  - «Не сега» hides the card at once and sends `PUT /farm-brand/prompt {dismissed:true}` without waiting. It is kept per farm, so no device asks again. A failed write costs one more prompt, as on the web. NOT FIRED from development: it is the farm's own answer.
+- **Usage:** `profile_prompt_shown` once per screen, and `profile_published` in `FarmBrandAPI.publish()` once the server took it, so the editor and the consent sheet count alike.
+- **Unverified:** the card on a real farm. The synthetic fixtures serve no `/farm-brand/prompt`, so A11yShots never draws it.
 
 ### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
 
