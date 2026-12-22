@@ -2408,6 +2408,12 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
+### Built — a page taken down by moderation (agri-saas #3759)
+
+- `GET /farm-brand`'s `removedByModeration` (false when absent). While it is true, «Публичен профил» shows the web's notice in place of «Страницата е публикувана», the share kit, «Карта за печат (A6)» and «Отвори страницата», even though `published` may still read true.
+- «Публикувай» is not offered, and «Промени адреса» is disabled with a footer saying why: the server refuses both (409 `FARM_BRAND_REMOVED_BY_MODERATION`, said in its own Bulgarian). «Спри публикуването» stays while `published` is true, and its ask says what it means here: «Страницата вече е свалена. Ако спрете публикуването, тя няма да се върне сама, когато решението бъде отменено.» Saving the text still works without bringing the page back.
+- Logo and photos are not built yet: their contract comes later.
+
 ### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
 
 - **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).
