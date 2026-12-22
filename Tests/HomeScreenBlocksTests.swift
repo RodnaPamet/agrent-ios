@@ -119,9 +119,13 @@ final class HomeScreenBlocksTests: XCTestCase {
         XCTAssertFalse(DashboardBlock.costs.isPermitted(in: mechanisator))
         // The strip is «Новини»'s feed, under that screen's rule.
         XCTAssertFalse(DashboardBlock.news.isPermitted(in: mechanisator))
-        // Nothing else on «Дом» asks: its blocks are the farm's or the
+        // «Чакат отговор» and «Активни теми» follow «Борса», where the inbox
+        // and the channels live (HomeBlocksTests holds them to it).
+        XCTAssertTrue(DashboardBlock.homeBlocks.allSatisfy { !$0.isPermitted(in: mechanisator) })
+        // Nothing else on «Дом» asks: its other blocks are the farm's or the
         // country's, read under «Дом»'s own rule.
-        for block in DashboardBlock.allCases where block != .costs && block != .news {
+        for block in DashboardBlock.allCases
+        where block != .costs && block != .news && !DashboardBlock.homeBlocks.contains(block) {
             XCTAssertNil(block.surface, "\(block)")
             XCTAssertTrue(block.isPermitted(in: mechanisator), "\(block)")
         }
