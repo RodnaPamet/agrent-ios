@@ -143,9 +143,6 @@ final class AssistantTests: XCTestCase {
             "/t/[tenantSlug]/locations", "/t/[tenantSlug]/farm-tasks", "/t/[tenantSlug]/trends",
             "/t/[tenantSlug]/news", "/t/[tenantSlug]/farm-risk", "/t/[tenantSlug]/dashboard",
             "/t/[tenantSlug]/notifications", "/t/[tenantSlug]/offers",
-            // The bottom-bar trial's hubs (agri-saas ADR 0003).
-            "/t/[tenantSlug]/hubs/home", "/t/[tenantSlug]/hubs/field",
-            "/t/[tenantSlug]/hubs/conversations", "/t/[tenantSlug]/hubs/profile",
         ]
         for surface in AppSurface.allCases where !AssistantPageContext.unserved.contains(surface) {
             XCTAssertTrue(served.contains(AssistantPageContext.template(surface)), "\(surface)")

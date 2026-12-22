@@ -22,12 +22,6 @@ final class BottomTabsStore {
     /// not the person's (`adoptOperator`).
     private(set) var isOperator = false
 
-    /// The bottom-bar trial's layout (agri-saas ADR 0003), from `/me`; nil
-    /// outside the cohort. While set it REPLACES the bar for everyone but a
-    /// mechanisator, and `stored` is left exactly as it was — neither applied
-    /// nor written — so ending the trial gives the person's own bar back.
-    private(set) var trialLayout: NavTrialLayout?
-
     private(set) var isSaving = false
     private(set) var saveFailure: String?
 
@@ -48,13 +42,10 @@ final class BottomTabsStore {
     /// is the web's bar as well: the web keeps its «Табло» where the person
     /// put it, and its «Задачи».
     ///
-    /// ── The trial (ADR 0003) ──
-    ///
-    /// A layout in force draws ITS bar instead, and never reads `stored`: the
-    /// saved order is the person's and the trial must not consume it.
+    /// The bottom-bar trial (agri-saas ADR 0003) that once drew its own bar
+    /// here is retired (agri-saas #3745): `stored` is the only order.
     var bottomTabs: [AppSurface] {
-        if let trialLayout, !isOperator { return trialLayout.bar }
-        return bar(for: stored)
+        bar(for: stored)
     }
 
     /// The bar the phone draws from `order` — the stored one for
@@ -88,15 +79,8 @@ final class BottomTabsStore {
     /// when written would keep showing a former owner tabs that now 403.
     /// Filtering here means the bar is correct the first time the app
     /// opens after the change, with nothing to migrate.
-    ///
-    /// The four hubs only while the hub layout is in force: outside it they
-    /// are not screens anyone can reach, so they are on neither the bar nor
-    /// the menu.
     var permitted: Set<AppSurface> {
-        let hubs = !isOperator && trialLayout == .hubs
-        return Set((isOperator
-            ? AppSurface.allCases.filter(\.isOperatorAllowed)
-            : AppSurface.allCases).filter { hubs || !$0.isHub })
+        Set(isOperator ? AppSurface.allCases.filter(\.isOperatorAllowed) : AppSurface.allCases)
     }
 
     /// The surfaces NOT in the bottom row, for the app menu.
@@ -123,16 +107,9 @@ final class BottomTabsStore {
     var storedForTesting: [String]? { stored }
     #endif
 
-    func adopt(_ order: [String]?, isOperator: Bool = false, trial: NavTrialLayout? = nil) {
+    func adopt(_ order: [String]?, isOperator: Bool = false) {
         stored = order
         self.isOperator = isOperator
-        trialLayout = trial
-    }
-
-    /// The cohort switched layouts on this phone (`NavTrialSwitch`). The
-    /// layout only: `stored` is not the trial's.
-    func adoptTrial(_ layout: NavTrialLayout?) {
-        trialLayout = layout
     }
 
     /// The open farm's role changed under the same `/me` — a farm switch, or
@@ -149,7 +126,6 @@ final class BottomTabsStore {
     func reset() {
         stored = nil
         isOperator = false
-        trialLayout = nil
         isSaving = false
         saveFailure = nil
     }
@@ -192,9 +168,7 @@ final class BottomTabsStore {
     /// test).
     func savedOrder(for surfaces: [AppSurface], shown: Set<AppSurface>? = nil) -> [String] {
         let chosen = Array(surfaces.filter(\.isChoosable).prefix(AppSurface.capacity - 1).map(\.rawValue))
-        // `bar(for: stored)`, not `bottomTabs`: during the trial the bar drawn
-        // is the trial's, and the editor arranges the person's own.
-        let shownIDs = Set((shown ?? Set(bar(for: stored))).filter(\.isChoosable).map(\.rawValue))
+        let shownIDs = Set((shown ?? Set(bottomTabs)).filter(\.isChoosable).map(\.rawValue))
         let before = stored ?? Self.webDefault
         var order = chosen
         for (index, id) in before.enumerated() where !shownIDs.contains(id) && !chosen.contains(id) {
@@ -231,7 +205,7 @@ final class BottomTabsStore {
     /// here, until a removal brings one up (`arrangement`).
     var pastTheBar: [AppSurface] {
         guard let stored, !isOperator else { return [] }
-        let drawn = Set(bar(for: stored))
+        let drawn = Set(bottomTabs)
         let allowed = permitted
         return stored.compactMap(AppSurface.init(rawValue:))
             .filter { $0.isChoosable && allowed.contains($0) && !drawn.contains($0) }
