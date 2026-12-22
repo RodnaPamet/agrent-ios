@@ -23,10 +23,20 @@ import SwiftUI
 /// Like Изход, a confirmation before anything is sent. Not more than that:
 /// the grace period is what protects against a mistake, and App Review
 /// expects deletion to be easy to reach and to finish.
+///
+/// ── A sole owner's farms first (owner, 2026-12-22) ──
+///
+/// Above the request, the farms this person is the only owner of, each with
+/// a way to hand it over (`FarmHandoverSections`). Not a step to pass: the
+/// request stays one tap away, and with a farm still unhanded the question
+/// says what that leaves behind and its button reads «Продължи без
+/// предаване». Unread or unknown, nothing is shown and the question is the
+/// ordinary one.
 struct DeleteAccountView: View {
     @Environment(AuthClient.self) private var auth
     @State private var confirming = false
     @State private var failure: String?
+    @State private var handover = FarmHandoverStore()
 
     private typealias Words = AccountDeletionText
 
@@ -41,6 +51,8 @@ struct DeleteAccountView: View {
             }
             .pageRow()
 
+            FarmHandoverSections(store: handover)
+
             Section {
                 Button(role: .destructive) {
                     confirming = true
@@ -54,18 +66,25 @@ struct DeleteAccountView: View {
                             .foregroundStyle(Palette.destructive)
                     }
                 }
-                .disabled(auth.requestingDeletion)
+                .disabled(auth.requestingDeletion || handover.sending != nil)
                 .accessibilityInputLabels(A11y.Spoken.deleteAccount)
                 // On the row that asks: the dialog animates from its trigger.
                 .confirmationDialog(Words.confirmTitle, isPresented: $confirming, titleVisibility: .visible) {
-                    Button(Words.action, role: .destructive) {
-                        Task { await delete() }
+                    if handover.unhandedShared.isEmpty {
+                        Button(Words.action, role: .destructive) {
+                            Task { await delete() }
+                        }
+                        .accessibilityInputLabels(A11y.Spoken.deleteAccount)
+                    } else {
+                        Button(FarmHandoverText.continueWithout, role: .destructive) {
+                            Task { await delete() }
+                        }
+                        .accessibilityInputLabels(A11y.Spoken.continueWithoutHandover)
                     }
-                    .accessibilityInputLabels(A11y.Spoken.deleteAccount)
                     Button("Отказ", role: .cancel) {}
                         .accessibilityInputLabels(A11y.Spoken.cancel)
                 } message: {
-                    Text(Words.confirmMessage)
+                    Text(Self.confirmMessage(leaving: handover.unhandedShared.map(\.farmName)))
                 }
             } footer: {
                 SectionFooter {
@@ -78,12 +97,19 @@ struct DeleteAccountView: View {
         }
         .pageBackground()
         .inlineTitle(Words.title)
+        .task { await handover.load() }
         .onChange(of: failure) { _, failure in
             guard let failure else { return }
             var line = AttributedString(failure)
             line.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(line).post()
         }
+    }
+
+    /// The question's words: the ordinary ones, after a warning for each farm
+    /// left with nobody to run it.
+    nonisolated static func confirmMessage(leaving farms: [String]) -> String {
+        (farms.map(FarmHandoverText.warning) + [AccountDeletionText.confirmMessage]).joined(separator: " ")
     }
 
     /// Sent once, by `AuthClient`. If it landed, this phone's session is

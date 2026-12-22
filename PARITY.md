@@ -2399,6 +2399,17 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
+### Built, held for the server — a sole owner's farms before deleting the account (owner, 2026-12-22)
+
+- **The read:** `GET /api/account/deletion/farms` lists the farms the person is the only active owner of. A failed or missing read (an older server's 404, offline, an odd body) shows nothing, and the flow is the ordinary one. A farm or person that can't be read costs only itself.
+- **«Изтриване на профила»:** above the request, «Стопанства, които ще останат без собственик» and why.
+  - Each farm with other people gets a «Нов собственик» picker and «Предай собствеността» (`POST /deletion/handover`). Machine operators aren't offered, with the reason under the farm. A farm that's only the person's is only mentioned.
+  - The request is never blocked. With a farm still unhanded, the question warns for each one («Ако продължите, никой няма да може да управлява „{farm}“.»), and its button reads «Продължи без предаване».
+- **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
+- **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
+- **Strings:** all DRAFT, including `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE`. They're replaced by the web PR's.
+- **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
+
 ### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
 
 - **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).

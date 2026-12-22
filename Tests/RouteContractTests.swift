@@ -409,6 +409,8 @@ final class RouteContractTests: XCTestCase {
             ("FarmRecordAPI.swift", [FarmRecordAPI.campaignPath(.init(startYear: 2024))]),
             ("AdminPricesAPI.swift", [AdminPricesAPI.path, AdminPricesAPI.clearPath("{commodity}")]),
             ("AccountDeletionAPI.swift", [AccountDeletionAPI.path]),
+            // A sole owner's farms before deletion (owner, 2026-12-22).
+            ("FarmHandover.swift", [FarmHandoverAPI.farmsPath, FarmHandoverAPI.handoverPath]),
             // «Ново мероприятие»'s crops and a crop's parcels (#293, agri-saas #1746).
             ("ParcelsByCropAPI.swift", [ParcelsByCropAPI.path, ParcelsByCropAPI.path(crop: "Wheat")]),
             // #711: the national cadastre by number, agri-saas #3307.
