@@ -22,9 +22,16 @@ import Foundation
 /// drain, which can wait out an hour; it is a person holding a phone. So a
 /// 429 is retried only when its `Retry-After` is within that wait — a rate
 /// limit asking for longer is said, not sat through.
+///
+/// A 503 that names its wait (agri-saas #3818's `SERVER_BUSY`: the person's
+/// other files are being decoded, nothing was stored) is retried after THAT
+/// wait rather than the plan's, which would only meet the same queue — up
+/// to `longestBusyWait`, past which it is said.
 @MainActor
 enum IdempotentRetry {
     static let delays: [Duration] = [.seconds(1), .seconds(3)]
+    /// The longest `Retry-After` on a 503 sat through with someone watching.
+    static let longestBusyWait: Duration = .seconds(30)
 
     /// Runs `write`, and again after each delay while the failure is one
     /// worth retrying. Throws the last failure when it is not, or when the
@@ -54,6 +61,10 @@ enum IdempotentRetry {
         if case APIClient.APIError.http(429, _, _, _, let retryAfter) = error {
             guard let retryAfter, .seconds(retryAfter) <= planned else { return nil }
             return .seconds(retryAfter)
+        }
+        if case APIClient.APIError.http(503, _, _, _, let retryAfter?) = error {
+            guard .seconds(retryAfter) <= longestBusyWait else { return nil }
+            return .seconds(max(retryAfter, 1))
         }
         return planned
     }

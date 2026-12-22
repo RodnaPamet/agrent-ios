@@ -67,6 +67,18 @@ final class IdempotentRetryTests: XCTestCase {
         XCTAssertNil(IdempotentRetry.delay(after: http(429), planned: .seconds(3)))
     }
 
+    /// A 503 that names its wait (`SERVER_BUSY`, agri-saas #3818) is retried
+    /// after that wait, not the plan's; too long a wait is said; a 503
+    /// without one keeps the plan.
+    func testABusyServersWaitIsTheOneWaited() {
+        XCTAssertEqual(IdempotentRetry.delay(after: http(503, retryAfter: 8), planned: .seconds(1)), .seconds(8))
+        XCTAssertEqual(IdempotentRetry.delay(after: http(503, retryAfter: 0), planned: .seconds(3)), .seconds(1))
+        XCTAssertNil(IdempotentRetry.delay(after: http(503, retryAfter: 300), planned: .seconds(3)))
+        XCTAssertEqual(IdempotentRetry.delay(after: http(503), planned: .seconds(3)), .seconds(3))
+        XCTAssertEqual(IdempotentRetry.delay(after: http(502, retryAfter: 8), planned: .seconds(1)), .seconds(1),
+                       "only a 503's Retry-After is read")
+    }
+
     /// The outbox's rule, unchanged: a timeout and a 408 are worth another
     /// try; an unreadable answer is not — the write very likely landed.
     func testTheRuleIsTheOutboxs() {
