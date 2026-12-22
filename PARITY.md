@@ -2428,8 +2428,23 @@ be read outdoors fails before any parity gap matters.
 - **The field overview moves to the second switch** (owner, 2026-12-22). The server builds it from the farm's crops, areas and readings.
   - It's read only when the second answer is yes; while that's unknown, nothing is asked.
   - With the first switch on and the second off, the block explains why and offers «Включване», the same setting as in Профил. The overview is read once that's on.
-  - The server refuses it with `AI_EXTRA_DATA_CONSENT_REQUIRED` (a working name, still to be confirmed). That code has a Bulgarian sentence and turns only the second answer off locally.
+  - The server refuses it with `AI_EXTRA_DATA_CONSENT_REQUIRED`, with `{provider, currentVersion}`. That code's sentence names the provider, and it turns only the second answer off locally.
 - **Still on the first switch:** the photo hint (the person's photo) and the invoice scan (the file the person chose).
+- **Words:** `aiConsent.*` and the three `errors` codes are word for word from agri-saas #3789 at 2a23fead. The sheet follows the web's order:
+  - the intro;
+  - «Функции с ИИ» over its list of what each feature sends;
+  - «Асистентът да вижда данните на стопанството» over what it adds;
+  - the training sentence, «Можете да промените…» and the privacy link.
+  - In Профил: «Включени от {date}.», «Включено от {date}.» and «Първо включете „Функции с ИИ“.»
+- **The phone's own words:**
+  - A wording newer than this build's says «Обновете приложението» where the web says to reload the page. `AI_CONSENT_VERSION_MISMATCH` says the same.
+  - A server older than this build's wording is refused locally: «Функциите с ИИ не могат да се включат в момента.»
+  - The «Анализ на риска» ask, which the web doesn't have.
+- **Against a server before #3789** (`currentVersion` 2026-12-21, no `extraData`):
+  - nothing is agreed from this build;
+  - a person who agreed to 2026-12-21 keeps the AI features, but the overview and «Анализ на риска» wait for a second answer that server can't record.
+  - So this build ships after #3789 is live.
+- **Older builds after #3789:** the server's 2026-12-22 is newer than their wording, so they say «Текстът на съгласието е променен. Обновете приложението…» and send nothing. One that posts before it has read the state gets 400 `AI_CONSENT_VERSION_MISMATCH`, which says the same sentence.
 - **`extraData` on the way in** is decoded optionally: a server before it, or an odd value, reads as off.
 - **Never consent to unseen words, in either direction:**
   - A server newer than this build says «Обновете приложението».

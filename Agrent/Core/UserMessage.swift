@@ -303,6 +303,11 @@ enum UserMessage {
         case "AI_CONSENT_REQUIRED":
             guard let provider = params?["provider"], !provider.isEmpty else { return nil }
             return "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ, \(provider)."
+        case "AI_EXTRA_DATA_CONSENT_REQUIRED":
+            // agri-saas #3789's `errors.AI_EXTRA_DATA_CONSENT_REQUIRED`, with
+            // the provider the server names.
+            guard let provider = params?["provider"], !provider.isEmpty else { return nil }
+            return "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, \(provider)."
         case "MODULE_DISABLED":
             // `params.reason` says which half of AVAILABLE refused (agri-saas
             // #1688): the remedies differ, and only "tenant" has someone who
@@ -1102,7 +1107,7 @@ enum UserMessage {
         // own: its wording is older than the server's, and re-reading this
         // build's text would not show the new one.
         // DRAFT, like the code's name, until the web PR's catalogue lands.
-        "AI_EXTRA_DATA_CONSENT_REQUIRED": "Това използва данните на стопанството. Включете „Асистентът да вижда данните на стопанството“ в профила си.",
+        "AI_EXTRA_DATA_CONSENT_REQUIRED": "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ.",
         "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
         "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
         "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",

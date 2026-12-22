@@ -353,14 +353,28 @@ final class AIConsentTests: XCTestCase {
                        "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ, Anthropic.")
         XCTAssertNil(UserMessage.interpolated(code: "AI_CONSENT_REQUIRED", params: nil),
                      "without a provider, the table's sentence")
+        XCTAssertEqual(UserMessage.interpolated(code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: ["provider": "Anthropic"]),
+                       "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, Anthropic.")
+        XCTAssertNil(UserMessage.interpolated(code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: nil))
+        // The one sentence #3789 changed after this branch was first built.
+        XCTAssertEqual(AIConsentText.sent[3], "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.")
     }
 
     func testProfileSaysWhenAndToWhom() {
         let day = BgDate.parseInstant("2026-12-21T09:30:00.000Z")
-        XCTAssertEqual(AIConsentText.onDescription(date: day, provider: "Anthropic"),
-                       "На \(BgDate.full(day!)) се съгласихте заявките Ви към ИИ да се изпращат на Anthropic.")
-        XCTAssertEqual(AIConsentText.offDescription("Anthropic"),
-                       "Функциите с ИИ са изключени за Вас. Нищо не се изпраща на Anthropic.")
+        XCTAssertEqual(AIConsentText.onDescription(date: day), "Включени от " + BgDate.fullEndingSentence(day!))
+        XCTAssertEqual(AIConsentText.farmDataOnDescription(date: day), "Включено от " + BgDate.fullEndingSentence(day!))
+        XCTAssertEqual(AIConsentText.offDescription("Anthropic"), "Изключени за Вас. Нищо не се изпраща на Anthropic.")
+        for text in [AIConsentText.onDescription(date: day), AIConsentText.onDescription(date: nil),
+                     AIConsentText.farmDataOnDescription(date: day), AIConsentText.farmDataNeedsAIFirst] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
+            XCTAssertFalse(text.contains(".."), text)
+        }
+        let state = AIConsentState(consentedAt: "2026-12-21T09:30:00.000Z", version: "2026-12-22",
+                                   currentVersion: "2026-12-22", provider: "Anthropic", required: false,
+                                   extraData: .init(enabled: true, consentedAt: "2026-12-21T09:30:00.000Z",
+                                                    version: "2026-12-22"))
+        XCTAssertEqual(state.farmDataConsentedOn, day)
     }
 
     /// Both switches start OFF and are never set for the person; the second
@@ -377,8 +391,9 @@ final class AIConsentTests: XCTestCase {
         XCTAssertTrue(view.contains("consent.agree(farmData: farmDataOn)"))
         XCTAssertEqual(AIConsentText.aiSwitch, "Функции с ИИ")
         XCTAssertEqual(AIConsentText.farmDataSwitch, "Асистентът да вижда данните на стопанството")
-        for sentence in [AIConsentText.olderServer, AIConsentText.farmDataOn, AIConsentText.farmDataOff,
-                         AIConsentText.farmDataNeedsAI, AIConsentText.farmDataBody] {
+        for sentence in [AIConsentText.olderServer, AIConsentText.farmDataOff, AIConsentText.farmDataNeedsAI,
+                         AIConsentText.farmDataBody("Anthropic"), AIConsentText.intro("Anthropic"),
+                         AIConsentText.training("Anthropic"), AIConsentText.change] + AIConsentText.sent {
             XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
         }
     }

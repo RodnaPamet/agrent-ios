@@ -26,34 +26,42 @@ struct AIConsentSections: View {
         Section {
             Text(AIConsentText.intro(consent.provider))
         }
-        Section {
-            Text(AIConsentText.sentBody)
-            Text(AIConsentText.farmDataBody)
-        } header: {
-            SectionHeader(AIConsentText.sentTitle)
-        }
-        Section {
-            Text(AIConsentText.training(consent.provider))
-            Text(AIConsentText.askedOnce)
-            Link(destination: PolicyPage.privacy.url) {
-                Label(AIConsentText.privacyLink, systemImage: PolicyPage.privacy.icon)
-            }
-            .accessibilityInputLabels(PolicyPage.privacy.spokenNames)
-        }
+        // In the web's order: each switch above what it lets go.
         Section {
             Toggle(AIConsentText.aiSwitch, isOn: $aiOn)
                 .accessibilityInputLabels(A11y.Spoken.aiSwitch)
                 .onChange(of: aiOn) { _, on in if !on { farmDataOn = false } }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AIConsentText.aiLead)
+                ForEach(AIConsentText.sent, id: \.self) { line in
+                    Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)) }
+                        .labelStyle(.titleAndIcon)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .disabled(consent.saving)
+        Section {
             Toggle(AIConsentText.farmDataSwitch, isOn: $farmDataOn)
                 .disabled(!aiOn)
                 .accessibilityInputLabels(A11y.Spoken.aiFarmData)
                 .accessibilityHint(aiOn ? "" : AIConsentText.farmDataNeedsAI)
+            Text(AIConsentText.farmDataBody(consent.provider))
+                .fixedSize(horizontal: false, vertical: true)
         } footer: {
             if !aiOn {
                 SectionFooter { Text(AIConsentText.farmDataNeedsAI) }
             }
         }
         .disabled(consent.saving)
+        Section {
+            Text(AIConsentText.training(consent.provider))
+            Text(AIConsentText.change)
+            Link(destination: PolicyPage.privacy.url) {
+                Label(AIConsentText.privacyLink, systemImage: PolicyPage.privacy.icon)
+            }
+            .accessibilityInputLabels(PolicyPage.privacy.spokenNames)
+        }
         Section {
             Button {
                 Task { if await consent.agree(farmData: farmDataOn) { agreed() } }
@@ -262,7 +270,7 @@ struct AIConsentSettings: View {
                     }))
                     .disabled(state.required)
                     .accessibilityInputLabels(A11y.Spoken.aiFarmData)
-                    .accessibilityHint(state.required ? AIConsentText.farmDataNeedsAI : "")
+                    .accessibilityHint(state.required ? AIConsentText.farmDataNeedsAIFirst : "")
             } header: {
                 SectionHeader(AIConsentText.settingsTitle)
             } footer: {
@@ -270,9 +278,11 @@ struct AIConsentSettings: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if state.required {
                             Text(AIConsentText.offDescription(state.provider))
+                            Text(AIConsentText.farmDataNeedsAIFirst)
                         } else {
-                            Text(AIConsentText.onDescription(date: state.consentedOn, provider: state.provider))
-                            Text(state.farmDataOn ? AIConsentText.farmDataOn : AIConsentText.farmDataOff)
+                            Text(AIConsentText.onDescription(date: state.consentedOn))
+                            Text(state.farmDataOn ? AIConsentText.farmDataOnDescription(date: state.farmDataConsentedOn)
+                                 : AIConsentText.farmDataOff)
                         }
                         // The sheet says its own failure; this is the switches'.
                         if !asking, let failure = consent.failure {

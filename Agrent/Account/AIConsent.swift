@@ -100,6 +100,8 @@ struct AIConsentState: Decodable, Equatable, Sendable {
 
     /// The moment, for «На {date} се съгласихте…».
     var consentedOn: Date? { consentedAt.flatMap(BgDate.parseInstant) }
+    /// The moment of the second answer, for «Включено от {date}.».
+    var farmDataConsentedOn: Date? { extraData?.consentedAt.flatMap(BgDate.parseInstant) }
 
     /// The server's wording is one this build can show.
     var wordingIsKnown: Bool { currentVersion == AIConsentText.version }
@@ -398,11 +400,14 @@ final class AIConsent {
     func clearFailure() { failure = nil }
 }
 
-/// The words, from agri-saas `messages/bg/app.json` `aiConsent.*` (#3728),
-/// so the phone and the web ask the same question.
+/// The words, from agri-saas `messages/bg/app.json` `aiConsent.*` at #3789's
+/// 2a23fead, word for word, so the phone and the web ask the same question.
 ///
-/// DRAFT for 2026-12-22, switch names included (they are the web draft's):
-/// every string here is replaced by the web PR's when they land.
+/// The phone's own, where the web's is about a web page: `newerWording` and
+/// `olderServer` (the web says to reload the page; the phone needs a newer
+/// build), `withdrawn` (said aloud once the switch is off), and the
+/// «Анализ на риска» ask (`farmDataAsk`, `farmDataWhere`), which the web
+/// doesn't have.
 enum AIConsentText {
     /// The wording below. Raise it with the words, and only to a version the
     /// server serves — see `AIConsentState`.
@@ -412,21 +417,30 @@ enum AIConsentText {
 
     static let title = "Да се използват ли функциите с ИИ?"
     static func intro(_ provider: String) -> String {
-        "Тази функция използва изкуствен интелект на \(provider) — външен доставчик в САЩ."
+        "Тези функции използват изкуствен интелект на \(provider) — външен доставчик в САЩ. Двете настройки са изключени, докато не ги включите."
     }
-    static let sentTitle = "Какво се изпраща"
-    static let sentBody = "Това, което изпращате за съответната заявка: въпросът Ви, снимката (без данни за местоположение), фактурата или културите, площите и сателитните показатели на полетата Ви за обзора."
-    static let farmDataBody = "Ако включите и втория превключвател, асистентът изпраща с въпроса Ви и данни на стопанството, нужни за отговора: записи, полета и култури, предишните съобщения в разговора и бележките, които е запомнил."
 
     /// The two switches (owner, 2026-12-22). Both start off.
     static let aiSwitch = "Функции с ИИ"
+    static let aiLead = "Изпраща се само това, което дадете на съответната функция:"
+    /// What each feature sends under the first switch, in the web's order.
+    static let sent = [
+        "Асистентът Агрент: текущият Ви въпрос.",
+        "Подсказка по снимка: снимката, без данни за местоположение.",
+        "Фактура: снимката или файлът на фактурата.",
+        "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.",
+        "Въпрос към базата знания: въпросът Ви и откъси от статиите в общия каталог, в които търсим отговора.",
+    ]
     static let farmDataSwitch = "Асистентът да вижда данните на стопанството"
-    static let farmDataNeedsAI = "Включва се след „Функции с ИИ“."
+    static func farmDataBody(_ provider: String) -> String {
+        "Асистентът Агрент ще може да чете записите на стопанството — дневник, задачи, разходи, блокове и складове, зърното на склад и стойността му в „Калкулатор“, обявите на Борса и рисковете за полетата — и ще изпраща на \(provider) това, което прочете, заедно с предишните Ви разговори с асистента, запомнените бележки за Вас и екрана, на който сте. Базата знания ще търси и в статиите на Вашето стопанство. Обзорът на полетата се прави автоматично, когато отворите „Табло“, и изпраща имената, културите и площите на блоковете Ви, сателитните показатели, добивите, броя на задачите и записите в дневника и подходящи статии от базата знания. Без тази настройка асистентът получава само текущия Ви въпрос и не помни предишните, дори в същия разговор. Настройката е лична: важи само за Вас, а колега от стопанството може да я включи за себе си."
+    }
+    static let farmDataNeedsAI = "Може да се включи само заедно с „Функции с ИИ“."
     static let save = "Запазване"
     static func training(_ provider: String) -> String {
-        "\(provider) няма право да ги използва за обучение на моделите си."
+        "\(provider) няма право да използва тези данни за обучение на моделите си."
     }
-    static let askedOnce = "Питаме Ви само веднъж. Можете да оттеглите съгласието си по всяко време в профила си."
+    static let change = "Можете да промените всяка настройка по всяко време в профила си."
     static let privacyLink = "Политика за поверителност"
     static let notNow = "Не сега"
     static let failed = "Отговорът Ви не беше запазен. Опитайте отново."
@@ -440,18 +454,21 @@ enum AIConsentText {
 
     // Профил
     static let settingsTitle = "Функции с изкуствен интелект"
-    static func onDescription(date: Date?, provider: String) -> String {
-        guard let date else {
-            return "Съгласили сте се заявките Ви към ИИ да се изпращат на \(provider)."
-        }
-        return "На \(BgDate.full(date)) се съгласихте заявките Ви към ИИ да се изпращат на \(provider)."
+    /// «Включени от {date}.»; the year's «г.» is the full stop. Without a
+    /// date (never from the server, which stamps it) the phone's «Включени.».
+    static func onDescription(date: Date?) -> String {
+        date.map { "Включени от " + BgDate.fullEndingSentence($0) } ?? "Включени."
     }
     static func offDescription(_ provider: String) -> String {
-        "Функциите с ИИ са изключени за Вас. Нищо не се изпраща на \(provider)."
+        "Изключени за Вас. Нищо не се изпраща на \(provider)."
     }
     static let withdrawn = "Функциите с ИИ вече са изключени за Вас."
-    static let farmDataOn = "Асистентът може да използва данните на стопанството в отговорите си."
-    static let farmDataOff = "Асистентът отговаря без данните на стопанството."
+    static func farmDataOnDescription(date: Date?) -> String {
+        date.map { "Включено от " + BgDate.fullEndingSentence($0) } ?? "Включено."
+    }
+    static let farmDataOff = "Изключено. Асистентът получава само текущия Ви въпрос и не помни предишните, дори в същия разговор."
+    /// The profile's second switch while the first is off.
+    static let farmDataNeedsAIFirst = "Първо включете „Функции с ИИ“."
     /// «Анализ на риска» with the second switch off.
     static let farmDataAsk = "За анализа асистентът трябва да види данните на полето: култура, площ, сателитни показатели, реколти и последни дейности. Това става с „Асистентът да вижда данните на стопанството“."
     static let farmDataEnable = "Включване"
@@ -462,5 +479,5 @@ enum AIConsentText {
     static let briefingPrompt = "Обзорът на полетата използва ИИ. Включете функциите с ИИ, за да го видите."
     static let briefingEnable = "Включване"
     /// The overview with the first switch on and the second off.
-    static let briefingFarmDataPrompt = "Обзорът на полетата се съставя от данните на стопанството: култури, площи и сателитни показатели. Включете „Асистентът да вижда данните на стопанството“, за да го видите."
+    static let briefingFarmDataPrompt = "Обзорът на полетата се прави от данните на стопанството. За да го видите, включете „Асистентът да вижда данните на стопанството“:"
 }
