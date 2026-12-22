@@ -1111,7 +1111,9 @@ enum UserMessage {
         // anyway, through `AIConsent`. The version mismatch is the phone's
         // own: its wording is older than the server's, and re-reading this
         // build's text would not show the new one.
-        // DRAFT, like the code's name, until the web PR's catalogue lands.
+        // `AI_EXTRA_DATA_CONSENT_REQUIRED` is the server catalogue's at
+        // agri-saas #3789's merge f6a767457, the provider added by
+        // `interpolated` when the server names one.
         "AI_EXTRA_DATA_CONSENT_REQUIRED": "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ.",
         "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
         "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",

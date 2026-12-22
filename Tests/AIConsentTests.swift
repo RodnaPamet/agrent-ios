@@ -245,6 +245,122 @@ final class AIConsentTests: XCTestCase {
         XCTAssertFalse(r6)
         XCTAssertEqual(consent.failure, UserMessage.bulgarian["AI_CONSENT_REQUIRED"])
         XCTAssertFalse(consent.state?.farmDataOn ?? true)
+        XCTAssertTrue(consent.needsConsent, "the first switch no longer shows as on")
+    }
+
+    // MARK: - Review of #894 (coordinator, 2026-12-22)
+
+    /// «Включване» before anything has said what the answer is: read first,
+    /// and a read that fails is said, never a silent tap.
+    func testTheSecondSwitchReadsFirstAndSaysWhenItCannot() async {
+        final class Sent: @unchecked Sendable { var extra = 0 }
+        let sent = Sent()
+        let offline = store(agreeExtra: { _ in sent.extra += 1; return consentState(required: false, farmData: true) })
+        XCTAssertNil(offline.state)
+        let r1 = await offline.agreeFarmData()
+        XCTAssertFalse(r1)
+        XCTAssertEqual(offline.failure, AIConsentText.loadFailed)
+        XCTAssertTrue(UserMessage.isBulgarianSentence(AIConsentText.loadFailed))
+        XCTAssertEqual(sent.extra, 0)
+
+        let online = store(read: { consentState(required: false) },
+                           agreeExtra: { _ in sent.extra += 1; return consentState(required: false, farmData: true) })
+        let r2 = await online.agreeFarmData()
+        XCTAssertTrue(r2, "positive control: a read that answers lets the write go")
+        XCTAssertEqual(sent.extra, 1)
+        XCTAssertTrue(online.farmDataOn)
+    }
+
+    /// The risk question's facts go only on a FRESH yes: switched off on the
+    /// web while the app was open, the phone's stale yes sends nothing.
+    func testTheFactsGoOnlyOnAFreshYes() async {
+        final class Server: @unchecked Sendable { var farmData = false; var fails = false }
+        let server = Server()
+        let consent = store(read: {
+            if server.fails { throw URLError(.notConnectedToInternet) }
+            return consentState(required: false, farmData: server.farmData)
+        })
+        consent.adopt(consentState(required: false, farmData: true))
+        XCTAssertTrue(RiskAnalysisSheet.maySend(consent), "the phone still believes yes")
+        let switchedOffElsewhere = await consent.confirmFarmData()
+        XCTAssertFalse(switchedOffElsewhere)
+        XCTAssertFalse(consent.farmDataOn, "and now knows no")
+
+        server.farmData = true
+        let yes = await consent.confirmFarmData()
+        XCTAssertTrue(yes, "positive control: a fresh yes")
+
+        server.fails = true
+        let unread = await consent.confirmFarmData()
+        XCTAssertFalse(unread, "a failed read sends nothing")
+        XCTAssertEqual(consent.failure, AIConsentText.loadFailed)
+        XCTAssertTrue(consent.farmDataOn, "and changes nothing it did not learn")
+    }
+
+    /// A `/me` that started before a consent write never undoes it.
+    func testAReadOlderThanAWriteIsNotAdopted() async {
+        let consent = store(withdrawExtra: { consentState(required: false, farmData: false) })
+        consent.adopt(consentState(required: false, farmData: true))
+        let before = consent.writeMark
+        let r = await consent.withdrawFarmData()
+        XCTAssertTrue(r)
+        consent.adopt(consentState(required: false, farmData: true), readAt: before)
+        XCTAssertFalse(consent.farmDataOn, "the older read is dropped")
+        consent.adopt(consentState(required: false, farmData: true), readAt: consent.writeMark)
+        XCTAssertTrue(consent.farmDataOn, "positive control: a read started after the write is adopted")
+    }
+
+    /// Turning the second switch on in the sheet sends the risk question and
+    /// leaves what the person had typed where it was.
+    func testTheRiskQuestionKeepsWhatWasTyped() {
+        let store = AssistantStore(ask: { _ in AsyncThrowingStream { $0.finish() } })
+        store.draft = "Моят въпрос"
+        let sent = RiskAnalysisSheet.ask("Въпрос за полето.", in: store, context: RiskAnalysisSheet.context("p1"))
+        XCTAssertTrue(sent)
+        XCTAssertEqual(store.draft, "Моят въпрос")
+        XCTAssertEqual(store.turns.last?.question, "Въпрос за полето.")
+        // An answer still in progress holds it back, and the draft stays.
+        let held = RiskAnalysisSheet.ask("Още един.", in: store, context: RiskAnalysisSheet.context("p1"))
+        if store.asking {
+            XCTAssertFalse(held)
+            XCTAssertEqual(store.draft, "Моят въпрос")
+        }
+    }
+
+    /// The ask is not shown while the answer is still being read.
+    func testTheAskWaitsForTheAnswer() {
+        let consent = store()
+        XCTAssertFalse(RiskAnalysisSheet.asks(consent, checkFailed: false), "unknown: nothing asked yet")
+        consent.adopt(consentState(required: false, farmData: false))
+        XCTAssertTrue(RiskAnalysisSheet.asks(consent, checkFailed: false))
+        consent.adopt(consentState(required: false, farmData: true))
+        XCTAssertFalse(RiskAnalysisSheet.asks(consent, checkFailed: false))
+        XCTAssertTrue(RiskAnalysisSheet.asks(consent, checkFailed: true), "a failed check asks to try again")
+    }
+
+    /// #894 M1: the overview's answer is read, and followed, from the List,
+    /// which always exists — never from the block, which is no view at all
+    /// until the answer is known (#428).
+    func testTheOverviewFollowsTheAnswerFromAViewThatAlwaysExists() throws {
+        let view = try read("Agrent/Dashboard/DashboardView.swift")
+        let load = try XCTUnwrap(view.range(of: ".task { await store.load() }"), "positive control")
+        let chainEnd = try XCTUnwrap(view.range(of: "private var visibleBlockCount"))
+        let listChain = view[load.upperBound..<chainEnd.lowerBound]
+        XCTAssertTrue(listChain.contains(".task { await aiConsent.refreshIfUnknown() }"))
+        XCTAssertTrue(listChain.contains(".onChange(of: aiConsent.farmDataOn)"))
+        XCTAssertEqual(view.components(separatedBy: "refreshIfUnknown()").count - 1, 1, "only on the List")
+        XCTAssertEqual(view.components(separatedBy: ".onChange(of: aiConsent.farmDataOn)").count - 1, 1)
+    }
+
+    /// #894 M3: the second switch is never offered without what it allows.
+    func testTheSecondSwitchIsShownWithWhatItAllows() throws {
+        let view = try read("Agrent/Account/AIConsentView.swift")
+        XCTAssertTrue(view.contains("struct FarmDataSwitchText"), "positive control")
+        XCTAssertTrue(view.contains("FarmDataSwitchText()\n                Button {\n                    Task { await consent.agreeFarmData() }"),
+                      "«Анализ на риска»'s ask")
+        XCTAssertTrue(view.contains("Text(AIConsentText.farmDataBody(state.provider))"), "Профил")
+        XCTAssertTrue(view.contains("Text(AIConsentText.farmDataBody(consent.provider))"), "the sheet and the shared text")
+        XCTAssertTrue(try read("Agrent/Dashboard/DashboardView.swift").contains("FarmDataSwitchText()"), "«Дом»")
     }
 
     func testANewerWordingOnTheServerIsNotAgreedToFromAnOlderBuild() async {
@@ -462,8 +578,10 @@ final class AIConsentTests: XCTestCase {
         XCTAssertTrue(found.contains("AssistantStore.swift"), "found: \(found)")
         // And the sheet asks for the answer in the question's place.
         let sheet = try read("Agrent/Assistant/RiskAnalysisSheet.swift")
-        XCTAssertTrue(sheet.contains("asksFarmData: !asked && !consent.farmDataOn"))
-        XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AssistantFarmDataAsk()"))
+        XCTAssertTrue(sheet.contains("asksFarmData: !asked && Self.asks(consent, checkFailed: checkFailed)"))
+        XCTAssertTrue(sheet.contains("guard await consent.confirmFarmData() else {"),
+                      "the facts go only on a fresh yes, read right before")
+        XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AssistantFarmDataAsk(checkAgain: checkAgain)"))
         XCTAssertTrue(try read("Agrent/Account/AIConsentView.swift")
             .contains("Task { await consent.agreeFarmData() }"))
     }
@@ -476,6 +594,9 @@ final class AIConsentTests: XCTestCase {
                       "the risk question is not sent before the person agrees, to both")
         let cost = try read("Agrent/Calculator/NewCostView.swift")
         XCTAssertTrue(cost.contains("if AIConsent.shared.needsConsent {\n            askingAIConsent = true"))
+        XCTAssertTrue(try read("Agrent/Documents/DocumentsView.swift")
+            .contains("if AIConsent.shared.needsConsent {\n            awaitingConsent = document\n            askingAIConsent = true"),
+                      "«Към разходи» asks before an invoice is read")
         XCTAssertTrue(try read("Agrent/Dashboard/DashboardStore.swift")
             .contains("guard wanted.contains(.briefing), AIConsent.shared.farmDataOn else { return }"))
         XCTAssertTrue(try read("Agrent/Account/ProfileView.swift").contains("AIConsentSettings()"))

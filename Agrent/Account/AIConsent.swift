@@ -12,10 +12,18 @@ import Observation
 /// Every route that sends a request to the provider refuses with
 /// `403 AI_CONSENT_REQUIRED` until the person has agreed: the assistant (and
 /// «Анализ на риска», which is the assistant), «Подсказка по снимка», reading
-/// an invoice, and the field briefing on «Дом». So the phone does not need
-/// to be right about the state to be safe — a stale «agreed» costs one refused
-/// request, which flips the state here (`APIClient.aiConsentNotification`) and
-/// brings the question up.
+/// an invoice, and the field briefing on «Дом». So for what the PERSON sends,
+/// the phone does not need to be right about the state to be safe — a stale
+/// «agreed» costs one refused request, which flips the state here
+/// (`APIClient.aiConsentNotification`) and brings the question up.
+///
+/// Except for the second answer where the app writes farm facts into a
+/// question itself («Анализ на риска»): the server cannot tell those facts
+/// from words the person typed, so there the PHONE is the only gate, and a
+/// stale «yes» — switched off on the web while the app was open — would send
+/// them. That send reads the state afresh first and goes only on a fresh yes
+/// (`confirmFarmData`), and no `/me` that started before the last consent
+/// write may overwrite what that write answered (`writeMark`).
 ///
 /// ── Per PERSON, and versioned ──
 ///
@@ -212,6 +220,17 @@ final class AIConsent {
     private(set) var saving = false
     /// Why the last write did not land, said on the screen that sent it.
     private(set) var failure: String?
+    /// A fresh read of our own is on its way: what waits on the answer shows
+    /// that, rather than a question it may not need to ask.
+    private(set) var reading = false
+
+    /// Moves at the start AND the end of every consent write. A read — a
+    /// `/me` or our own — records it when it starts and is adopted only if it
+    /// has not moved since: one that started before a write, or during it,
+    /// may have been answered by the server before the write landed, and
+    /// would undo it here (a `/me` started before a «switch off» answering
+    /// after it would turn the switch back on).
+    @ObservationIgnored private(set) var writeMark = 0
 
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var extraObserver: NSObjectProtocol?
@@ -263,9 +282,11 @@ final class AIConsent {
     /// The provider to name, before the server has named one.
     var provider: String { state?.provider ?? AIConsentText.provider }
 
-    /// A fresh `/me` answered. A write in flight is newer than it.
-    func adopt(_ fresh: AIConsentState?) {
-        guard let fresh, !saving else { return }
+    /// A fresh `/me` answered. A write in flight is newer than it, and so is
+    /// one that started or finished after this read began (`writeMark`). A
+    /// caller with no mark (a test) is taken as reading now.
+    func adopt(_ fresh: AIConsentState?, readAt mark: Int? = nil) {
+        guard let fresh, !saving, mark == nil || mark == writeMark else { return }
         state = fresh
     }
 
@@ -291,10 +312,31 @@ final class AIConsent {
     /// appear. A failed read leaves it unknown, and the request answers for
     /// itself.
     func refreshIfUnknown() async {
-        guard state == nil else { return }
+        guard state == nil, !reading else { return }
+        _ = await readFresh()
+    }
+
+    /// Our own read of the state, adopted by the same rule as a `/me`. Nil
+    /// when it failed (the state is left as it was) or was overtaken.
+    private func readFresh() async -> AIConsentState? {
         let epoch = SessionEpoch.current
-        guard let answer = try? await read(), SessionEpoch.isCurrent(epoch) else { return }
-        adopt(answer)
+        let mark = writeMark
+        reading = true
+        defer { reading = false }
+        guard let answer = try? await read(), SessionEpoch.isCurrent(epoch) else { return nil }
+        adopt(answer, readAt: mark)
+        return mark == writeMark ? answer : nil
+    }
+
+    /// Right before the app sends farm facts it wrote itself («Анализ на
+    /// риска»): the second answer as the server holds it NOW. True only on a
+    /// fresh yes; a failed read says so and sends nothing.
+    func confirmFarmData() async -> Bool {
+        guard let answer = await readFresh() else {
+            if state != nil { failure = AIConsentText.loadFailed }
+            return false
+        }
+        return answer.farmDataOn
     }
 
     /// «Запазване» with the first switch on: both answers at once, the
@@ -308,7 +350,8 @@ final class AIConsent {
         }
         saving = true
         failure = nil
-        defer { saving = false }
+        writeMark += 1
+        defer { saving = false; writeMark += 1 }
         let epoch = SessionEpoch.current
         do {
             let answer = try await sendAgree(AIConsentText.version, farmData)
@@ -341,8 +384,17 @@ final class AIConsent {
 
     /// The second switch on in Профил. The first must be on, at this
     /// build's wording, which the server checks as well.
+    ///
+    /// Not yet known (a launch with no answer so far): read first. A read
+    /// that fails says so rather than leaving the tap without an answer.
     @discardableResult
     func agreeFarmData() async -> Bool {
+        if state == nil {
+            guard await readFresh() != nil else {
+                failure = AIConsentText.loadFailed
+                return false
+            }
+        }
         guard state?.required == false else { return false }
         if let refusal = state?.wordingRefusal {
             failure = refusal
@@ -362,7 +414,8 @@ final class AIConsent {
         guard !saving else { return false }
         saving = true
         failure = nil
-        defer { saving = false }
+        writeMark += 1
+        defer { saving = false; writeMark += 1 }
         let epoch = SessionEpoch.current
         do {
             let answer = try await send()
@@ -371,6 +424,14 @@ final class AIConsent {
             return true
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return false }
+            // The first answer is not current on the server (withdrawn on the
+            // web, or an older version): it is off here too, so the first
+            // switch stops showing as on. `refused` itself skips a refusal
+            // that lands while this write is saving.
+            if case APIClient.APIError.http(403, "AI_CONSENT_REQUIRED"?, _, let params, _) = error {
+                state = .refused(provider: params?["provider"], currentVersion: params?["currentVersion"],
+                                 before: state)
+            }
             failure = Self.failureText(for: error, fallback: AIConsentText.settingFailed)
             return false
         }
@@ -393,6 +454,7 @@ final class AIConsent {
     func reset() {
         state = nil
         saving = false
+        reading = false
         failure = nil
     }
 
@@ -473,8 +535,12 @@ enum AIConsentText {
     /// «Анализ на риска» with the second switch off.
     static let farmDataAsk = "За анализа асистентът трябва да види данните на полето: култура, площ, сателитни показатели, реколти и последни дейности. Това става с „Асистентът да вижда данните на стопанството“."
     static let farmDataEnable = "Включване"
-    static let farmDataWhere = "Можете да го изключите по всяко време в профила си, в „Функции с изкуствен интелект“."
+    static let farmDataWhere = "Можете да го изключите по всяко време в профила си, във „Функции с изкуствен интелект“."
     static let settingFailed = "Настройката не беше запазена. Опитайте отново."
+    /// The web's `aiConsent.prompt.loadFailed`: the answer could not be read.
+    static let loadFailed = "Настройката не можа да се зареди. Проверете връзката и опитайте отново."
+    /// The web's `aiConsent.prompt.retry`.
+    static let retry = "Опитайте отново"
 
     // «Дом»
     static let briefingPrompt = "Обзорът на полетата използва ИИ. Включете функциите с ИИ, за да го видите."

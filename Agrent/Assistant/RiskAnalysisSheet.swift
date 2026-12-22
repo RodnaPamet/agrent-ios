@@ -22,7 +22,15 @@ import SwiftUI
 /// for. With it off — or not yet known — the question is not sent, and the
 /// sheet asks for that answer in its place (`AssistantFarmDataAsk`); once
 /// given, the question goes. The person may still type their own meanwhile:
-/// that is switch 1's.
+/// that is switch 1's, and turning switch 2 on does not erase it.
+///
+/// ── Asked afresh right before it goes ──
+///
+/// The server cannot tell these facts from words the person typed, so the
+/// phone is the only gate, and what it holds may be stale: switched off on
+/// the web while this app was open. So the state is read again just before
+/// the question goes (`AIConsent.confirmFarmData`), and it goes only on a
+/// fresh yes. A read that fails says so, with «Опитайте отново».
 struct RiskAnalysisSheet: View {
     let parcelID: String
     let question: String
@@ -31,24 +39,55 @@ struct RiskAnalysisSheet: View {
 
     @State private var store = AssistantStore()
     @State private var asked = false
+    /// The fresh read before sending failed; «Опитайте отново» bumps `attempt`.
+    @State private var checkFailed = false
+    @State private var attempt = 0
     @State private var consent = AIConsent.shared
 
     var body: some View {
         AssistantSheet(store: store, context: Self.context(parcelID), open: open,
-                       asksFarmData: !asked && !consent.farmDataOn)
+                       asksFarmData: !asked && Self.asks(consent, checkFailed: checkFailed),
+                       checkAgain: checkFailed ? { checkFailed = false; attempt += 1 } : nil)
             // Not before the person has agreed (#852), to both: the sheet asks
-            // first, and the question goes once they have.
-            .task(id: Self.maySend(consent)) {
-                guard !asked, Self.maySend(consent) else { return }
-                asked = true
-                store.draft = question
-                store.send(context: Self.context(parcelID))
+            // first, and the question goes once they have. Again when an
+            // answer the person asked themselves finishes, as one in progress
+            // holds the question back (`ask`).
+            .task(id: "\(Self.maySend(consent)) \(attempt) \(store.asking)") {
+                guard !asked, !store.asking, Self.maySend(consent) else { return }
+                guard await consent.confirmFarmData() else {
+                    // Still yes here, so the read itself failed: say so. A
+                    // fresh no has turned the switch off, and the ask is back.
+                    if consent.farmDataOn { checkFailed = true }
+                    return
+                }
+                guard !asked, !Task.isCancelled else { return }
+                asked = Self.ask(question, in: store, context: Self.context(parcelID))
             }
     }
 
     /// The facts may go: the first answer given, and the second known yes.
     @MainActor static func maySend(_ consent: AIConsent) -> Bool {
         !consent.needsConsent && consent.farmDataOn
+    }
+
+    /// The second answer is asked for in the intro's place: known to be no,
+    /// or the check before sending failed. Not while it is still unknown —
+    /// the read is on its way, and may well say yes.
+    @MainActor static func asks(_ consent: AIConsent, checkFailed: Bool) -> Bool {
+        consent.state != nil && !consent.needsConsent && (!consent.farmDataOn || checkFailed)
+    }
+
+    /// Sends the question, keeping whatever the person had typed in the
+    /// composer meanwhile. False when it did not go (an answer of their own
+    /// still in progress).
+    @MainActor static func ask(_ question: String, in store: AssistantStore,
+                               context: AssistantPageContext) -> Bool {
+        let typed = store.draft
+        store.draft = question
+        store.send(context: context)
+        let sent = store.draft.isEmpty
+        store.draft = typed
+        return sent
     }
 
     nonisolated static func context(_ parcelID: String) -> AssistantPageContext {

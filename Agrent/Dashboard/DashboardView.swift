@@ -143,6 +143,22 @@ struct DashboardView: View {
             }
             .refreshable { await PullToRefresh.bounded { await store.refresh() } }
             .task { await store.load() }
+            // The overview's two answers (#852), on the List because it
+            // always exists: the block itself draws NOTHING until the answer
+            // is known, and a modifier on no view never runs (#428). A cold
+            // launch reads «Дом» before `/me` has said, so the load skips the
+            // overview; this reads the answer, and the overview follows it.
+            .task { await aiConsent.refreshIfUnknown() }
+            .onChange(of: aiConsent.farmDataOn) { _, on in
+                if on { Task { await store.loadBriefingAfterConsent() } }
+            }
+            // Said, not only shown: the line appears under a button the
+            // VoiceOver focus has already left. Cleared on leaving, as the
+            // failure is shared with Профил.
+            .onChange(of: aiConsent.failure) { _, failure in
+                if !askingAIConsent, let failure { AccessibilityNotification.Announcement(failure).post() }
+            }
+            .onDisappear { aiConsent.clearFailure() }
             // Where iOS stands on notifications, for the card — again on a
             // return, as the person may have been to Settings (#272).
             .task { await permission.refresh() }
@@ -397,25 +413,16 @@ struct DashboardView: View {
 
     /// The three flags name the cause. A single empty card would say only that
     /// there is nothing, which is the one thing a farmer already knows.
-    @ViewBuilder
-    private var briefingSection: some View {
-        briefingContent
-            // Once the second answer is known yes — from `/me`, our own read
-            // or a switch — the overview is read; before, nothing was.
-            .onChange(of: aiConsent.farmDataOn) { _, on in
-                if on { Task { await store.loadBriefingAfterConsent() } }
-            }
-            .task { await aiConsent.refreshIfUnknown() }
-    }
-
     /// The first answer given and the second known to be no. Unknown asks
-    /// nothing yet: the read just below settles it.
+    /// nothing yet: the List's read settles it, and the overview follows a
+    /// yes (`onChange(of: aiConsent.farmDataOn)` there, never here — this
+    /// block can be no view at all).
     static func asksBriefingFarmData(_ consent: AIConsent) -> Bool {
         consent.state != nil && !consent.needsConsent && !consent.farmDataOn
     }
 
     @ViewBuilder
-    private var briefingContent: some View {
+    private var briefingSection: some View {
         // Before the person has agreed to AI processing (#852), the block
         // says why it is empty and offers the question — never a briefing
         // fetched, or kept from the cache, while the answer is no.
@@ -443,9 +450,14 @@ struct DashboardView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .leadsBlock()
+                    .pageRow()
+                // The prompt ends in a colon: what the switch allows follows,
+                // in full, before the button that turns it on.
+                FarmDataSwitchText()
                     .pageRow()
                 Button {
-                    // The overview is read by the `onChange` above once it lands.
+                    // The overview is read by the List's `onChange` once it lands.
                     Task { await aiConsent.agreeFarmData() }
                 } label: {
                     Label(AIConsentText.briefingEnable, systemImage: "sparkles")

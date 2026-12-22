@@ -2426,7 +2426,7 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
-### Built, held for the server — AI consent with two switches (owner, 2026-12-22)
+### Built — AI consent with two switches (owner, 2026-12-22; agri-saas #3789, live 2026-12-22)
 
 - **Why:** the 2026-12-21 text said only what the person sends goes to the provider, but the assistant also sends the farm's records, the conversation so far and remembered notes. Version `2026-12-22`, so everyone is asked again.
 - **Two switches, both off at first and never set for the person:**
@@ -2473,8 +2473,19 @@ be read outdoors fails before any parity gap matters.
   - A server newer than this build says «Обновете приложението».
   - A server still on 2026-12-21 says the AI features can't be turned on right now, and nothing is recorded.
   - A server `AI_CONSENT_VERSION_MISMATCH` is said the same way, by which side is behind.
-- **Strings:** all DRAFT, the switch names from the web draft included. Every one is replaced by the web PR's when they land.
-- **Routes:** `extra-data` is not in the route snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
+- **Strings:** the web's, at #3789's merge f6a767457. The phone's own are listed above.
+- **Routes:** the snapshot is refreshed at f6a767457 and carries `/api/account/ai-consent/extra-data`.
+- **The phone is the only gate for «Анализ на риска»'s facts.** The server can't tell them from typed words.
+  - So the sheet reads `GET /api/account/ai-consent` right before sending, and sends only on a fresh yes.
+  - A failed read says «Настройката не можа да се зареди…» with «Опитайте отново».
+  - A question the person typed meanwhile stays in the composer.
+- **A stale answer can't undo a write.** A `/me` (or our own read) that started before or during a consent write is not adopted after it (`AIConsent.writeMark`). Otherwise a `/me` started before «switch off» could answer after it and turn the switch back on.
+- **The second switch is never turned on without its text.** `farmDataBody` is shown everywhere it can be turned on: the consent sheet, «Анализ на риска»'s ask, «Дом»'s overview block, and Профил under the switch.
+- **«Към разходи» in «Документи»** asks the consent question first, as «Нов разход» does before its scan.
+- **Offline, cold launch:** the field overview isn't shown from the cache until the consent state is known.
+  - It's read from a fresh `/me` or `GET /ai-consent`, and the consent is kept in memory only, never on disk.
+  - So a launch with no signal shows no overview, where it used to show the cached one.
+  - Accepted by the coordinator's review, 2026-12-22. The rest of «Дом» shows from the cache as before.
 
 ### Built — a page taken down by moderation (agri-saas #3759)
 

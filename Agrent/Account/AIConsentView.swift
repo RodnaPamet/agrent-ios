@@ -163,26 +163,41 @@ struct AIConsentGate<Content: View>: View {
 ///
 /// The switch itself, here, rather than a way to Профил: the setting is the
 /// same one (`agreeFarmData`), and the sheet would have to close to reach it.
-/// Where it lives is said, so it can be found to turn off.
+/// What it allows is shown in full above the button, as the web does — never
+/// a switch turned on from a sentence about one field. Where it lives is
+/// said, so it can be found to turn off.
 struct AssistantFarmDataAsk: View {
+    /// The switch is on but the check before sending could not read it:
+    /// the button tries the read again instead.
+    var checkAgain: (() -> Void)? = nil
+
     @State private var consent = AIConsent.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(AIConsentText.farmDataAsk)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                Task { await consent.agreeFarmData() }
-            } label: {
-                if consent.saving {
-                    ProgressView().accessibilityLabel(AIConsentText.farmDataSwitch)
-                } else {
-                    Label(AIConsentText.farmDataEnable, systemImage: "sparkles")
+            if let checkAgain {
+                Button(action: checkAgain) {
+                    Label(AIConsentText.retry, systemImage: "arrow.clockwise")
                 }
+                .buttonStyle(.bordered)
+                .accessibilityInputLabels(A11y.Spoken.aiRetry)
+            } else {
+                FarmDataSwitchText()
+                Button {
+                    Task { await consent.agreeFarmData() }
+                } label: {
+                    if consent.saving {
+                        ProgressView().accessibilityLabel(AIConsentText.farmDataSwitch)
+                    } else {
+                        Label(AIConsentText.farmDataEnable, systemImage: "sparkles")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(consent.saving)
+                .accessibilityInputLabels(A11y.Spoken.aiFarmDataEnable)
             }
-            .buttonStyle(.bordered)
-            .disabled(consent.saving)
-            .accessibilityInputLabels(A11y.Spoken.aiFarmDataEnable)
             Text(AIConsentText.farmDataWhere)
                 .font(.footnote)
                 .foregroundStyle(Palette.secondaryText)
@@ -198,6 +213,25 @@ struct AssistantFarmDataAsk: View {
             if let failure { AccessibilityNotification.Announcement(failure).post() }
         }
         .onDisappear { consent.clearFailure() }
+    }
+}
+
+/// What the second switch allows, under its name: the same words as the
+/// consent sheet, wherever the switch can be turned on from (owner via the
+/// coordinator, 2026-12-22: never a switch without what it allows).
+struct FarmDataSwitchText: View {
+    @State private var consent = AIConsent.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(AIConsentText.farmDataSwitch)
+                .font(.subheadline.weight(.semibold))
+            Text(AIConsentText.farmDataBody(consent.provider))
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -271,6 +305,12 @@ struct AIConsentSettings: View {
                     .disabled(state.required)
                     .accessibilityInputLabels(A11y.Spoken.aiFarmData)
                     .accessibilityHint(state.required ? AIConsentText.farmDataNeedsAIFirst : "")
+                // What the second switch allows, under it, as on the web:
+                // it is turned on from here with no other text in between.
+                Text(AIConsentText.farmDataBody(state.provider))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             } header: {
                 SectionHeader(AIConsentText.settingsTitle)
             } footer: {
@@ -293,6 +333,13 @@ struct AIConsentSettings: View {
             }
             .disabled(consent.saving)
             .asksAIConsent(isPresented: $asking)
+            // Said, not only shown: the line appears in a footer the
+            // VoiceOver focus is not on.
+            .onChange(of: consent.failure) { _, failure in
+                if !asking, let failure { AccessibilityNotification.Announcement(failure).post() }
+            }
+            // The failure is shared: it must not greet the person on «Дом».
+            .onDisappear { consent.clearFailure() }
         }
     }
 }
