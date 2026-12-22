@@ -32,6 +32,56 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(home.topThreads.items.first?.replyCount, 4)
     }
 
+    // MARK: - Who is waiting (`from`, the DM sender's identity)
+
+    /// One row per case: both names, only the person, only the farm,
+    /// neither («Потребител»), an odd value, and no `from` at all (an older
+    /// server: today's row, no name line). Synthetic people and farms only.
+    private let named = #"""
+    {"generatedAt":"2026-12-22T08:00:00.000Z",
+     "awaitingAnswer":{"state":"ok","truncated":false,"items":[
+        {"conversationId":"dm-both","lastMessageAt":"2026-12-22T07:30:00.000Z","preview":"Имате ли още семена?",
+         "from":{"displayName":"Мария Тестова","farmName":"Синтетична ферма"}},
+        {"conversationId":"dm-person","lastMessageAt":"2026-12-22T07:20:00.000Z","preview":"Здравейте",
+         "from":{"displayName":"Мария Тестова","farmName":null}},
+        {"conversationId":"dm-farm","lastMessageAt":"2026-12-22T07:10:00.000Z","preview":"Здравейте",
+         "from":{"displayName":null,"farmName":"Синтетична ферма"}},
+        {"conversationId":"dm-neither","lastMessageAt":"2026-12-22T07:00:00.000Z","preview":"Здравейте",
+         "from":{"displayName":null,"farmName":"  "}},
+        {"conversationId":"dm-odd","lastMessageAt":"2026-12-22T06:50:00.000Z","preview":"Здравейте",
+         "from":"usr_fixture_other"},
+        {"conversationId":"dm-old","lastMessageAt":"2026-12-22T06:40:00.000Z","preview":"Здравейте"}]},
+     "topThreads":{"state":"ok","items":[]}}
+    """#
+
+    func testTheWaitingPersonIsNamedAsADirectMessageNamesItsSender() throws {
+        let items = try decode(named).awaitingAnswer.items
+        XCTAssertEqual(items.map(\.id), ["dm-both", "dm-person", "dm-farm", "dm-neither", "dm-odd", "dm-old"],
+                       "an odd `from` costs the name, never the row")
+        XCTAssertEqual(items.map(\.name), ["Мария Тестова, Синтетична ферма", "Мария Тестова", "Синтетична ферма",
+                                           "Потребител", nil, nil])
+        XCTAssertEqual(items[0].from, DmPersonIdentity(displayName: "Мария Тестова", farmName: "Синтетична ферма"))
+        XCTAssertNil(items[5].from, "an older server: today's row")
+        // The same rule as a direct message's sender, not a second copy.
+        XCTAssertEqual(items[0].name, DirectWords.person(displayName: "Мария Тестова", farmName: "Синтетична ферма"))
+        XCTAssertNil(try decode(full).awaitingAnswer.items[0].name, "the fixture without `from` stays nameless")
+    }
+
+    /// The name on its own line above the preview, first in what VoiceOver
+    /// reads, and the conversation's title. Read from the source: a row's
+    /// label has no runtime hook outside a host app.
+    func testTheNameLeadsTheRowAndItsLabel() throws {
+        let view = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Dashboard/DashboardView.swift"), encoding: .utf8)
+        let section = try XCTUnwrap(view.range(of: "private var awaitingSection: some View {"), "positive control")
+        let rest = String(view[section.upperBound...])
+        let name = try XCTUnwrap(rest.range(of: "if let name = item.name {"))
+        let preview = try XCTUnwrap(rest.range(of: "Text(preview)"))
+        XCTAssertLessThan(name.lowerBound, preview.lowerBound, "the name above the preview")
+        XCTAssertTrue(rest.contains(".accessibilityLabel(A11y.sentence([item.name, preview, when]))"))
+        XCTAssertTrue(rest.contains("open(.directConversation(id: item.conversationId, title: item.name))"))
+    }
+
     /// A server deployed before the two were dropped still sends them; the
     /// phone decodes past them.
     func testDecodesPastTheDroppedBlocks() throws {
