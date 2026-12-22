@@ -77,6 +77,36 @@ final class RefreshReplayTests: XCTestCase {
         XCTAssertEqual(APIClient.refreshDecision(seen: tokens("rt-1"), stored: nil), .signedOut)
     }
 
+    /// A pair from ANOTHER sign-in is not a rotation of this one: the caller's
+    /// request was made as somebody else and must not be sent again as them.
+    func testAnotherSessionsPairIsASignOutNotARotation() {
+        var a = tokens("rt-a"); a.sessionID = "session-a"
+        var b = tokens("rt-b"); b.sessionID = "session-b"
+        XCTAssertEqual(APIClient.refreshDecision(seen: a, stored: b), .signedOut)
+
+        // A pair stored before the id existed, then a sign-in that has one.
+        XCTAssertEqual(APIClient.refreshDecision(seen: tokens("rt-old"), stored: b), .signedOut)
+
+        // Positive control: the same session, rotated, is still a rotation —
+        // and a rotation keeps the id.
+        let rotated = APIClient.rotated(a, to: tokens("rt-a2"))
+        XCTAssertEqual(rotated.sessionID, "session-a")
+        XCTAssertEqual(APIClient.refreshDecision(seen: a, stored: rotated), .alreadyRotated(rotated))
+    }
+
+    /// Both sign-ins mint one, and a pair without one still decodes.
+    func testEverySignInMintsASessionAndAnOldPairStillDecodes() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Auth/AuthClient.swift"), encoding: .utf8)
+        let saves = source.components(separatedBy: "TokenStore.save(Tokens(").count - 1
+        XCTAssertEqual(saves, 2, "positive control: the web sign-in and the token sign-ins")
+        XCTAssertEqual(source.components(separatedBy: "sessionID: UUID().uuidString").count - 1, saves)
+
+        let old = Data(#"{"accessToken":"a","refreshToken":"r","expiresAt":0}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(Tokens.self, from: old).sessionID)
+    }
+
     /// The sequence that actually happened, as one test.
     ///
     /// Two requests captured the same token; A rotated; B arrived 1.02s

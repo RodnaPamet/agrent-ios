@@ -23,6 +23,18 @@ final class RainSinceTests: XCTestCase {
         XCTAssertFalse(url.contains("apikey"), "the free tier, no key in this public repo")
     }
 
+    /// No request says where a field is more closely than two decimals,
+    /// whichever builder made it and whatever it was given.
+    func testEveryRequestRoundsThePlace() throws {
+        for url in [RainSinceAPI.url(latitude: 43.123456, longitude: 24.987654, pastDays: 12),
+                    DailyWeatherAPI.url(latitude: 43.123456, longitude: 24.987654, pastDays: 30),
+                    RainfallAPI.url(latitude: 43.123456, longitude: 24.987654)] {
+            let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            XCTAssertEqual(items.first { $0.name == "latitude" }?.value, "43.12")
+            XCTAssertEqual(items.first { $0.name == "longitude" }?.value, "24.99")
+        }
+    }
+
     /// Counted from the day AFTER the picture: rain later that day may have
     /// fallen before the pass.
     func testCountingStartsTheDayAfter() {

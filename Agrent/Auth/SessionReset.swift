@@ -73,7 +73,10 @@ import Foundation
 ///                                      kept; B registers it with B's farms.
 ///                                      The server's rows for A are removed by
 ///                                      the `DELETE`s `AuthClient.signOut`
-///                                      sends ahead of the revoke.
+///                                      sends ahead of the revoke. Its reset
+///                                      also stops iOS accepting this app's
+///                                      notifications and clears those shown,
+///                                      which needs no signal and no bearer.
 ///     · `PushInbox.shared`          — a tapped notification not yet opened
 ///                                      (#368): A's farm and task, never
 ///                                      opened for B.
@@ -104,7 +107,10 @@ import Foundation
 ///                                      state, an in-flight refresh, is made safe
 ///                                      by `APIClient.mayCommitRefresh`: a
 ///                                      refresh that lands after Изход no longer
-///                                      writes A's tokens back into the Keychain.
+///                                      writes A's tokens back into the Keychain,
+///                                      and a request of A's still out is not
+///                                      sent again with B's pair
+///                                      (`refreshDecision`).
 ///     · `SessionIdentity.shared`    — cleared (it IS the session), by
 ///                                      `TokenStore.clear()` and again here.
 ///     · `@AppStorage("exchange.showMap")` and
@@ -207,6 +213,10 @@ enum SessionReset {
         FarmRecordAPI.removeGenerated()
         // Nor a document preview, for the same reason (#684).
         PreviewFile.removeAll()
+        // Nor the СЕУ and GPS packs, which are the farm's parcel outlines.
+        ExportsAPI.removeKept()
+        // Nor a voice recording that was never sent: it is this person's voice.
+        VoiceNoteRecorder.removeLeftovers()
     }
 }
 
