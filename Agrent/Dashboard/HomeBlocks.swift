@@ -1,6 +1,6 @@
 import Foundation
 
-/// P10.4: «Начало»'s four blocks from the server, in ONE read (owner ruling
+/// P10.4: «Дом»'s four blocks from the server, in ONE read (owner ruling
 /// 2026-12-21; agri-saas #3753, `getHomeBlocks`).
 ///
 ///   «Чакат отговор»       direct messages waiting for THIS person's answer

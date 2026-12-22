@@ -1,7 +1,7 @@
 import XCTest
 @testable import Agrent
 
-/// P10.4: «Начало»'s four blocks from `/dashboard/home` (agri-saas #3753).
+/// P10.4: «Дом»'s four blocks from `/dashboard/home` (agri-saas #3753).
 /// Synthetic farms, crops and words only; no real conversation or person.
 final class HomeBlocksTests: XCTestCase {
     private let full = #"""
