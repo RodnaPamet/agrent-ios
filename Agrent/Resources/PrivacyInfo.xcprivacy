@@ -32,12 +32,12 @@
     User ID          the signed-in account's identifier.
     Email Address    Sign in with Apple asks for the `.email` scope, and the
                      address reaches the server inside Apple's identity
-                     token (AuthClient, AppleSignIn); Google and Microsoft
-                     sign-in hand the server the account's address too.
+                     token (AuthClient, AppleSignIn); Google sign-in hands
+                     the server the account's address too.
     Name             the name a person publishes for «Канали» and personal
                      messages (ChannelsAPI.setDisplayName, PUT
                      /api/social/profile, agri-saas #2989), and the name
-                     Google or Microsoft sign-in hands the server. Shown to
+                     Google sign-in hands the server. Shown to
                      other people, so linked by definition (P11.6,
                      2026-12-21).
     Photos or Videos photos the person picks or takes and sends: the account

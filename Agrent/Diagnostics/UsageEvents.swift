@@ -73,6 +73,18 @@ final class UsageEvents {
         case referralShareNative = "referral_share_native"
         case referralShareViber = "referral_share_viber"
         case referralShareCopied = "referral_share_copied"
+        // The share kit (P6.9, agri-saas #2772): which channel a farm's page
+        // or a listing left by. The server's `SHARE_EVENT_NAMES.profile` and
+        // `.listing`; never the handle, the listing or the recipient.
+        case profileShareNative = "profile_share_native"
+        case profileShareViber = "profile_share_viber"
+        case profileShareWhatsApp = "profile_share_whatsapp"
+        case profileShareCopied = "profile_share_copied"
+        case profileCardDownloaded = "profile_card_downloaded"
+        case listingShareNative = "listing_share_native"
+        case listingShareViber = "listing_share_viber"
+        case listingShareWhatsApp = "listing_share_whatsapp"
+        case listingShareCopied = "listing_share_copied"
         /// «Подсказка по снимка» (agri-saas P10.8): asked, and an answer shown.
         /// Counts only — never the photo or a word of the answer.
         case photoHintRequested = "photo_hint_requested"

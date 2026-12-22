@@ -1849,7 +1849,7 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 - **«Ново от МЗХ».** `GET /mzh/documents?limit=5` (agri-saas #3308, live since 85bea10): the title, or the series' name when МЗХ's link had none; the series and the day it appeared; and the AI summary, when there is one, under «Обобщение от ИИ — проверете в документа». A tap opens the document in Safari: it is МЗХ's page. «Няма нови документи от МЗХ.» when there is none; «Документите от МЗХ не се заредиха.» and the reason when the read fails.
 - **«В страната» and «Моите задачи»** are on by default and otherwise unchanged.
 - **The web has none of this.** The web's «Табло» (agri-saas `dashboard/DashboardClient.tsx`) is fixed: the market price widget, the created and completed task chart, and the farm strip (the field briefing, recent journal entries, the person's tasks). It has no news strip, «Разходи», «Ново от МЗХ», «В страната», weather or rainfall, and nobody can arrange it. No server work here.
-- **Checked on a simulator** (A11yShots `07-dashboard` to `07d-dashboard`, and `AS-1-nachalo`): all eight blocks on synthetic fixtures, top to bottom.
+- **Checked on a simulator** (A11yShots `07-dashboard` to `07d-dashboard`, and `AS-1-home`): all eight blocks on synthetic fixtures, top to bottom.
 
 ### Every block opens something; charts read with a finger (#724, owner 2026-12-03)
 
@@ -2370,6 +2370,25 @@ be read outdoors fails before any parity gap matters.
 - **Not mirrored:**
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
+
+### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
+
+- **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).
+- **The channels (`ShareKitButtons`):**
+  - «Изпрати във Viber» (`viber://forward?text=`), shown only when `canOpenURL` says Viber is installed (`viber` in `LSApplicationQueriesSchemes`);
+  - «Изпрати в WhatsApp» (`https://wa.me/?text=`), always, as it opens WhatsApp's web page without the app;
+  - «Сподели…» (the share sheet: the link with the words beside it, or the words alone);
+  - «Копирай връзката», or «Копирай текста» when there is no link.
+  
+  Each only opens a picker or the sheet; the farmer chooses the recipient. Nothing is sent from the phone.
+- **Where:**
+  - «Публичен профил», once published: the kit beside the A6 card, the farm's name then `/f/{handle}`;
+  - a farm's public page: the kit in the toolbar's «Сподели» menu, uncounted as on the web (sharing another farm's page is not this farm's share);
+  - an open listing: «Сподели обявата» asks `GET /exchange/listings/{listingId}/share` on the tap, never deriving it from the screen. It shares the `/f/{handle}` of the farm that published the listing (the buyer's on a «Купува» listing), or the line alone when that farm has no page; the footer names neither side. The line is the web's `listingMessage`: «Продава: Пшеница, 100 т, 200,50 €/т», «Пазарна / по договаряне» without a price. Only the server's target is kept; the line is built from the listing on every draw, so an edit made with the pencil while the kit is open goes out with the new price.
+- **Refusals on a listing:** `PAST_DUE_RESTRICTED` is a statement, no payment route (App Store 3.1.1). `LISTING_NOT_FOUND` (any hidden state) says the listing is no longer active. Either way the control goes. Any other failure keeps it, to try again.
+- **Usage:** `profile_share_native` / `_viber` / `_whatsapp` / `_copied`, `profile_card_downloaded`, and the four `listing_share_*`. Never the handle, the listing or the recipient. The share sheet is counted on the tap, as `ShareLink` reports no completion.
+- **Not mirrored:** the web's on-screen QR. The phone's QR is the server's A6 card, one encoder for the one address, and a listing has none.
+- **Held for the server:** the publish prompt («Публикувайте стопанството си», agri-saas #2782). `PUT /farm-brand/prompt` records the decline, but nothing tells a client whether to ask (`shouldPromptPublicProfile` is read only by the web's dashboard page). Asked of the coordinator 2026-12-21; the phone adds the card once a read exists.
 
 ### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
 

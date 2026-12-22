@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 /// 48 hours of temperature: the weather sheet's first chart (#713), and
-/// «Начало»'s weather card's (owner, 2026-12-03). One chart for both, so the
+/// «Дом»'s weather card's (owner, 2026-12-03). One chart for both, so the
 /// home screen cannot draw the same hours differently from the sheet.
 ///
 /// One line in the accent; no feels-like line (owner's defaults,
@@ -12,7 +12,7 @@ import SwiftUI
 struct TemperatureChart: View {
     let hours: [WeatherReport.Hour]
     var height: CGFloat = 160
-    /// What a short tap does: «Начало» opens the weather sheet.
+    /// What a short tap does: «Дом» opens the weather sheet.
     var onTap: (() -> Void)? = nil
 
     var body: some View {

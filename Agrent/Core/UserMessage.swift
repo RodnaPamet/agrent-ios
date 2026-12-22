@@ -708,10 +708,10 @@ enum UserMessage {
         //
         // The route is admin-only and this member's role is not.
         "ADMIN_REQUIRED": "Това е достъпно само за администратор на стопанството.",
-        // The session has not cleared the farm's second factor. Google and
-        // Microsoft sign-in ask for the code inside their sheet (agri-saas
-        // #1644), so signing in again is the step that clears it. Apple
-        // sign-in's own refusal has its own words (`AppleSignIn.Text`).
+        // The session has not cleared the farm's second factor. Google
+        // sign-in asks for the code inside its sheet (agri-saas #1644), so
+        // signing in again is the step that clears it. Apple sign-in's own
+        // refusal has its own words (`AppleSignIn.Text`).
         "MFA_REQUIRED": "Стопанството изисква двуфакторно потвърждение. Опитайте отново и въведете кода от приложението си за кодове.",
         // A cross-site admin request. The app sends a bearer from no site,
         // so this should be unreachable; the server says a retry will not

@@ -5,7 +5,7 @@ import SwiftUI
 /// ── Why a menu and not more tabs ──
 ///
 /// iOS gives five tab slots before it collapses the rest behind "More", and
-/// all five are spent: «Начало», pinned first since 2026-12-03 (#714), and
+/// all five are spent: «Дом», pinned first since 2026-12-03 (#714), and
 /// four the person chooses. Админ, «Задачи» — which the phone never puts on
 /// the bar — and every other screen have nowhere else to go. A menu is the
 /// surface that does not have to be rationed.

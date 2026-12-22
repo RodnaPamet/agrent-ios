@@ -17,8 +17,8 @@ struct TapeScroller: UIViewRepresentable {
 
     /// ONE LINE HIGH, whatever is offered (2026-12-06). A scroll view has no
     /// height of its own: in a List row the row sized it, but pinned over
-    /// «Начало» in a `safeAreaInset` it was offered the whole screen and
-    /// took it — the tape covered «Начало» on the owner's phone. The width
+    /// «Дом» in a `safeAreaInset` it was offered the whole screen and
+    /// took it — the tape covered «Дом» on the owner's phone. The width
     /// is the offer's; the height is a line of the tape's text, 44 points
     /// at least, so a finger can always hold it.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: TapeScrollView, context: Context) -> CGSize? {
@@ -39,7 +39,7 @@ struct TapeScroller: UIViewRepresentable {
 ///
 /// A horizontal `UIScrollView`, so the dragging, the fling and the bounce are
 /// the system's own, and a VERTICAL swipe that starts on the tape still
-/// scrolls «Начало». The roll is a display link nudging the content offset
+/// scrolls «Дом». The roll is a display link nudging the content offset
 /// while no finger is down; the headlines are laid out `copies` times in a
 /// row so the offset can wrap by one turn (`NewsStripRules.wrapped`) without
 /// the picture jumping.
@@ -106,7 +106,7 @@ final class TapeScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecogni
 
 
     /// The body size, a step up from the strip's subheadline (#732): the
-    /// tape is the band at the top of «Начало», which has the room.
+    /// tape is the band at the top of «Дом», which has the room.
     static func font(compatibleWith traits: UITraitCollection? = nil) -> UIFont {
         UIFontMetrics(forTextStyle: .body)
             .scaledFont(for: .systemFont(ofSize: 17, weight: .medium), compatibleWith: traits)

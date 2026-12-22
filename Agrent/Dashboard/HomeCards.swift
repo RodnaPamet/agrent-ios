@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// «Разходи» on «Начало» (#715): the campaign's EUR total and its figure per
+/// «Разходи» on «Дом» (#715): the campaign's EUR total and its figure per
 /// дка, then «Разходи»'s own two graphs — by month across the campaign, and
 /// by type. Minimum text, as Табло's revamp asked (#671): a label only where
 /// a figure is missing or something was left out.

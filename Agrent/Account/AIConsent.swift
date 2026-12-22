@@ -12,7 +12,7 @@ import Observation
 /// Every route that sends a request to the provider refuses with
 /// `403 AI_CONSENT_REQUIRED` until the person has agreed: the assistant (and
 /// «Анализ на риска», which is the assistant), «Подсказка по снимка», reading
-/// an invoice, and the field briefing on «Начало». So the phone does not need
+/// an invoice, and the field briefing on «Дом». So the phone does not need
 /// to be right about the state to be safe — a stale «agreed» costs one refused
 /// request, which flips the state here (`APIClient.aiConsentNotification`) and
 /// brings the question up.
@@ -89,7 +89,7 @@ enum AIConsentAPI {
 }
 
 /// This person's answer, as the phone knows it. One per session — the gates
-/// on the assistant, the photo hint, the invoice scan and «Начало» all read
+/// on the assistant, the photo hint, the invoice scan and «Дом» all read
 /// the same answer — and reset at Изход (`SessionReset`): it is the person's.
 @MainActor
 @Observable
@@ -270,7 +270,7 @@ enum AIConsentText {
     static let withdrawn = "Функциите с ИИ вече са изключени за Вас."
     static let settingFailed = "Настройката не беше запазена. Опитайте отново."
 
-    // «Начало»
+    // «Дом»
     static let briefingPrompt = "Обзорът на полетата използва ИИ. Включете функциите с ИИ, за да го видите."
     static let briefingEnable = "Включване"
 }

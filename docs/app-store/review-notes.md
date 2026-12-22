@@ -4,7 +4,7 @@ Paste into App Store Connect → the version → App Review Information.
 
 ## Sign-in information
 
-The app signs in only with **Sign in with Apple**, **Google** or **Microsoft**. There is no email-and-password form in the iPhone app.
+The app signs in only with **Sign in with Apple** or **Google**. There is no email-and-password form in the iPhone app.
 
 Fill in ONE of these before submitting (owner's step):
 - **Recommended:** a dedicated **Google** account for review, with no 2-step verification, that is a member of a demo farm with sample data. Put its email and password in "User name" and "Password".

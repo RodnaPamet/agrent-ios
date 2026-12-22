@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// «МЗХ»: the ministry's last hundred publications, from «Ново от МЗХ»'s
-/// title on «Начало» (owner, 2026-12-06, #734).
+/// title on «Дом» (owner, 2026-12-06, #734).
 ///
-/// Newest first, as «Начало» lists them, each row the block's own row (the
+/// Newest first, as «Дом» lists them, each row the block's own row (the
 /// series, the day, the AI summary, the document a tap away). A search over
 /// the heading, the series and the summary, and a topic to narrow by.
 ///
