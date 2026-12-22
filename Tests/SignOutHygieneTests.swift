@@ -582,18 +582,33 @@ final class SignOutHygieneTests: XCTestCase {
     /// The revoke returns before its request has done anything — with a
     /// sender that never answers, the call still comes straight back, so the
     /// sign-out after it is not held up. Runtime, not source.
+    ///
+    /// Two separate waits, each generous. The sender never answers, so a
+    /// call that waited on it would never return: no slowness of the runner
+    /// can make a blocking revoke pass. And «sent» only has to happen at all
+    /// — the request runs in a `.utility` detached task, which a loaded
+    /// simulator can start many seconds late (a34f051's runner took 120 s
+    /// to answer, and a 5 s limit failed there with nothing wrong).
     func testTheRevokeDoesNotBlockItsCaller() async {
+        final class Handle: @unchecked Sendable { var task: Task<Void, Never>? }
+        let handle = Handle()
+        let returned = expectation(description: "the call came back while its request was unanswered")
         let started = expectation(description: "the request was handed to the sender")
-        let task = SessionRevocation.revokeThisDevice(refreshToken: "rt-A") { req in
-            XCTAssertEqual(req.url?.path, "/api/auth/native/revoke")
-            started.fulfill()
-            try await Task.sleep(for: .seconds(3600))   // never answers
-            return 200
+        // Off the test's own thread, so a call that blocked would be seen
+        // as `returned` never fulfilled rather than as a hung test.
+        DispatchQueue.global().async {
+            handle.task = SessionRevocation.revokeThisDevice(refreshToken: "rt-A") { req in
+                XCTAssertEqual(req.url?.path, "/api/auth/native/revoke")
+                started.fulfill()
+                try await Task.sleep(for: .seconds(3600))   // never answers
+                return 200
+            }
+            returned.fulfill()
         }
-        // Reaching this line at all is the assertion: the call did not wait.
-        XCTAssertNotNil(task, "a present token sends a request")
-        await fulfillment(of: [started], timeout: 5)
-        task?.cancel()
+        await fulfillment(of: [returned], timeout: 30)
+        XCTAssertNotNil(handle.task, "a present token sends a request")
+        await fulfillment(of: [started], timeout: 120)
+        handle.task?.cancel()
 
         // Nothing to present → no request, and nothing to wait on either.
         XCTAssertNil(SessionRevocation.revokeThisDevice(refreshToken: nil) { _ in
