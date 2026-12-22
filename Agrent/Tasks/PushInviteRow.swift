@@ -18,7 +18,7 @@ enum PushText {
 }
 
 /// The card at the top of «Задачи» that asks for notifications
-/// (agrent-ios#272), and at the top of «Начало» since «Задачи» went into the
+/// (agrent-ios#272), and at the top of «Дом» since «Задачи» went into the
 /// menu (owner, 2026-12-03, #714). One `PushPermission` behind both, so an
 /// answer on either takes it off both.
 ///

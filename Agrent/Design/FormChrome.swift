@@ -73,10 +73,10 @@ extension Section where Parent == Text, Content: View, Footer == EmptyView {
 
 extension Section where Parent == SectionLinkHeader, Content: View, Footer == EmptyView {
     /// A section whose title opens the screen it summarises: «Разходи ›» on
-    /// «Начало» opens «Калкулатор» (owner, 2026-12-03: everything on «Начало»
+    /// «Дом» opens «Калкулатор» (owner, 2026-12-03: everything on «Дом»
     /// opens something). The title is a real button, so VoiceOver, Voice
     /// Control and Switch Control reach the screen through it; a tap on the
-    /// block's body does the same for a finger (`NachaloTap`).
+    /// block's body does the same for a finger (`opens(_:asButton:)` in `DashboardView`).
     @MainActor
     init(titled title: String, opens: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.init(content: content) { SectionLinkHeader(title: title, action: opens) }

@@ -554,7 +554,7 @@ returns it: seven topics, each with its sources. It is Agrent's own wording
 summarising public documents, not a source's text, and it holds no personal
 data. Regenerate it from the server module when the topics change.
 
-## «Ново от МЗХ» on «Начало» (#715)
+## «Ново от МЗХ» on «Дом» (#715)
 
 `mzh-documents.json` is in the shape of agri-saas #3308's `MzhDocumentsResponse`
 (`src/app-layer/schemas/mzh-documents.schemas.ts`). All four documents are

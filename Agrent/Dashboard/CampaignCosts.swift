@@ -1,6 +1,6 @@
 import Foundation
 
-/// «Разходи» on «Начало» (#715, owner 2026-12-03): this campaign's costs —
+/// «Разходи» on «Дом» (#715, owner 2026-12-03): this campaign's costs —
 /// the total in EUR and per дка, by month and by type.
 ///
 /// ── Nothing new is read ──

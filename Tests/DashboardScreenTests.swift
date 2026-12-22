@@ -7,10 +7,10 @@ final class DashboardScreenTests: XCTestCase {
 
     // MARK: - The owner's arrangement
 
-    /// «Начало»'s set (#715, owner 2026-12-03), which replaced the revamp's
+    /// «Дом»'s set (#715, owner 2026-12-03), which replaced the revamp's
     /// three (#671); the rest are off by default and still offered. The
-    /// order and the one-time reset are `NachaloBlocksTests`'.
-    func testTheDefaultBlocksAreNachalosSet() {
+    /// order and the one-time reset are `HomeScreenBlocksTests`'.
+    func testTheDefaultBlocksAreHomesSet() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
                        [.news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(DashboardBlock.allCases.count, 13)

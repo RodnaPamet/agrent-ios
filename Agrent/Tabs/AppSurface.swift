@@ -24,9 +24,9 @@ import SwiftUI
 /// already carries it, and adding the case means those orders resolve rather
 /// than silently dropping an entry.
 ///
-/// ── «Начало» and «Задачи», the phone's own rule (owner, 2026-12-03, #714) ──
+/// ── «Дом» and «Задачи», the phone's own rule (owner, 2026-12-03, #714) ──
 ///
-/// `/dashboard` is «Начало» on the phone and stays «Табло» on the web; the
+/// `/dashboard` is «Дом» on the phone and stays «Табло» on the web; the
 /// path is shared, so it did not change. On the phone it is PINNED first on
 /// everyone's bar but a mechanisator's, and «Задачи» never sits on the bar:
 /// it is a menu screen. The stored order is still the web's too, so the rule
@@ -102,7 +102,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .trends: "chart.line.uptrend.xyaxis"
         case .news: "newspaper"
         case .farmRisk: "exclamationmark.shield"
-        // A house for «Начало», as the first tab of most apps has. The grid
+        // A house for «Дом», as the first tab of most apps has. The grid
         // it had is also «Долна лента»'s glyph in Админ.
         case .dashboard: "house"
         case .notifications: "bell"
@@ -144,7 +144,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         //
         // This flag is consulted ONLY when `isOperator` is true, and
         // `CurrentUser.isOperator` is MECHANISATOR alone — so `false` here
-        // hides «Начало» from MECHANISATOR and from nobody else. READER and
+        // hides «Дом» from MECHANISATOR and from nobody else. READER and
         // AUDITOR have never been affected by it, which is a thing I said
         // wrongly to the owner before reading this function.
         //
@@ -184,19 +184,19 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// «Начало» (owner, 2026-12-03, #714): first on the bar of everyone but a
+    /// «Дом» (owner, 2026-12-03, #714): first on the bar of everyone but a
     /// mechanisator, PINNED there — «Долна лента» can neither move nor remove
     /// it — and the tab the app opens on at every cold start and every farm
     /// switch (`AppRouter`).
     static let start = AppSurface.dashboard
 
-    /// What a person arranges in «Долна лента»: every screen but «Начало»,
+    /// What a person arranges in «Долна лента»: every screen but «Дом»,
     /// which is pinned first, and «Задачи», which the phone keeps in the menu
     /// (owner, 2026-12-03, #714). Both stay in the stored order, which is the
     /// web's bar too (`BottomTabsStore.savedOrder`).
     var isChoosable: Bool { self != Self.start && self != .tasks && !isHub }
 
-    /// The bar of a person who never arranged theirs: «Начало», then the
+    /// The bar of a person who never arranged theirs: «Дом», then the
     /// four that were the default before it (#714), «Задачи» gone to the
     /// menu.
     ///

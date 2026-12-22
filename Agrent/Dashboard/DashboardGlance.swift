@@ -9,7 +9,7 @@ enum DashboardWords {
     static let noPlace = "Няма място за времето: разрешете местоположението или очертайте блок."
     static let rainSource = "Open-Meteo"
     static let ahead = "прогноза"
-    /// The weather sheet's place line, opened from «Начало».
+    /// The weather sheet's place line, opened from «Дом».
     static let nearYou = "Около вас"
     static let onTheFarm = "В стопанството"
 
@@ -110,7 +110,7 @@ struct WeatherCard: View {
 /// 30 days measured, 7 ahead lighter, and the 30-day total.
 struct RainfallCard: View {
     let rainfall: Rainfall
-    /// What a tap on the bars does: «Начало» opens the weather sheet.
+    /// What a tap on the bars does: «Дом» opens the weather sheet.
     var onTap: (() -> Void)? = nil
 
     var body: some View {
