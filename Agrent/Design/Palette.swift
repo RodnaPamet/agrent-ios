@@ -673,9 +673,10 @@ enum Palette {
         /// heavy line as on the other two maps.
         /// A field's outline over a photo: a THIN line (owner, 2026-12-20,
         /// #804: «I like how clean the parcel drawing in the map looks»), so
-        /// the photo reads through it; Increase Contrast keeps the heavy one.
+        /// the photo reads through it; a bit thicker since 2026-12-22, his
+        /// word again. Increase Contrast keeps the heavy one.
         static func outlineWidth(_ contrast: ColorSchemeContrast) -> CGFloat {
-            contrast == .increased ? strokeWidth(contrast) : 1.25
+            contrast == .increased ? strokeWidth(contrast) : 2
         }
 
         /// A number on the map: small yellow type on a dark halo, no box
