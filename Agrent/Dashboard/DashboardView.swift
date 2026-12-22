@@ -30,6 +30,9 @@ struct DashboardView: View {
     @State private var newsTopicsOpen = false
     /// «Ново от МЗХ»'s own page, from its title (#734).
     @State private var mzhOpen = false
+    /// The field briefing is the AI provider's (#852): asked from its block.
+    @State private var aiConsent = AIConsent.shared
+    @State private var askingAIConsent = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(AppRouter.self) private var router: AppRouter?
@@ -121,6 +124,9 @@ struct DashboardView: View {
             }
             .sheet(isPresented: $mzhOpen) {
                 MzhDocumentsView()
+            }
+            .asksAIConsent(isPresented: $askingAIConsent) {
+                Task { await store.loadBriefingAfterConsent() }
             }
             .sheet(isPresented: $weatherOpen) {
                 if let place = store.place {
@@ -243,7 +249,7 @@ struct DashboardView: View {
         // Always says something once read: the documents, that there are
         // none, or that they did not load.
         case .mzhDocuments: store.mzh.value != nil || store.mzh.isFailed
-        case .briefing: store.briefing.value != nil || store.briefing.isFailed
+        case .briefing: aiConsent.needsConsent || store.briefing.value != nil || store.briefing.isFailed
         case .weather: store.weather.value != nil || store.weather.isFailed
         case .rainfall: store.rainfall.value != nil || store.rainfall.isFailed
         case .grainPrice: !store.cropTiles.isEmpty
@@ -377,7 +383,25 @@ struct DashboardView: View {
     /// there is nothing, which is the one thing a farmer already knows.
     @ViewBuilder
     private var briefingSection: some View {
-        if let payload = store.briefing.value {
+        // Before the person has agreed to AI processing (#852), the block
+        // says why it is empty and offers the question — never a briefing
+        // fetched, or kept from the cache, while the answer is no.
+        if aiConsent.needsConsent {
+            blockSection("Сателитно обобщение", opens: nil) {
+                Text(AIConsentText.briefingPrompt)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .pageRow()
+                Button {
+                    askingAIConsent = true
+                } label: {
+                    Label(AIConsentText.briefingEnable, systemImage: "sparkles")
+                }
+                .accessibilityInputLabels(A11y.Spoken.aiEnable)
+                .pageRow()
+            }
+        } else if let payload = store.briefing.value {
             blockSection("Сателитно обобщение", opens: opening(.farmRisk)) {
                 if let briefing = payload.briefing {
                     VStack(alignment: .leading, spacing: 6) {

@@ -21,7 +21,12 @@ struct PhotoHintView: View {
     @State private var photo: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
 
+    /// Asked first (#852): the photo goes to the AI provider.
     var body: some View {
+        AIConsentGate { hintSheet }
+    }
+
+    private var hintSheet: some View {
         NavigationStack {
             PageForm {
                 if let hint {

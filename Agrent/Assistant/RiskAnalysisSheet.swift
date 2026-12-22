@@ -22,11 +22,14 @@ struct RiskAnalysisSheet: View {
 
     @State private var store = AssistantStore()
     @State private var asked = false
+    @State private var consent = AIConsent.shared
 
     var body: some View {
         AssistantSheet(store: store, context: Self.context(parcelID), open: open)
-            .task {
-                guard !asked else { return }
+            // Not before the person has agreed (#852): the sheet asks first,
+            // and the question goes once they have.
+            .task(id: consent.needsConsent) {
+                guard !asked, !consent.needsConsent else { return }
                 asked = true
                 store.draft = question
                 store.send(context: Self.context(parcelID))
