@@ -11,33 +11,62 @@ final class AIConsentTests: XCTestCase {
     /// closures, which are `Sendable` and may not mutate a captured `var`.
     private final class Seen: @unchecked Sendable {
         var sent: [String] = []
+        var farmData: [Bool?] = []
+        var extra: [String] = []
         var reads = 0
     }
 
     private func store(
         read: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) },
-        agree: @escaping @MainActor (String) async throws -> AIConsentState = { _ in throw URLError(.notConnectedToInternet) },
-        withdraw: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) }
+        agree: @escaping @MainActor (String, Bool?) async throws -> AIConsentState = { _, _ in
+            throw URLError(.notConnectedToInternet)
+        },
+        withdraw: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) },
+        agreeExtra: @escaping @MainActor (String) async throws -> AIConsentState = { _ in
+            throw URLError(.notConnectedToInternet)
+        },
+        withdrawExtra: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) }
     ) -> AIConsent {
-        AIConsent(read: read, agree: agree, withdraw: withdraw, listens: false)
+        AIConsent(read: read, agree: agree, withdraw: withdraw, agreeExtra: agreeExtra, withdrawExtra: withdrawExtra,
+                  listens: false)
     }
 
     // MARK: - The wire
 
     func testTheStateDecodesAsTheServerSendsIt() throws {
         let json = Data("""
-        {"consentedAt":"2026-12-21T09:30:00.000Z","version":"2026-12-21","currentVersion":"2026-12-21","provider":"Anthropic","required":false}
+        {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22","currentVersion":"2026-12-22","provider":"Anthropic","required":false,
+         "extraData":{"enabled":true,"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22"}}
         """.utf8)
         let decoded = try JSONDecoder().decode(AIConsentState.self, from: json)
         XCTAssertFalse(decoded.required)
         XCTAssertEqual(decoded.provider, "Anthropic")
         XCTAssertNotNil(decoded.consentedOn, "the moment is read for «На {date} се съгласихте…»")
         XCTAssertTrue(decoded.wordingIsKnown)
+        XCTAssertTrue(decoded.farmDataOn)
+    }
+
+    /// A server before the second answer, or an odd one: off, and the first
+    /// answer still reads.
+    func testTheSecondAnswerIsOptional() throws {
+        for extra in ["", #","extraData":null"#, #","extraData":{"enabled":"yes"}"#] {
+            let json = Data("""
+            {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22","currentVersion":"2026-12-22","provider":"Anthropic","required":false\(extra)}
+            """.utf8)
+            let decoded = try JSONDecoder().decode(AIConsentState.self, from: json)
+            XCTAssertFalse(decoded.required, extra)
+            XCTAssertNil(decoded.extraData, extra)
+            XCTAssertFalse(decoded.farmDataOn, extra)
+        }
+        // Switch 2 can't read as on while switch 1 is off.
+        let off = AIConsentState(consentedAt: nil, version: nil, currentVersion: "2026-12-22", provider: "Anthropic",
+                                 required: true, extraData: .init(enabled: true, consentedAt: nil, version: nil))
+        XCTAssertFalse(off.farmDataOn)
     }
 
     func testMeCarriesItAndAnOlderServerDoesNot() throws {
         let with = Data("""
-        {"user":{"id":"u1","aiConsent":{"consentedAt":null,"version":null,"currentVersion":"2026-12-21","provider":"Anthropic","required":true}}}
+        {"user":{"id":"u1","aiConsent":{"consentedAt":null,"version":null,"currentVersion":"2026-12-22","provider":"Anthropic","required":true,"extraData":{"enabled":false,"consentedAt":null,"version":null}}}}
         """.utf8)
         XCTAssertEqual(try JSONDecoder().decode(CurrentUser.self, from: with).aiConsent?.required, true)
         let without = Data(#"{"user":{"id":"u1"}}"#.utf8)
@@ -46,11 +75,19 @@ final class AIConsentTests: XCTestCase {
     }
 
     func testTheAgreementIsLiterallyTrueWithThisBuildsVersion() throws {
-        let body = try JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(AIConsentAPI.Agree(version: AIConsentText.version))) as? [String: Any]
-        XCTAssertEqual(body?["agree"] as? Bool, true)
-        XCTAssertEqual(body?["version"] as? String, "2026-12-21")
+        func body(_ agree: AIConsentAPI.Agree) throws -> [String: Any]? {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(agree)) as? [String: Any]
+        }
+        let plain = try body(AIConsentAPI.Agree(version: AIConsentText.version))
+        XCTAssertEqual(plain?["agree"] as? Bool, true)
+        XCTAssertEqual(plain?["version"] as? String, "2026-12-22")
+        XCTAssertNil(plain?["extraData"], "absent leaves the second answer as it was")
+        XCTAssertEqual(try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: false))?["extraData"]
+                       as? Bool, false)
+        XCTAssertEqual(try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: true))?["extraData"]
+                       as? Bool, true)
         XCTAssertEqual(AIConsentAPI.path, "/api/account/ai-consent")
+        XCTAssertEqual(AIConsentAPI.extraDataPath, "/api/account/ai-consent/extra-data")
     }
 
     // MARK: - The state
@@ -76,7 +113,7 @@ final class AIConsentTests: XCTestCase {
 
     func testTheRefusalReachesTheStoreFromAnyRoute() async {
         let consent = AIConsent(read: { throw URLError(.notConnectedToInternet) },
-                                agree: { _ in throw URLError(.notConnectedToInternet) },
+                                agree: { _, _ in throw URLError(.notConnectedToInternet) },
                                 withdraw: { throw URLError(.notConnectedToInternet) })
         let posted = XCTNSNotificationExpectation(name: APIClient.aiConsentNotification)
         APIClient.noteAIConsent(status: 403, code: "AI_CONSENT_REQUIRED",
@@ -99,26 +136,89 @@ final class AIConsentTests: XCTestCase {
 
     func testAgreeingSendsThisBuildsWordingAndTurnsTheFeaturesOn() async {
         let seen = Seen()
-        let consent = store(agree: { version in
+        let consent = store(agree: { version, farmData in
             seen.sent.append(version)
+            seen.farmData.append(farmData)
             return consentState(required: false)
         })
         consent.adopt(consentState(required: true))
-        let ok = await consent.agree()
+        let ok = await consent.agree(farmData: false)
         XCTAssertTrue(ok)
         XCTAssertEqual(seen.sent, [AIConsentText.version], "the phone's own wording, never the server's echoed")
+        XCTAssertEqual(seen.farmData, [false], "the second switch as the person left it, sent explicitly")
         XCTAssertFalse(consent.needsConsent)
         XCTAssertNil(consent.failure)
+        consent.adopt(consentState(required: true))
+        _ = await consent.agree(farmData: true)
+        XCTAssertEqual(seen.farmData, [false, true])
+    }
+
+    /// A server still on the older wording: nothing is recorded for a text
+    /// this build no longer shows, and the screen says why.
+    func testAnOlderWordingOnTheServerIsNotAgreedToEither() async {
+        let seen = Seen()
+        let consent = store(agree: { version, _ in
+            seen.sent.append(version)
+            return consentState(required: false)
+        }, agreeExtra: { version in
+            seen.extra.append(version)
+            return consentState(required: false)
+        })
+        consent.adopt(consentState(required: true, version: "2026-12-21"))
+        let r1 = await consent.agree(farmData: true)
+        XCTAssertFalse(r1)
+        XCTAssertEqual(seen.sent, [])
+        XCTAssertEqual(consent.failure, AIConsentText.olderServer)
+        consent.adopt(consentState(required: false, version: "2026-12-21"))
+        let r2 = await consent.agreeFarmData()
+        XCTAssertFalse(r2)
+        XCTAssertEqual(seen.extra, [], "nor the second answer")
+    }
+
+    func testTheSecondSwitchHasItsOwnWrites() async {
+        let seen = Seen()
+        let consent = store(agreeExtra: { version in
+            seen.extra.append(version)
+            return consentState(required: false, farmData: true)
+        }, withdrawExtra: {
+            seen.extra.append("off")
+            return consentState(required: false, farmData: false)
+        })
+        consent.adopt(consentState(required: true))
+        let r3 = await consent.agreeFarmData()
+        XCTAssertFalse(r3, "not while the first answer is off")
+        XCTAssertEqual(seen.extra, [])
+        consent.adopt(consentState(required: false))
+        let r4 = await consent.agreeFarmData()
+        XCTAssertTrue(r4)
+        XCTAssertTrue(consent.state?.farmDataOn ?? false)
+        let r5 = await consent.withdrawFarmData()
+        XCTAssertTrue(r5)
+        XCTAssertFalse(consent.state?.farmDataOn ?? true)
+        XCTAssertFalse(consent.needsConsent, "the first answer stays")
+        XCTAssertEqual(seen.extra, [AIConsentText.version, "off"])
+    }
+
+    func testAFailedSecondSwitchSaysSo() async {
+        let consent = store(agreeExtra: { _ in
+            throw APIClient.APIError.http(status: 403, code: "AI_CONSENT_REQUIRED", message: nil, params: nil,
+                                          retryAfterSeconds: nil)
+        })
+        consent.adopt(consentState(required: false))
+        let r6 = await consent.agreeFarmData()
+        XCTAssertFalse(r6)
+        XCTAssertEqual(consent.failure, UserMessage.bulgarian["AI_CONSENT_REQUIRED"])
+        XCTAssertFalse(consent.state?.farmDataOn ?? true)
     }
 
     func testANewerWordingOnTheServerIsNotAgreedToFromAnOlderBuild() async {
         let seen = Seen()
-        let consent = store(agree: { version in
+        let consent = store(agree: { version, _ in
             seen.sent.append(version)
             return consentState(required: false)
         })
         consent.adopt(consentState(required: true, version: "2027-03-01"))
-        let ok = await consent.agree()
+        let ok = await consent.agree(farmData: false)
         XCTAssertFalse(ok)
         XCTAssertEqual(seen.sent, [], "nothing recorded for words the person was never shown")
         XCTAssertEqual(consent.failure, AIConsentText.newerWording)
@@ -126,24 +226,37 @@ final class AIConsentTests: XCTestCase {
     }
 
     func testAVersionMismatchFromTheServerIsSaidAndRemembered() async {
-        let consent = store(agree: { _ in
+        let consent = store(agree: { _, _ in
             throw APIClient.APIError.http(status: 400, code: "AI_CONSENT_VERSION_MISMATCH", message: nil,
                                           params: ["currentVersion": "2027-03-01"], retryAfterSeconds: nil)
         })
         consent.adopt(consentState(required: true))
-        let ok = await consent.agree()
+        let ok = await consent.agree(farmData: false)
         XCTAssertFalse(ok)
-        XCTAssertEqual(consent.failure, UserMessage.bulgarian["AI_CONSENT_VERSION_MISMATCH"])
+        XCTAssertEqual(consent.failure, AIConsentText.newerWording)
         XCTAssertEqual(consent.state?.currentVersion, "2027-03-01")
         XCTAssertFalse(consent.state?.wordingIsKnown ?? true)
     }
 
+    /// The same refusal from a server still on the older wording says the
+    /// server is behind, not that the app needs updating.
+    func testAMismatchFromAnOlderServerSaysTheServerIsBehind() async {
+        let consent = store(agree: { _, _ in
+            throw APIClient.APIError.http(status: 400, code: "AI_CONSENT_VERSION_MISMATCH", message: nil,
+                                          params: ["currentVersion": "2026-12-21"], retryAfterSeconds: nil)
+        })
+        consent.adopt(consentState(required: true))
+        let ok = await consent.agree(farmData: true)
+        XCTAssertFalse(ok)
+        XCTAssertEqual(consent.failure, AIConsentText.olderServer)
+    }
+
     func testAFailedAgreementSaysSoAndStaysOff() async {
-        let consent = store(agree: { _ in
+        let consent = store(agree: { _, _ in
             throw APIClient.APIError.http(status: 500, code: nil, message: nil, params: nil, retryAfterSeconds: nil)
         })
         consent.adopt(consentState(required: true))
-        let ok = await consent.agree()
+        let ok = await consent.agree(farmData: false)
         XCTAssertFalse(ok)
         XCTAssertEqual(consent.failure, AIConsentText.failed)
         XCTAssertTrue(consent.needsConsent)
@@ -213,6 +326,26 @@ final class AIConsentTests: XCTestCase {
                        "Функциите с ИИ са изключени за Вас. Нищо не се изпраща на Anthropic.")
     }
 
+    /// Both switches start OFF and are never set for the person; the second
+    /// waits for the first, and «Запазване» for the first. Read from the
+    /// source: a switch's starting state has no runtime hook outside a UI test.
+    func testTheSwitchesStartOffAndTheSecondNeedsTheFirst() throws {
+        let view = try read("Agrent/Account/AIConsentView.swift")
+        XCTAssertTrue(view.contains("struct AIConsentSections"), "positive control")
+        XCTAssertTrue(view.contains("@State private var aiOn = false"))
+        XCTAssertTrue(view.contains("@State private var farmDataOn = false"))
+        XCTAssertTrue(view.contains(".onChange(of: aiOn) { _, on in if !on { farmDataOn = false } }"))
+        XCTAssertTrue(view.contains("Toggle(AIConsentText.farmDataSwitch, isOn: $farmDataOn)\n                .disabled(!aiOn)"))
+        XCTAssertTrue(view.contains(".disabled(consent.saving || !aiOn)"), "«Запазване» waits for the first switch")
+        XCTAssertTrue(view.contains("consent.agree(farmData: farmDataOn)"))
+        XCTAssertEqual(AIConsentText.aiSwitch, "Функции с ИИ")
+        XCTAssertEqual(AIConsentText.farmDataSwitch, "Асистентът да вижда данните на стопанството")
+        for sentence in [AIConsentText.olderServer, AIConsentText.farmDataOn, AIConsentText.farmDataOff,
+                         AIConsentText.farmDataNeedsAI, AIConsentText.farmDataBody] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
+        }
+    }
+
     // MARK: - Every AI entry point asks first
 
     private static func source(_ path: String) -> URL {
@@ -242,8 +375,9 @@ final class AIConsentTests: XCTestCase {
 }
 
 private func consentState(required: Bool, version: String = AIConsentText.version,
-                          provider: String = "Anthropic") -> AIConsentState {
-    AIConsentState(consentedAt: required ? nil : "2026-12-21T09:30:00.000Z",
+                          provider: String = "Anthropic", farmData: Bool = false) -> AIConsentState {
+    AIConsentState(consentedAt: required ? nil : "2026-12-22T09:30:00.000Z",
                    version: required ? nil : version, currentVersion: version,
-                   provider: provider, required: required)
+                   provider: provider, required: required,
+                   extraData: .init(enabled: farmData, consentedAt: nil, version: nil))
 }

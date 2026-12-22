@@ -29,7 +29,20 @@ import Observation
 /// The server refuses a mismatch so that nobody is recorded as agreeing to a
 /// text they never saw; echoing would defeat that the day the disclosure
 /// changes and this build still shows the old words. A newer wording on the
-/// server therefore needs a newer app, and the screen says so.
+/// server therefore needs a newer app, and the screen says so. The other way
+/// round, a server still serving an OLDER wording than this build's, is
+/// refused here too: agreeing would record the old text, which this build
+/// no longer shows.
+///
+/// ── Two answers (owner, 2026-12-22) ──
+///
+/// The first, «Функции с ИИ», lets any AI feature send what the person sends
+/// it. The second, «Асистентът да вижда данните на стопанството»
+/// (`extraData`), lets the assistant also send the farm's records, the
+/// conversation so far and the notes it remembered. The second needs the
+/// first: withdrawing the first withdraws both. With the second off the
+/// server keeps the farm's data out of the assistant's request; the phone
+/// only shows which way it stands.
 struct AIConsentState: Decodable, Equatable, Sendable {
     /// When the CURRENT agreement was given (ISO 8601), or nil.
     let consentedAt: String?
@@ -41,12 +54,56 @@ struct AIConsentState: Decodable, Equatable, Sendable {
     let provider: String
     /// True: ask before any AI feature; the AI routes answer 403.
     let required: Bool
+    /// The second answer. Nil from a server before it (2026-12-22), which
+    /// reads as off.
+    let extraData: ExtraData?
+
+    struct ExtraData: Decodable, Equatable, Sendable {
+        let enabled: Bool
+        let consentedAt: String?
+        let version: String?
+    }
+
+    /// The assistant may send the farm's records with a question.
+    var farmDataOn: Bool { !required && extraData?.enabled == true }
+
+    init(consentedAt: String?, version: String?, currentVersion: String, provider: String, required: Bool,
+         extraData: ExtraData? = nil) {
+        self.consentedAt = consentedAt
+        self.version = version
+        self.currentVersion = currentVersion
+        self.provider = provider
+        self.required = required
+        self.extraData = extraData
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case consentedAt, version, currentVersion, provider, required, extraData
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        consentedAt = try c.decodeIfPresent(String.self, forKey: .consentedAt)
+        version = try c.decodeIfPresent(String.self, forKey: .version)
+        currentVersion = try c.decode(String.self, forKey: .currentVersion)
+        provider = try c.decode(String.self, forKey: .provider)
+        required = try c.decode(Bool.self, forKey: .required)
+        // An odd second answer costs only itself: it reads as off.
+        extraData = (try? c.decodeIfPresent(ExtraData.self, forKey: .extraData)) ?? nil
+    }
 
     /// The moment, for «На {date} се съгласихте…».
     var consentedOn: Date? { consentedAt.flatMap(BgDate.parseInstant) }
 
     /// The server's wording is one this build can show.
     var wordingIsKnown: Bool { currentVersion == AIConsentText.version }
+
+    /// Why an agreement can't be sent from this build, or nil when it can.
+    /// The versions are dates, so the later one sorts last.
+    var wordingRefusal: String? {
+        if wordingIsKnown { return nil }
+        return currentVersion > AIConsentText.version ? AIConsentText.newerWording : AIConsentText.olderServer
+    }
 
     /// What a refused AI request says: required, with the server's version
     /// and provider when it sent them.
@@ -67,21 +124,49 @@ enum AIConsentAPI {
         try await APIClient.shared.get(path, as: AIConsentState.self)
     }
 
+    /// The second answer alone. Needs the first at this version
+    /// (`AI_CONSENT_REQUIRED` otherwise).
+    static let extraDataPath = "/api/account/ai-consent/extra-data"
+
     /// Literally `true`: the server checks identity, not truthiness.
+    /// `extraData` sets the second answer with the first; absent, it is left
+    /// as it was.
     struct Agree: Encodable, Equatable, Sendable {
         let agree = true
         let version: String
+        var extraData: Bool?
+
+        private enum CodingKeys: String, CodingKey { case agree, version, extraData }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(agree, forKey: .agree)
+            try c.encode(version, forKey: .version)
+            try c.encodeIfPresent(extraData, forKey: .extraData)
+        }
     }
 
     /// RECORDS AN AGREEMENT — a write, sent only by the person's tap. Nothing
     /// in development, CI or A11yShots sends it: under the UI-test seam every
     /// write is a 501 that never leaves the process. Idempotent on the server:
     /// agreeing again to the same version keeps the first date.
-    static func agree(version: String) async throws -> AIConsentState {
-        try await APIClient.shared.post(path, body: Agree(version: version), as: AIConsentState.self)
+    static func agree(version: String, extraData: Bool?) async throws -> AIConsentState {
+        try await APIClient.shared.post(path, body: Agree(version: version, extraData: extraData),
+                                        as: AIConsentState.self)
     }
 
-    /// Withdraws. Never refused by the server.
+    /// The second answer on: a write, by the person's tap only.
+    static func agreeExtraData(version: String) async throws -> AIConsentState {
+        try await APIClient.shared.post(extraDataPath, body: Agree(version: version), as: AIConsentState.self)
+    }
+
+    /// The second answer off; the first stays.
+    static func withdrawExtraData() async throws -> AIConsentState {
+        let data = try await APIClient.shared.deleteReturningData(extraDataPath)
+        return try await APIClient.shared.decode(data, as: AIConsentState.self)
+    }
+
+    /// Withdraws both answers. Never refused by the server.
     static func withdraw() async throws -> AIConsentState {
         let data = try await APIClient.shared.deleteReturningData(path)
         return try await APIClient.shared.decode(data, as: AIConsentState.self)
@@ -106,16 +191,28 @@ final class AIConsent {
 
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private let read: @MainActor () async throws -> AIConsentState
-    @ObservationIgnored private let sendAgree: @MainActor (String) async throws -> AIConsentState
+    @ObservationIgnored private let sendAgree: @MainActor (String, Bool?) async throws -> AIConsentState
     @ObservationIgnored private let sendWithdraw: @MainActor () async throws -> AIConsentState
+    @ObservationIgnored private let sendAgreeExtra: @MainActor (String) async throws -> AIConsentState
+    @ObservationIgnored private let sendWithdrawExtra: @MainActor () async throws -> AIConsentState
 
     init(read: @escaping @MainActor () async throws -> AIConsentState = { try await AIConsentAPI.read() },
-         agree: @escaping @MainActor (String) async throws -> AIConsentState = { try await AIConsentAPI.agree(version: $0) },
+         agree: @escaping @MainActor (String, Bool?) async throws -> AIConsentState = {
+             try await AIConsentAPI.agree(version: $0, extraData: $1)
+         },
          withdraw: @escaping @MainActor () async throws -> AIConsentState = { try await AIConsentAPI.withdraw() },
+         agreeExtra: @escaping @MainActor (String) async throws -> AIConsentState = {
+             try await AIConsentAPI.agreeExtraData(version: $0)
+         },
+         withdrawExtra: @escaping @MainActor () async throws -> AIConsentState = {
+             try await AIConsentAPI.withdrawExtraData()
+         },
          listens: Bool = true) {
         self.read = read
         self.sendAgree = agree
         self.sendWithdraw = withdraw
+        self.sendAgreeExtra = agreeExtra
+        self.sendWithdrawExtra = withdrawExtra
         guard listens else { return }
         observer = NotificationCenter.default.addObserver(
             forName: APIClient.aiConsentNotification, object: nil, queue: .main
@@ -155,12 +252,13 @@ final class AIConsent {
         adopt(answer)
     }
 
-    /// «Съгласен съм». True when the server recorded it.
+    /// «Запазване» with the first switch on: both answers at once, the
+    /// second as the person set it. True when the server recorded it.
     @discardableResult
-    func agree() async -> Bool {
+    func agree(farmData: Bool) async -> Bool {
         guard !saving else { return false }
-        if let state, !state.wordingIsKnown {
-            failure = AIConsentText.newerWording
+        if let refusal = state?.wordingRefusal {
+            failure = refusal
             return false
         }
         saving = true
@@ -168,31 +266,61 @@ final class AIConsent {
         defer { saving = false }
         let epoch = SessionEpoch.current
         do {
-            let answer = try await sendAgree(AIConsentText.version)
+            let answer = try await sendAgree(AIConsentText.version, farmData)
             guard SessionEpoch.isCurrent(epoch) else { return false }
             state = answer
             return !answer.required
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return false }
             if case APIClient.APIError.http(_, "AI_CONSENT_VERSION_MISMATCH"?, _, let params, _) = error {
-                // The server has a newer wording than this build shows.
-                state = .refused(provider: nil, currentVersion: params?["currentVersion"], before: state)
+                // The server serves another wording than this build shows:
+                // newer, and the app needs updating; older, and it is the
+                // server that has yet to catch up. Each says its own.
+                let refused = AIConsentState.refused(provider: nil, currentVersion: params?["currentVersion"],
+                                                     before: state)
+                state = refused
+                failure = refused.wordingRefusal ?? Self.failureText(for: error, fallback: AIConsentText.failed)
+                return false
             }
             failure = Self.failureText(for: error, fallback: AIConsentText.failed)
             return false
         }
     }
 
-    /// «Оттегляне на съгласието». True when the server recorded it.
+    /// The first switch off in Профил: both answers withdrawn. True when the
+    /// server recorded it.
     @discardableResult
     func withdraw() async -> Bool {
+        await write(sendWithdraw)
+    }
+
+    /// The second switch on in Профил. The first must be on, at this
+    /// build's wording, which the server checks as well.
+    @discardableResult
+    func agreeFarmData() async -> Bool {
+        guard state?.required == false else { return false }
+        if let refusal = state?.wordingRefusal {
+            failure = refusal
+            return false
+        }
+        return await write { [sendAgreeExtra] in try await sendAgreeExtra(AIConsentText.version) }
+    }
+
+    /// The second switch off in Профил; the first stays.
+    @discardableResult
+    func withdrawFarmData() async -> Bool {
+        await write(sendWithdrawExtra)
+    }
+
+    /// A switch's write: one at a time, the server's answer adopted whole.
+    private func write(_ send: @MainActor () async throws -> AIConsentState) async -> Bool {
         guard !saving else { return false }
         saving = true
         failure = nil
         defer { saving = false }
         let epoch = SessionEpoch.current
         do {
-            let answer = try await sendWithdraw()
+            let answer = try await send()
             guard SessionEpoch.isCurrent(epoch) else { return false }
             state = answer
             return true
@@ -229,10 +357,13 @@ final class AIConsent {
 
 /// The words, from agri-saas `messages/bg/app.json` `aiConsent.*` (#3728),
 /// so the phone and the web ask the same question.
+///
+/// DRAFT for 2026-12-22: the switches' names are the owner's; the rest
+/// follows the web PR's strings when they land, and replaces these.
 enum AIConsentText {
     /// The wording below. Raise it with the words, and only to a version the
     /// server serves — see `AIConsentState`.
-    static let version = "2026-12-21"
+    static let version = "2026-12-22"
     /// Until the server names one.
     static let provider = "Anthropic"
 
@@ -241,18 +372,28 @@ enum AIConsentText {
         "Тази функция използва изкуствен интелект на \(provider) — външен доставчик в САЩ."
     }
     static let sentTitle = "Какво се изпраща"
-    static let sentBody = "Само това, което изпращате за съответната заявка: въпросът Ви, снимката (без данни за местоположение), фактурата или културите, площите и сателитните показатели на полетата Ви за обзора."
+    static let sentBody = "Това, което изпращате за съответната заявка: въпросът Ви, снимката (без данни за местоположение), фактурата или културите, площите и сателитните показатели на полетата Ви за обзора."
+    static let farmDataBody = "Ако включите и втория превключвател, асистентът изпраща с въпроса Ви и данни на стопанството, нужни за отговора: записи, полета и култури, предишните съобщения в разговора и бележките, които е запомнил."
+
+    /// The two switches (owner, 2026-12-22). Both start off.
+    static let aiSwitch = "Функции с ИИ"
+    static let farmDataSwitch = "Асистентът да вижда данните на стопанството"
+    static let farmDataNeedsAI = "Включва се след „Функции с ИИ“."
+    static let save = "Запазване"
     static func training(_ provider: String) -> String {
         "\(provider) няма право да ги използва за обучение на моделите си."
     }
     static let askedOnce = "Питаме Ви само веднъж. Можете да оттеглите съгласието си по всяко време в профила си."
     static let privacyLink = "Политика за поверителност"
-    static let agree = "Съгласен съм"
     static let notNow = "Не сега"
     static let failed = "Отговорът Ви не беше запазен. Опитайте отново."
     /// The phone's own: the server's wording is newer than this build's, and
     /// agreeing here would record a text the person was never shown.
     static let newerWording = "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите."
+    /// The other way round: this build's text is newer than the server's,
+    /// and agreeing would record the old one, which this build no longer
+    /// shows.
+    static let olderServer = "Функциите с ИИ не могат да се включат в момента. Опитайте отново по-късно."
 
     // Профил
     static let settingsTitle = "Функции с изкуствен интелект"
@@ -265,9 +406,9 @@ enum AIConsentText {
     static func offDescription(_ provider: String) -> String {
         "Функциите с ИИ са изключени за Вас. Нищо не се изпраща на \(provider)."
     }
-    static let withdraw = "Оттегляне на съгласието"
-    static let enable = "Включване на функциите с ИИ"
     static let withdrawn = "Функциите с ИИ вече са изключени за Вас."
+    static let farmDataOn = "Асистентът може да използва данните на стопанството в отговорите си."
+    static let farmDataOff = "Асистентът отговаря без данните на стопанството."
     static let settingFailed = "Настройката не беше запазена. Опитайте отново."
 
     // «Дом»

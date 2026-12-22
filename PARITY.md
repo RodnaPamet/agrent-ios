@@ -2385,6 +2385,26 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
+### Built, held for the server — AI consent with two switches (owner, 2026-12-22)
+
+- **Why:** the 2026-12-21 text said only what the person sends goes to the provider, but the assistant also sends the farm's records, the conversation so far and remembered notes. Version `2026-12-22`, so everyone is asked again.
+- **Two switches, both off at first and never set for the person:**
+  - «Функции с ИИ» is the first.
+  - «Асистентът да вижда данните на стопанството» works only while the first is on, and turning the first off turns it off.
+  - «Запазване» stays disabled while the first is off; «Не сега» sends nothing.
+  - One `POST /api/account/ai-consent {agree, version, extraData}` records both.
+- **Профил:** the same two switches.
+  - The first on opens the question, so the words are read first. Off is `DELETE`, which withdraws both.
+  - The second has its own `POST` / `DELETE /ai-consent/extra-data`.
+  - The footer says which way the farm's data stands. The server keeps the data out when the second is off; the phone only shows it.
+- **`extraData`** is decoded optionally: a server before it, or an odd value, reads as off.
+- **Never consent to unseen words, in either direction:**
+  - A server newer than this build says «Обновете приложението».
+  - A server still on 2026-12-21 says the AI features can't be turned on right now, and nothing is recorded.
+  - A server `AI_CONSENT_VERSION_MISMATCH` is said the same way, by which side is behind.
+- **Strings:** DRAFT apart from the switch names, the owner's. They're replaced by the web PR's when they land.
+- **Routes:** `extra-data` is not in the route snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
+
 ### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
 
 - **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).
