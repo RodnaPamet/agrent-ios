@@ -70,12 +70,6 @@ struct TabCustomiserView: View {
                             // «Задачи» went, which this list no longer offers.
                             Text("iOS показва най-много \(AppSurface.capacity) раздела. «Дом» е винаги в средата, в златния бутон. "
                                + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
-                            // During the bottom-bar trial (agri-saas ADR 0003)
-                            // the bar drawn is the trial's; this arranges the
-                            // person's own, which comes back after it.
-                            if store.trialLayout != nil {
-                                Text(Self.trialNote)
-                            }
                             // And, only where it can happen, why a removal
                             // brings a screen up: the person's web bar has more.
                             if !waiting.isEmpty {
@@ -150,9 +144,7 @@ struct TabCustomiserView: View {
             .task {
                 guard !loaded else { return }
                 loaded = true
-                // The person's own bar, not the trial's (ADR 0003): this
-                // editor arranges the saved order, which the trial leaves be.
-                chosen = store.bar(for: store.stored).filter(\.isChoosable)
+                chosen = store.bottomTabs.filter(\.isChoosable)
                 shown = Set(chosen)
                 opened = chosen
             }
@@ -172,9 +164,6 @@ struct TabCustomiserView: View {
             }
         }
     }
-
-    /// Said while the bottom-bar trial draws its own bar (ADR 0003).
-    static let trialNote = "Сега изпробвате подредба на лентата. Промените тук се запазват и влизат в сила след изпитанието."
 
     /// How many tabs the bar will have: «Дом» and the chosen.
     private var barCount: Int { 1 + chosen.count }
