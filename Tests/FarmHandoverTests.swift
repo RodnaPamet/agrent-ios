@@ -171,6 +171,67 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["sintetichna", "nikoy"])
     }
 
+    /// A lost answer (timeout, dropped connection, 5xx) never says «not
+    /// handed over»: it says it is unknown and reads the list again, which
+    /// decides. Gone from the list, the row says who owns it now.
+    func testALostAnswerIsUnknownAndTheListDecides() async throws {
+        let reads = Seen()
+        reads.refuse = false
+        let store = FarmHandoverStore(read: { [json = answer] in
+            let all = FarmHandoverAPI.decodeFarms(Data(json.utf8))
+            // The second read: the server did hand «sintetichna» over.
+            if reads.refuse { return all?.filter { $0.tenantSlug != "sintetichna" } }
+            reads.refuse = true
+            return all
+        }, send: { _, _ in throw URLError(.timedOut) })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        let ok = await store.handOver(farm)
+        XCTAssertTrue(ok, "the list read again says it happened")
+        XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
+        XCTAssertNil(store.failure["sintetichna"])
+        XCTAssertEqual(store.farms?.map(\.tenantSlug), ["sintetichna", "nikoy"], "kept in its place")
+        XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["nikoy"])
+    }
+
+    func testALostAnswerStillOwnedCanBeSentAgain() async throws {
+        let store = FarmHandoverStore(read: { [json = answer] in FarmHandoverAPI.decodeFarms(Data(json.utf8)) },
+                                      send: { _, _ in
+                                          throw APIClient.APIError.http(status: 502, code: nil, message: nil,
+                                                                        params: nil, retryAfterSeconds: nil)
+                                      })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        let ok = await store.handOver(farm)
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.notHandedOver)
+        XCTAssertNil(store.handedOver["sintetichna"])
+    }
+
+    func testALostAnswerWithNoListStaysUnknown() async throws {
+        let reads = Seen()
+        reads.refuse = false
+        let store = FarmHandoverStore(read: { [json = answer] in
+            if reads.refuse { return nil }
+            reads.refuse = true
+            return FarmHandoverAPI.decodeFarms(Data(json.utf8))
+        }, send: { _, _ in throw URLError(.networkConnectionLost) })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        let ok = await store.handOver(farm)
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.outcomeUnknown,
+                       "never «not handed over» without the server saying so")
+        XCTAssertEqual(store.farms?.count, 2, "the list stays on screen")
+        for text in [FarmHandoverText.outcomeUnknown, FarmHandoverText.notHandedOver, FarmHandoverText.why] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
+        }
+        XCTAssertTrue(FarmHandoverText.why.contains("публичната му страница ще бъде свалена"))
+    }
+
     /// A farm that asks for a second factor: said with its name.
     func testAFarmAskingForASecondFactorIsNamed() async throws {
         let store = FarmHandoverStore(read: { [json = answer] in FarmHandoverAPI.decodeFarms(Data(json.utf8)) },

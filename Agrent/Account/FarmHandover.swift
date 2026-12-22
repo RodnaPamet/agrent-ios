@@ -231,11 +231,42 @@ final class FarmHandoverStore {
                 failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
                 owesFactor = farm.tenantSlug
                 retrying = farm.tenantSlug
+            } else if ChatPolicy.outcomeUnknown(error) {
+                // A timeout, a dropped connection or a gateway's 5xx says
+                // nothing about whether the server made the change, so «not
+                // handed over» would be a claim the app cannot support. It
+                // says so, and asks the server: the farm is still listed
+                // only while this person owns it.
+                failure[farm.tenantSlug] = FarmHandoverText.outcomeUnknown
+                return await settle(farm, to: person, epoch: epoch)
             } else {
                 failure[farm.tenantSlug] = UserMessage.text(for: error)
             }
             return false
         }
+    }
+
+    /// After a handover whose answer was lost: the list read again decides.
+    /// Gone from it, the farm was handed over, and its row says so in place;
+    /// still in it, it was not, and can be sent again. A failed read leaves
+    /// «unknown» on screen, which stays true.
+    private func settle(_ farm: FarmHandoverAPI.Farm, to person: FarmHandoverAPI.Candidate,
+                        epoch: Int) async -> Bool {
+        guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return false }
+        let slug = farm.tenantSlug
+        guard !fresh.contains(where: { $0.tenantSlug == slug }) else {
+            farms = fresh
+            failure[slug] = FarmHandoverText.notHandedOver
+            return false
+        }
+        // Kept in its place, so the row can say who owns it now.
+        var kept = fresh
+        let at = farms?.firstIndex(where: { $0.tenantSlug == slug }) ?? kept.endIndex
+        kept.insert(farm, at: min(at, kept.endIndex))
+        farms = kept
+        failure[slug] = nil
+        handedOver[slug] = person.label
+        return true
     }
 }
 
@@ -261,7 +292,11 @@ extension FarmHandoverStore {
 /// The words. DRAFT: the web PR's strings replace them when they land.
 enum FarmHandoverText {
     static let title = "Стопанства, които ще останат без собственик"
-    static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството, записите му и публичната му страница остават."
+    static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството и записите му остават, но публичната му страница ще бъде свалена."
+    /// The handover's answer was lost; the list is being read again.
+    static let outcomeUnknown = "Не е ясно дали собствеността е предадена. Проверяваме отново."
+    /// Read again after a lost answer: still this person's farm.
+    static let notHandedOver = "Собствеността не е предадена. Опитайте отново."
     static let newOwner = "Нов собственик"
     static let choose = "Изберете"
     static let handOver = "Предай собствеността"

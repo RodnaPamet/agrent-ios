@@ -2425,7 +2425,12 @@ be read outdoors fails before any parity gap matters.
   - `MFA_REQUIRED`: the farm's own code prompt opens right on the step, without opening the farm, and works from the recovery screen too. It uses the farm's `POST /api/t/{slug}/security/mfa/challenge/verify` and has its own non-listening `FarmSecondFactor` instance. The handover is sent again once the code is accepted. The server recomputes what the session owes on every request, so no new tokens are needed.
   - Until web #3792 is live, the freeze also refuses that verify route (`ACCOUNT_DELETION_PENDING`). That refusal is shown as an ordinary failure sentence.
   - Session-wide sign-in for a frozen person: `/api/auth/native/mfa` → `finishTokenSignIn` → `/me` → `stateAfterSignIn` lands on the recovery screen. The server exempts that route.
-  - The warning says administrators keep their rights, that the owner and the ability to appoint one are what's lost, and that the farm, its records and public page stay.
+  - The warning says administrators keep their rights, and that the owner and the ability to appoint one are what's lost. The farm and its records stay, but its public page is taken down (coordinator, 2026-12-22).
+  - A handover whose answer is lost (a timeout, a dropped connection or a 5xx) never says "not handed over". It says the outcome is unknown and reads the list again, and that read decides:
+    - farm gone from the list: the change was made, and the row says who owns it now, in place;
+    - farm still listed: «Собствеността не е предадена. Опитайте отново.»;
+    - the read fails: the "unknown" sentence stays.
+  - After a successful cancel, no "scheduled for deletion" notice stays. The recovery screen gives way to the farm, and a pending deletion still on the held `/me` (if the refresh failed) is dropped in the same turn. A suspended person sees «Изтриването е отменено…» without the date. Checked in code (`AuthClient.restoreAccount`, `CurrentUserStore.deletionCancelled`); unchanged here.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
 - **Strings:** all DRAFT, including `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE`. They're replaced by the web PR's.
