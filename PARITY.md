@@ -1848,9 +1848,7 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 ### Built — two of P10.4's blocks on «Дом» (owner ruling 2026-12-21; agri-saas #3753)
 
 - **One read, a state per block:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор» and «Активни теми». Each block has its own `state`:
-  - `off` draws nothing;
-  - `unavailable` says the block could not be read, beside the other;
-  - only `ok` with an empty list says there is nothing;
+  - a block draws only when it is `ok` and has rows (owner, 2026-12-22): empty, `off` or `unavailable`, it is hidden, title and all. The web says «nothing here» instead;
   - a state this build doesn't know reads as `unavailable`.
 - **No prices or today on the farm.** The ruling's other two were dropped, and the server no longer sends them: «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back). An answer from an older server that still carries them decodes past them.
 - **Not yet:** a waiting row names its person once agri-saas #3772's `counterparty` reaches these items; until then it shows the message and its time.
@@ -2097,6 +2095,17 @@ scrolls to a new message with an animation — the app's first — and reads
 
 - No date of birth. «Потвърждавам, че съм навършил 18 години» is a toggle on the terms screen — the acceptance waits for it and carries it (`ageConfirmed: true`), so every first sign-in declares — and on the farm wizard's last step for a person `/me` says never declared (`ageConfirmedAt: null`; a server that does not send the key asks nothing). The wizard records the declaration before it makes the farm.
 - An account made before the rule is held only while the server's flag `auth.age-confirmation` asks (default off): 403 `AGE_CONFIRMATION_REQUIRED`, or a sign-in answer's `agePending`. The phone shows «Потвърждение на възрастта» — the toggle, «Продължи», «Изход» — after the key and the terms, as the server orders them. Kept with the pair across relaunches, like the others; a queued write waits on it.
+
+## Who a direct message is from (agri-saas #3772, owner 2026-12-22)
+
+- A direct message names its sender as a channel post does: «{published name}, {farm}», whichever of the two there is, else «Потребител». Never the account name, never an id, never empty.
+  - «Съобщения»: the row's name is the other person (`counterparty`), and the server's `title`, the newest message's text, is shown beneath it. VoiceOver reads the name first.
+  - The conversation's title is the other person, once the page is read; until then, the name the row or push carried.
+  - Each bubble from the other side is captioned with its `sender`, a deleted one included. Mine stays «Вие».
+- The farm the person writes as goes with opening a conversation and with every send (`tenantSlug`). It is the farm active when the screen opened, kept for the screen's life, so a retried send carries the farm it was written under. The server records it once per person per conversation and refuses a farm the person is not in: «Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.»
+- An older server sends neither field. Its `title` was always the newest message's body, never a name (agri-saas `inbox.ts`), so the row is named «Лично съобщение» with that text beneath it, and bubbles are captioned «the other side». The same applies after a server rollback.
+- Blocking is unchanged: offered only once the other person has written, from the id on their message. `counterparty.userId` is null on my own request until they write, and the name shows all the same.
+- Photos: the phone does not send them yet, so the multipart `tenantSlug` is not built.
 
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
@@ -2422,6 +2431,12 @@ be read outdoors fails before any parity gap matters.
 - **Strings:** all DRAFT, including `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE`. They're replaced by the web PR's.
 - **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
+### Built — a page taken down by moderation (agri-saas #3759)
+
+- `GET /farm-brand`'s `removedByModeration` (false when absent). While it is true, «Публичен профил» shows the web's notice in place of «Страницата е публикувана», the share kit, «Карта за печат (A6)» and «Отвори страницата», even though `published` may still read true.
+- «Публикувай» is not offered, and «Промени адреса» is disabled with a footer saying why: the server refuses both (409 `FARM_BRAND_REMOVED_BY_MODERATION`, said in its own Bulgarian). «Спри публикуването» stays while `published` is true, and its ask says what it means here: «Страницата вече е свалена. Ако спрете публикуването, тя няма да се върне сама, когато решението бъде отменено.» Saving the text still works without bringing the page back.
+- Logo and photos are not built yet: their contract comes later.
+
 ### Built — the share kit (P6.9, owner ruling 2026-12-21; agri-saas #2774, #2772)
 
 - **One composition, the web's `shareKitForMessage`:** the text, ` — `, then the url last (chat apps preview the final url). No url means the text alone. Viber and WhatsApp get it encoded as `encodeURIComponent` does (`ShareKit`).
@@ -2439,7 +2454,16 @@ be read outdoors fails before any parity gap matters.
 - **Refusals on a listing:** `PAST_DUE_RESTRICTED` is a statement, no payment route (App Store 3.1.1). `LISTING_NOT_FOUND` (any hidden state) says the listing is no longer active. Either way the control goes. Any other failure keeps it, to try again.
 - **Usage:** `profile_share_native` / `_viber` / `_whatsapp` / `_copied`, `profile_card_downloaded`, and the four `listing_share_*`. Never the handle, the listing or the recipient. The share sheet is counted on the tap, as `ShareLink` reports no completion.
 - **Not mirrored:** the web's on-screen QR. The phone's QR is the server's A6 card, one encoder for the one address, and a listing has none.
-- **Held for the server:** the publish prompt («Публикувайте стопанството си», agri-saas #2782). `PUT /farm-brand/prompt` records the decline, but nothing tells a client whether to ask (`shouldPromptPublicProfile` is read only by the web's dashboard page). Asked of the coordinator 2026-12-21; the phone adds the card once a read exists.
+- **The publish prompt** («Публикувайте стопанството си», agri-saas #2782): built once the read arrived (#3761, `GET /farm-brand/prompt`). See the next section.
+
+### Built — the publish prompt on «Дом» (agri-saas #2782, #3761)
+
+- **Whether to ask is the server's.** `GET /farm-brand/prompt` → `{prompt}`, true only for an owner or admin, with the flag on, on a farm that has neither published nor declined. The card has no rule of its own. It is asked unconditionally, as the route's author asked (it never refuses for the flag), and any failure or odd body means "don't ask".
+- **Where:** a card row at the top of «Дом», under the notification ask. The web's words, its two lines and its two ways out:
+  - «Към публичния профил» pushes the editor (`AppRoute.publicProfileEditor`). A page published there ends the card on the way back, with «Дом»'s own reload. The card itself publishes nothing, because the consent is shown in full only in the editor.
+  - «Не сега» hides the card at once and sends `PUT /farm-brand/prompt {dismissed:true}` without waiting. A read already in flight can't bring it back; only a failed PUT lets it return. It is kept per farm, so no device asks again. A failed write costs one more prompt, as on the web. NOT FIRED from development: it is the farm's own answer.
+- **Usage:** `profile_prompt_shown` once per screen, and `profile_published` in `FarmBrandAPI.publish()` once the server took it, so the editor and the consent sheet count alike.
+- **Unverified:** the card on a real farm. The synthetic fixtures serve no `/farm-brand/prompt`, so A11yShots never draws it.
 
 ### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
 

@@ -646,8 +646,10 @@ final class RoutedStackTests: XCTestCase {
         XCTAssertEqual(offenders, [], "push a value instead — NavigationLink(value:) or pushRoute")
 
         // Профил's exemption holds only while it lives in those own stacks.
+        // «Профил» itself, not `PublicProfileView()`, which is a route.
         let profileHosts = try files.filter {
-            SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8)).contains("ProfileView()")
+            SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8))
+                .range(of: #"(?<![A-Za-z])ProfileView\(\)"#, options: .regularExpression) != nil
         }.map(\.lastPathComponent).sorted()
         XCTAssertEqual(profileHosts, ["AdminView.swift", "FarmGate.swift"],
                        "ProfileView is now built somewhere else; its exemption above no longer holds")

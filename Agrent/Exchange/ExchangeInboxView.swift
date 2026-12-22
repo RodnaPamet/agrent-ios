@@ -73,7 +73,7 @@ struct ExchangeInboxView: View {
                                 InboxRow(thread: thread, siblings: siblings[thread.id])
                             }
                         case .direct(let item):
-                            NavigationLink(value: AppRoute.directConversation(id: item.id, title: item.title)) {
+                            NavigationLink(value: AppRoute.directConversation(id: item.id, title: item.name)) {
                                 DirectInboxRow(item: item)
                             }
                         }

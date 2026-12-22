@@ -47,7 +47,7 @@ final class UsageEventsTests: XCTestCase {
         // The share kit's (agri-saas #2772, `SHARE_EVENT_NAMES`).
         let shareKit: Set = [
             "profile_share_native", "profile_share_viber", "profile_share_whatsapp", "profile_share_copied",
-            "profile_card_downloaded",
+            "profile_card_downloaded", "profile_prompt_shown", "profile_published",
             "listing_share_native", "listing_share_viber", "listing_share_whatsapp", "listing_share_copied",
         ]
         XCTAssertEqual(Set(UsageEvents.Name.allCases.map(\.rawValue)),
