@@ -98,7 +98,7 @@ final class FarmHandoverTests: XCTestCase {
         let people = try farms()[0].candidates
         XCTAssertEqual(people[0].choice(among: people), "Иван Тестов, администратор, a@example.invalid")
         XCTAssertEqual(people[1].choice(among: people), "Иван Тестов, редактор, b@example.invalid")
-        XCTAssertEqual(people[2].choice(among: people), "Потребител, читател")
+        XCTAssertEqual(people[2].choice(among: people), "Член без име, читател")
         let alone = [people[0]]
         XCTAssertEqual(people[0].choice(among: alone), "Иван Тестов, администратор", "a unique name needs no email")
     }
