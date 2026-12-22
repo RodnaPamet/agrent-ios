@@ -520,6 +520,8 @@ final class RouteContractTests: XCTestCase {
                 ChannelsAPI.activityPath(),
                 ChannelsAPI.searchPath("x", scope: .joined),
             ]),
+            // #852: the AI-processing consent, agri-saas #3728.
+            ("AIConsent.swift", [AIConsentAPI.path]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
             // «Напомняне за ЕПОРД», the person's own setting (#831, agri-saas #3654).

@@ -2407,3 +2407,9 @@ be read outdoors fails before any parity gap matters.
 - **Not mirrored:**
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
+
+### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
+
+- **✨ (#868):** under the magnifier only while the map is full screen. In the page it keeps the page's bottom-right corner, below the map (`placesAssistantBelow(mapFullScreen)`).
+- **White areas (#845):** МЗХ flies the country in parts, a part a year, and one year's image is white outside its part. A tile across two parts came back half white at zooms 10 to 12. The server now fills it from the other years; where no year has a photo it is plain ground.
+- The phone kept tiles for 60 days, so the folder moved to `ortho-tiles-v2` and the old one is deleted on the first write.

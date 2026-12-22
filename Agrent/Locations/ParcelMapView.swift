@@ -502,12 +502,14 @@ struct ParcelMapView: View {
                     }
                     Spacer(minLength: 0)
                     // The magnifier's footprint, there with or without it:
-                    // ✨ sits under it, clear of the bottom-right column of
-                    // map buttons (owner, 2026-12-20).
+                    // ✨ sits under it in full screen, clear of the
+                    // bottom-right column of map buttons (owner, 2026-12-20);
+                    // in the page it keeps the page's corner, below the map
+                    // (owner, 2026-12-21, #868).
                     ZStack(alignment: .topTrailing) {
                         Color.clear
                             .frame(width: 64, height: 64)
-                            .placesAssistantBelow()
+                            .placesAssistantBelow(mapFullScreen)
                             .accessibilityHidden(true)
                         if !searchOpen { searchToggle }
                     }

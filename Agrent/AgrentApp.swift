@@ -450,19 +450,23 @@ struct SignInView: View {
                     .padding(.horizontal)
             }
 
-            // ── Three ways in (agrent-ios#193, P4.4) ──
+            // ── The ways in (agrent-ios#193, P4.4) ──
             //
             // Google first and prominent: it is how every account so far was
-            // made. Microsoft through the same browser flow — the server's
-            // other configured provider. Apple through Apple's OWN button,
+            // made. NO MICROSOFT (owner, 2026-12-21): production's Entra app
+            // admits one directory only (agri-saas #2140), so most farmers
+            // who tapped its button were refused by Microsoft. The
+            // button went; `AuthClient.Provider.microsoft` and the server's
+            // provider stay, for the day it admits any account. Apple
+            // through Apple's OWN button,
             // which the guidelines require as-is and which App Review
             // requires beside any third-party sign-in. It labels itself in
             // the APP's declared language — Bulgarian since agrent-ios#201,
             // so «Вход с Apple» even on a phone set to English. Its Voice
             // Control names stay in both: Voice Control listens in its own
             // language setting, not the app's. Until the server has an Apple
-            // audience, a tap ends in «…все още не е включен», and Google and
-            // Microsoft are untouched by it.
+            // audience, a tap ends in «…все още не е включен», and Google is
+            // untouched by it.
             VStack(spacing: 12) {
                 Button {
                     Task { await auth.signIn(with: .google) }
@@ -480,21 +484,6 @@ struct SignInView: View {
                 }
                 .prominentButton()
                 .accessibilityInputLabels(A11y.spokenNames(SignInText.google, "Sign in with Google"))
-
-                Button {
-                    Task { await auth.signIn(with: .microsoft) }
-                } label: {
-                    if auth.signingInVia == .microsoft {
-                        ProgressView().accessibilityLabel(SignInText.signingIn)
-                    } else {
-                        Text(SignInText.microsoft)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .accessibilityInputLabels(A11y.spokenNames(SignInText.microsoft, "Sign in with Microsoft"))
 
                 SignInWithAppleButton(.signIn) { request in
                     auth.prepareAppleRequest(request)
@@ -572,7 +561,6 @@ extension SignInView {
 
 enum SignInText {
     static let google = "Вход с Google"
-    static let microsoft = "Вход с Microsoft"
     static let apple = "Вход с Apple"
     static let signingIn = "Влизане"
     /// The server refused this session (`AuthClient.sessionRefused`): it

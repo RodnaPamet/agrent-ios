@@ -21,7 +21,13 @@ struct AssistantSheet: View {
     @State private var showingSoilGuide = false
     @Environment(AppRouter.self) private var router: AppRouter?
 
+    /// Asked first (#852): until the person agrees to send AI requests to
+    /// the provider, the question stands in the conversation's place.
     var body: some View {
+        AIConsentGate { conversation }
+    }
+
+    private var conversation: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {

@@ -27,7 +27,7 @@ The owner ruled on Q1–Q5 and Q7 on 2026-12-21 (relayed by the P11 coordinator,
 
 | # | Ruling | Effect |
 |---|---|---|
-| Q1 | **Third-party AI: ask once, before the first AI use.** | agri-saas is building the server contract: a per-person consent record, a field on `/api/auth/me`, a POST that records consent, and a coded `403 AI_CONSENT_REQUIRED` on every AI route. The iOS screen (#852) names the provider, says what is sent, and offers Agree / Not now. AI stays off until the person agrees, and the rest of the app works without it. Profile («Профил») gets a control to withdraw consent. Until it ships, guideline 5.1.2(i) is **not met**. |
+| Q1 | **Third-party AI: ask once, before the first AI use.** | agri-saas is building the server contract: a per-person consent record, a field on `/api/auth/me`, a POST that records consent, and a coded `403 AI_CONSENT_REQUIRED` on every AI route. The iOS screen (#852) names the provider, says what is sent, and offers Agree / Not now. AI stays off until the person agrees, and the rest of the app works without it. Profile («Профил») gets a control to withdraw consent. **Built**: the server in agri-saas #3728, the app in #871. |
 | Q2 | **Billing is not configured in production.** `STRIPE_SECRET_KEY` is absent (measured), so every farm resolves to ENTERPRISE. | No paid plans and no 3.1.3(b) risk. `review-notes.md` "no paid features" stands. |
 | Q3 | **Declare Financial Info → Other Financial Info:** linked, not tracking, App Functionality. | Farm costs, stored supplier invoices and insured sums. Added to `PrivacyInfo.xcprivacy` and `PrivacyManifestTests`. |
 | Q4 | **Don't declare the push token as a Device ID.** | No change. |
@@ -71,8 +71,8 @@ Paste these. For every row the answers are **Used for tracking: No**, and **Purp
 
 | Category → Data type | Collected | Linked to user | Purposes | Where in the code |
 |---|---|---|---|---|
-| Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google or Microsoft sign-in gives the server (`User.name`, stored encrypted). |
-| Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google and Microsoft sign-in give the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
+| Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google sign-in gives the server (`User.name`, stored encrypted). |
+| Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google sign-in gives the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
 | Contact Info → Phone Number | **No** | — | — | Nothing the app sends carries a phone number. The only phone field in the app is `contactPhone` on a supplier company, typed by the platform operator in `AdminCompaniesView` (operator-only). It is a business's number, not the user's. The referral lead form with a phone is web-only. |
 | Contact Info → Physical Address | **No** *(see note)* | — | — | The farm profile has the registered business address (`FarmProfileText.address`). It is the farm's address for the legally required spray diary (БАБХ), so it is declared under Other User Content. |
 | User Content → **Emails or Text Messages** | No | — | — | Messages are declared under Other User Content (owner, 2026-10-20). |
@@ -148,7 +148,7 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ### Guideline 4.8: Sign in with Apple
 
-✔ Sign in with Apple is offered next to Google and Microsoft (`AppleSignIn.swift`, `AuthClient`). It asks for the email scope only, so the user can hide the address with Apple's private relay (`User.isPrivateRelay` on the server). The button uses the system style and is labelled in Bulgarian (`developmentLanguage: bg`, agrent-ios #201).
+✔ Sign in with Apple is offered next to Google (`AppleSignIn.swift`, `AuthClient`). It asks for the email scope only, so the user can hide the address with Apple's private relay (`User.isPrivateRelay` on the server). The button uses the system style and is labelled in Bulgarian (`developmentLanguage: bg`, agrent-ios #201). «Вход с Microsoft» was removed from the app (owner, 2026-12-21), because production's Entra app admits a single directory (agri-saas #2140).
 
 ### Guideline 3.1.1: payments
 
@@ -156,13 +156,22 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ### Guideline 5.1.2(i): third-party AI
 
-✘ **Not met** (Q1), #852.
+✔ **Met** once agri-saas #3728 is deployed and a build with #871 ships (Q1, #852).
+
+- **Asked once, before the first AI use.** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил. It links the privacy policy and offers «Съгласен съм» or «Не сега».
+- **Where it is asked:**
+  - The assistant, «Анализ на риска» and a past conversation show the question in place of the feature.
+  - «Подсказка по снимка» does the same.
+  - The invoice reader asks before the scanner opens.
+  - On «Начало», the field briefing block offers «Включване» instead of the briefing.
+- **The server is the gate.** Every AI route answers `403 AI_CONSENT_REQUIRED` until the person agrees. An older build with no screen sends nothing, and this build shows the question when it meets that answer.
+- **Withdrawal.** Профил → «Функции с изкуствен интелект» → «Оттегляне на съгласието». The server never refuses a withdrawal.
 
 ### Guideline 5.1.1(i): privacy policy
 
 - Privacy Policy URL: **`https://app.agrent.bg/privacy`** (public, 200 on 2026-12-21).
 - In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. Профил now lists «Политика за поверителност», «Общи условия» and «Контакт» (`PolicyLinks`, #853).
-- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. **It does not cover the AI processing** (Q1).
+- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. The AI processing paragraph was added in agri-saas #3728, and is live once that is deployed (Q1).
 
 ### Age rating questionnaire
 
@@ -224,7 +233,7 @@ or keep a second one ready.
 
 | Issue | Guideline | What |
 |---|---|---|
-| #852 | 5.1.2(i) | Disclose the third-party AI provider and get explicit consent before the assistant, photo hint, invoice reader or risk analysis send data to it. The privacy notice needs a matching paragraph (agri-saas). |
+| #852 | 5.1.2(i) | Disclose the third-party AI provider and get explicit consent before the assistant, photo hint, invoice reader or risk analysis send data to it. The privacy notice needs a matching paragraph (agri-saas). | **Built**: agri-saas #3728 and #871.
 | #853 | 1.2, 5.1.1(i) | «Сигнализирай» on the public farm page (`PROFILE` notice), and links to the privacy policy and the contact page in Профил. | **Built** in #857.
 
 Not code, but needed before submitting: Q6, Q8, Q9 and the demo account.

@@ -7,7 +7,7 @@ enum PasskeyText {
     static let signInFailed = "Входът с passkey не успя. Опитайте отново или изберете друг начин."
 
     static let title = "Passkey"
-    static let intro = "Влизайте с Face ID вместо с Google, Microsoft или Apple. Passkey, добавен тук, работи и в уеб версията."
+    static let intro = "Влизайте с Face ID вместо с Google или Apple. Passkey, добавен тук, работи и в уеб версията."
     static let add = "Добави passkey"
     static let added = "Passkey е добавен."
     static let addFailed = "Passkey не беше добавен. Опитайте отново."

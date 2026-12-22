@@ -235,6 +235,13 @@ struct ProfileView: View {
                 .pageRow()
             }
 
+            // Whether this person's AI requests go to the provider (#852):
+            // the way to withdraw the consent, and to give it again. The
+            // person's own, so drawn for every farm and role, once the
+            // server has said where they stand.
+            AIConsentSettings()
+                .pageRow()
+
             // The privacy notice, the terms and the contact page (agrent-ios
             // #853, App Store 1.2 and 5.1.1(i)). Above Изход, so they are
             // found before the way out, and always drawn: they are public
@@ -312,6 +319,9 @@ struct ProfileView: View {
         // Read again whenever the page opens — alongside `/me`, not after it:
         // a farm someone was added to on the web an hour ago belongs here now.
         .task { await farms.refreshFarms() }
+        // Where this person stands on AI processing (#852), when no fresh
+        // `/me` has said: «Функции с изкуствен интелект» is drawn once it is.
+        .task { await AIConsent.shared.refreshIfUnknown() }
         // Where iOS stands — again on a return, as the person may have just
         // been to Settings.
         .task { await permission.refresh() }

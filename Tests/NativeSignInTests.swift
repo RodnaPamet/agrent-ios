@@ -149,6 +149,21 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertEqual(AuthClient.Provider.microsoft.rawValue, "microsoft-entra-id")
     }
 
+    /// «Вход с Microsoft» is not offered (owner, 2026-12-21): production's
+    /// Entra app admits one directory (agri-saas #2140), so most farmers who
+    /// tapped it were refused. The provider stays in `AuthClient`.
+    func testTheSignInScreenOffersNoMicrosoft() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = try String(contentsOf: root.appendingPathComponent("Agrent/AgrentApp.swift"), encoding: .utf8)
+        XCTAssertFalse(app.contains("signIn(with: .microsoft)"))
+        XCTAssertFalse(app.contains("Вход с Microsoft"))
+        // Positive control: the same screen's Google button is read.
+        XCTAssertTrue(app.contains("signIn(with: .google)"))
+        for text in [AppleSignIn.Text.notAvailable, AppleSignIn.Text.secondFactor, PasskeyText.intro] {
+            XCTAssertFalse(text.contains("Microsoft"), text)
+        }
+    }
+
     /// The terms gate's 403 from ANY route marks the session and is said to
     /// `AuthClient`, which shows the terms screen — the one way out for a
     /// Google or Microsoft account the server holds at the gate. No runtime
