@@ -2406,7 +2406,7 @@ be read outdoors fails before any parity gap matters.
 
 ### Built — the publish prompt on «Дом» (agri-saas #2782, #3761)
 
-- **Whether to ask is the server's.** `GET /farm-brand/prompt` → `{prompt}`, true only for an owner or admin, with the flag on, on a farm that has neither published nor declined. The card has no rule of its own. It is asked only while `social.public-profile` is on, and any failure or odd body means "don't ask".
+- **Whether to ask is the server's.** `GET /farm-brand/prompt` → `{prompt}`, true only for an owner or admin, with the flag on, on a farm that has neither published nor declined. The card has no rule of its own. It is asked unconditionally, as the route's author asked (it never refuses for the flag), and any failure or odd body means "don't ask".
 - **Where:** a card row at the top of «Дом», under the notification ask. The web's words, its two lines and its two ways out:
   - «Към публичния профил» pushes the editor (`AppRoute.publicProfileEditor`). Coming back, «Дом» asks the server again, so a page published there ends the card. The card itself publishes nothing, because the consent is shown in full only in the editor.
   - «Не сега» hides the card at once and sends `PUT /farm-brand/prompt {dismissed:true}` without waiting. It is kept per farm, so no device asks again. A failed write costs one more prompt, as on the web. NOT FIRED from development: it is the farm's own answer.

@@ -139,13 +139,10 @@ final class DashboardStore {
                    newsTask, costsTask, mzhTask, promptTask)
     }
 
-    /// Asked only while the public profile is on for this person: the server
-    /// would answer false anyway, and a dark-launched flag costs no request.
+    /// Asked every time, flag or not, as the route's author asked: it never
+    /// refuses for the flag, and resolves it itself, so a second copy of the
+    /// rule here could only disagree with it.
     func loadProfilePrompt() async {
-        guard FeatureFlags.shared.isOn(FarmBrandAPI.flag) else {
-            profilePrompt = false
-            return
-        }
         profilePrompt = await FarmBrandAPI.shouldPrompt()
     }
 

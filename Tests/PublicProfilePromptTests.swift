@@ -48,7 +48,7 @@ final class PublicProfilePromptTests: XCTestCase {
     }
 
     /// The card holds no rule of its own: «Дом» draws it only on the server's
-    /// answer, and the store asks only while the flag is on for this person.
+    /// answer, and the store asks with no gate of its own, the flag included.
     func testWhetherToAskIsTheServers() throws {
         let view = try source("Agrent/Dashboard/DashboardView.swift")
         XCTAssertTrue(view.contains("struct DashboardView"), "positive control")
@@ -57,11 +57,11 @@ final class PublicProfilePromptTests: XCTestCase {
         XCTAssertLessThan(gate.lowerBound, row.lowerBound)
 
         let store = try source("Agrent/Dashboard/DashboardStore.swift")
-        let load = try XCTUnwrap(store.range(of: "func loadProfilePrompt()"))
-        let flag = try XCTUnwrap(store.range(of: "FeatureFlags.shared.isOn(FarmBrandAPI.flag)",
-                                             range: load.upperBound..<store.endIndex))
-        let ask = try XCTUnwrap(store.range(of: "FarmBrandAPI.shouldPrompt()", range: load.upperBound..<store.endIndex))
-        XCTAssertLessThan(flag.lowerBound, ask.lowerBound, "asked before the flag was checked")
+        let load = try XCTUnwrap(store.range(of: "func loadProfilePrompt() async {"))
+        let end = try XCTUnwrap(store.range(of: "\n    }", range: load.upperBound..<store.endIndex))
+        let body = store[load.upperBound..<end.lowerBound]
+        XCTAssertTrue(body.contains("FarmBrandAPI.shouldPrompt()"), "positive control")
+        XCTAssertFalse(body.contains("guard"), "a rule of the phone's own before the server's")
     }
 
     /// «Към публичния профил» pushes the editor onto «Дом»'s own stack, as
