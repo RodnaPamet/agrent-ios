@@ -18,10 +18,9 @@ import Foundation
 ///
 /// One request, but a `state` per block, and a block that failed on the
 /// server arrives as `unavailable` beside one that did not. Read as the server
-/// means them (`HomeBlockState`): `off` draws NOTHING, `restricted` says the
-/// farm is past due and offers no way to pay (App Store 3.1.1),
-/// `unavailable` says the block could not be read, and only `ok` with an
-/// empty list means there is nothing.
+/// means them (`HomeBlockState`): `off` draws NOTHING, `unavailable` says the
+/// block could not be read, and only `ok` with an empty list means there is
+/// nothing.
 ///
 /// ── Never on disk ──
 ///
@@ -42,14 +41,12 @@ enum HomeBlocksAPI {
 /// rule): a state this build cannot read is a block it cannot vouch for, and
 /// drawing it as `ok` could say «nothing here» about something that is there.
 enum HomeBlockState: String, LenientDecodable, Sendable {
-    case ok, off, restricted, unavailable
+    case ok, off, unavailable
 
     static var unknownCase: Self { .unavailable }
 }
 
 struct HomeBlocks: Decodable, Equatable, Sendable {
-    /// The Europe/Sofia day the blocks describe, `YYYY-MM-DD`.
-    let today: String
     let awaitingAnswer: AwaitingAnswer
     let topThreads: TopThreads
 
@@ -123,7 +120,6 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
 
 /// The blocks' words: the web's `homeBlocks` strings (`messages/bg/app.json`).
 enum HomeBlockWords {
-    static let restricted = "Не е налично, докато има неплатено задължение по профила."
     static let unavailable = "В момента не може да се зареди."
 
     static let awaitingTitle = "Чакат отговор"
@@ -140,7 +136,6 @@ enum HomeBlockWords {
     /// and `off`, which say nothing of their own.
     static func notice(for state: HomeBlockState) -> String? {
         switch state {
-        case .restricted: restricted
         case .unavailable: unavailable
         case .ok, .off: nil
         }

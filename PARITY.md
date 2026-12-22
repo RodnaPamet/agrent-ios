@@ -1858,11 +1858,11 @@ writes `PUT /api/account/nav-trial`.
 
 - **One read, a state per block:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор» and «Активни теми». Each block has its own `state`:
   - `off` draws nothing;
-  - `restricted` says the farm is past due, with no way to pay (App Store 3.1.1);
   - `unavailable` says the block could not be read, beside the other;
   - only `ok` with an empty list says there is nothing;
   - a state this build doesn't know reads as `unavailable`.
-- **Not read: `prices` and `farmToday`.** The same answer carries them, but «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker; a second prices block and a second today's-work block would repeat them (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back).
+- **No prices or today on the farm.** The ruling's other two were dropped, and the server no longer sends them: «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back). An answer from an older server that still carries them decodes past them.
+- **Not yet:** a waiting row names its person once agri-saas #3772's `counterparty` reaches these items; until then it shows the message and its time.
 - **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, neither block draws: a flag can switch either off, and «could not load» would advertise a feature the person may not have.
 - **Where:** in the default set, «Чакат отговор» right after the news and «Активни теми» after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
 - **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.

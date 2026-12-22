@@ -7,7 +7,7 @@ final class HomeBlocksTests: XCTestCase {
     /// The server's answer: two blocks, after #3753 dropped `prices` and
     /// `farmToday`.
     private let full = #"""
-    {"today":"2026-12-21","generatedAt":"2026-12-21T08:00:00.000Z",
+    {"generatedAt":"2026-12-21T08:00:00.000Z",
      "awaitingAnswer":{"state":"ok","truncated":true,"items":[
         {"conversationId":"dm-1","lastMessageAt":"2026-12-21T07:30:00.000Z","preview":"Здравейте, има ли още?"},
         {"conversationId":"dm-2","lastMessageAt":"2026-12-20T07:30:00.000Z","preview":null}]},
@@ -22,7 +22,6 @@ final class HomeBlocksTests: XCTestCase {
 
     func testDecodesTheServersShape() throws {
         let home = try decode(full)
-        XCTAssertEqual(home.today, "2026-12-21")
         XCTAssertEqual(home.awaitingAnswer.items.map(\.id), ["dm-1", "dm-2"])
         XCTAssertNil(home.awaitingAnswer.items[1].preview, "a deleted message has no preview")
         XCTAssertNotNil(home.awaitingAnswer.items[0].lastMessageAt)
@@ -35,7 +34,7 @@ final class HomeBlocksTests: XCTestCase {
     /// phone decodes past them.
     func testDecodesPastTheDroppedBlocks() throws {
         let json = #"""
-        {"today":"2026-12-21","awaitingAnswer":{"state":"ok","items":[],"truncated":false},
+        {"generatedAt":"2026-12-21T08:00:00.000Z","awaitingAnswer":{"state":"ok","items":[],"truncated":false},
          "prices":{"state":"ok","missing":[],"items":[
             {"commodity":"wheat","pricePerTonne":212.5,"currency":"EUR","observedAt":"2026-12-19","source":"test-source","stale":false}]},
          "farmToday":{"state":"ok","tasks":{"dueToday":0,"overdue":0,"items":[]},
@@ -55,22 +54,22 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(try decode(json).topThreads.state, .unavailable)
     }
 
-    /// A block that is off or restricted arrives with empty lists; the other
-    /// still decodes.
-    func testOffAndRestrictedBlocksDecodeBesideTheOther() throws {
+    /// A block that is off or unavailable arrives with empty lists; the
+    /// other still decodes. An older server's `restricted` is a state this
+    /// build does not read, so `unavailable`.
+    func testOffAndUnavailableBlocksDecodeBesideTheOther() throws {
         let json = #"""
-        {"today":"2026-12-21","awaitingAnswer":{"state":"off","items":[],"truncated":false},
+        {"generatedAt":"2026-12-21T08:00:00.000Z","awaitingAnswer":{"state":"off","items":[],"truncated":false},
          "topThreads":{"state":"restricted","items":[]}}
         """#
         let home = try decode(json)
         XCTAssertEqual(home.awaitingAnswer.state, .off)
-        XCTAssertEqual(home.topThreads.state, .restricted)
+        XCTAssertEqual(home.topThreads.state, .unavailable)
     }
 
     func testEachStateSaysWhatItIs() {
         XCTAssertNil(HomeBlockWords.notice(for: .ok))
         XCTAssertNil(HomeBlockWords.notice(for: .off))
-        XCTAssertEqual(HomeBlockWords.notice(for: .restricted), HomeBlockWords.restricted)
         XCTAssertEqual(HomeBlockWords.notice(for: .unavailable), HomeBlockWords.unavailable)
     }
 
