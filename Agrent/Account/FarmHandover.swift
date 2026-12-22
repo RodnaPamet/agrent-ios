@@ -153,6 +153,13 @@ final class FarmHandoverStore {
     private(set) var handedOver: [String: String] = [:]
     private(set) var sending: String?
     private(set) var failure: [String: String] = [:]
+    /// The farm whose second factor the handover was refused for: its code
+    /// is asked for right here, then the handover is sent again.
+    private(set) var owesFactor: String?
+    /// The farm to send again once its code is accepted. Kept apart from
+    /// `owesFactor`, which the prompt's closing clears: the closing and the
+    /// release arrive in either order.
+    @ObservationIgnored private(set) var retrying: String?
 
     @ObservationIgnored private let read: @MainActor () async -> [FarmHandoverAPI.Farm]?
     @ObservationIgnored private let send: @MainActor (String, String) async throws -> FarmHandoverAPI.Handover
@@ -196,12 +203,29 @@ final class FarmHandoverStore {
             // with the farm's name, as the generic sentence has none.
             if case APIClient.APIError.http(403, "MFA_REQUIRED"?, _, _, _) = error {
                 failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
+                owesFactor = farm.tenantSlug
+                retrying = farm.tenantSlug
             } else {
                 failure[farm.tenantSlug] = UserMessage.text(for: error)
             }
             return false
         }
     }
+}
+
+extension FarmHandoverStore {
+    /// The code was accepted: the same handover, already confirmed, again.
+    /// The server recomputes what the session owes on every request, so no
+    /// new tokens are needed first.
+    func retryAfterFactor() async {
+        guard let slug = retrying, let farm = farms?.first(where: { $0.tenantSlug == slug }) else { return }
+        retrying = nil
+        owesFactor = nil
+        await handOver(farm)
+    }
+
+    /// The code prompt was closed without a code: the sentence stays.
+    func factorDismissed() { owesFactor = nil }
 }
 
 /// The words. DRAFT: the web PR's strings replace them when they land.
@@ -221,7 +245,7 @@ enum FarmHandoverText {
     }
     static let confirmMessage = "Промяната важи веднага. Ако после откажете изтриването на профила, тя няма да бъде отменена."
     static func needsSecondFactor(_ farm: String) -> String {
-        "„\(farm)“ изисква потвърждение с втори фактор. Отворете стопанството в приложението, въведете кода и опитайте отново."
+        "„\(farm)“ изисква код от приложението Ви за кодове. Въведете го, за да предадете собствеността."
     }
     static func alone(_ farm: String) -> String {
         "Само Вие сте в „\(farm)“. То ще остане без собственик, но в него няма други хора."
@@ -244,6 +268,9 @@ struct FarmHandoverSections: View {
     @Bindable var store: FarmHandoverStore
     /// The farm whose handover waits for its one question.
     @State private var confirming: FarmHandoverAPI.Farm?
+    /// The code a farm asks for, asked here: from the recovery screen there
+    /// is no open farm whose prompt could ask it.
+    @State private var factor = FarmSecondFactor(listens: false)
 
     var body: some View {
         if let farms = store.farms, !farms.isEmpty {
@@ -269,6 +296,18 @@ struct FarmHandoverSections: View {
                     .accessibilityInputLabels(A11y.Spoken.cancel)
             } message: { _ in
                 Text(FarmHandoverText.confirmMessage)
+            }
+            .onChange(of: store.owesFactor) { _, slug in
+                if let slug { factor.ask(for: slug) }
+            }
+            .sheet(item: $factor.owed, onDismiss: {
+                // Closed by «Не сега»; a release has already sent it again.
+                store.factorDismissed()
+            }) { _ in
+                FarmSecondFactorView(prompt: factor)
+            }
+            .onChange(of: factor.releases) {
+                Task { await store.retryAfterFactor() }
             }
         }
     }

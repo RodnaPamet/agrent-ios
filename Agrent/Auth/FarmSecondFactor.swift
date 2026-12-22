@@ -69,7 +69,11 @@ final class FarmSecondFactor {
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
-    init() {
+    /// `listens: false` for a prompt a screen opens itself, for a farm it
+    /// names (`ask(for:)`): the handover before deleting the account, which
+    /// is no farm route and may run with no farm open at all.
+    init(listens: Bool = true) {
+        guard listens else { return }
         observer = NotificationCenter.default.addObserver(
             forName: APIClient.farmSecondFactorNotification, object: nil, queue: .main
         ) { [weak self] note in
@@ -84,6 +88,13 @@ final class FarmSecondFactor {
     /// not looking at, every time the app starts.
     func refused(by farm: String?, open: String? = FarmPath.openSlug) {
         guard let farm, !farm.isEmpty, farm == open, owed == nil else { return }
+        error = nil
+        owed = Owed(slug: farm)
+    }
+
+    /// A screen's own request for one farm's code — not only the open one.
+    func ask(for farm: String) {
+        guard !farm.isEmpty, owed == nil else { return }
         error = nil
         owed = Owed(slug: farm)
     }
@@ -118,7 +129,13 @@ final class FarmSecondFactor {
             }
         } catch {
             guard owed?.slug == farm else { return }
-            self.error = UserMessage.text(for: error)
+            // Until web #3792 is live the deletion freeze refuses this route
+            // too: a plain failure, said in words that fit it.
+            if case APIClient.APIError.http(403, "ACCOUNT_DELETION_PENDING"?, _, _, _) = error {
+                self.error = Words.frozen
+            } else {
+                self.error = UserMessage.text(for: error)
+            }
         }
     }
 
@@ -140,12 +157,19 @@ final class FarmSecondFactor {
             + "код от приложението си за кодове."
         static let notNow = "Не сега"
         static let released = "Кодът е приет. Стопанството е отключено."
+        static let frozen = "Кодът не може да бъде проверен, докато профилът Ви е заявен за изтриване. "
+            + "Опитайте отново по-късно."
     }
 }
 
 /// The code entry, as a sheet over the open farm.
 struct FarmSecondFactorView: View {
-    @State private var prompt = FarmSecondFactor.shared
+    /// The app's prompt by default; a screen's own one where it opened it.
+    @State private var prompt: FarmSecondFactor
+
+    init(prompt: FarmSecondFactor = .shared) {
+        _prompt = State(initialValue: prompt)
+    }
     @State private var code = ""
     @FocusState private var fieldFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize

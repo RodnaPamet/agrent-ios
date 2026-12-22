@@ -2410,7 +2410,9 @@ be read outdoors fails before any parity gap matters.
   - «Само Вие сте…» shows only with no other members. With members but no candidates, the farm says nobody there can become owner right now.
   - One confirmation before the handover names the person and the farm, and says the change takes effect at once and isn't reversed if the deletion is cancelled.
   - The picker shows name and role. It adds the optional `email` when the name is missing or shared.
-  - `MFA_REQUIRED` gets a sentence naming the farm.
+  - `MFA_REQUIRED`: the farm's own code prompt opens right on the step, without opening the farm, and works from the recovery screen too. It uses the farm's `POST /api/t/{slug}/security/mfa/challenge/verify` and has its own non-listening `FarmSecondFactor` instance. The handover is sent again once the code is accepted. The server recomputes what the session owes on every request, so no new tokens are needed.
+  - Until web #3792 is live, the freeze also refuses that verify route (`ACCOUNT_DELETION_PENDING`). That refusal is shown as an ordinary failure sentence.
+  - Session-wide sign-in for a frozen person: `/api/auth/native/mfa` → `finishTokenSignIn` → `/me` → `stateAfterSignIn` lands on the recovery screen. The server exempts that route.
   - The warning says administrators keep their rights, that the owner and the ability to appoint one are what's lost, and that the farm, its records and public page stay.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.

@@ -9,6 +9,7 @@ final class FarmHandoverTests: XCTestCase {
 
     private final class Seen: @unchecked Sendable {
         var sent: [(String, String)] = []
+        var refuse = true
     }
 
     private let answer = #"""
@@ -137,6 +138,56 @@ final class FarmHandoverTests: XCTestCase {
         store.chosen[farm.tenantSlug] = "u-a"
         _ = await store.handOver(farm)
         XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.needsSecondFactor("Синтетична ферма"))
+        XCTAssertEqual(store.owesFactor, "sintetichna", "the code is asked for here")
+    }
+
+    /// After the code is accepted, the same handover goes again — to the
+    /// same person, without asking twice — even if the prompt's closing
+    /// came first.
+    func testAnAcceptedCodeSendsTheSameHandoverAgain() async throws {
+        let seen = Seen()
+        let store = FarmHandoverStore(read: { [json = answer] in FarmHandoverAPI.decodeFarms(Data(json.utf8)) },
+                                      send: { slug, user in
+                                          seen.sent.append((slug, user))
+                                          if seen.refuse {
+                                              seen.refuse = false
+                                              throw APIClient.APIError.http(status: 403, code: "MFA_REQUIRED", message: nil,
+                                                                            params: nil, retryAfterSeconds: nil)
+                                          }
+                                          return FarmHandoverAPI.Handover(tenantSlug: slug, newOwnerUserId: user)
+                                      })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        _ = await store.handOver(farm)
+        store.factorDismissed()
+        await store.retryAfterFactor()
+        XCTAssertEqual(seen.sent.map(\.1), ["u-a", "u-a"])
+        XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
+        XCTAssertNil(store.owesFactor)
+        // Nothing to send again a second time.
+        await store.retryAfterFactor()
+        XCTAssertEqual(seen.sent.count, 2)
+    }
+
+    /// The farm's own code prompt, opened by a screen for a farm it names,
+    /// with no farm open; and the freeze's refusal said as a failure.
+    func testTheFarmsCodeIsAskedForTheNamedFarm() async {
+        let prompt = FarmSecondFactor(listens: false)
+        prompt.ask(for: "sintetichna")
+        XCTAssertEqual(prompt.owed?.slug, "sintetichna")
+        await prompt.submit("123456") { _, _ in
+            throw APIClient.APIError.http(status: 403, code: "ACCOUNT_DELETION_PENDING", message: nil, params: nil,
+                                          retryAfterSeconds: nil)
+        }
+        XCTAssertEqual(prompt.error, FarmSecondFactor.Words.frozen)
+        XCTAssertTrue(UserMessage.isBulgarianSentence(FarmSecondFactor.Words.frozen))
+        await prompt.submit("123456") { _, farm in
+            XCTAssertEqual(farm, "sintetichna")
+            return FarmSecondFactorAPI.Answer(success: true, remaining: nil)
+        }
+        XCTAssertNil(prompt.owed)
+        XCTAssertEqual(prompt.releases, 1)
     }
 
     func testAFailedReadShowsNothingAndNeverBlocks() async {
