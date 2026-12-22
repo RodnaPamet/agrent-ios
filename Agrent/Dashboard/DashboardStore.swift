@@ -50,8 +50,23 @@ final class DashboardStore {
     /// entries too.
     let calculator = CalculatorStore()
     let costs = CostsStore()
+    /// Whether to show «Публикувайте стопанството си» (#2782): the server's
+    /// answer (`FarmBrandAPI.shouldPrompt`), false until it has one.
+    private(set) var profilePrompt = false
+    /// Counted once per screen, as the web counts once per mount: a list
+    /// row's `onAppear` fires again on every scroll back.
+    @ObservationIgnored private var profilePromptCounted = false
+    /// «Не сега» was tapped on this screen. A read already in flight then may
+    /// still answer `true`, from before the server had the decline, and must
+    /// not bring the card back. Cleared only if the decline failed.
+    @ObservationIgnored private var profilePromptDeclined = false
+
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
+
+    /// P10.4's two blocks, one read (`HomeBlocksAPI`). In memory only: «Чакат
+    /// отговор» carries another person's words, which never touch disk.
+    private(set) var home: LoadState<HomeBlocks> = .loading
 
     /// The strip's ten, ranked by the server (agri-saas #3473); nil until read.
     private(set) var topNews: [NewsItem]?
@@ -100,12 +115,23 @@ final class DashboardStore {
     /// `async let` rather than sequential awaits: four round trips on a field
     /// connection in series is four timeouts deep in the worst case, and none
     /// of them depends on another.
-    func load() async { await load(showCachedFirst: true) }
+    ///
+    /// The publish prompt is no block: it is asked beside the blocks, on every
+    /// load and pull, whatever the picker holds.
+    func load() async {
+        async let prompt: Void = loadProfilePrompt()
+        await load(showCachedFirst: true)
+        await prompt
+    }
 
     /// Pull-to-refresh. The screen already has content, so the cached copy is
     /// not republished under the reader's finger — the same rule
     /// `LocationsStore` records.
-    func refresh() async { await load(showCachedFirst: false) }
+    func refresh() async {
+        async let prompt: Void = loadProfilePrompt()
+        await load(showCachedFirst: false)
+        await prompt
+    }
 
     private func load(showCachedFirst: Bool) async {
         // What is on the screen AND this person's to see: a block they may
@@ -124,9 +150,57 @@ final class DashboardStore {
         async let newsTask: Void = loadNews(if: wanted)
         async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
         async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
+        async let homeTask: Void = loadHome(if: wanted)
 
         _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
-                   newsTask, costsTask, mzhTask)
+                   newsTask, costsTask, mzhTask, homeTask)
+    }
+
+    /// P10.4's blocks, when either of the two is on. NOT through
+    /// `CachedResource`: the answer holds direct messages, so it is never
+    /// written to disk. A failed refresh keeps what was on screen.
+    private func loadHome(if wanted: Set<DashboardBlock>) async {
+        guard !wanted.isDisjoint(with: DashboardBlock.homeBlocks) else { return }
+        if home.value == nil { home = .loading }
+        do {
+            home = .loaded(try await HomeBlocksAPI.load(), .fresh)
+        } catch {
+            if home.value == nil { home = .failed(UserMessage.text(for: error)) }
+        }
+    }
+
+    /// Asked every time, flag or not, as the route's author asked: it never
+    /// refuses for the flag, and resolves it itself, so a second copy of the
+    /// rule here could only disagree with it.
+    ///
+    /// A page published in the editor ends the card on the way back: «Дом»'s
+    /// `.task` loads again when the pushed editor comes off, so no second
+    /// read of its own.
+    func loadProfilePrompt() async {
+        let ask = await FarmBrandAPI.shouldPrompt()
+        profilePrompt = ask && !profilePromptDeclined
+    }
+
+    /// The card was drawn: counted once for this screen.
+    func profilePromptShown() {
+        guard !profilePromptCounted else { return }
+        profilePromptCounted = true
+        UsageEvents.shared.record(.profilePromptShown)
+    }
+
+    /// «Не сега»: gone at once, the write not awaited for that, as on the
+    /// web. A failed write costs at most one more prompt.
+    func dismissProfilePrompt() {
+        profilePrompt = false
+        profilePromptDeclined = true
+        Task {
+            do {
+                try await FarmBrandAPI.dismissPrompt()
+            } catch {
+                // The server never heard it: the next read may ask again.
+                profilePromptDeclined = false
+            }
+        }
     }
 
     /// The catalogue, the person's topics, then their feed — `NewsStore

@@ -7,8 +7,8 @@ struct WeatherPoint: Identifiable, Equatable {
     let longitude: Double
     var id: String { "\(latitude),\(longitude)" }
 
-    /// The parcel under the point, «Парцел 15655-19, Ivo's Land»; otherwise
-    /// «Ivo's Land, центъра на картата».
+    /// The parcel under the point, «Парцел 00000-19, Северен блок»; otherwise
+    /// «Северен блок, центъра на картата».
     static func place(at point: CLLocationCoordinate2D, parcels: [Parcel], block: String) -> String {
         if let parcel = parcels.first(where: { $0.geometry?.contains(point) == true }) {
             return "\(parcel.name), \(block)"

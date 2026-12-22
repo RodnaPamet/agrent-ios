@@ -661,7 +661,10 @@ struct MyListingRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(listing))
 
-            if listing.inquiries.isEmpty {
+            if !listing.inquiriesKnown {
+                Text("Запитванията се виждат само с интернет връзка.")
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
+            } else if listing.inquiries.isEmpty {
                 Text("Няма запитвания").font(.footnote).foregroundStyle(Palette.secondaryText)
             } else {
                 ForEach(listing.inquiries) { inquiry in

@@ -461,6 +461,42 @@ final class SubscriptionRefusalTests: XCTestCase {
         XCTAssertFalse(said.contains { $0.localizedCaseInsensitiveContains("администратор") })
     }
 
+    /// The refusals that say a ceiling was met, as the server sends them: each
+    /// has its own sentence, with the server's number where the number is what
+    /// stopped the person, and none points at a plan or a payment.
+    func testTheCeilingsAreSaidInBulgarian() {
+        func said(_ status: Int, _ code: String, _ params: [String: String]? = nil) -> String {
+            UserMessage.httpText(status: status, code: code, message: "English sentence here.", params: params)
+        }
+        XCTAssertEqual(said(403, "FARM_LIMIT_REACHED", ["max": "10"]),
+                       "Вече притежавате най-много позволените стопанства — 10.")
+        XCTAssertEqual(said(413, "INVOICE_SCAN_TOO_MANY_PAGES", ["limitPages": "20"]),
+                       "Този PDF има повече от 20 страници. Качете само страниците на фактурата.")
+        let full = said(413, "STORAGE_QUOTA_EXCEEDED",
+                        ["usedBytes": "5368709120", "limitBytes": "5368709120", "incomingBytes": "1000"])
+        XCTAssertTrue(full.contains(DocumentSize.text(5_368_709_120)), full)
+
+        var plain = Set<String>()
+        for (status, code) in [(403, "FARM_LIMIT_REACHED"), (413, "INVOICE_SCAN_TOO_MANY_PAGES"),
+                               (413, "STORAGE_QUOTA_EXCEEDED"), (409, "AI_BUDGET_IN_USE"),
+                               (503, "AI_DEPLOYMENT_LIMIT_REACHED"), (400, "INHERITANCE_TOO_COMPLEX"),
+                               (403, "GRANT_EXCEEDS_OWN_PERMISSIONS")] {
+            let text = said(status, code)
+            XCTAssertEqual(text, UserMessage.bulgarian[code], code)
+            XCTAssertNotEqual(text, UserMessage.statusText(status), "\(code) says only its status")
+            for text in [text, full] {
+                XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
+                for word in ["план", "абонамент", "плащане"] {
+                    XCTAssertFalse(text.localizedCaseInsensitiveContains(word), "\(code) points at a payment")
+                }
+            }
+            plain.insert(text)
+        }
+        XCTAssertEqual(plain.count, 7, "two of them share a sentence")
+        // The names of permissions are the wire's, so they are never shown.
+        XCTAssertFalse(said(403, "GRANT_EXCEEDS_OWN_PERMISSIONS", ["permissions": "admin.manage"]).contains("admin"))
+    }
+
     /// `MODULE_DISABLED` names the administrator only when `params.reason`
     /// says the farm switched the module off (agri-saas #1688). The plan
     /// half, an absent reason and one this app does not know all name

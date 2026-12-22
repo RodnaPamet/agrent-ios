@@ -330,6 +330,14 @@ enum UserMessage {
                   let limit = params?["limitBytes"].flatMap({ Int64($0) }) else { return nil }
             return "Мястото за документи е запълнено (\(DocumentSize.text(used)) от \(DocumentSize.text(limit))). "
                 + "Изтрийте стари документи, за да освободите място."
+        case "STORAGE_QUOTA_EXCEEDED":
+            // Every file of the farm together, where the one above is the
+            // documents alone. The same params and the same remedy; not a
+            // plan's ceiling, so no plan is named.
+            guard let used = params?["usedBytes"].flatMap({ Int64($0) }),
+                  let limit = params?["limitBytes"].flatMap({ Int64($0) }) else { return nil }
+            return "Мястото за файлове на стопанството е запълнено (\(DocumentSize.text(used)) от \(DocumentSize.text(limit))). "
+                + "Изтрийте файлове, които вече не са Ви нужни."
         case "TASK_DELETE_NOT_PERMITTED", "TASK_BELONGS_TO_TREATMENT":
             // A bulk delete (#625) is all or nothing (owner ruling, agri-saas
             // #2187) and says how many of the selected it refused. The single
@@ -347,6 +355,12 @@ enum UserMessage {
             // quoted: anything else is not a length.
             guard let max = params?["max"], Int(max) != nil else { return nil }
             return "Името на стопанството е твърде дълго — до \(max) знака."
+        case "FARM_LIMIT_REACHED":
+            guard let max = params?["max"], Int(max) != nil else { return nil }
+            return "Вече притежавате най-много позволените стопанства — \(max)."
+        case "INVOICE_SCAN_TOO_MANY_PAGES":
+            guard let limit = params?["limitPages"], Int(limit) != nil else { return nil }
+            return "Този PDF има повече от \(limit) страници. Качете само страниците на фактурата."
         case "CADASTRE_TOO_MANY_IDS":
             // The parcel map's search (#711, agri-saas #3307) asks at most
             // `CadastreAPI.maxNumbers` at a time, so meeting this means the
@@ -504,7 +518,7 @@ enum UserMessage {
                 ? "Този тип файл не се приема."
                 : "Този тип файл не се приема. Приемат се: \(allowed)."
         case "SPATIAL_FILE_UNREADABLE", "SPATIAL_NO_POLYGONS", "SPATIAL_COORDINATES_OUT_OF_RANGE",
-             "SPATIAL_KMZ_NO_KML", "SPATIAL_SHAPEFILE_INCOMPLETE":
+             "SPATIAL_KMZ_NO_KML", "SPATIAL_SHAPEFILE_INCOMPLETE", "SPATIAL_FILE_TOO_COMPLEX":
             // A file the server cannot use (agri-saas #3309). Expected on the
             // job's poll, and said there by `SpatialJobFailure`; here too in
             // case the upload route refuses one first — see `fileProblem`.
@@ -708,6 +722,10 @@ enum UserMessage {
         //
         // The route is admin-only and this member's role is not.
         "ADMIN_REQUIRED": "Това е достъпно само за администратор на стопанството.",
+        // An administrator may give only what they hold themselves.
+        // `params.permissions` names what was over, in wire names («admin.
+        // manage»), so it is not quoted.
+        "GRANT_EXCEEDS_OWN_PERMISSIONS": "Не можете да давате права, които самите Вие нямате.",
         // The session has not cleared the farm's second factor. Google
         // sign-in asks for the code inside its sheet (agri-saas #1644), so
         // signing in again is the step that clears it. Apple sign-in's own
@@ -957,6 +975,15 @@ enum UserMessage {
         "AI_BUDGET_EXCEEDED":
             "Месечният бюджет на стопанството за ИИ е изчерпан. "
             + "Той се подновява в началото на следващия месец.",
+        // Two that are not about the farm's month. The first (409) is the
+        // farm's own requests still running, and does pass in a moment; the
+        // status sentence for a 409 would say «вече съществува». The second
+        // (503) is AI paused for every farm, so nothing here is used up and
+        // no retry is offered.
+        "AI_BUDGET_IN_USE":
+            "Други заявки към ИИ от стопанството още се изпълняват. Опитайте отново след малко.",
+        "AI_DEPLOYMENT_LIMIT_REACHED":
+            "Функциите с изкуствен интелект са временно спрени. Причината не е във Вашето стопанство.",
         // Refused on capability, not spend, so the month changes nothing.
         // The app picks no tier, so there is no other choice to point at.
         "AI_TIER_NOT_ALLOWED":
@@ -978,6 +1005,9 @@ enum UserMessage {
         // ЕИК lines are the web wizard's own (`farmWizard.eikLooksLikeEgn`,
         // `eikInvalid`): an ЕГН typed by mistake is said to be one, never
         // called "invalid".
+        // Counts the farms a person OWNS, not the ones they work in. The
+        // number is the server's (`interpolated`).
+        "FARM_LIMIT_REACHED": "Вече притежавате най-много позволените стопанства.",
         "FARM_NAME_REQUIRED": "Въведете име на стопанството.",
         // The limit itself comes from `params.max` (`interpolated`); this is
         // for a refusal that does not carry it.
@@ -1152,6 +1182,8 @@ enum UserMessage {
         // Batch 1.
         "CROP_PLAN_NOT_READY": "Планът за културите не е готов.",
         "FILE_EMPTY": "Файлът е празен.",
+        "SERVER_BUSY": "Сървърът обработва други файлове. Опитайте отново след малко.",
+        "CHAT_MEDIA_QUOTA_EXCEEDED": "Мястото Ви за снимки и записи в съобщенията и каналите е запълнено. Изтрийте стари снимки от съобщенията си или се свържете с поддръжката.",
         "FILE_TOO_LARGE": "Файлът е твърде голям.",
         "FILE_TYPE_NOT_ALLOWED": "Този тип файл не се приема.",
         "FILE_VALIDATION_ERROR": "Файлът не премина проверката.",
@@ -1242,6 +1274,10 @@ enum UserMessage {
         "DOCUMENT_NOT_DOWNLOADABLE": "Файлът не беше качен докрай. Качете го отново.",
         "DOCUMENT_DELETE_NOT_ALLOWED": "Нямате право да изтриете този документ.",
         "DOCUMENT_STORAGE_FULL": "Мястото за документи на стопанството е запълнено. Изтрийте стари документи, за да качите нов.",
+        // A 413 whose file may be small: the farm is full, not the file big.
+        "STORAGE_QUOTA_EXCEEDED": "Мястото за файлове на стопанството е запълнено. Изтрийте файлове, които вече не са Ви нужни.",
+        // The register of land owners, when a chain of heirs is too long to divide.
+        "INHERITANCE_TOO_COMPLEX": "Записаното наследяване е твърде сложно, за да се раздели. Проверете въведените наследници на тези собственици.",
         // A settings PUT the server refused: the phone only sends the six
         // periods and a boolean, so these mean a phone and server disagree.
         // An admin's «Опитай пак» on a Drive copy (agri-saas #2573, #2495
@@ -1263,6 +1299,7 @@ enum UserMessage {
         "PARCEL_COMMENT_TOO_LONG": "Коментарът е твърде дълъг — до 2000 знака.",
         "INVOICE_NO_USABLE_LINES": "Фактурата беше разчетена, но нито един от редовете ѝ не може да бъде записан като разход.",
         "INVOICE_SCAN_MEDIA_UNSUPPORTED": "Фактурата трябва да е снимка (JPEG, PNG, GIF или WebP) или PDF файл.",
+        "INVOICE_SCAN_TOO_MANY_PAGES": "Този PDF има твърде много страници. Качете само страниците на фактурата.",
         "INVOICE_SCAN_TOO_LARGE": "Тази фактура е прекалено голяма, за да бъде разчетена.",
         "INVOICE_SCAN_UNAVAILABLE": "Сканирането на фактури не е настроено в тази инсталация.",
         "FILE_NOT_FOUND": "Файлът не беше намерен.",

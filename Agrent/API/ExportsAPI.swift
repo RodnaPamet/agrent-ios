@@ -33,16 +33,28 @@ enum ExportsAPI {
         return try keep(data, named: served ?? fallback)
     }
 
-    /// Written under Caches/exports, the last pack replacing the one before.
+    /// The folder the packs are written to — nothing else goes in it.
+    static var directory: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("exports")
+    }
+
+    /// Called when a sheet that made one closes, on its PRESENTER's dismissal
+    /// as `FarmRecordAPI.removeGenerated` is; at launch; and when the session
+    /// ends. The outlines of a farm's parcels are not the next person's.
+    static func removeKept() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Written under `directory`, the last pack replacing the one before, and
+    /// readable only while the phone is unlocked — as the ДНЕВНИК's PDF.
     static func keep(_ data: Data, named name: String) throws -> URL {
         // A zip starts «PK»; anything else is an error page, not a pack.
         guard data.count > 4, data.prefix(2) == Data("PK".utf8) else { throw Failure.notAZip }
-        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("exports")
-        try? FileManager.default.removeItem(at: directory)
+        removeKept()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "-")
         let url = directory.appendingPathComponent(safe.hasSuffix(".zip") ? safe : safe + ".zip")
-        try data.write(to: url, options: .atomic)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
         // Every zip lands here: the first of the day plays the fanfare.
         DownloadFanfare.downloaded()
         return url

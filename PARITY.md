@@ -57,6 +57,18 @@ not.
 
 - **Light or dark, in Админ:** «Тема», with «Автоматично» (the phone's own, the default), «Светла» and «Тъмна». It's applied at the app's root, so every screen and sheet follows it. It's stored on the device, kept across sign-out, and open to every role, so it sits above the part of Админ a reader is refused. «Слънце» stays what the phone's Increase Contrast switches on.
 
+## The app switcher (2026-12-21)
+
+While somebody is signed in, the app's picture in the switcher is the page
+colour and the leaf (`AppSwitcherCover`): a window put up when the app goes to the
+background and taken off on the return, over sheets too. Never on `inactive`,
+so Face ID, a passkey and permission alerts are not covered. The web has no
+equivalent.
+
+**Unverified on a phone:** that the switcher shows the cover and not the
+screen, that nothing of it remains after a return, and a return in the middle
+of the photo picker, the document scanner and a passkey.
+
 ## Calculator
 
 Web `grain/calculator` (1705 lines) · iOS `Calculator/CalculatorView.swift`
@@ -466,6 +478,8 @@ which renders both on someone else's listing. The owner then ruled it
 redundant: a conversation does what an inquiry did and goes on, so the
 listing offers one way to contact the other farm, «Съобщение до …».
 Inquiries already sent are still listed under «Моите заявки», read-only.
+They are read live and never cached; «Моите обяви» is kept on the phone
+without the inquiries on it, and says so with no signal.
 The web keeps both; this app does not.
 
 Read out of agri-saas at 11b00118 — the spec, `exchange-messaging.ts`,
@@ -1831,6 +1845,18 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 
 ## «Начало»'s blocks (#715)
 
+### Built — two of P10.4's blocks on «Дом» (owner ruling 2026-12-21; agri-saas #3753)
+
+- **One read, a state per block:** `GET /dashboard/home` (`HomeBlocksAPI`) answers «Чакат отговор» and «Активни теми». Each block has its own `state`:
+  - a block draws only when it is `ok` and has rows (owner, 2026-12-22): empty, `off` or `unavailable`, it is hidden, title and all. The web says «nothing here» instead;
+  - a state this build doesn't know reads as `unavailable`.
+- **No prices or today on the farm.** The ruling's other two were dropped, and the server no longer sends them: «Дом» already has «Цени на моите култури» (opening «Тенденции») and «Моите задачи» in its default set, with «Последни записи» in the picker (coordinator, 2026-12-22, after the owner pointed it out; the owner may still want «Днес в стопанството» back). An answer from an older server that still carries them decodes past them.
+- **Not yet:** a waiting row names its person once agri-saas #3772's `counterparty` reaches these items; until then it shows the message and its time.
+- **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, neither block draws: a flag can switch either off, and «could not load» would advertise a feature the person may not have.
+- **Where:** in the default set, «Чакат отговор» right after the news and «Активни теми» after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
+- **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.
+- **Not built:** followed farms (dropped by the ruling).
+
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)
 
 - **The set.** «Начало» opens on, in this order: the news strip, «Времето», «Валежи», «Цени на моите култури», «Разходи», «Ново от МЗХ», «В страната», «Моите задачи». «Сателитно обобщение», «Последни записи», the task chart, «Ниски наличности» and «Постижения» are off and offered in the picker.
@@ -2394,7 +2420,16 @@ be read outdoors fails before any parity gap matters.
 - **Refusals on a listing:** `PAST_DUE_RESTRICTED` is a statement, no payment route (App Store 3.1.1). `LISTING_NOT_FOUND` (any hidden state) says the listing is no longer active. Either way the control goes. Any other failure keeps it, to try again.
 - **Usage:** `profile_share_native` / `_viber` / `_whatsapp` / `_copied`, `profile_card_downloaded`, and the four `listing_share_*`. Never the handle, the listing or the recipient. The share sheet is counted on the tap, as `ShareLink` reports no completion.
 - **Not mirrored:** the web's on-screen QR. The phone's QR is the server's A6 card, one encoder for the one address, and a listing has none.
-- **Held for the server:** the publish prompt («Публикувайте стопанството си», agri-saas #2782). `PUT /farm-brand/prompt` records the decline, but nothing tells a client whether to ask (`shouldPromptPublicProfile` is read only by the web's dashboard page). Asked of the coordinator 2026-12-21; the phone adds the card once a read exists.
+- **The publish prompt** («Публикувайте стопанството си», agri-saas #2782): built once the read arrived (#3761, `GET /farm-brand/prompt`). See the next section.
+
+### Built — the publish prompt on «Дом» (agri-saas #2782, #3761)
+
+- **Whether to ask is the server's.** `GET /farm-brand/prompt` → `{prompt}`, true only for an owner or admin, with the flag on, on a farm that has neither published nor declined. The card has no rule of its own. It is asked unconditionally, as the route's author asked (it never refuses for the flag), and any failure or odd body means "don't ask".
+- **Where:** a card row at the top of «Дом», under the notification ask. The web's words, its two lines and its two ways out:
+  - «Към публичния профил» pushes the editor (`AppRoute.publicProfileEditor`). A page published there ends the card on the way back, with «Дом»'s own reload. The card itself publishes nothing, because the consent is shown in full only in the editor.
+  - «Не сега» hides the card at once and sends `PUT /farm-brand/prompt {dismissed:true}` without waiting. A read already in flight can't bring it back; only a failed PUT lets it return. It is kept per farm, so no device asks again. A failed write costs one more prompt, as on the web. NOT FIRED from development: it is the farm's own answer.
+- **Usage:** `profile_prompt_shown` once per screen, and `profile_published` in `FarmBrandAPI.publish()` once the server took it, so the editor and the consent sheet count alike.
+- **Unverified:** the card on a real farm. The synthetic fixtures serve no `/farm-brand/prompt`, so A11yShots never draws it.
 
 ### Decided — ✨ on a block's map, and the orthophoto without white (owner, 2026-12-21, #868, #845)
 

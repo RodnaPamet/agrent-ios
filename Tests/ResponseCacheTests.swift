@@ -254,7 +254,7 @@ final class ResponseCacheTests: XCTestCase {
         XCTAssertTrue(resource.contains("ResponseCache.shared.etag(key)"))
         XCTAssertTrue(resource.contains("conditionalData(for: pathAndQuery, ifNoneMatch: tag)"))
         XCTAssertTrue(resource.contains("write(key, data, etag: etag, scope: scope)"))
-        XCTAssertTrue(resource.contains("load(pathAndQuery, conditional: false, decode: decode)"))
+        XCTAssertTrue(resource.contains("load(pathAndQuery, conditional: false, decode: decode, keeping: keeping)"))
         let client = try source("Agrent/API/APIClient.swift")
         XCTAssertTrue(client.contains(#"forHTTPHeaderField: "If-None-Match")"#))
         XCTAssertTrue(client.contains(#"http.value(forHTTPHeaderField: "ETag")"#))
