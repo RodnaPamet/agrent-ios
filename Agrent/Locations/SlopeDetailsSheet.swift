@@ -20,7 +20,7 @@ struct SlopeDetailsSheet: View {
             // then each order's bands with the rule the slope sets there,
             // then what it rests on.
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                FormSections {
                     FormSection(SlopeWords.measuredTitle) {
                         rows(words.summary)
                     }

@@ -207,20 +207,30 @@ struct NewFarmMarkerSheet: View {
 
     var body: some View {
         NavigationStack {
-            PageForm {
-                FormSection(FarmMarkerWords.note) {
-                    TextField(FarmMarkerWords.note, text: $note, prompt: .fieldPrompt(FarmMarkerWords.notePrompt), axis: .vertical)
-                        .lineLimit(2...6)
+            // On the page itself, as every page of boxes: inside a form's
+            // card each heading had a patch of the page's colour behind it.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    FormSections {
+                        FormSection(FarmMarkerWords.note) {
+                            TextField(FarmMarkerWords.note, text: $note, prompt: .fieldPrompt(FarmMarkerWords.notePrompt), axis: .vertical)
+                                .lineLimit(2...6)
+                        }
+                        FormSection(FarmMarkerWords.photo) {
+                            MarkerPhotoPicker(photo: $photo, picked: $picked, photographing: $photographing)
+                        }
+                    }
+                    if let failure {
+                        Text(failure)
+                            .font(.footnote)
+                            .foregroundStyle(Palette.error)
+                    }
                 }
-                FormSection(FarmMarkerWords.photo) {
-                    MarkerPhotoPicker(photo: $photo, picked: $picked, photographing: $photographing)
-                }
-                if let failure {
-                    Text(failure)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.error)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .pageBackground()
             .inlineTitle(FarmMarkerWords.newTitle)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -281,44 +291,54 @@ struct FarmMarkerSheet: View {
 
     var body: some View {
         NavigationStack {
-            PageForm {
-                FormSection(FarmMarkerWords.note) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    FormSections {
+                        FormSection(FarmMarkerWords.note) {
+                            if mayEdit {
+                                TextField(FarmMarkerWords.note, text: $note, prompt: .fieldPrompt(FarmMarkerWords.notePrompt), axis: .vertical)
+                                    .lineLimit(2...6)
+                            } else {
+                                Text(marker.note.isEmpty ? "—" : marker.note)
+                            }
+                        }
+                        FormSection(FarmMarkerWords.photo) {
+                            if let shown = newPhoto ?? image {
+                                Image(uiImage: shown)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .accessibilityLabel(FarmMarkerWords.photo)
+                            } else if marker.hasPhoto && !photoFailed {
+                                ProgressView().frame(maxWidth: .infinity)
+                            } else if photoFailed {
+                                Text(FarmMarkerWords.photoUnavailable).foregroundStyle(Palette.secondaryText)
+                            }
+                            if mayEdit {
+                                MarkerPhotoPicker(photo: $newPhoto, picked: $picked, photographing: $photographing)
+                            }
+                        }
+                    }
                     if mayEdit {
-                        TextField(FarmMarkerWords.note, text: $note, prompt: .fieldPrompt(FarmMarkerWords.notePrompt), axis: .vertical)
-                            .lineLimit(2...6)
-                    } else {
-                        Text(marker.note.isEmpty ? "—" : marker.note)
+                        Button(role: .destructive) {
+                            store.remove(marker)
+                            dismiss()
+                        } label: {
+                            Label(FarmMarkerWords.removeTitle, systemImage: "trash")
+                                .frame(minHeight: 44)
+                                .contentShape(.rect)
+                        }
+                        .accessibilityInputLabels(A11y.spokenNames(FarmMarkerWords.removeTitle, "Delete marker"))
+                    }
+                    if let failure {
+                        Text(failure).font(.footnote).foregroundStyle(Palette.error)
                     }
                 }
-                FormSection(FarmMarkerWords.photo) {
-                    if let shown = newPhoto ?? image {
-                        Image(uiImage: shown)
-                            .resizable()
-                            .scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .accessibilityLabel(FarmMarkerWords.photo)
-                    } else if marker.hasPhoto && !photoFailed {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else if photoFailed {
-                        Text(FarmMarkerWords.photoUnavailable).foregroundStyle(Palette.secondaryText)
-                    }
-                    if mayEdit {
-                        MarkerPhotoPicker(photo: $newPhoto, picked: $picked, photographing: $photographing)
-                    }
-                }
-                if mayEdit {
-                    Button(role: .destructive) {
-                        store.remove(marker)
-                        dismiss()
-                    } label: {
-                        Label(FarmMarkerWords.removeTitle, systemImage: "trash")
-                    }
-                    .accessibilityInputLabels(A11y.spokenNames(FarmMarkerWords.removeTitle, "Delete marker"))
-                }
-                if let failure {
-                    Text(failure).font(.footnote).foregroundStyle(Palette.error)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .pageBackground()
             .inlineTitle(FarmMarkerWords.title)
             // «Затвори» lower left, as every sheet here (owner, 2026-11-19).
             .floatingClose(shown: !saving) { dismiss() }
@@ -373,7 +393,11 @@ private struct MarkerPhotoPicker: View {
                 .accessibilityLabel(FarmMarkerWords.photo)
         }
         if CameraPicker.isAvailable {
-            Button { photographing = true } label: { Label(FarmMarkerWords.takePhoto, systemImage: "camera") }
+            Button { photographing = true } label: {
+                Label(FarmMarkerWords.takePhoto, systemImage: "camera")
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
                 .accessibilityInputLabels(A11y.spokenNames(FarmMarkerWords.takePhoto, "Camera"))
                 .fullScreenCover(isPresented: $photographing) {
                     CameraPicker { image in
@@ -387,6 +411,8 @@ private struct MarkerPhotoPicker: View {
         }
         PhotosPicker(selection: $picked, matching: .images) {
             Label(FarmMarkerWords.addPhoto, systemImage: "photo")
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .accessibilityInputLabels(A11y.spokenNames(FarmMarkerWords.addPhoto, "Photo"))
         .onChange(of: picked) { _, item in
