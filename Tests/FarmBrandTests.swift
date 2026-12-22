@@ -352,7 +352,8 @@ final class FarmBrandTests: XCTestCase {
         let text = UserMessage.httpText(status: 409, code: "FARM_BRAND_REMOVED_BY_MODERATION", message: "Removed.")
         XCTAssertEqual(text, "Тази страница беше свалена от модератор и не може да бъде публикувана отново, "
             + "докато решението не бъде отменено.")
-        for sentence in [PublicProfileView.takenDownNotice, PublicProfileView.addressHeld] {
+        for sentence in [PublicProfileView.takenDownNotice, PublicProfileView.addressHeld,
+                         PublicProfileView.withdrawTakenDownMessage] {
             XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
         }
     }
@@ -373,7 +374,13 @@ final class FarmBrandTests: XCTestCase {
         for forbidden in ["ShareKitButtons", "printCard", "Link(", "startPublishing", "publishedState"] {
             XCTAssertFalse(down.contains(forbidden), forbidden)
         }
-        XCTAssertTrue(down.contains("withdrawButton"), "withdrawing is still offered")
+        XCTAssertTrue(down.contains("withdrawButton(handle: handle, takenDown: true)"),
+                      "withdrawing is still offered, with its own warning")
+        XCTAssertEqual(PublicProfileView.withdrawTakenDownMessage,
+                       "Страницата вече е свалена. Ако спрете публикуването, тя няма да се върне сама, "
+                       + "когато решението бъде отменено.")
+        let button = try body(of: "withdrawButton")
+        XCTAssertTrue(button.contains("takenDown ? Self.withdrawTakenDownMessage"), "the ask follows the page's state")
         let published = try body(of: "publicationSection")
         XCTAssertTrue(published.contains("ShareKitButtons") && published.contains("printCard"),
                       "positive control: the published section has them")

@@ -305,15 +305,18 @@ struct PublicProfileView: View {
             }
             .accessibilityElement(children: .combine)
             if draft.published, let handle = draft.handle {
-                withdrawButton(handle: handle)
+                withdrawButton(handle: handle, takenDown: true)
             }
         } header: {
             SectionHeader("Публикуване")
         }
     }
 
-    /// «Спри публикуването», asked first.
-    private func withdrawButton(handle: String) -> some View {
+    /// «Спри публикуването», asked first. On a page a moderator took down
+    /// the ask says what withdrawing then means: the page is down already,
+    /// and once withdrawn it doesn't come back by itself when the decision
+    /// is reversed.
+    private func withdrawButton(handle: String, takenDown: Bool = false) -> some View {
         Button(role: .destructive) {
             confirmingWithdraw = true
         } label: {
@@ -333,7 +336,8 @@ struct PublicProfileView: View {
             Button("Отказ", role: .cancel) {}
                 .accessibilityInputLabels(A11y.Spoken.cancel)
         } message: {
-            Text(Self.withdrawMessage(PublicProfileLink.displayAddress(handle: handle)))
+            Text(takenDown ? Self.withdrawTakenDownMessage
+                           : Self.withdrawMessage(PublicProfileLink.displayAddress(handle: handle)))
         }
     }
 
@@ -432,6 +436,8 @@ struct PublicProfileView: View {
     }
     static let addressAbout = "Връзката, на която се отваря страницата. Един адрес е на едно стопанство."
     static let addressAfterSave = "Адрес може да се избере, след като профилът бъде запазен."
+    nonisolated static let withdrawTakenDownMessage = "Страницата вече е свалена. Ако спрете публикуването, "
+        + "тя няма да се върне сама, когато решението бъде отменено."
     nonisolated static let addressHeld = "Адресът не може да се променя, докато решението на модератора е в сила."
     /// The web's `removedByModeration` (agri-saas #3759), word for word.
     nonisolated static let takenDownNotice = "Модератор свали публичната страница на стопанството след сигнал. "
