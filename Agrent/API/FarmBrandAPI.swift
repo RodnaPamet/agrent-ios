@@ -31,9 +31,38 @@ enum FarmBrandAPI {
     static var publicationPath: String { "\(draftPath)/publication" }
     static var consentPath: String { "\(draftPath)/consent" }
     static var shareCardPath: String { "\(draftPath)/share-card" }
+    static var promptPath: String { "\(draftPath)/prompt" }
 
     /// The flag every P6 surface is behind.
     static let flag = "social.public-profile"
+
+    /// Whether to ask THIS person to publish the farm's page now (agri-saas
+    /// #3761, `getPublicProfilePrompt`): the web dashboard's own rule, so the
+    /// two cannot disagree. True only for an owner or admin, with the flag
+    /// on, on a farm that has neither published nor said «Не сега». Every
+    /// other case is `200 {prompt:false}`, never a refusal.
+    ///
+    /// Any failure is "don't ask": the card is an invitation, and a missed
+    /// one costs nothing the editor in Админ doesn't still offer.
+    static func shouldPrompt() async -> Bool {
+        guard let data = try? await APIClient.shared.data(for: promptPath) else { return false }
+        return decodePrompt(from: data)
+    }
+
+    /// Only an explicit `true` asks; anything unreadable doesn't.
+    static func decodePrompt(from data: Data) -> Bool {
+        struct Answer: Decodable { let prompt: Bool }
+        return (try? JSONDecoder().decode(Answer.self, from: data))?.prompt ?? false
+    }
+
+    /// «Не сега», per FARM and kept by the server, so no device asks again
+    /// (`dismissPublicProfilePrompt`). Idempotent; publishes nothing.
+    static func dismissPrompt() async throws {
+        _ = try await APIClient.shared.put(promptPath, body: dismissBody, as: SaveAnswer.self)
+    }
+
+    /// The server accepts only `true` here: there is no un-declining.
+    static let dismissBody = ["dismissed": true]
 
     /// The farm's draft, or nil when it has never had one: the server answers
     /// 200 with a null body for that (agri-saas #1891), not a 404, and the
@@ -71,8 +100,12 @@ enum FarmBrandAPI {
 
     /// Makes the page public. The server refuses it without an address, a
     /// name or a recorded consent, each with its own code.
+    ///
+    /// Counted here, once the server took it, so the editor and the consent
+    /// sheet can't count it differently (the web's `profile_published`).
     static func publish() async throws {
         _ = try await APIClient.shared.put(publicationPath, body: ["published": true], as: SaveAnswer.self)
+        UsageEvents.note(.profilePublished)
     }
 
     /// Shows or withholds one field on the public page, the text staying
@@ -135,6 +168,15 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
     var consentTextVersion: String?
     /// The fields the public page withholds, their text still here.
     var hidden: Set<HideableField> = []
+    /// A moderator took the public page down (agri-saas #3759). `published`
+    /// may still read true, but nothing is public: no share, no card, no
+    /// «Отвори страницата», and publishing again or a new address is refused
+    /// (`FARM_BRAND_REMOVED_BY_MODERATION`). Withdrawing and saving the text
+    /// still work. False from a server before the field.
+    var removedByModeration = false
+
+    /// Live on `/f/{handle}`: published and not taken down.
+    var isPublic: Bool { published && !removedByModeration }
 
     init(handle: String? = nil, displayName: String? = nil, tagline: String? = nil, about: String? = nil,
          oblast: String? = nil, crops: [String] = [], published: Bool = false, consentedAt: Date? = nil,
@@ -152,6 +194,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case handle, displayName, tagline, about, oblast, crops, published, consentedAt, consentTextVersion
+        case removedByModeration
         case hideTagline, hideAbout, hideOblast, hideCrops
     }
 
@@ -167,6 +210,7 @@ struct FarmBrandDraft: Decodable, Equatable, Sendable {
         consentedAt = ((try? c.decodeIfPresent(String.self, forKey: .consentedAt)) ?? nil)
             .flatMap(BgDate.parseInstant)
         consentTextVersion = (try? c.decodeIfPresent(String.self, forKey: .consentTextVersion)) ?? nil
+        removedByModeration = ((try? c.decodeIfPresent(Bool.self, forKey: .removedByModeration)) ?? nil) ?? false
         // Absent, from a server before #1933, reads as shown: that is what
         // such a server does with every field.
         let flags: [(HideableField, CodingKeys)] = [

@@ -56,17 +56,29 @@ enum DirectMessagesAPI {
 
     /// The conversation with this farm's owner, created if there is none.
     /// Idempotent on the server, and limited to five an hour.
-    static func open(handle: String) async throws -> DirectOpened {
+    ///
+    /// `farmSlug` is the farm the person writes AS (agri-saas #3772): the
+    /// server records it once per person per conversation and names them
+    /// by it there. It checks the membership itself and refuses a farm the
+    /// person is not in (`NOT_A_MEMBER_OF_THAT_FARM`).
+    static func open(handle: String, farmSlug: String? = ActiveFarm.shared.farm?.slug) async throws -> DirectOpened {
         let data = try await APIClient.shared.postReturningData(
-            openPath, body: ["handle": handle], idempotencyKey: nil)
+            openPath, body: openBody(handle: handle, farmSlug: farmSlug), idempotencyKey: nil)
         return try await APIClient.shared.decode(data, as: DirectOpened.self)
+    }
+
+    /// `{handle}`, plus `tenantSlug` when there is a farm to write as.
+    static func openBody(handle: String, farmSlug: String?) -> [String: String] {
+        var body = ["handle": handle]
+        if let farmSlug, !farmSlug.isEmpty { body["tenantSlug"] = farmSlug }
+        return body
     }
 
     /// The key travels in the BODY here, not a header: a repeat with it
     /// returns the first attempt's message with `deduplicated: true`.
-    static func send(_ id: String, text: String, key: MessageSendKey) async throws -> DirectSent {
+    static func send(_ id: String, text: String, key: MessageSendKey, farmSlug: String?) async throws -> DirectSent {
         let data = try await APIClient.shared.postReturningData(
-            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value),
+            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value, farmSlug: farmSlug),
             idempotencyKey: nil)
         UsageEvents.note(.messageSent)
         return try await APIClient.shared.decode(data, as: DirectSent.self)
@@ -99,17 +111,26 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// True only on a request someone else opened and I have not answered.
     /// `false` on my own request (waiting is not owing), `null` elsewhere.
     let awaitingMyAnswer: Bool?
-    /// The other side as the server names them, when it can.
+    /// The server's `title`: the newest message's text, cut short, before
+    /// #3772 as after it (agri-saas `inbox.ts`). Never a name: a server
+    /// without `counterparty` has no name to give.
     let title: String?
+    /// Who the conversation is with, by their published name and farm.
+    /// Absent from a server before #3772.
+    let counterparty: DmCounterparty?
 
-    private enum CodingKeys: String, CodingKey { case source, id, lastMessageAt, unread, awaitingMyAnswer, title }
+    private enum CodingKeys: String, CodingKey {
+        case source, id, lastMessageAt, unread, awaitingMyAnswer, title, counterparty
+    }
 
-    init(id: String, lastMessageAt: Date, unread: Bool, awaitingMyAnswer: Bool?, title: String?) {
+    init(id: String, lastMessageAt: Date, unread: Bool, awaitingMyAnswer: Bool?, title: String?,
+         counterparty: DmCounterparty? = nil) {
         self.id = id
         self.lastMessageAt = lastMessageAt
         self.unread = unread
         self.awaitingMyAnswer = awaitingMyAnswer
         self.title = title
+        self.counterparty = counterparty
     }
 
     init(from decoder: Decoder) throws {
@@ -123,10 +144,66 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
         unread = try c.decodeIfPresent(Bool.self, forKey: .unread) ?? false
         awaitingMyAnswer = try c.decodeIfPresent(Bool.self, forKey: .awaitingMyAnswer)
         title = try c.decodeIfPresent(String.self, forKey: .title)
+        // A shape this build cannot read costs the name, never the row.
+        counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
     }
 
-    /// What the row and the conversation's title say.
-    var name: String { DirectWords.name(title) }
+    /// What the row and the conversation's title say: the person, by their
+    /// published name and farm. With no `counterparty` (a server before
+    /// #3772, or after a rollback) there is no name, and the row says what
+    /// it is rather than quote a message as if it were one.
+    var name: String { counterparty?.label ?? DirectWords.untitled }
+
+    /// The newest message's text, under the name, from either server.
+    var preview: String? {
+        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+}
+
+// MARK: - Who a message is from (agri-saas #3772)
+
+/// A person as a direct message names them (owner ruling, 2026-12-22): their
+/// PUBLISHED display name and the farm they write as in this conversation —
+/// its public name where it has one — never their account name. Either may
+/// be missing.
+struct DmPersonIdentity: Decodable, Equatable, Sendable {
+    let displayName: String?
+    let farmName: String?
+
+    init(displayName: String?, farmName: String?) {
+        self.displayName = displayName
+        self.farmName = farmName
+    }
+
+    /// «{name}, {farm}», whichever one there is, else «Потребител»: never an
+    /// id, never empty (the contract's rule, and the web's `chat.personUnknown`).
+    var label: String { DirectWords.person(displayName: displayName, farmName: farmName) }
+}
+
+/// The other person in a conversation: who they are, and their id.
+///
+/// `userId` is null on my own request before the other person has written
+/// (agri-saas #3772): the name still shows. «Блокирай» never reads it — it
+/// takes the id from a message they wrote (`counterpartUserID`).
+struct DmCounterparty: Decodable, Equatable, Sendable {
+    let userId: String?
+    let identity: DmPersonIdentity
+
+    init(userId: String?, identity: DmPersonIdentity) {
+        self.userId = userId
+        self.identity = identity
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decodeIfPresent(String.self, forKey: .userId)
+        identity = try DmPersonIdentity(from: decoder)
+    }
+
+    private enum CodingKeys: String, CodingKey { case userId }
+
+    var label: String { identity.label }
 }
 
 // MARK: - One conversation
@@ -151,6 +228,8 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
     /// until they have — a person can only be blocked once they have written,
     /// the web's rule too (agri-saas P5.3).
     var counterpartUserID: String? = nil
+    /// The other person, named; nil from a server before agri-saas #3772.
+    var counterparty: DmCounterparty? = nil
 
     struct Wire: Decodable, Sendable {
         let id: String
@@ -158,6 +237,20 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
         let initiatedByUserId: String
         let olderCursor: String?
         let messages: [Lossy<Message>]
+        let counterparty: DmCounterparty?
+
+        private enum CodingKeys: String, CodingKey { case id, state, initiatedByUserId, olderCursor, messages, counterparty }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            state = try c.decode(State.self, forKey: .state)
+            initiatedByUserId = try c.decode(String.self, forKey: .initiatedByUserId)
+            olderCursor = try c.decodeIfPresent(String.self, forKey: .olderCursor)
+            messages = try c.decode([Lossy<Message>].self, forKey: .messages)
+            // A shape this build cannot read costs the name, never the page.
+            counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
+        }
 
         struct Message: Decodable, Sendable {
             let id: String
@@ -165,12 +258,27 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             let body: String?
             let createdAt: Date
             let deletedAt: Date?
+            /// Kept on a deleted message too. Absent before agri-saas #3772.
+            let sender: DmPersonIdentity?
             /// Present when the message carries a photograph. Only its presence
             /// is read here: the timeline shows that a photo exists, and the
             /// picture itself is not rendered yet.
             let attachment: Attachment?
 
             struct Attachment: Decodable, Sendable {}
+
+            private enum CodingKeys: String, CodingKey { case id, senderUserId, body, createdAt, deletedAt, attachment, sender }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                id = try c.decode(String.self, forKey: .id)
+                senderUserId = try c.decode(String.self, forKey: .senderUserId)
+                body = try c.decodeIfPresent(String.self, forKey: .body)
+                createdAt = try c.decode(Date.self, forKey: .createdAt)
+                deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+                attachment = try c.decodeIfPresent(Attachment.self, forKey: .attachment)
+                sender = (try? c.decodeIfPresent(DmPersonIdentity.self, forKey: .sender)) ?? nil
+            }
         }
 
         func resolved(me: String?) -> DirectConversation {
@@ -179,13 +287,18 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 messages: messages.compactMap(\.value).map {
                     DirectMessage(id: $0.id, mine: me != nil && $0.senderUserId == me,
                                   body: $0.deletedAt == nil ? DirectMessage.shownBody($0.body, hasPhoto: $0.attachment != nil) : nil,
-                                  createdAt: $0.createdAt, deleted: $0.deletedAt != nil)
+                                  createdAt: $0.createdAt, deleted: $0.deletedAt != nil,
+                                  sender: $0.sender)
                 },
                 olderCursor: olderCursor,
-                counterpartUserID: counterpart(me: me))
+                counterpartUserID: counterpart(me: me),
+                counterparty: counterparty)
         }
 
         func counterpart(me: String?) -> String? {
+            // Not `counterparty.userId`, though the server now names the
+            // other person before they write: blocking stays for someone who
+            // HAS written, the web's rule (agri-saas P5.3).
             guard let me else { return nil }
             if initiatedByUserId != me { return initiatedByUserId }
             return messages.compactMap(\.value).first { $0.senderUserId != me }?.senderUserId
@@ -213,21 +326,30 @@ struct DirectMessage: ChatMessage {
     /// photo-only message as «Съобщението е премахнато» and hid the sender's
     /// own retract control (#681).
     let deleted: Bool
+    /// Who wrote it, as the server names them (agri-saas #3772); nil from an
+    /// older server, and then the caption says «the other side» as before.
+    let sender: DmPersonIdentity?
 
-    init(id: String, mine: Bool, body: String?, createdAt: Date, deleted: Bool = false) {
+    init(id: String, mine: Bool, body: String?, createdAt: Date, deleted: Bool = false,
+         sender: DmPersonIdentity? = nil) {
         self.id = id
         self.mine = mine
         self.body = body
         self.createdAt = createdAt
         self.deleted = deleted
+        self.sender = sender
     }
 
     /// Two people, so the other side is never a colleague.
     var speaker: MessageSpeaker { MessageSpeaker(mine: mine, fromMyFarm: false) }
-    var senderName: String? { nil }
+    /// The other person's name and farm. Mine stays «Вие»: the person holding
+    /// the phone does not need their own name read back to them.
+    var senderName: String? { mine ? nil : sender?.label }
     var isTombstone: Bool { deleted }
 
-    func tombstoned() -> DirectMessage { DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true) }
+    func tombstoned() -> DirectMessage {
+        DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true, sender: sender)
+    }
 
     /// Said where a photograph is: the app does not draw the picture yet, so a
     /// photo-only message must still read as a message rather than as blank
@@ -248,6 +370,15 @@ struct DirectMessage: ChatMessage {
 struct SendDirectMessage: Encodable, Equatable, Sendable {
     let body: String
     let idempotencyKey: String
+    /// The farm the person writes as (agri-saas #3772). Left out when there
+    /// is none, which an older server never sees and a newer one accepts.
+    let tenantSlug: String?
+
+    init(body: String, idempotencyKey: String, farmSlug: String? = nil) {
+        self.body = body
+        self.idempotencyKey = idempotencyKey
+        self.tenantSlug = farmSlug.flatMap { $0.isEmpty ? nil : $0 }
+    }
 }
 
 struct DirectSent: Decodable, Sendable {
@@ -271,11 +402,30 @@ enum DirectWords {
     static let kind = "Лично"
     static let awaiting = "Чака вашия отговор"
 
+    /// A conversation with no one to name yet.
+    static let untitled = "Лично съобщение"
+
+    /// A conversation's title as it was handed over (the inbox row's `name`,
+    /// or nil from a push), or `untitled`.
     static func name(_ title: String?) -> String {
         guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else {
-            return "Лично съобщение"
+            return untitled
         }
         return title
+    }
+
+    /// A person with neither a published name nor a farm (the web's
+    /// `chat.personUnknown`).
+    static let personUnknown = "Потребител"
+
+    /// The web's `channels.authorNameAndFarm`, «{name}, {farm}», or the one
+    /// there is, or `personUnknown`.
+    static func person(displayName: String?, farmName: String?) -> String {
+        let parts = [displayName, farmName].compactMap { part -> String? in
+            guard let trimmed = part?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+            return trimmed
+        }
+        return parts.isEmpty ? personUnknown : parts.joined(separator: ", ")
     }
 
     static let requestNote = "Това стопанство ви пише за първи път. Приемете, за да си пишете. Ако откажете, то няма да може да ви пише повече."

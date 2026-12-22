@@ -10,8 +10,10 @@ final class HomeScreenBlocksTests: XCTestCase {
     // MARK: - The set, and the one-time reset
 
     func testTheDefaultSetIsTheOwnersEightInHisOrder() {
+        // P10.4's two joined the eight on 2026-12-21.
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .weather, .grainPrice, .rainfall, .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .awaitingAnswer, .weather, .grainPrice, .rainfall, .topThreads,
+                        .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
         XCTAssertEqual(Set(DashboardBlock.allCases).subtracting(DashboardBlock.defaultOrder),
@@ -43,7 +45,8 @@ final class HomeScreenBlocksTests: XCTestCase {
         // From now on the arrangement is the person's: off, moved, kept.
         first.toggle(.mzhDocuments)
         first.move(from: [0], to: 3)
-        let theirs: [DashboardBlock] = [.weather, .grainPrice, .news, .rainfall, .costs, .campaign, .tasks]
+        let theirs: [DashboardBlock] = [.awaitingAnswer, .weather, .news, .grainPrice, .rainfall, .topThreads,
+                                        .costs, .campaign, .tasks]
         XCTAssertEqual(first.blocks, theirs)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs, "reset again at the next launch")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs)
@@ -54,7 +57,8 @@ final class HomeScreenBlocksTests: XCTestCase {
     /// and a later choice to put the rainfall first again is kept.
     func testPricesMoveAboveTheRainfallOnceOnASavedArrangement() throws {
         let saved = ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"]
-        let defaults = try phone(saved: saved, flags: [DashboardPreferences.homeSetKey])
+        let defaults = try phone(saved: saved,
+                                 flags: [DashboardPreferences.homeSetKey, DashboardPreferences.homeBlocksKey])
         let first = DashboardPreferences(defaults: defaults)
         XCTAssertEqual(first.blocks, [.tasks, .weather, .grainPrice, .rainfall, .costs, .news])
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"),
@@ -115,9 +119,13 @@ final class HomeScreenBlocksTests: XCTestCase {
         XCTAssertFalse(DashboardBlock.costs.isPermitted(in: mechanisator))
         // The strip is «Новини»'s feed, under that screen's rule.
         XCTAssertFalse(DashboardBlock.news.isPermitted(in: mechanisator))
-        // Nothing else on «Дом» asks: its blocks are the farm's or the
+        // «Чакат отговор» and «Активни теми» follow «Борса», where the inbox
+        // and the channels live (HomeBlocksTests holds them to it).
+        XCTAssertTrue(DashboardBlock.homeBlocks.allSatisfy { !$0.isPermitted(in: mechanisator) })
+        // Nothing else on «Дом» asks: its other blocks are the farm's or the
         // country's, read under «Дом»'s own rule.
-        for block in DashboardBlock.allCases where block != .costs && block != .news {
+        for block in DashboardBlock.allCases
+        where block != .costs && block != .news && !DashboardBlock.homeBlocks.contains(block) {
             XCTAssertNil(block.surface, "\(block)")
             XCTAssertTrue(block.isPermitted(in: mechanisator), "\(block)")
         }

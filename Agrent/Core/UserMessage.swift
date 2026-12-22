@@ -920,6 +920,12 @@ enum UserMessage {
         // knowing better than the draft the phone read.
         "FARM_BRAND_CONSENT_REQUIRED":
             "Публикуването изисква съгласие. Натиснете «Публикувай» отново и потвърдете текста.",
+        // A moderator took the page down (agri-saas #3759): publishing again
+        // and a new address are refused until the decision is reversed. The
+        // server's own words.
+        "FARM_BRAND_REMOVED_BY_MODERATION":
+            "Тази страница беше свалена от модератор и не може да бъде публикувана отново, "
+            + "докато решението не бъде отменено.",
         "FARM_BRAND_NOT_PUBLISHED":
             "Страницата не е публикувана. Карта за печат се прави само за публикувана страница, "
             + "иначе отпечатаният адрес няма да се отваря.",
@@ -1102,6 +1108,13 @@ enum UserMessage {
         "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
+        // A direct message carries the farm the person writes as (agri-saas
+        // #3772); the server refuses a farm they are no longer an active
+        // member of, and "no such farm" answers the same.
+        "NOT_A_MEMBER_OF_THAT_FARM": "Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.",
+        // The members routes (change role, remove, deactivate) refuse a
+        // non-owner touching an OWNER's membership; the server's own words.
+        "OWNER_MANAGEMENT_REQUIRED": "Само собственик на стопанството може да променя членството на друг собственик.",
         // «Поискай оферта» (#528, agri-saas #2725). The first is the server
         // catalogue's word for word; the two not-founds are backend 1's
         // sentence for the case a cached card meets: withdrawn, not yet
