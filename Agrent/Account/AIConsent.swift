@@ -41,8 +41,14 @@ import Observation
 /// (`extraData`), lets the assistant also send the farm's records, the
 /// conversation so far and the notes it remembered. The second needs the
 /// first: withdrawing the first withdraws both. With the second off the
-/// server keeps the farm's data out of the assistant's request; the phone
-/// only shows which way it stands.
+/// server keeps the farm's data out of the assistant's request.
+///
+/// Where the APP gathers farm facts itself, the phone waits for the second
+/// too: «Анализ на риска»'s question, and the field overview, which the
+/// server composes from the farm's crops, areas and readings (owner,
+/// 2026-12-22) and refuses on the first alone
+/// (`AI_EXTRA_DATA_CONSENT_REQUIRED`). The photo hint and the invoice scan
+/// send only what the person picked, and stay on the first.
 struct AIConsentState: Decodable, Equatable, Sendable {
     /// When the CURRENT agreement was given (ISO 8601), or nil.
     let consentedAt: String?
@@ -128,10 +134,8 @@ enum AIConsentAPI {
     /// (`AI_CONSENT_REQUIRED` otherwise).
     static let extraDataPath = "/api/account/ai-consent/extra-data"
 
-    /// Literally `true`: the server checks identity, not truthiness.
-    /// `extraData` sets the second answer with the first; absent, it is left
-    /// as it was.
-    /// Both answers, from «Запазване». `extraData` is ALWAYS sent, true or
+    /// Both answers, from «Запазване». `agree` is literally `true`: the
+    /// server checks identity, not truthiness. `extraData` is ALWAYS sent, true or
     /// false: the server requires it as a boolean, and a missing one would
     /// leave the second answer to whatever the server last held.
     struct Agree: Encodable, Equatable, Sendable {
@@ -208,6 +212,7 @@ final class AIConsent {
     private(set) var failure: String?
 
     @ObservationIgnored private var observer: NSObjectProtocol?
+    @ObservationIgnored private var extraObserver: NSObjectProtocol?
     @ObservationIgnored private let read: @MainActor () async throws -> AIConsentState
     @ObservationIgnored private let sendAgree: @MainActor (String, Bool) async throws -> AIConsentState
     @ObservationIgnored private let sendWithdraw: @MainActor () async throws -> AIConsentState
@@ -239,6 +244,11 @@ final class AIConsent {
             let version = note.userInfo?["currentVersion"] as? String
             MainActor.assumeIsolated { self?.refused(provider: provider, currentVersion: version) }
         }
+        extraObserver = NotificationCenter.default.addObserver(
+            forName: APIClient.aiExtraDataNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refusedFarmData() }
+        }
     }
 
     /// The AI features wait for the person's answer.
@@ -262,6 +272,17 @@ final class AIConsent {
     func refused(provider: String?, currentVersion: String?) {
         guard !saving else { return }
         state = .refused(provider: provider, currentVersion: currentVersion, before: state)
+    }
+
+    /// A route refused for the second answer
+    /// (`AI_EXTRA_DATA_CONSENT_REQUIRED`): it is off, whatever was last read,
+    /// and what waits on it offers it again. The first stands.
+    func refusedFarmData() {
+        guard !saving, let state, state.extraData?.enabled != false else { return }
+        self.state = AIConsentState(consentedAt: state.consentedAt, version: state.version,
+                                    currentVersion: state.currentVersion, provider: state.provider,
+                                    required: state.required,
+                                    extraData: .init(enabled: false, consentedAt: nil, version: nil))
     }
 
     /// Our own read, where nothing has said yet — the gates call it as they
@@ -440,4 +461,6 @@ enum AIConsentText {
     // «Дом»
     static let briefingPrompt = "Обзорът на полетата използва ИИ. Включете функциите с ИИ, за да го видите."
     static let briefingEnable = "Включване"
+    /// The overview with the first switch on and the second off.
+    static let briefingFarmDataPrompt = "Обзорът на полетата се съставя от данните на стопанството: култури, площи и сателитни показатели. Включете „Асистентът да вижда данните на стопанството“, за да го видите."
 }

@@ -249,7 +249,8 @@ struct DashboardView: View {
         // Always says something once read: the documents, that there are
         // none, or that they did not load.
         case .mzhDocuments: store.mzh.value != nil || store.mzh.isFailed
-        case .briefing: aiConsent.needsConsent || store.briefing.value != nil || store.briefing.isFailed
+        case .briefing: aiConsent.needsConsent || Self.asksBriefingFarmData(aiConsent)
+            || store.briefing.value != nil || store.briefing.isFailed
         case .weather: store.weather.value != nil || store.weather.isFailed
         case .rainfall: store.rainfall.value != nil || store.rainfall.isFailed
         case .grainPrice: !store.cropTiles.isEmpty
@@ -383,6 +384,23 @@ struct DashboardView: View {
     /// there is nothing, which is the one thing a farmer already knows.
     @ViewBuilder
     private var briefingSection: some View {
+        briefingContent
+            // Once the second answer is known yes — from `/me`, our own read
+            // or a switch — the overview is read; before, nothing was.
+            .onChange(of: aiConsent.farmDataOn) { _, on in
+                if on { Task { await store.loadBriefingAfterConsent() } }
+            }
+            .task { await aiConsent.refreshIfUnknown() }
+    }
+
+    /// The first answer given and the second known to be no. Unknown asks
+    /// nothing yet: the read just below settles it.
+    static func asksBriefingFarmData(_ consent: AIConsent) -> Bool {
+        consent.state != nil && !consent.needsConsent && !consent.farmDataOn
+    }
+
+    @ViewBuilder
+    private var briefingContent: some View {
         // Before the person has agreed to AI processing (#852), the block
         // says why it is empty and offers the question — never a briefing
         // fetched, or kept from the cache, while the answer is no.
@@ -401,7 +419,33 @@ struct DashboardView: View {
                 .accessibilityInputLabels(A11y.Spoken.aiEnable)
                 .pageRow()
             }
-        } else if let payload = store.briefing.value {
+        } else if Self.asksBriefingFarmData(aiConsent) {
+            // The first answer given, the second known no: never a briefing
+            // fetched, or kept from the cache, while it is.
+            blockSection("Сателитно обобщение", opens: nil) {
+                Text(AIConsentText.briefingFarmDataPrompt)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .pageRow()
+                Button {
+                    // The overview is read by the `onChange` above once it lands.
+                    Task { await aiConsent.agreeFarmData() }
+                } label: {
+                    Label(AIConsentText.briefingEnable, systemImage: "sparkles")
+                }
+                .disabled(aiConsent.saving)
+                .accessibilityInputLabels(A11y.Spoken.aiFarmDataEnable)
+                .pageRow()
+                if let failure = aiConsent.failure {
+                    Text(failure)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .pageRow()
+                }
+            }
+        } else if aiConsent.farmDataOn, let payload = store.briefing.value {
             blockSection("Сателитно обобщение", opens: opening(.farmRisk)) {
                 if let briefing = payload.briefing {
                     VStack(alignment: .leading, spacing: 6) {

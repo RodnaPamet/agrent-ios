@@ -128,6 +128,38 @@ final class AIConsentTests: XCTestCase {
         XCTAssertTrue(consent.needsConsent)
     }
 
+    /// The overview refused for the second answer (owner, 2026-12-22): that
+    /// answer is off from then on, the first stands, and it is not taken for
+    /// the first question.
+    func testTheSecondAnswersRefusalTurnsOnlyItOff() async {
+        let consent = store()
+        consent.adopt(consentState(required: false, farmData: true))
+        let first = XCTNSNotificationExpectation(name: APIClient.aiConsentNotification)
+        first.isInverted = true
+        let posted = XCTNSNotificationExpectation(name: APIClient.aiExtraDataNotification)
+        APIClient.noteAIConsent(status: 403, code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: nil)
+        await fulfillment(of: [posted, first], timeout: 0.3)
+        consent.refusedFarmData()
+        XCTAssertFalse(consent.farmDataOn)
+        XCTAssertFalse(consent.needsConsent, "the first answer stands")
+        XCTAssertTrue(DashboardView.asksBriefingFarmData(consent), "the overview offers the second answer")
+    }
+
+    /// The overview's block: the first question while it is open, the second
+    /// while only it is missing, nothing asked while unknown, the overview
+    /// once both are yes.
+    func testTheOverviewAsksForTheMissingAnswer() {
+        let consent = store()
+        XCTAssertFalse(DashboardView.asksBriefingFarmData(consent), "unknown asks nothing yet")
+        consent.adopt(consentState(required: true))
+        XCTAssertFalse(DashboardView.asksBriefingFarmData(consent), "the first question is asked instead")
+        consent.adopt(consentState(required: false, farmData: false))
+        XCTAssertTrue(DashboardView.asksBriefingFarmData(consent))
+        consent.adopt(consentState(required: false, farmData: true))
+        XCTAssertFalse(DashboardView.asksBriefingFarmData(consent))
+        XCTAssertTrue(consent.farmDataOn, "and the overview is read")
+    }
+
     func testOnlyThatRefusalIsAConsentQuestion() {
         let other = XCTNSNotificationExpectation(name: APIClient.aiConsentNotification)
         other.isInverted = true
@@ -311,7 +343,8 @@ final class AIConsentTests: XCTestCase {
     // MARK: - The words
 
     func testTheErrorsAreSaidInBulgarian() {
-        for code in ["AI_CONSENT_REQUIRED", "AI_CONSENT_NOT_GIVEN", "AI_CONSENT_VERSION_MISMATCH"] {
+        for code in ["AI_CONSENT_REQUIRED", "AI_CONSENT_NOT_GIVEN", "AI_CONSENT_VERSION_MISMATCH",
+                     "AI_EXTRA_DATA_CONSENT_REQUIRED"] {
             let text = UserMessage.bulgarian[code]
             XCTAssertNotNil(text, code)
             XCTAssertTrue(text?.hasSuffix(".") ?? false, code)
@@ -422,7 +455,7 @@ final class AIConsentTests: XCTestCase {
         let cost = try read("Agrent/Calculator/NewCostView.swift")
         XCTAssertTrue(cost.contains("if AIConsent.shared.needsConsent {\n            askingAIConsent = true"))
         XCTAssertTrue(try read("Agrent/Dashboard/DashboardStore.swift")
-            .contains("guard wanted.contains(.briefing), !AIConsent.shared.needsConsent else { return }"))
+            .contains("guard wanted.contains(.briefing), AIConsent.shared.farmDataOn else { return }"))
         XCTAssertTrue(try read("Agrent/Account/ProfileView.swift").contains("AIConsentSettings()"))
         // Positive control: the reader sees a file's text at all.
         XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("struct AssistantSheet"))

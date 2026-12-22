@@ -2402,7 +2402,11 @@ be read outdoors fails before any parity gap matters.
   - With the second switch off or unknown, nothing is sent. The sheet asks for that switch in the intro's place, then sends the question once it's on.
   - The person can still type their own question meanwhile, which needs only the first switch.
   - `testEveryQuestionTheAppWritesIsGatedOnTheSecondAnswer` derives the writers from the source, so a new one fails until it's gated.
-  - Not app-written, so still on the first switch: the photo hint (the person's photo), the invoice scan (the person's chosen file), and the field overview (composed by the server). These are as the web's «Какво се изпраща» describes them; the coordinator has been told.
+- **The field overview moves to the second switch** (owner, 2026-12-22). The server builds it from the farm's crops, areas and readings.
+  - It's read only when the second answer is yes; while that's unknown, nothing is asked.
+  - With the first switch on and the second off, the block explains why and offers «Включване», the same setting as in Профил. The overview is read once that's on.
+  - The server refuses it with `AI_EXTRA_DATA_CONSENT_REQUIRED` (a working name, still to be confirmed). That code has a Bulgarian sentence and turns only the second answer off locally.
+- **Still on the first switch:** the photo hint (the person's photo) and the invoice scan (the file the person chose).
 - **`extraData` on the way in** is decoded optionally: a server before it, or an odd value, reads as off.
 - **Never consent to unseen words, in either direction:**
   - A server newer than this build says «Обновете приложението».
