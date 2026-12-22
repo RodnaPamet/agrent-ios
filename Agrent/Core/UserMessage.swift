@@ -379,6 +379,11 @@ enum UserMessage {
             case "WEED_NAME_TOO_LONG": "Името на плевела е твърде дълго — до \(max) знака."
             default: "Твърде много плевели в едно наблюдение — до \(max)."
             }
+        case "TERMINAL_EXPORT_TOO_MANY_PARCELS":
+            // agri-saas #3818's sentence, with its `max` and `count`.
+            guard let max = params?["max"], let count = params?["count"],
+                  Int(max) != nil, Int(count) != nil else { return nil }
+            return "Файлът за GPS побира до \(max) парцела, а тук са \(count). Изтеглете го поотделно за всеки блок."
         case "CROP_SEASON_YEAR_INVALID":
             // The range is computed on the server (its upper end is next
             // year but one), so `params` is the only place it can come from.
@@ -1190,6 +1195,13 @@ enum UserMessage {
         "CROP_PLAN_NOT_READY": "Планът за културите не е готов.",
         "FILE_EMPTY": "Файлът е празен.",
         "SERVER_BUSY": "Сървърът обработва други файлове. Опитайте отново след малко.",
+        // A farm's CUSTOM role with one of its switches off (agri-saas
+        // #3818; `params.permission`, e.g. `tasks.edit`, is not named: the
+        // switch's wire name means nothing to a farmer). The web's words.
+        "ROLE_PERMISSION_WITHHELD": "Ролята Ви в това стопанство няма това право. Администратор може да го включи.",
+        // The GPS-terminal file for a block with more parcels than it holds
+        // (agri-saas #3818); the numbers are said by `interpolated`.
+        "TERMINAL_EXPORT_TOO_MANY_PARCELS": "Файлът за GPS побира ограничен брой парцели. Изтеглете го поотделно за всеки блок.",
         "CHAT_MEDIA_QUOTA_EXCEEDED": "Мястото Ви за снимки и записи в съобщенията и каналите е запълнено. Изтрийте стари снимки от съобщенията си или се свържете с поддръжката.",
         "FILE_TOO_LARGE": "Файлът е твърде голям.",
         "FILE_TYPE_NOT_ALLOWED": "Този тип файл не се приема.",
