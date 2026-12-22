@@ -2427,7 +2427,7 @@ be read outdoors fails before any parity gap matters.
   - Session-wide sign-in for a frozen person: `/api/auth/native/mfa` → `finishTokenSignIn` → `/me` → `stateAfterSignIn` lands on the recovery screen. The server exempts that route.
   - The warning says administrators keep their rights, and that the owner and the ability to appoint one are what's lost. The farm and its records stay, but its public page is taken down (coordinator, 2026-12-22).
   - A handover whose answer is lost (a timeout, a dropped connection or a 5xx) never says "not handed over". It says the outcome is unknown and reads the list again, and that read decides:
-    - farm gone from the list: the change was made, and the row says who owns it now, in place;
+    - farm gone from the list: nothing is needed before the deletion any more. The row says «Стопанството вече има друг собственик или не изисква действие.» in place, naming nobody. The server lists a farm only while the person is an active owner and no other owner has a usable account, so the farm also leaves the list when another owner becomes usable or the farm is deleted. The new owner is named only after a confirmed 200;
     - farm still listed: «Собствеността не е предадена. Опитайте отново.»;
     - the read fails: the "unknown" sentence stays.
   - After a successful cancel, no "scheduled for deletion" notice stays. The recovery screen gives way to the farm, and a pending deletion still on the held `/me` (if the refresh failed) is dropped in the same turn. A suspended person sees «Изтриването е отменено…» without the date. Checked in code (`AuthClient.restoreAccount`, `CurrentUserStore.deletionCancelled`); unchanged here.

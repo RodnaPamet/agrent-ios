@@ -173,7 +173,8 @@ final class FarmHandoverTests: XCTestCase {
 
     /// A lost answer (timeout, dropped connection, 5xx) never says «not
     /// handed over»: it says it is unknown and reads the list again, which
-    /// decides. Gone from the list, the row says who owns it now.
+    /// decides. Gone from the list, nothing is needed any more, but the list
+    /// doesn't prove the chosen person took it, so nobody is named.
     func testALostAnswerIsUnknownAndTheListDecides() async throws {
         let reads = Seen()
         reads.refuse = false
@@ -188,8 +189,10 @@ final class FarmHandoverTests: XCTestCase {
         let farm = try XCTUnwrap(store.farms?.first)
         store.chosen[farm.tenantSlug] = "u-a"
         let ok = await store.handOver(farm)
-        XCTAssertTrue(ok, "the list read again says it happened")
-        XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
+        XCTAssertTrue(ok, "the list read again says nothing is needed")
+        XCTAssertNil(store.handedOver["sintetichna"], "named only after a confirmed answer")
+        XCTAssertTrue(store.settled.contains("sintetichna"))
+        XCTAssertTrue(store.isDone("sintetichna"))
         XCTAssertNil(store.failure["sintetichna"])
         XCTAssertEqual(store.farms?.map(\.tenantSlug), ["sintetichna", "nikoy"], "kept in its place")
         XCTAssertEqual(store.unhandedShared.map(\.tenantSlug), ["nikoy"])
@@ -226,7 +229,9 @@ final class FarmHandoverTests: XCTestCase {
         XCTAssertEqual(store.failure["sintetichna"], FarmHandoverText.outcomeUnknown,
                        "never «not handed over» without the server saying so")
         XCTAssertEqual(store.farms?.count, 2, "the list stays on screen")
-        for text in [FarmHandoverText.outcomeUnknown, FarmHandoverText.notHandedOver, FarmHandoverText.why] {
+        XCTAssertTrue(store.settled.isEmpty)
+        for text in [FarmHandoverText.outcomeUnknown, FarmHandoverText.notHandedOver, FarmHandoverText.noLongerNeeded,
+                     FarmHandoverText.why] {
             XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
         }
         XCTAssertTrue(FarmHandoverText.why.contains("публичната му страница ще бъде свалена"))

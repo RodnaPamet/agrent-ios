@@ -164,6 +164,15 @@ final class FarmHandoverStore {
     var chosen: [String: String] = [:]
     /// Farms handed over on this screen, with the new owner's name.
     private(set) var handedOver: [String: String] = [:]
+    /// Farms that left the list after a handover whose answer was lost.
+    /// The list proves only that nothing is needed before the deletion any
+    /// more: handed over, another owner's account usable again, or the farm
+    /// deleted, in those same seconds. So no new owner is named.
+    private(set) var settled: Set<String> = []
+
+    /// Nothing left to do for this farm: handed over on this screen, or
+    /// gone from the list after a lost answer.
+    func isDone(_ slug: String) -> Bool { handedOver[slug] != nil || settled.contains(slug) }
     private(set) var sending: String?
     private(set) var failure: [String: String] = [:]
     /// The farm whose second factor the handover was refused for: its code
@@ -206,7 +215,7 @@ final class FarmHandoverStore {
     /// Farms that will be left with nobody to run them, and have people in
     /// them: the confirmation names these.
     var unhandedShared: [FarmHandoverAPI.Farm] {
-        (farms ?? []).filter { $0.otherActiveMembers > 0 && handedOver[$0.tenantSlug] == nil }
+        (farms ?? []).filter { $0.otherActiveMembers > 0 && !isDone($0.tenantSlug) }
     }
 
     /// «Предай собствеността». True when the server made the change.
@@ -238,7 +247,7 @@ final class FarmHandoverStore {
                 // says so, and asks the server: the farm is still listed
                 // only while this person owns it.
                 failure[farm.tenantSlug] = FarmHandoverText.outcomeUnknown
-                return await settle(farm, to: person, epoch: epoch)
+                return await settle(farm, epoch: epoch)
             } else {
                 failure[farm.tenantSlug] = UserMessage.text(for: error)
             }
@@ -247,11 +256,13 @@ final class FarmHandoverStore {
     }
 
     /// After a handover whose answer was lost: the list read again decides.
-    /// Gone from it, the farm was handed over, and its row says so in place;
-    /// still in it, it was not, and can be sent again. A failed read leaves
-    /// «unknown» on screen, which stays true.
-    private func settle(_ farm: FarmHandoverAPI.Farm, to person: FarmHandoverAPI.Candidate,
-                        epoch: Int) async -> Bool {
+    /// The server lists a farm while this person is an active owner and no
+    /// other owner has a usable account (`listFarmsLeftWithoutOwner`). Gone
+    /// from it, the farm needs nothing before the deletion, and its row says
+    /// so in place, naming nobody, since the list doesn't say why it went.
+    /// Still in it, it was not handed over and can be sent again. A failed
+    /// read leaves «unknown» on screen, which stays true.
+    private func settle(_ farm: FarmHandoverAPI.Farm, epoch: Int) async -> Bool {
         guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return false }
         let slug = farm.tenantSlug
         guard !fresh.contains(where: { $0.tenantSlug == slug }) else {
@@ -265,7 +276,7 @@ final class FarmHandoverStore {
         kept.insert(farm, at: min(at, kept.endIndex))
         farms = kept
         failure[slug] = nil
-        handedOver[slug] = person.label
+        settled.insert(slug)
         return true
     }
 }
@@ -295,6 +306,9 @@ enum FarmHandoverText {
     static let why = "След изтриването стопанството ще остане без собственик. Администраторите запазват правата си и могат да канят хора и да променят роли, но никой няма да може да назначи нов собственик. Стопанството и записите му остават, но публичната му страница ще бъде свалена."
     /// The handover's answer was lost; the list is being read again.
     static let outcomeUnknown = "Не е ясно дали собствеността е предадена. Проверяваме отново."
+    /// Read again after a lost answer: gone from the list. Neutral, because
+    /// the list doesn't say whether the handover or something else did it.
+    static let noLongerNeeded = "Стопанството вече има друг собственик или не изисква действие."
     /// Read again after a lost answer: still this person's farm.
     static let notHandedOver = "Собствеността не е предадена. Опитайте отново."
     static let newOwner = "Нов собственик"
@@ -391,6 +405,9 @@ struct FarmHandoverSections: View {
                 Label(FarmHandoverText.handedOver(name: name, farm: farm.farmName), systemImage: "checkmark.circle")
                     .foregroundStyle(Palette.success)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if store.settled.contains(farm.tenantSlug) {
+                Label(FarmHandoverText.noLongerNeeded, systemImage: "checkmark.circle")
+                    .fixedSize(horizontal: false, vertical: true)
             } else if farm.otherActiveMembers == 0 {
                 Text(FarmHandoverText.alone(farm.farmName)).fixedSize(horizontal: false, vertical: true)
             } else if farm.needsSecondFactor {
@@ -436,10 +453,10 @@ struct FarmHandoverSections: View {
         } footer: {
             SectionFooter {
                 VStack(alignment: .leading, spacing: 4) {
-                    if store.handedOver[farm.tenantSlug] == nil, farm.otherActiveMembers > 0 {
+                    if !store.isDone(farm.tenantSlug), farm.otherActiveMembers > 0 {
                         Text(FarmHandoverText.warning(farm.farmName))
                     }
-                    if store.handedOver[farm.tenantSlug] == nil, farm.excludedMechanisators > 0 {
+                    if !store.isDone(farm.tenantSlug), farm.excludedMechanisators > 0 {
                         Text(FarmHandoverText.mechanisatorCant)
                     }
                     if let failure = store.failure[farm.tenantSlug] {
@@ -457,6 +474,9 @@ struct FarmHandoverSections: View {
                 AccessibilityNotification.Announcement(FarmHandoverText.handedOver(name: name, farm: farm.farmName))
                     .post()
             }
+        }
+        .onChange(of: store.settled.contains(farm.tenantSlug)) { _, done in
+            if done { AccessibilityNotification.Announcement(FarmHandoverText.noLongerNeeded).post() }
         }
     }
 }
