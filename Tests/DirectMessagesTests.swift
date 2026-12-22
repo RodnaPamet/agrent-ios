@@ -260,4 +260,11 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("Не сте член на това стопанство"), text)
         XCTAssertTrue(text.hasSuffix("."))
     }
+
+    /// Not a DM code; carried here because this branch touches the table.
+    func testOwnerManagementIsSaidInTheServersWords() {
+        let error = APIClient.APIError.http(status: 403, code: "OWNER_MANAGEMENT_REQUIRED", message: nil)
+        XCTAssertEqual(UserMessage.text(for: error),
+                       "Само собственик на стопанството може да променя членството на друг собственик.")
+    }
 }

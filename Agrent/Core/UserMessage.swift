@@ -1074,6 +1074,9 @@ enum UserMessage {
         // #3772); the server refuses a farm they are no longer an active
         // member of, and "no such farm" answers the same.
         "NOT_A_MEMBER_OF_THAT_FARM": "Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.",
+        // The members routes (change role, remove, deactivate) refuse a
+        // non-owner touching an OWNER's membership; the server's own words.
+        "OWNER_MANAGEMENT_REQUIRED": "Само собственик на стопанството може да променя членството на друг собственик.",
         // «Поискай оферта» (#528, agri-saas #2725). The first is the server
         // catalogue's word for word; the two not-founds are backend 1's
         // sentence for the case a cached card meets: withdrawn, not yet
