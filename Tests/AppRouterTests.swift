@@ -113,12 +113,12 @@ final class AppRouterTests: XCTestCase {
         router.adoptBar([.journal, .calculator, .locations, .tasks, .dashboard])
         XCTAssertNil(router.paths[.exchange])
         XCTAssertEqual(router.paths[.journal], path(thread("t2")), "a tab still on the bar lost its path")
-        // To «Начало», wherever it sits (#714) — the bar's first tab only
+        // To «Дом», wherever it sits (#714) — the bar's first tab only
         // when it has none.
         XCTAssertEqual(router.tab, .dashboard, "the selected tab left the bar and stayed selected")
         router.tab = .calculator
         router.adoptBar([.journal, .locations])
-        XCTAssertEqual(router.tab, .journal, "with no «Начало», the bar's first tab")
+        XCTAssertEqual(router.tab, .journal, "with no «Дом», the bar's first tab")
     }
 
     func testTheSelectedTabSurvivesABarThatStillHasIt() {
@@ -226,22 +226,22 @@ final class AppRouterTests: XCTestCase {
         XCTAssertTrue(router.paths.isEmpty)
     }
 
-    // MARK: - «Начало» (owner, 2026-12-03, #714)
+    // MARK: - «Дом» (owner, 2026-12-03, #714)
 
-    /// The app opens on «Начало» wherever the bar has it — a cold start and a
+    /// The app opens on «Дом» wherever the bar has it — a cold start and a
     /// farm switch both build a new router.
     func testItOpensOnStartWhereverItSits() {
         XCTAssertEqual(AppRouter(bar: AppSurface.fallback).tab, .dashboard)
         XCTAssertEqual(AppRouter(bar: [.journal, .exchange, .dashboard]).tab, .dashboard)
-        XCTAssertEqual(AppRouter(bar: [.journal, .exchange]).tab, .journal, "no «Начало»: the first tab")
+        XCTAssertEqual(AppRouter(bar: [.journal, .exchange]).tab, .journal, "no «Дом»: the first tab")
     }
 
     /// `/me` answers after the tabs are built, and the router may have been
     /// built on another bar — a mechanisator's from the last farm. Until a
-    /// tab is chosen, every bar keeps the app on «Начало».
+    /// tab is chosen, every bar keeps the app on «Дом».
     func testABarThatArrivesBeforeAnyChoiceLandsOnStart() {
         let router = AppRouter(bar: [.locations, .tasks])
-        XCTAssertEqual(router.tab, .locations, "positive control: built on a bar with no «Начало»")
+        XCTAssertEqual(router.tab, .locations, "positive control: built on a bar with no «Дом»")
         router.adoptBar([.dashboard, .journal, .calculator, .exchange, .locations])
         XCTAssertEqual(router.tab, .dashboard, "the person was left on the tab of a bar they never had")
     }
@@ -273,7 +273,7 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.exchange], path(thread("t1")))
     }
 
-    /// A mechanisator's one screen is their bar; nothing about «Начало»
+    /// A mechanisator's one screen is their bar; nothing about «Дом»
     /// reaches it.
     func testAMechanisatorStaysOnTheirOneScreen() throws {
         let router = router([.locations, .tasks])
@@ -288,7 +288,7 @@ final class AppRouterTests: XCTestCase {
     // MARK: - Routes land where they can be seen (#714)
 
     /// «Задачи» is in the menu on the phone: a task's notification opens it
-    /// there, as the menu would, with the task on top — not on «Начало».
+    /// there, as the menu would, with the task on top — not on «Дом».
     func testATaskOpensOnTasksFromTheMenu() {
         let router = router(AppSurface.fallback, menu: [.tasks, .farmRisk])
         router.open(.taskID("wi_9"))
@@ -566,10 +566,6 @@ final class RoutedStackTests: XCTestCase {
         .notifications: "Agrent/Notifications/NotificationsView.swift",
         .documents: "Agrent/Documents/DocumentsView.swift",
         .promotions: "Agrent/Promotions/PromotionsView.swift",
-        .hubHome: "Agrent/Tabs/Hubs/HomeHubView.swift",
-        .hubField: "Agrent/Tabs/Hubs/FieldHubView.swift",
-        .hubConversations: "Agrent/Tabs/Hubs/ConversationsHubView.swift",
-        .hubProfile: "Agrent/Tabs/Hubs/ProfileHubView.swift",
         .trends: "Agrent/Trends/TrendsView.swift",
         .news: "Agrent/Trends/NewsView.swift",
         .farmRisk: "Agrent/FarmRisk/FarmRiskView.swift",
@@ -837,14 +833,14 @@ final class RoutedStackTests: XCTestCase {
         XCTAssertTrue(stack.contains(#".environment(\.openingRoute, nil)"#))
     }
 
-    /// The ask for notifications is on «Начало» (owner, 2026-12-03, #714):
+    /// The ask for notifications is on «Дом» (owner, 2026-12-03, #714):
     /// the screen the app opens on, where most people would meet it now that
     /// «Задачи» is in the menu. At the top, ahead of the blocks, and only
     /// while `showsCard` — the one state «Задачи»'s card has too.
     func testTheNotificationsCardIsAtTheTopOfStart() throws {
         let start = SignOutHygieneTests.code(try source("Agrent/Dashboard/DashboardView.swift"))
         let card = try XCTUnwrap(start.range(of: "if permission.showsCard {\n                    PushInviteRow()"),
-                                 "«Начало» has no notifications card")
+                                 "«Дом» has no notifications card")
         let blocks = try XCTUnwrap(start.range(of: "ForEach(preferences.blocks"), "positive control: the blocks")
         XCTAssertLessThan(card.lowerBound, blocks.lowerBound, "the card is not at the top")
         XCTAssertTrue(start.contains("@State private var permission = PushPermission.shared"),

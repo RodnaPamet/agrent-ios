@@ -1,11 +1,11 @@
 import XCTest
 @testable import Agrent
 
-/// «Начало»'s blocks (#715, owner 2026-12-03): the default set and its
+/// «Дом»'s blocks (#715, owner 2026-12-03): the default set and its
 /// one-time reset, who sees «Разходи», when the news strip turns, «Ново от
 /// МЗХ»'s payload, and the campaign the costs are cut to.
 @MainActor
-final class NachaloBlocksTests: XCTestCase {
+final class HomeScreenBlocksTests: XCTestCase {
 
     // MARK: - The set, and the one-time reset
 
@@ -20,7 +20,7 @@ final class NachaloBlocksTests: XCTestCase {
 
     /// A phone's own defaults, thrown away after the test.
     private func phone(saved blocks: [String]? = nil, flags: [String] = []) throws -> UserDefaults {
-        let suite = "nachalo-\(UUID().uuidString)"
+        let suite = "home-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         if let blocks { defaults.set(blocks, forKey: "dashboard.blocks") }
@@ -36,7 +36,7 @@ final class NachaloBlocksTests: XCTestCase {
                                  flags: ["dashboard.revamped2026", "dashboard.campaignOffered"])
         let first = DashboardPreferences(defaults: defaults)
         XCTAssertEqual(first.blocks, DashboardBlock.defaultOrder)
-        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.nachaloSetKey))
+        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.homeSetKey))
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), DashboardBlock.defaultOrder.map(\.rawValue),
                        "the reset is written, not only shown")
 
@@ -54,7 +54,7 @@ final class NachaloBlocksTests: XCTestCase {
     /// and a later choice to put the rainfall first again is kept.
     func testPricesMoveAboveTheRainfallOnceOnASavedArrangement() throws {
         let saved = ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"]
-        let defaults = try phone(saved: saved, flags: [DashboardPreferences.nachaloSetKey])
+        let defaults = try phone(saved: saved, flags: [DashboardPreferences.homeSetKey])
         let first = DashboardPreferences(defaults: defaults)
         XCTAssertEqual(first.blocks, [.tasks, .weather, .grainPrice, .rainfall, .costs, .news])
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"),
@@ -86,7 +86,7 @@ final class NachaloBlocksTests: XCTestCase {
         let defaults = try phone()
         let first = DashboardPreferences(defaults: defaults)
         XCTAssertEqual(first.blocks, DashboardBlock.defaultOrder)
-        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.nachaloSetKey))
+        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.homeSetKey))
         for block in DashboardBlock.defaultOrder where block != .tasks { first.toggle(block) }
         first.toggle(.journal)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.tasks, .journal])
@@ -100,7 +100,7 @@ final class NachaloBlocksTests: XCTestCase {
         prefs.toggle(.journal)
         prefs.reset()
         XCTAssertEqual(prefs.blocks, DashboardBlock.defaultOrder)
-        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.nachaloSetKey))
+        XCTAssertTrue(defaults.bool(forKey: DashboardPreferences.homeSetKey))
         XCTAssertNil(defaults.stringArray(forKey: "dashboard.blocks"))
     }
 
@@ -115,8 +115,8 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertFalse(DashboardBlock.costs.isPermitted(in: mechanisator))
         // The strip is «Новини»'s feed, under that screen's rule.
         XCTAssertFalse(DashboardBlock.news.isPermitted(in: mechanisator))
-        // Nothing else on «Начало» asks: its blocks are the farm's or the
-        // country's, read under «Начало»'s own rule.
+        // Nothing else on «Дом» asks: its blocks are the farm's or the
+        // country's, read under «Дом»'s own rule.
         for block in DashboardBlock.allCases where block != .costs && block != .news {
             XCTAssertNil(block.surface, "\(block)")
             XCTAssertTrue(block.isPermitted(in: mechanisator), "\(block)")
@@ -217,7 +217,7 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertTrue(source[newer.upperBound...].prefix(60).contains("if !rotates { index = 0 }"))
     }
 
-    /// THE TAPE IS THE BAND (owner, 2026-12-06, #732): pinned over «Начало»,
+    /// THE TAPE IS THE BAND (owner, 2026-12-06, #732): pinned over «Дом»,
     /// never one of its rows, and the blocks' titles are rows that scroll,
     /// so no header pins under it. Its glyph opens the person's topics.
     func testTheTapeIsTheBandAndItsGlyphOpensTheTopics() throws {
@@ -336,15 +336,15 @@ final class NachaloBlocksTests: XCTestCase {
         XCTAssertNil(bare)
     }
 
-    /// «Начало» asks for the latest one, the page for the last hundred
+    /// «Дом» asks for the latest one, the page for the last hundred
     /// (owner, 2026-12-06, #734).
     func testTheRoutesAskForOneAndAHundred() {
-        XCTAssertEqual(MzhDocumentsAPI.limit, 1, "the latest one on «Начало»")
+        XCTAssertEqual(MzhDocumentsAPI.limit, 1, "the latest one on «Дом»")
         XCTAssertTrue(MzhDocumentsAPI.path.hasSuffix("/mzh/documents?limit=1"), MzhDocumentsAPI.path)
         XCTAssertEqual(MzhDocumentsAPI.pageLimit, 100, "the page: the last hundred")
         XCTAssertTrue(MzhDocumentsAPI.pagePath.hasSuffix("/mzh/documents?limit=100&archive=1"),
                       "the page asks for the back catalogue too (#737): \(MzhDocumentsAPI.pagePath)")
-        XCTAssertFalse(MzhDocumentsAPI.path.contains("archive"), "«Начало» never shows the archive as news")
+        XCTAssertFalse(MzhDocumentsAPI.path.contains("archive"), "«Дом» never shows the archive as news")
         XCTAssertTrue(MzhDocumentsAPI.path.hasPrefix(FarmPath.root), "a farm path")
         XCTAssertTrue(MzhDocumentsAPI.pagePath.hasPrefix(FarmPath.root), "a farm path")
     }

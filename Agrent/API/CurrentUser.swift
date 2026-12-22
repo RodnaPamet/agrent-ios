@@ -91,13 +91,6 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// `AIConsent` reads `/api/account/ai-consent` itself when it must know.
     let aiConsent: AIConsentState?
 
-    /// The bottom-bar trial (agri-saas ADR 0003, `nav.hub-trial`): which of
-    /// the two layouts this person is trying. The server resolves it against
-    /// the flag, so it is nil for everyone outside the cohort — and nil from a
-    /// server before the field. Lenient: an unknown value is nil, never a
-    /// failed `/me`. Never touches `bottomTabOrder` (`BottomTabsStore`).
-    let navTrialLayout: NavTrialLayout?
-
     /// Whether this person has declared they are 18 or older (agri-saas OD33,
     /// `user.ageConfirmedAt`). Three states, on purpose: true for a date,
     /// false for an explicit null — never declared — and nil when the key is
@@ -193,7 +186,9 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     private enum Outer: String, CodingKey { case user, featureFlags, tenant }
     private enum Inner: String, CodingKey {
         case id, name, email, role, bottomTabOrder, avatarUrl, deletion, permissions, channelDigestOptIn, epordReminder
-        case navTrialLayout, ageConfirmedAt, aiConsent
+        // `navTrialLayout` is not read: the bottom-bar trial is retired
+        // (agri-saas #3745) and the server sends it as null until it drops it.
+        case ageConfirmedAt, aiConsent
     }
 
     init(from decoder: Decoder) throws {
@@ -209,7 +204,6 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.permissions = (try? user.decodeIfPresent(Permissions.self, forKey: .permissions)) ?? nil
         self.channelDigestOptIn = (try? user.decodeIfPresent(Bool.self, forKey: .channelDigestOptIn)) ?? nil
         self.epordReminder = (try? user.decodeIfPresent(Bool.self, forKey: .epordReminder)) ?? nil
-        self.navTrialLayout = (try? user.decodeIfPresent(NavTrialLayout.self, forKey: .navTrialLayout)) ?? nil
         self.aiConsent = (try? user.decodeIfPresent(AIConsentState.self, forKey: .aiConsent)) ?? nil
         if user.contains(.ageConfirmedAt) {
             self.ageConfirmed = (try? user.decodeNil(forKey: .ageConfirmedAt)) == false
@@ -297,7 +291,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
                            bottomTabOrder: bottomTabOrder, featureFlags: featureFlags,
                            avatarUrl: avatarUrl, tenant: tenant, deletion: deletion,
                            permissions: tierHere, channelDigestOptIn: channelDigestOptIn,
-                           navTrialLayout: navTrialLayout, epordReminder: epordReminder,
+                           epordReminder: epordReminder,
                            ageConfirmed: ageConfirmed, aiConsent: aiConsent)
     }
 
@@ -305,7 +299,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
          bottomTabOrder: [String]? = nil, featureFlags: [String: Bool]? = nil,
          avatarUrl: String? = nil, tenant: Tenant? = nil, deletion: Deletion? = nil,
          permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil,
-         navTrialLayout: NavTrialLayout? = nil, epordReminder: Bool? = nil,
+         epordReminder: Bool? = nil,
          ageConfirmed: Bool? = nil, aiConsent: AIConsentState? = nil) {
         self.id = id
         self.name = name
@@ -318,7 +312,6 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.deletion = deletion
         self.permissions = permissions
         self.channelDigestOptIn = channelDigestOptIn
-        self.navTrialLayout = navTrialLayout
         self.epordReminder = epordReminder
         self.ageConfirmed = ageConfirmed
         self.aiConsent = aiConsent
@@ -432,8 +425,7 @@ final class CurrentUserStore {
         // `FeatureFlags.shared` is main-actor state.
         flags: FeatureFlags? = nil,
         adoptTabs: @escaping @MainActor (CurrentUser) -> Void = {
-            BottomTabsStore.shared.adopt($0.bottomTabOrder, isOperator: $0.isOperator,
-                                         trial: $0.navTrialLayout)
+            BottomTabsStore.shared.adopt($0.bottomTabOrder, isOperator: $0.isOperator)
         },
         adoptOperator: @escaping @MainActor (Bool) -> Void = {
             BottomTabsStore.shared.adoptOperator($0)
@@ -609,7 +601,7 @@ final class CurrentUserStore {
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: nil,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
-                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
+                               epordReminder: held.epordReminder,
                                ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
         guard let scope = CacheScope.current(for: MeAPI.path, identity: identity) else { return }
         let key = ResponseCache.key(scope: scope, pathAndQuery: MeAPI.path)
@@ -630,7 +622,7 @@ final class CurrentUserStore {
                                bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
                                avatarUrl: avatarURL, tenant: held.tenant, deletion: held.deletion,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
-                               navTrialLayout: held.navTrialLayout, epordReminder: held.epordReminder,
+                               epordReminder: held.epordReminder,
                                ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
     }
 

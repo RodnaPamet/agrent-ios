@@ -1,6 +1,6 @@
 import Foundation
 
-/// «Ново от МЗХ» on «Начало» (#715, owner 2026-12-03): the documents МЗХ has
+/// «Ново от МЗХ» on «Дом» (#715, owner 2026-12-03): the documents МЗХ has
 /// newly published — technology cards, the weekly «Оперативен анализ», the
 /// «Аграрен доклад» and the rest the server watches — each with the one-line
 /// summary its daily analysis wrote.
@@ -9,7 +9,7 @@ import Foundation
 /// (`listMzhDocuments`, live since 85bea10): `{ documents: [...] }`, newest
 /// first. National reference data: the farm in the path authenticates and
 /// scopes nothing. A MECHANISATOR is refused (`operator_scope`), and never
-/// meets «Начало» anyway. An empty list is a normal answer — what was on
+/// meets «Дом» anyway. An empty list is a normal answer — what was on
 /// МЗХ's pages when the watching began is never listed.
 struct MzhDocument: Decodable, Equatable, Identifiable, Sendable {
     /// Stable for the document's life; the list's identity.
@@ -149,7 +149,7 @@ struct MzhDocumentsResponse: Decodable, Equatable, Sendable {
 }
 
 enum MzhDocumentsAPI {
-    /// «Начало» shows the latest one (owner, 2026-12-06, #734; three until
+    /// «Дом» shows the latest one (owner, 2026-12-06, #734; three until
     /// then). The server refuses a limit outside its range with 400
     /// `INVALID_LIMIT` rather than clamping it.
     static let limit = 1
@@ -160,7 +160,7 @@ enum MzhDocumentsAPI {
 
     static var path: String { "\(FarmPath.root)/mzh/documents?limit=\(limit)" }
     /// With the back catalogue (owner, 2026-12-06, #737): `archive=1`, after
-    /// the new documents. «Начало» never asks for it.
+    /// the new documents. «Дом» never asks for it.
     static var pagePath: String { "\(FarmPath.root)/mzh/documents?limit=\(pageLimit)&archive=1" }
 
     static func decode(_ data: Data) async throws -> MzhDocumentsResponse {

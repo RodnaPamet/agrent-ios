@@ -24,9 +24,9 @@ import SwiftUI
 /// already carries it, and adding the case means those orders resolve rather
 /// than silently dropping an entry.
 ///
-/// ── «Начало» and «Задачи», the phone's own rule (owner, 2026-12-03, #714) ──
+/// ── «Дом» and «Задачи», the phone's own rule (owner, 2026-12-03, #714) ──
 ///
-/// `/dashboard` is «Начало» on the phone and stays «Табло» on the web; the
+/// `/dashboard` is «Дом» on the phone and stays «Табло» on the web; the
 /// path is shared, so it did not change. On the phone it is PINNED first on
 /// everyone's bar but a mechanisator's, and «Задачи» never sits on the bar:
 /// it is a menu screen. The stored order is still the web's too, so the rule
@@ -55,14 +55,6 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// in the menu by default, choosable for the bar. `/offers` is the
     /// web's page, and its word is «Промоции» there too (owner's choice).
     case promotions = "/offers"
-    /// The four hubs of the bottom-bar trial's layout B (agri-saas ADR 0003,
-    /// `nav.hub-trial`): launchers over the screens each holds. On the bar
-    /// ONLY while that layout is in force, never in the menu, never
-    /// choosable (`isHub`). The paths are the web's hub pages, verbatim.
-    case hubHome = "/hubs/home"
-    case hubField = "/hubs/field"
-    case hubConversations = "/hubs/conversations"
-    case hubProfile = "/hubs/profile"
 
     var id: String { rawValue }
 
@@ -83,12 +75,6 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "Известия"
         case .documents: "Документи"
         case .promotions: "Промоции"
-        // The hub nouns are `docs/nav-vocabulary.md`'s rows in agri-saas.
-        // «Начало» is the hub; the dashboard inside it stays «Дом».
-        case .hubHome: "Начало"
-        case .hubField: "Поле"
-        case .hubConversations: "Разговори"
-        case .hubProfile: "Профил"
         }
     }
 
@@ -102,16 +88,12 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .trends: "chart.line.uptrend.xyaxis"
         case .news: "newspaper"
         case .farmRisk: "exclamationmark.shield"
-        // A house for «Начало», as the first tab of most apps has. The grid
+        // A house for «Дом», as the first tab of most apps has. The grid
         // it had is also «Долна лента»'s glyph in Админ.
         case .dashboard: "house"
         case .notifications: "bell"
         case .documents: "doc.on.doc"
         case .promotions: "tag"
-        case .hubHome: "square.grid.2x2"
-        case .hubField: "mappin.and.ellipse"
-        case .hubConversations: "bubble.left.and.bubble.right"
-        case .hubProfile: "person.crop.circle"
         }
     }
 
@@ -144,7 +126,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         //
         // This flag is consulted ONLY when `isOperator` is true, and
         // `CurrentUser.isOperator` is MECHANISATOR alone — so `false` here
-        // hides «Начало» from MECHANISATOR and from nobody else. READER and
+        // hides «Дом» from MECHANISATOR and from nobody else. READER and
         // AUDITOR have never been affected by it, which is a thing I said
         // wrongly to the owner before reading this function.
         //
@@ -170,33 +152,22 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         // Not on a mechanisator's one screen (owner, 2026-11-02), and
         // `/offers` is outside the server's operator allowlist besides.
         case .promotions: false
-        // The trial never changes a mechanisator's one screen.
-        case .hubHome, .hubField, .hubConversations, .hubProfile: false
         }
     }
 
-    /// A hub of the trial's layout B: a tab only while that layout is in
-    /// force (`BottomTabsStore.permitted`), never in the menu, never saved.
-    var isHub: Bool {
-        switch self {
-        case .hubHome, .hubField, .hubConversations, .hubProfile: true
-        default: false
-        }
-    }
-
-    /// «Начало» (owner, 2026-12-03, #714): first on the bar of everyone but a
+    /// «Дом» (owner, 2026-12-03, #714): first on the bar of everyone but a
     /// mechanisator, PINNED there — «Долна лента» can neither move nor remove
     /// it — and the tab the app opens on at every cold start and every farm
     /// switch (`AppRouter`).
     static let start = AppSurface.dashboard
 
-    /// What a person arranges in «Долна лента»: every screen but «Начало»,
+    /// What a person arranges in «Долна лента»: every screen but «Дом»,
     /// which is pinned first, and «Задачи», which the phone keeps in the menu
     /// (owner, 2026-12-03, #714). Both stay in the stored order, which is the
     /// web's bar too (`BottomTabsStore.savedOrder`).
-    var isChoosable: Bool { self != Self.start && self != .tasks && !isHub }
+    var isChoosable: Bool { self != Self.start && self != .tasks }
 
-    /// The bar of a person who never arranged theirs: «Начало», then the
+    /// The bar of a person who never arranged theirs: «Дом», then the
     /// four that were the default before it (#714), «Задачи» gone to the
     /// menu.
     ///
@@ -239,9 +210,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// `screen_opened` for the usage page (#493), by this static route.
     @MainActor
     var screen: some View {
-        // Not a hub's: the server's surfaces list has no `/hubs/*`, and the
-        // screens a hub opens are counted as themselves.
-        surfaceScreen.onAppear { if !isHub { UsageEvents.shared.screen(.app(self)) } }
+        surfaceScreen.onAppear { UsageEvents.shared.screen(.app(self)) }
     }
 
     @MainActor @ViewBuilder
@@ -259,10 +228,6 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: NotificationsView()
         case .documents: DocumentsView()
         case .promotions: PromotionsView()
-        case .hubHome: HomeHubView()
-        case .hubField: FieldHubView()
-        case .hubConversations: ConversationsHubView()
-        case .hubProfile: ProfileHubView()
         }
     }
 }

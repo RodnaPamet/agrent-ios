@@ -90,11 +90,11 @@ struct CostMonthsChart: View {
     /// same colour here as in the other graphs, opened alone or not.
     let order: [CostCategory]
     /// The months to span, first day to the day after the last, when the
-    /// axis should show months with no costs too: «Начало»'s campaign, from
+    /// axis should show months with no costs too: «Дом»'s campaign, from
     /// October to September (#715). nil spans the months that have costs,
     /// as «Разходи» does.
     var span: ClosedRange<Date>? = nil
-    /// What a short tap does: on «Начало», open «Калкулатор».
+    /// What a short tap does: on «Дом», open «Калкулатор».
     var onTap: (() -> Void)? = nil
 
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 180

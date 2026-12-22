@@ -22,12 +22,6 @@ final class BottomTabsStore {
     /// not the person's (`adoptOperator`).
     private(set) var isOperator = false
 
-    /// The bottom-bar trial's layout (agri-saas ADR 0003), from `/me`; nil
-    /// outside the cohort. While set it REPLACES the bar for everyone but a
-    /// mechanisator, and `stored` is left exactly as it was — neither applied
-    /// nor written — so ending the trial gives the person's own bar back.
-    private(set) var trialLayout: NavTrialLayout?
-
     private(set) var isSaving = false
     private(set) var saveFailure: String?
 
@@ -40,21 +34,18 @@ final class BottomTabsStore {
     /// out here rather than anywhere earlier, so the same stored array can
     /// mean the right thing on two clients with different surfaces.
     ///
-    /// ── «Начало» first, «Задачи» in the menu (owner, 2026-12-03, #714) ──
+    /// ── «Дом» first, «Задачи» in the menu (owner, 2026-12-03, #714) ──
     ///
-    /// For everyone but a mechanisator the phone draws «Начало», then the
+    /// For everyone but a mechanisator the phone draws «Дом», then the
     /// stored order without `/dashboard` and `/farm-tasks`, up to five
     /// (`AppSurface.phoneBar`). Applied HERE, on the read, because the order
     /// is the web's bar as well: the web keeps its «Табло» where the person
     /// put it, and its «Задачи».
     ///
-    /// ── The trial (ADR 0003) ──
-    ///
-    /// A layout in force draws ITS bar instead, and never reads `stored`: the
-    /// saved order is the person's and the trial must not consume it.
+    /// The bottom-bar trial (agri-saas ADR 0003) that once drew its own bar
+    /// here is retired (agri-saas #3745): `stored` is the only order.
     var bottomTabs: [AppSurface] {
-        if let trialLayout, !isOperator { return trialLayout.bar }
-        return bar(for: stored)
+        bar(for: stored)
     }
 
     /// The bar the phone draws from `order` — the stored one for
@@ -70,9 +61,9 @@ final class BottomTabsStore {
         // better than an empty tab bar, which is not a preference anyone
         // expressed — it is the absence of one this client can honour.
         //
-        // Over the WHOLE order, «Начало» and «Задачи» included: an order of
+        // Over the WHOLE order, «Дом» and «Задачи» included: an order of
         // those two alone is a choice this phone can read, and draws as
-        // «Начало» alone, as the web draws fewer than five.
+        // «Дом» alone, as the web draws fewer than five.
         guard !resolved.isEmpty else { return AppSurface.fallback(isOperator: isOperator) }
         // A mechanisator's bar is never drawn (their one screen is); it is
         // what their menu is worked out from, and stays as it was.
@@ -88,15 +79,8 @@ final class BottomTabsStore {
     /// when written would keep showing a former owner tabs that now 403.
     /// Filtering here means the bar is correct the first time the app
     /// opens after the change, with nothing to migrate.
-    ///
-    /// The four hubs only while the hub layout is in force: outside it they
-    /// are not screens anyone can reach, so they are on neither the bar nor
-    /// the menu.
     var permitted: Set<AppSurface> {
-        let hubs = !isOperator && trialLayout == .hubs
-        return Set((isOperator
-            ? AppSurface.allCases.filter(\.isOperatorAllowed)
-            : AppSurface.allCases).filter { hubs || !$0.isHub })
+        Set(isOperator ? AppSurface.allCases.filter(\.isOperatorAllowed) : AppSurface.allCases)
     }
 
     /// The surfaces NOT in the bottom row, for the app menu.
@@ -123,16 +107,9 @@ final class BottomTabsStore {
     var storedForTesting: [String]? { stored }
     #endif
 
-    func adopt(_ order: [String]?, isOperator: Bool = false, trial: NavTrialLayout? = nil) {
+    func adopt(_ order: [String]?, isOperator: Bool = false) {
         stored = order
         self.isOperator = isOperator
-        trialLayout = trial
-    }
-
-    /// The cohort switched layouts on this phone (`NavTrialSwitch`). The
-    /// layout only: `stored` is not the trial's.
-    func adoptTrial(_ layout: NavTrialLayout?) {
-        trialLayout = layout
     }
 
     /// The open farm's role changed under the same `/me` — a farm switch, or
@@ -149,7 +126,6 @@ final class BottomTabsStore {
     func reset() {
         stored = nil
         isOperator = false
-        trialLayout = nil
         isSaving = false
         saveFailure = nil
     }
@@ -171,7 +147,7 @@ final class BottomTabsStore {
     ///
     /// The order is the WEB's bar too, and the phone does not show all of
     /// it: «Задачи» is never on the phone's bar, the web has ids this app
-    /// does not know, «Начало» cannot be moved here, and a sixth choice is
+    /// does not know, «Дом» cannot be moved here, and a sixth choice is
     /// past the phone's five. A save that wrote only what the phone shows
     /// would take all of those off the person's web bar — Задачи first,
     /// which the web's default has second.
@@ -192,9 +168,7 @@ final class BottomTabsStore {
     /// test).
     func savedOrder(for surfaces: [AppSurface], shown: Set<AppSurface>? = nil) -> [String] {
         let chosen = Array(surfaces.filter(\.isChoosable).prefix(AppSurface.capacity - 1).map(\.rawValue))
-        // `bar(for: stored)`, not `bottomTabs`: during the trial the bar drawn
-        // is the trial's, and the editor arranges the person's own.
-        let shownIDs = Set((shown ?? Set(bar(for: stored))).filter(\.isChoosable).map(\.rawValue))
+        let shownIDs = Set((shown ?? Set(bottomTabs)).filter(\.isChoosable).map(\.rawValue))
         let before = stored ?? Self.webDefault
         var order = chosen
         for (index, id) in before.enumerated() where !shownIDs.contains(id) && !chosen.contains(id) {
@@ -209,17 +183,17 @@ final class BottomTabsStore {
         }
         // Never `[]`: on the web that is «no bar at all», and this app only
         // ever meets it (docs/bottom-tab-order.md in agri-saas). «Долна лента»
-        // cannot save «Начало» alone; were it ever asked to, «Начало» is the
+        // cannot save «Дом» alone; were it ever asked to, «Дом» is the
         // bar the phone was showing.
         return order.isEmpty ? [AppSurface.start.rawValue] : order
     }
 
-    /// The screens after «Начало» on the bar that saving `chosen` would draw:
+    /// The screens after «Дом» on the bar that saving `chosen` would draw:
     /// what «Долна лента» shows after each change (#714).
     ///
     /// `chosen` itself, unless the stored order holds more screens than the
     /// phone's five show — a bar arranged on the web, or one saved here
-    /// before «Начало» took a place. Those keep their places on a save, so a
+    /// before «Дом» took a place. Those keep their places on a save, so a
     /// removal brings the next of them up into the phone's bar. Shown in the
     /// editor before «Запази», not found on the bar after it.
     func arrangement(of chosen: [AppSurface], shown: Set<AppSurface>) -> [AppSurface] {
@@ -231,7 +205,7 @@ final class BottomTabsStore {
     /// here, until a removal brings one up (`arrangement`).
     var pastTheBar: [AppSurface] {
         guard let stored, !isOperator else { return [] }
-        let drawn = Set(bar(for: stored))
+        let drawn = Set(bottomTabs)
         let allowed = permitted
         return stored.compactMap(AppSurface.init(rawValue:))
             .filter { $0.isChoosable && allowed.contains($0) && !drawn.contains($0) }

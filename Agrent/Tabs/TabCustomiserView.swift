@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Choose which screens sit in the bottom row, and in what order.
 ///
-/// «Начало» is the first row and stays there: no minus, no handle, no
+/// «Дом» is the first row and stays there: no minus, no handle, no
 /// «Премести» (owner, 2026-12-03, #714). «Задачи» is not offered at all —
 /// the phone keeps it in the menu. Both stay in the order the web reads;
 /// `BottomTabsStore.savedOrder` puts them back where they were.
@@ -14,7 +14,7 @@ import SwiftUI
 struct TabCustomiserView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var store = BottomTabsStore.shared
-    /// The bar after «Начало», which is pinned and not the person's to
+    /// The bar after «Дом», which is pinned and not the person's to
     /// arrange.
     @State private var chosen: [AppSurface] = []
     /// Every screen this list has shown as on the bar: a save drops the ones
@@ -70,12 +70,6 @@ struct TabCustomiserView: View {
                             // «Задачи» went, which this list no longer offers.
                             Text("iOS показва най-много \(AppSurface.capacity) раздела. «Дом» е винаги в средата, в златния бутон. "
                                + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
-                            // During the bottom-bar trial (agri-saas ADR 0003)
-                            // the bar drawn is the trial's; this arranges the
-                            // person's own, which comes back after it.
-                            if store.trialLayout != nil {
-                                Text(Self.trialNote)
-                            }
                             // And, only where it can happen, why a removal
                             // brings a screen up: the person's web bar has more.
                             if !waiting.isEmpty {
@@ -94,7 +88,7 @@ struct TabCustomiserView: View {
                 // tab whose every screen would 403. An operator choosing
                 // Борса would get a bar that errors, and would reasonably
                 // conclude the app is broken rather than that they lack
-                // the role. And only what may sit on the bar: not «Начало»,
+                // the role. And only what may sit on the bar: not «Дом»,
                 // which is already there, nor «Задачи» (#714).
                 let rest = AppSurface.allCases.filter { surface in
                     store.permitted.contains(surface)
@@ -150,9 +144,7 @@ struct TabCustomiserView: View {
             .task {
                 guard !loaded else { return }
                 loaded = true
-                // The person's own bar, not the trial's (ADR 0003): this
-                // editor arranges the saved order, which the trial leaves be.
-                chosen = store.bar(for: store.stored).filter(\.isChoosable)
+                chosen = store.bottomTabs.filter(\.isChoosable)
                 shown = Set(chosen)
                 opened = chosen
             }
@@ -173,10 +165,7 @@ struct TabCustomiserView: View {
         }
     }
 
-    /// Said while the bottom-bar trial draws its own bar (ADR 0003).
-    static let trialNote = "Сега изпробвате подредба на лентата. Промените тук се запазват и влизат в сила след изпитанието."
-
-    /// How many tabs the bar will have: «Начало» and the chosen.
+    /// How many tabs the bar will have: «Дом» and the chosen.
     private var barCount: Int { 1 + chosen.count }
 
     /// The screens further along the person's web bar that a removal here
@@ -194,7 +183,7 @@ struct TabCustomiserView: View {
         shown.formUnion(chosen)
     }
 
-    /// «Начало», first and fixed (#714). Outside the `ForEach`, so it has no
+    /// «Дом», first and fixed (#714). Outside the `ForEach`, so it has no
     /// handle and no «Премести»; no minus either — and the reason is printed
     /// on the row rather than left for the person to discover by trying.
     private var pinnedRow: some View {
@@ -205,7 +194,7 @@ struct TabCustomiserView: View {
                 .font(.footnote)
                 .foregroundStyle(Palette.secondaryText)
         }
-        // One element, read as «Начало, Винаги първо».
+        // One element, read as «Дом, Винаги първо».
         .accessibilityElement(children: .combine)
     }
 

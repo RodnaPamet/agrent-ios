@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rules of «Начало»'s news strip (#715), apart from the view so they
+/// The rules of «Дом»'s news strip (#715), apart from the view so they
 /// are tests rather than screens.
 enum NewsStripRules {
     /// The newest ten of the feed. A strip is news, not an archive.
@@ -66,7 +66,7 @@ enum NewsStripRules {
     static let maxCopies = 8
 }
 
-/// The person's «Новини» feed in one line at the top of «Начало» (#715): a
+/// The person's «Новини» feed in one line at the top of «Дом» (#715): a
 /// tape running right to left, one headline after another with « * »
 /// between them, each one opening its article as «Новини» opens it (owner,
 /// 2026-12-03, instead of one headline at a time).
@@ -74,7 +74,7 @@ enum NewsStripRules {
 /// Standing still (Reduce Motion, VoiceOver) it is two controls side by
 /// side: the newest headline, which opens, and «Следваща новина», which
 /// moves on. Not one control with a gesture for the second: a swipe on a
-/// row is what scrolls «Начало», and Switch Control and Voice Control reach
+/// row is what scrolls «Дом», and Switch Control and Voice Control reach
 /// a button where they could not reach a swipe.
 struct NewsStrip: View {
     let headlines: [NewsItem]
@@ -92,7 +92,7 @@ struct NewsStrip: View {
     private var rotates: Bool {
         #if DEBUG
         // XCUITest waits for the app to go idle before every step, and a
-        // tape never does: every A11yShots capture timed out on «Начало»
+        // tape never does: every A11yShots capture timed out on «Дом»
         // with it running. Under the seam the strip stands still.
         if UITestSeam.isActive { return false }
         #endif
@@ -157,7 +157,7 @@ struct NewsStrip: View {
             HStack(spacing: 10) {
                 Text(item.title)
                     // A step up from the strip it was (#732): the band at the
-                    // top of «Начало» has the room.
+                    // top of «Дом» has the room.
                     .font(.body.weight(.medium))
                     .foregroundStyle(Color.primary)
                     // One line, as the owner asked; a few at the

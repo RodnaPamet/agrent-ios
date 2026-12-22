@@ -527,8 +527,6 @@ final class RouteContractTests: XCTestCase {
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
             // «Напомняне за ЕПОРД», the person's own setting (#831, agri-saas #3654).
             ("EpordReminder.swift", [EpordReminderAPI.path]),
-            // The bottom-bar trial's layout switch, agri-saas #3649 (ADR 0003).
-            ("NavTrial.swift", [NavTrialAPI.path]),
             // #611: «Лунен календар», agri-saas #3073.
             ("LunarAPI.swift", [LunarAPI.path(from: Date(), to: Date())]),
             ("AgroCalendarAPI.swift", [AgroCalendarAPI.path(region: .north)]),
@@ -538,7 +536,7 @@ final class RouteContractTests: XCTestCase {
             ("CalendarOverridesAPI.swift", [CalendarOverridesAPI.listPath, CalendarOverridesAPI.windowPath("{windowId}")]),
             // #635: МЗХ's field-campaign progress, agri-saas #3174.
             ("CampaignProgress.swift", [CampaignProgressAPI.path]),
-            // #715: «Ново от МЗХ» on «Начало», agri-saas #3308.
+            // #715: «Ново от МЗХ» on «Дом», agri-saas #3308.
             ("MzhDocuments.swift", [MzhDocumentsAPI.path, MzhDocumentsAPI.pagePath,
                                     MzhDocumentsAPI.keyPointsPath("{id}")]),
             // #636: pest and disease thresholds, agri-saas #3157.
