@@ -590,6 +590,17 @@ struct DashboardView: View {
                         homeNote(HomeBlockWords.missing(block.missing.map { CommodityName.canonical($0) ?? $0 }))
                     }
                 }
+                // «Всички цени» (coordinator's addendum, 2026-12-22): the
+                // block's own way to «Тенденции», besides its title, for
+                // whoever may open it.
+                if let trends = opening(.trends) {
+                    Button(action: trends) {
+                        Label(HomeBlockWords.allPrices, systemImage: "chart.line.uptrend.xyaxis")
+                            .font(.footnote)
+                    }
+                    .accessibilityInputLabels(A11y.spokenNames(HomeBlockWords.allPrices, "Тенденции", "All prices"))
+                    .pageRow()
+                }
             }
         } else if store.home.isFailed {
             blockSection(HomeBlockWords.pricesTitle, opens: nil) { homeNote(homeFailure) }

@@ -219,6 +219,8 @@ enum HomeBlockWords {
     /// «Цени на зърното» for now; it may later open «Цени днес».
     static let pricesTitle = "Цени на зърното"
     static let pricesEmpty = "Все още няма цени."
+    /// The link to «Тенденции» under the prices.
+    static let allPrices = "Всички цени"
     static let stale = "Неактуална"
     static func asOf(_ day: String) -> String { "към \(day)" }
     static func missing(_ crops: [String]) -> String { "Няма цена за: \(crops.joined(separator: ", "))" }

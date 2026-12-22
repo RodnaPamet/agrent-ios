@@ -1864,7 +1864,7 @@ writes `PUT /api/account/nav-trial`.
   - a state this build doesn't know reads as `unavailable`.
 - **Never on disk:** the answer holds direct messages, so it is read past `ResponseCache`, as the web keeps it out of its persistent store. If the whole read fails, the prices and today's farm blocks say so; the two a flag may switch off stay away.
 - **Where:** in the default set after the news (waiting answers, then today on the farm), today's prices before the crop prices, the threads after the rainfall. Added once to every saved arrangement (`dashboard.homeBlocks2026`), each beside the blocks the person kept; a later removal is kept.
-- **Links:** a waiting conversation opens the DM, a thread its post in the channel, a task the task, the journal line «Дневник», the prices' title «Тенденции», the waiting block's title «Съобщения».
+- **Links:** a waiting conversation opens the DM, a thread its post in the channel, a task the task, the journal line «Дневник», the prices' title and its «Всички цени» row «Тенденции», the waiting block's title «Съобщения».
 - **A stale price** shows its date and «Неактуална» (an icon and the word, not colour alone), and is never hidden.
 - **Not built:** followed farms (dropped by the ruling).
 
