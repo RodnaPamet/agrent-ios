@@ -104,6 +104,29 @@ final class ListingShareTests: XCTestCase {
                        "Продава: Пшеница, 100 т, 380,00 лв/т")
     }
 
+    /// Edited with the pencil while the kit is open: the message follows
+    /// the listing, because only the server's target is kept.
+    func testTheKitFollowsAnEditedPrice() {
+        let target = ListingShareTarget(listingId: "listing-1", farm: nil,
+                                        url: URL(string: "https://example.test/f/test-farm"))
+        let before = ListingShareMessage.kit(for: listing(price: "200"), target: target)
+        let after = ListingShareMessage.kit(for: listing(price: "250"), target: target)
+        XCTAssertTrue(before.message.contains("200,00 €/т"), "positive control: \(before.message)")
+        XCTAssertTrue(after.message.contains("250,00 €/т"), after.message)
+        XCTAssertFalse(after.message.contains("200,00"), after.message)
+        XCTAssertEqual(after.url, target.url)
+    }
+
+    /// A «Купува» listing's farm is the buyer's: no word for either side.
+    func testTheFootersFitBothSides() {
+        for footer in [ShareWords.listingNoPage, ShareWords.listingFarmPage] {
+            XCTAssertTrue(footer.contains("публикувало обявата"), footer)
+            for side in ["родава", "одавач", "упува", "упувач"] {
+                XCTAssertFalse(footer.contains(side), "\(side) in \(footer)")
+            }
+        }
+    }
+
     func testTheCurrencySymbolsAreTheWebs() {
         XCTAssertEqual(ListingShareMessage.currencySymbol("EUR"), "€")
         XCTAssertEqual(ListingShareMessage.currencySymbol(nil), "€")

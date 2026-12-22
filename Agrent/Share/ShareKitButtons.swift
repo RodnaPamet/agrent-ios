@@ -95,8 +95,10 @@ enum ShareWords {
     static let listingUnavailable = "Тази обява вече не е активна и не може да бъде споделена."
     static let failed = "Не успяхме да подготвим споделянето. Опитайте отново."
     /// Under a listing's kit when its seller has no public page: why no link.
-    static let listingNoPage = "Продавачът няма публична страница, затова се споделя само текстът на обявата."
+    /// Worded for both sides: a «Купува» listing's farm is the buyer's.
+    static let listingNoPage = "Стопанството, публикувало обявата, няма публична страница, "
+        + "затова се споделя само текстът на обявата."
     /// Under a listing's kit with a link: whose page it opens.
-    static let listingSellerPage = "Връзката води към публичната страница на продаващото стопанство. "
+    static let listingFarmPage = "Връзката води към публичната страница на стопанството, публикувало обявата. "
         + "Самата обява се вижда само в Агрент."
 }

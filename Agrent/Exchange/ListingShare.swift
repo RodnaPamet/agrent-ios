@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// A listing has no public page of its own: the exchange is members-only,
 /// and a farm-scoped link opens only for the sharer's colleagues. So `url` is
-/// the SELLING farm's public page, `/f/{handle}`, or nil when that farm has
-/// not published one, and then the listing's text goes alone.
+/// the public page of the farm that PUBLISHED the listing (selling or
+/// buying), `/f/{handle}`, or nil when that farm has not published one, and
+/// then the listing's text goes alone.
 struct ListingShareTarget: Decodable, Equatable, Sendable {
     let listingId: String
     let farm: Farm?
@@ -52,6 +53,13 @@ enum ListingShareMessage {
         return "\(listing.side.label): \(facts)"
     }
 
+    /// The kit for `listing` AS IT IS NOW with the server's `target`. Built
+    /// on every draw, never stored: the owner can edit the price with the
+    /// pencil while the kit is open, and Viber must then send the new one.
+    static func kit(for listing: ExchangeListing, target: ListingShareTarget) -> ShareKit {
+        ShareKit(text: text(for: listing), url: target.url)
+    }
+
     /// The web's `currencySymbol`: € and лв, and any other code as it is.
     static func currencySymbol(_ code: String?) -> String {
         // No currency is euro: new listings are EUR-only (`EXCHANGE_CURRENCY`).
@@ -78,7 +86,9 @@ struct ListingShareSection: View {
     enum Phase: Equatable {
         case closed
         case loading
-        case ready(ShareKit)
+        /// Only the server's answer is kept; the text is composed from the
+        /// listing on every draw (`ListingShareMessage.kit`).
+        case ready(ListingShareTarget)
         /// The farm is past its payment grace (`PAST_DUE_RESTRICTED`). Said
         /// as a fact and nothing more: App Store guideline 3.1.1.
         case pastDue
@@ -114,13 +124,14 @@ struct ListingShareSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        case .ready(let kit):
+        case .ready(let target):
+            let kit = ListingShareMessage.kit(for: listing, target: target)
             Section {
                 ShareKitButtons(kit: kit, subject: .listing)
             } header: {
                 SectionHeader(ShareWords.heading)
             } footer: {
-                SectionFooter(kit.url == nil ? ShareWords.listingNoPage : ShareWords.listingSellerPage)
+                SectionFooter(kit.url == nil ? ShareWords.listingNoPage : ShareWords.listingFarmPage)
             }
         case .pastDue, .unavailable:
             Section {
@@ -136,7 +147,7 @@ struct ListingShareSection: View {
         phase = .loading
         do {
             let target = try await ExchangeAPI.shareTarget(listingID: listing.id)
-            phase = .ready(ShareKit(text: ListingShareMessage.text(for: listing), url: target.url))
+            phase = .ready(target)
         } catch {
             phase = Self.phase(for: error)
         }
