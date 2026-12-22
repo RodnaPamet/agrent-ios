@@ -131,10 +131,13 @@ enum AIConsentAPI {
     /// Literally `true`: the server checks identity, not truthiness.
     /// `extraData` sets the second answer with the first; absent, it is left
     /// as it was.
+    /// Both answers, from «Запазване». `extraData` is ALWAYS sent, true or
+    /// false: the server requires it as a boolean, and a missing one would
+    /// leave the second answer to whatever the server last held.
     struct Agree: Encodable, Equatable, Sendable {
         let agree = true
         let version: String
-        var extraData: Bool?
+        let extraData: Bool
 
         private enum CodingKeys: String, CodingKey { case agree, version, extraData }
 
@@ -142,7 +145,21 @@ enum AIConsentAPI {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(agree, forKey: .agree)
             try c.encode(version, forKey: .version)
-            try c.encodeIfPresent(extraData, forKey: .extraData)
+            try c.encode(extraData, forKey: .extraData)
+        }
+    }
+
+    /// The second answer alone, on its own path: the wording it agrees to.
+    struct AgreeExtraData: Encodable, Equatable, Sendable {
+        let agree = true
+        let version: String
+
+        private enum CodingKeys: String, CodingKey { case agree, version }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(agree, forKey: .agree)
+            try c.encode(version, forKey: .version)
         }
     }
 
@@ -150,14 +167,15 @@ enum AIConsentAPI {
     /// in development, CI or A11yShots sends it: under the UI-test seam every
     /// write is a 501 that never leaves the process. Idempotent on the server:
     /// agreeing again to the same version keeps the first date.
-    static func agree(version: String, extraData: Bool?) async throws -> AIConsentState {
+    static func agree(version: String, extraData: Bool) async throws -> AIConsentState {
         try await APIClient.shared.post(path, body: Agree(version: version, extraData: extraData),
                                         as: AIConsentState.self)
     }
 
     /// The second answer on: a write, by the person's tap only.
     static func agreeExtraData(version: String) async throws -> AIConsentState {
-        try await APIClient.shared.post(extraDataPath, body: Agree(version: version), as: AIConsentState.self)
+        try await APIClient.shared.post(extraDataPath, body: AgreeExtraData(version: version),
+                                        as: AIConsentState.self)
     }
 
     /// The second answer off; the first stays.
@@ -191,13 +209,13 @@ final class AIConsent {
 
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private let read: @MainActor () async throws -> AIConsentState
-    @ObservationIgnored private let sendAgree: @MainActor (String, Bool?) async throws -> AIConsentState
+    @ObservationIgnored private let sendAgree: @MainActor (String, Bool) async throws -> AIConsentState
     @ObservationIgnored private let sendWithdraw: @MainActor () async throws -> AIConsentState
     @ObservationIgnored private let sendAgreeExtra: @MainActor (String) async throws -> AIConsentState
     @ObservationIgnored private let sendWithdrawExtra: @MainActor () async throws -> AIConsentState
 
     init(read: @escaping @MainActor () async throws -> AIConsentState = { try await AIConsentAPI.read() },
-         agree: @escaping @MainActor (String, Bool?) async throws -> AIConsentState = {
+         agree: @escaping @MainActor (String, Bool) async throws -> AIConsentState = {
              try await AIConsentAPI.agree(version: $0, extraData: $1)
          },
          withdraw: @escaping @MainActor () async throws -> AIConsentState = { try await AIConsentAPI.withdraw() },
@@ -225,6 +243,10 @@ final class AIConsent {
 
     /// The AI features wait for the person's answer.
     var needsConsent: Bool { state?.required == true }
+
+    /// The second answer is known to be yes. Unknown is NOT yes: where the
+    /// app itself would write farm facts into a request, it waits for this.
+    var farmDataOn: Bool { state?.farmDataOn == true }
 
     /// The provider to name, before the server has named one.
     var provider: String { state?.provider ?? AIConsentText.provider }
@@ -409,6 +431,10 @@ enum AIConsentText {
     static let withdrawn = "Функциите с ИИ вече са изключени за Вас."
     static let farmDataOn = "Асистентът може да използва данните на стопанството в отговорите си."
     static let farmDataOff = "Асистентът отговаря без данните на стопанството."
+    /// «Анализ на риска» with the second switch off.
+    static let farmDataAsk = "За анализа асистентът трябва да види данните на полето: култура, площ, сателитни показатели, реколти и последни дейности. Това става с „Асистентът да вижда данните на стопанството“."
+    static let farmDataEnable = "Включване"
+    static let farmDataWhere = "Можете да го изключите по всяко време в профила си, в „Функции с изкуствен интелект“."
     static let settingFailed = "Настройката не беше запазена. Опитайте отново."
 
     // «Дом»

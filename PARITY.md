@@ -2397,7 +2397,13 @@ be read outdoors fails before any parity gap matters.
   - The first on opens the question, so the words are read first. Off is `DELETE`, which withdraws both.
   - The second has its own `POST` / `DELETE /ai-consent/extra-data`.
   - The footer says which way the farm's data stands. The server keeps the data out when the second is off; the phone only shows it.
-- **`extraData`** is decoded optionally: a server before it, or an odd value, reads as off.
+- **`extraData` on the wire:** always sent on `POST /ai-consent`, true or false, because the server requires a boolean.
+- **Facts the app writes itself go on the second switch only.** «Анализ на риска» puts the parcel's crop, area, readings, yields, work and weeds into its question.
+  - With the second switch off or unknown, nothing is sent. The sheet asks for that switch in the intro's place, then sends the question once it's on.
+  - The person can still type their own question meanwhile, which needs only the first switch.
+  - `testEveryQuestionTheAppWritesIsGatedOnTheSecondAnswer` derives the writers from the source, so a new one fails until it's gated.
+  - Not app-written, so still on the first switch: the photo hint (the person's photo), the invoice scan (the person's chosen file), and the field overview (composed by the server). These are as the web's «Какво се изпраща» describes them; the coordinator has been told.
+- **`extraData` on the way in** is decoded optionally: a server before it, or an odd value, reads as off.
 - **Never consent to unseen words, in either direction:**
   - A server newer than this build says «Обновете приложението».
   - A server still on 2026-12-21 says the AI features can't be turned on right now, and nothing is recorded.

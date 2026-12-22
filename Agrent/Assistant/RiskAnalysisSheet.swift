@@ -14,6 +14,15 @@ import SwiftUI
 /// (`RiskAnalysisQuestion`). The page is the parcel's own template, with its
 /// id (agri-saas's `PAGE_ROUTE_TEMPLATE_SET` has it), so the assistant knows
 /// which field it is about.
+///
+/// ── Only with the second answer ──
+///
+/// Those facts are the farm's, gathered by the app, not typed by the person:
+/// what the second switch, «Асистентът да вижда данните на стопанството», is
+/// for. With it off — or not yet known — the question is not sent, and the
+/// sheet asks for that answer in its place (`AssistantFarmDataAsk`); once
+/// given, the question goes. The person may still type their own meanwhile:
+/// that is switch 1's.
 struct RiskAnalysisSheet: View {
     let parcelID: String
     let question: String
@@ -25,15 +34,21 @@ struct RiskAnalysisSheet: View {
     @State private var consent = AIConsent.shared
 
     var body: some View {
-        AssistantSheet(store: store, context: Self.context(parcelID), open: open)
-            // Not before the person has agreed (#852): the sheet asks first,
-            // and the question goes once they have.
-            .task(id: consent.needsConsent) {
-                guard !asked, !consent.needsConsent else { return }
+        AssistantSheet(store: store, context: Self.context(parcelID), open: open,
+                       asksFarmData: !asked && !consent.farmDataOn)
+            // Not before the person has agreed (#852), to both: the sheet asks
+            // first, and the question goes once they have.
+            .task(id: Self.maySend(consent)) {
+                guard !asked, Self.maySend(consent) else { return }
                 asked = true
                 store.draft = question
                 store.send(context: Self.context(parcelID))
             }
+    }
+
+    /// The facts may go: the first answer given, and the second known yes.
+    @MainActor static func maySend(_ consent: AIConsent) -> Bool {
+        !consent.needsConsent && consent.farmDataOn
     }
 
     nonisolated static func context(_ parcelID: String) -> AssistantPageContext {

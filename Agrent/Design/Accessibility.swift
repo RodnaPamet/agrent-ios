@@ -231,6 +231,7 @@ enum A11y {
         static let aiFarmData = spokenNames("Асистентът да вижда данните на стопанството", "Данните на стопанството",
                                             "Farm data")
         static let aiNotNow = spokenNames("Не сега", "Not now")
+        static let aiFarmDataEnable = spokenNames("Включване", "Включи данните", "Turn on farm data")
         static let aiEnable = spokenNames("Включване на функциите с ИИ", "Включване", "Turn on AI")
         static let blockPerson = spokenNames("Блокирай потребителя", "Блокирай", "Block user")
         /// Retract one of the person's OWN messages (per person since agri-saas #1323).

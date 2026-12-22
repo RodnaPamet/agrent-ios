@@ -147,6 +147,52 @@ struct AIConsentGate<Content: View>: View {
     }
 }
 
+/// Where the app itself would write farm facts into a question — «Анализ на
+/// риска» — and the second answer is not yes: the question waits, and this
+/// asks for that answer instead. Switch 1 alone covers what the person sends
+/// themselves; facts the app gathers from the farm are what switch 2 is for,
+/// so they never leave on switch 1 alone.
+///
+/// The switch itself, here, rather than a way to Профил: the setting is the
+/// same one (`agreeFarmData`), and the sheet would have to close to reach it.
+/// Where it lives is said, so it can be found to turn off.
+struct AssistantFarmDataAsk: View {
+    @State private var consent = AIConsent.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(AIConsentText.farmDataAsk)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                Task { await consent.agreeFarmData() }
+            } label: {
+                if consent.saving {
+                    ProgressView().accessibilityLabel(AIConsentText.farmDataSwitch)
+                } else {
+                    Label(AIConsentText.farmDataEnable, systemImage: "sparkles")
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(consent.saving)
+            .accessibilityInputLabels(A11y.Spoken.aiFarmDataEnable)
+            Text(AIConsentText.farmDataWhere)
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let failure = consent.failure {
+                Text(failure)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: consent.failure) { _, failure in
+            if let failure { AccessibilityNotification.Announcement(failure).post() }
+        }
+        .onDisappear { consent.clearFailure() }
+    }
+}
+
 private struct AsksAIConsent: ViewModifier {
     @Binding var isPresented: Bool
     let then: () -> Void

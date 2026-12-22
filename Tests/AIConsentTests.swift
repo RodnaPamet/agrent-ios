@@ -11,14 +11,14 @@ final class AIConsentTests: XCTestCase {
     /// closures, which are `Sendable` and may not mutate a captured `var`.
     private final class Seen: @unchecked Sendable {
         var sent: [String] = []
-        var farmData: [Bool?] = []
+        var farmData: [Bool] = []
         var extra: [String] = []
         var reads = 0
     }
 
     private func store(
         read: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) },
-        agree: @escaping @MainActor (String, Bool?) async throws -> AIConsentState = { _, _ in
+        agree: @escaping @MainActor (String, Bool) async throws -> AIConsentState = { _, _ in
             throw URLError(.notConnectedToInternet)
         },
         withdraw: @escaping @MainActor () async throws -> AIConsentState = { throw URLError(.notConnectedToInternet) },
@@ -78,10 +78,14 @@ final class AIConsentTests: XCTestCase {
         func body(_ agree: AIConsentAPI.Agree) throws -> [String: Any]? {
             try JSONSerialization.jsonObject(with: JSONEncoder().encode(agree)) as? [String: Any]
         }
-        let plain = try body(AIConsentAPI.Agree(version: AIConsentText.version))
+        let plain = try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: false))
         XCTAssertEqual(plain?["agree"] as? Bool, true)
         XCTAssertEqual(plain?["version"] as? String, "2026-12-22")
-        XCTAssertNil(plain?["extraData"], "absent leaves the second answer as it was")
+        // The server requires it as a boolean: sent when false too.
+        XCTAssertEqual(plain?.keys.sorted(), ["agree", "extraData", "version"])
+        let second = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(AIConsentAPI.AgreeExtraData(version: AIConsentText.version))) as? [String: Any]
+        XCTAssertEqual(second?.keys.sorted(), ["agree", "version"])
         XCTAssertEqual(try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: false))?["extraData"]
                        as? Bool, false)
         XCTAssertEqual(try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: true))?["extraData"]
@@ -357,12 +361,64 @@ final class AIConsentTests: XCTestCase {
         try String(contentsOf: Self.source(path), encoding: .utf8)
     }
 
+    // MARK: - Farm facts the app writes itself go on switch 2 only
+
+    /// «Анализ на риска» writes the parcel's crop, area, readings, yields,
+    /// work and weeds into the question: farm data, not the person's own
+    /// words, so it waits for the second answer — unknown included.
+    func testTheRiskQuestionWaitsForTheSecondAnswer() {
+        let consent = store()
+        XCTAssertFalse(RiskAnalysisSheet.maySend(consent), "unknown is not yes")
+        consent.adopt(consentState(required: true, farmData: true))
+        XCTAssertFalse(RiskAnalysisSheet.maySend(consent), "switch 1 not given")
+        consent.adopt(consentState(required: false, farmData: false))
+        XCTAssertFalse(RiskAnalysisSheet.maySend(consent), "switch 1 alone sends no farm facts")
+        XCTAssertTrue(consent.farmDataOn == false)
+        consent.adopt(consentState(required: false, farmData: true))
+        XCTAssertTrue(RiskAnalysisSheet.maySend(consent))
+    }
+
+    /// Every place the APP writes a question to the assistant — a store's
+    /// draft set in code, or a request built — derived from the source, not
+    /// listed from memory. The one built from the person's own draft is
+    /// `AssistantStore.send`; every other must wait on `maySend`. A new one
+    /// fails here until it is gated or shown to carry no farm data.
+    func testEveryQuestionTheAppWritesIsGatedOnTheSecondAnswer() throws {
+        let root = Self.source("Agrent")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let writes = try Regex(#"\.draft = |AssistantRequest\("#)
+        var found: [String] = []
+        for file in files {
+            let code = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
+            guard code.contains("AssistantStore") || code.contains("AssistantRequest(") else { continue }
+            guard code.contains(writes) else { continue }
+            found.append(file.lastPathComponent)
+            if file.lastPathComponent == "AssistantStore.swift" {
+                XCTAssertTrue(code.contains("let question = draft.trimmingCharacters"),
+                              "AssistantStore builds its request from the person's own draft")
+                continue
+            }
+            XCTAssertTrue(code.contains("Self.maySend(consent)"),
+                          "\(file.lastPathComponent) writes a question without waiting for the second answer")
+        }
+        // Positive control: both known writers were found.
+        XCTAssertTrue(found.contains("RiskAnalysisSheet.swift"), "found: \(found)")
+        XCTAssertTrue(found.contains("AssistantStore.swift"), "found: \(found)")
+        // And the sheet asks for the answer in the question's place.
+        let sheet = try read("Agrent/Assistant/RiskAnalysisSheet.swift")
+        XCTAssertTrue(sheet.contains("asksFarmData: !asked && !consent.farmDataOn"))
+        XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AssistantFarmDataAsk()"))
+        XCTAssertTrue(try read("Agrent/Account/AIConsentView.swift")
+            .contains("Task { await consent.agreeFarmData() }"))
+    }
+
     func testEachAIFeatureIsGated() throws {
         XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AIConsentGate { conversation }"),
                       "the assistant, «Анализ на риска» and a past conversation share this sheet")
         XCTAssertTrue(try read("Agrent/Knowledge/PhotoHintView.swift").contains("AIConsentGate { hintSheet }"))
-        XCTAssertTrue(try read("Agrent/Assistant/RiskAnalysisSheet.swift").contains("!consent.needsConsent"),
-                      "the risk question is not sent before the person agrees")
+        XCTAssertTrue(try read("Agrent/Assistant/RiskAnalysisSheet.swift").contains("!consent.needsConsent && consent.farmDataOn"),
+                      "the risk question is not sent before the person agrees, to both")
         let cost = try read("Agrent/Calculator/NewCostView.swift")
         XCTAssertTrue(cost.contains("if AIConsent.shared.needsConsent {\n            askingAIConsent = true"))
         XCTAssertTrue(try read("Agrent/Dashboard/DashboardStore.swift")
