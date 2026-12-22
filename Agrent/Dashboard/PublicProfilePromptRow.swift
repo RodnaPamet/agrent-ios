@@ -43,9 +43,7 @@ struct PublicProfilePromptRow: View {
                 .foregroundStyle(Palette.Gold.text)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
-                Text(ProfilePromptText.title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                SectionTitle(ProfilePromptText.title, font: .headline)
                 Text(ProfilePromptText.body)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(ProfilePromptText.membersOnly)
