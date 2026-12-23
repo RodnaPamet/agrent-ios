@@ -9,10 +9,10 @@ enum ReportSubject: Equatable, Sendable, Identifiable {
     case channelPost(String)
     /// A farm's public page (`/f/{handle}`, agrent-ios #853, App Store 1.2),
     /// named by its HANDLE: the page has no other public id, and the handle
-    /// is what the reporter saw and what a moderator can open. The server
-    /// takes the notice but captures no snapshot of a profile yet
-    /// (`SUBJECT_KIND_NOT_CAPTURABLE`, agri-saas `trust-safety.ts`), so the
-    /// handle is all the queue gets.
+    /// is what the reporter saw. The server copies the page as published at
+    /// that moment and pins the farm behind the handle (agri-saas
+    /// `trust-safety.ts`), so a decision reaches that farm even if the
+    /// handle changes hands, and a moderator can take the page down.
     case profile(handle: String)
 
     var kind: String {

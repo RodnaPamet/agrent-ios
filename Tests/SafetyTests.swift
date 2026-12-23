@@ -144,4 +144,18 @@ final class SafetyTests: XCTestCase {
         XCTAssertEqual(store.blocks, .loaded([block("a")], .fresh))
         XCTAssertEqual(store.failure, SafetyText.unblockFailed)
     }
+
+    /// What App Review is told moderators can do is what the server does
+    /// (#899): it has no channel ban, and both copies of the text agree.
+    func testTheReviewNotesClaimOnlyWhatModeratorsCanDo() throws {
+        let docs = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/app-store")
+        let claim = "Moderators can remove a post, a listing, an exchange message or a farm's public page, "
+            + "and can suspend or close an account."
+        for name in ["review-notes.md", "privacy-and-review.md"] {
+            let text = try String(contentsOf: docs.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertTrue(text.contains(claim), name)
+            XCTAssertFalse(text.contains("ban a user"), name)
+        }
+    }
 }
