@@ -556,8 +556,6 @@ struct FarmHandoverSections: View {
     }
 }
 
-/// The step on its own page, from the recovery screen: the handover stays
-/// possible while the deletion is pending.
 /// The handover's question and its farm's code sheet, ONCE per list.
 ///
 /// On the `List` itself, never on `ForEach(farms)` or a section: modifiers on
@@ -615,6 +613,8 @@ extension View {
     }
 }
 
+/// The step on its own page, from the recovery screen: the handover stays
+/// possible while the deletion is pending.
 struct FarmHandoverSheet: View {
     @Bindable var store: FarmHandoverStore
     @Environment(\.dismiss) private var dismiss

@@ -70,6 +70,12 @@ struct DeletionPendingView: View {
                     Text(Words.pending(erasesAt: erasesAt))
                         .foregroundStyle(Palette.secondaryText)
                         .multilineTextAlignment(.center)
+                    // The deletion took the farm's public page down; restoring
+                    // doesn't put it back, and «възстанови» could be heard so.
+                    Text(Words.pendingPublicPage)
+                        .foregroundStyle(Palette.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let error = auth.cancelError {
