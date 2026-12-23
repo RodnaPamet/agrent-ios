@@ -9,14 +9,20 @@ final class PasskeysStore {
     private(set) var passkeys: LoadState<[PasskeyAPI.Passkey]> = .loading
     private(set) var busy = false
     private(set) var failure: String?
+    /// What the server asks for before a new passkey.
+    private(set) var addProof = PasskeyAPI.AddProof.nothing
+    /// «Добави passkey» was tapped and the password is being asked for.
+    private(set) var askingForPassword = false
 
-    @ObservationIgnored private let read: @MainActor () async throws -> [PasskeyAPI.Passkey]
-    @ObservationIgnored private let create: @MainActor () async throws -> Void
+    @ObservationIgnored private let read: @MainActor () async throws -> PasskeyAPI.List
+    @ObservationIgnored private let create: @MainActor (String?) async throws -> Void
     @ObservationIgnored private let delete: @MainActor (String) async throws -> Void
 
     init(
-        read: @escaping @MainActor () async throws -> [PasskeyAPI.Passkey] = { try await PasskeysStore.list() },
-        create: @escaping @MainActor () async throws -> Void = { try await PasskeysStore.makeOne() },
+        read: @escaping @MainActor () async throws -> PasskeyAPI.List = { try await PasskeysStore.list() },
+        create: @escaping @MainActor (String?) async throws -> Void = {
+            try await PasskeysStore.makeOne(currentPassword: $0)
+        },
         delete: @escaping @MainActor (String) async throws -> Void = {
             _ = try await APIClient.shared.deleteReturningData(PasskeyAPI.removePath($0))
         }
@@ -28,27 +34,82 @@ final class PasskeysStore {
 
     func load() async {
         do {
-            passkeys = .loaded(try await read(), .fresh)
+            let list = try await read()
+            addProof = list.addProof ?? .nothing
+            passkeys = .loaded(list.passkeys, .fresh)
         } catch {
             passkeys = .failed(UserMessage.text(for: error))
         }
     }
 
+    /// «Добави passkey»: the password first when the account has one, else
+    /// straight to the server.
+    func startAdding() async {
+        guard !busy else { return }
+        failure = nil
+        if addProof == .password {
+            askingForPassword = true
+        } else {
+            await add(password: nil)
+        }
+    }
+
+    func stopAskingForPassword() {
+        askingForPassword = false
+        failure = nil
+    }
+
     /// Closing the system sheet is the person changing their mind: no word.
-    func add() async {
+    ///
+    /// `password` is passed through and never kept: not in this object, not
+    /// on disk, not in a log.
+    func add(password: String?) async {
         guard !busy else { return }
         busy = true
         failure = nil
         defer { busy = false }
         do {
-            try await create()
+            try await create(password)
+            askingForPassword = false
             AccessibilityNotification.Announcement(PasskeyText.added).post()
             await load()
         } catch PasskeyCeremony.Failure.cancelled {
-            return
+            askingForPassword = false
         } catch {
-            failure = PasskeyText.addFailed
+            refused(error)
         }
+    }
+
+    /// The server's own refusals of the first step say what to do, and lead
+    /// there even when the list was read before the account changed. Anything
+    /// else is «не беше добавен», and the step starts again.
+    private func refused(_ error: Error) {
+        var said = PasskeyText.addFailed
+        var stillAsking = false
+        // «Влезте отново» stands on the page itself, where the button was, so
+        // it is not said a second time as a failure.
+        var onThePage = false
+        if case APIClient.APIError.http(let status, let code, _, _, _) = error {
+            switch code {
+            case PasskeyAPI.Refusal.passwordRequired, PasskeyAPI.Refusal.passwordIncorrect:
+                addProof = .password
+                stillAsking = true
+                said = UserMessage.text(for: error)
+            case PasskeyAPI.Refusal.recentSignInRequired:
+                addProof = .signInAgain
+                said = UserMessage.text(for: error)
+                onThePage = true
+            default:
+                // Too many tries: the password step stays, for later.
+                if status == 429 {
+                    stillAsking = askingForPassword
+                    said = UserMessage.text(for: error)
+                }
+            }
+        }
+        askingForPassword = stillAsking
+        failure = onThePage ? nil : said
+        AccessibilityNotification.Announcement(said).post()
     }
 
     /// Gone from the list once the server agrees, never before.
@@ -70,15 +131,16 @@ final class PasskeysStore {
 
     // MARK: The server and iOS
 
-    static func list() async throws -> [PasskeyAPI.Passkey] {
+    static func list() async throws -> PasskeyAPI.List {
         let data = try await APIClient.shared.data(for: PasskeyAPI.listPath)
-        return try await APIClient.shared.decode(data, as: PasskeyAPI.List.self).passkeys
+        return try await APIClient.shared.decode(data, as: PasskeyAPI.List.self)
     }
 
     /// The challenge, iOS's sheet, and the new passkey sent back to be kept.
-    static func makeOne() async throws {
+    static func makeOne(currentPassword: String?) async throws {
         let data = try await APIClient.shared.postReturningData(
-            PasskeyAPI.addOptionsPath, body: [String: String](), idempotencyKey: nil)
+            PasskeyAPI.addOptionsPath, body: PasskeyAPI.AddStart(currentPassword: currentPassword),
+            idempotencyKey: nil)
         let options = try await APIClient.shared.decode(data, as: PasskeyAPI.AddOptions.self)
         guard let challenge = PasskeyAPI.bytes(base64URL: options.options.challenge),
               let userID = PasskeyAPI.bytes(base64URL: options.options.user.id)

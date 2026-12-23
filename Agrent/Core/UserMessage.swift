@@ -1118,6 +1118,11 @@ enum UserMessage {
         "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
         "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
         "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
+        // Adding a passkey asks who is adding it (owner, 2026-12-23): the
+        // server catalogue's words.
+        "CURRENT_PASSWORD_REQUIRED": "Въведете текущата си парола, за да добавите passkey.",
+        "CURRENT_PASSWORD_INCORRECT": "Текущата парола не е вярна.",
+        "RECENT_SIGN_IN_REQUIRED": "Излезте от профила и влезте отново, после добавете passkey до десет минути.",
         // Handing a farm over before deleting the account (owner,
         // 2026-12-22): agri-saas #3792's `errors.*` at its merge 4ce82cb0e.
         "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",

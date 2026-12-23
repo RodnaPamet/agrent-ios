@@ -101,6 +101,37 @@ enum PasskeyAPI {
         let name: String
     }
 
+    // MARK: Who is adding it
+
+    /// What adding a passkey asks of the person first (owner, 2026-12-23).
+    /// The server says which, in the list's `addProof`. A server from before
+    /// it, or a word this build does not know, asks for nothing here: the
+    /// server decides, and its refusal names the step (`PasskeysStore.add`).
+    enum AddProof: String, Decodable, Equatable, Sendable {
+        case password = "PASSWORD"
+        /// The account has no password, and its sign-in is no longer recent.
+        case signInAgain = "SIGN_IN_AGAIN"
+        case nothing = "NONE"
+
+        init(from decoder: Decoder) throws {
+            let word = try? decoder.singleValueContainer().decode(String.self)
+            self = word.flatMap(AddProof.init(rawValue:)) ?? .nothing
+        }
+    }
+
+    /// The first step's body. The password goes here and nowhere else: never
+    /// in the address, which iOS logs. Absent when there is none to send.
+    struct AddStart: Encodable, Equatable, Sendable {
+        let currentPassword: String?
+    }
+
+    /// The first step's refusals that have a sentence of their own.
+    enum Refusal {
+        static let passwordRequired = "CURRENT_PASSWORD_REQUIRED"
+        static let passwordIncorrect = "CURRENT_PASSWORD_INCORRECT"
+        static let recentSignInRequired = "RECENT_SIGN_IN_REQUIRED"
+    }
+
     // MARK: Listing
 
     struct Passkey: Decodable, Equatable, Sendable, Identifiable {
@@ -110,7 +141,10 @@ enum PasskeyAPI {
         let lastUsedAt: Date?
     }
 
-    struct List: Decodable, Sendable { let passkeys: [Passkey] }
+    struct List: Decodable, Equatable, Sendable {
+        let passkeys: [Passkey]
+        var addProof: AddProof?
+    }
 
     /// base64url → bytes, padding restored. Nil for anything else.
     static func bytes(base64URL text: String) -> Data? {

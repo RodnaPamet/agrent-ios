@@ -6,6 +6,10 @@ struct PasskeysView: View {
     @State private var store = PasskeysStore()
     @State private var removing: PasskeyAPI.Passkey?
     @State private var confirmingRemoval = false
+    /// Held only while it is typed: emptied on «Продължи», on «Отказ» and on
+    /// leaving the page.
+    @State private var password = ""
+    @FocusState private var passwordFocused: Bool
 
     var body: some View {
         List {
@@ -24,22 +28,32 @@ struct PasskeysView: View {
                             .disabled(store.busy)
                     }
                 } footer: {
-                    SectionFooter(store.failure ?? PasskeyText.intro)
+                    SectionFooter((store.askingForPassword ? nil : store.failure) ?? PasskeyText.intro)
                 }
                 .pageRow()
-                Section {
-                    Button(action: add) {
-                        HStack {
-                            Label(PasskeyText.add, systemImage: "person.badge.key")
-                            if store.busy { Spacer(); ProgressView() }
-                        }
+                if store.askingForPassword {
+                    passwordStep.pageRow()
+                } else if store.addProof == .signInAgain {
+                    Section {
+                        Text(PasskeyText.signInAgain).foregroundStyle(Palette.secondaryText)
                     }
-                    .disabled(store.busy)
-                    .accessibilityInputLabels(A11y.spokenNames(PasskeyText.add, "Add passkey"))
+                    .pageRow()
+                } else {
+                    Section {
+                        Button(action: startAdding) {
+                            HStack {
+                                Label(PasskeyText.add, systemImage: "person.badge.key")
+                                if store.busy { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(store.busy)
+                        .accessibilityInputLabels(A11y.spokenNames(PasskeyText.add, "Add passkey"))
+                    }
+                    .pageRow()
                 }
-                .pageRow()
             }
         }
+        .onDisappear { password = "" }
         .pageBackground()
         .inlineTitle(PasskeyText.title)
         .refreshable { await PullToRefresh.bounded { await store.load() } }
@@ -52,12 +66,50 @@ struct PasskeysView: View {
         }
     }
 
+    /// The account's password again, in the page rather than a sheet: iOS's
+    /// own passkey sheet comes up over it next.
+    private var passwordStep: some View {
+        Section {
+            SecureField(PasskeyText.password, text: $password, prompt: .fieldPrompt(PasskeyText.password))
+                .textContentType(.password)
+                .submitLabel(.continue)
+                .focused($passwordFocused)
+                .onSubmit { sendPassword() }
+                .disabled(store.busy)
+                .accessibilityInputLabels(A11y.spokenNames(PasskeyText.password, "Парола", "Password"))
+                .onAppear { passwordFocused = true }
+            Button(action: sendPassword) {
+                HStack {
+                    Text(PasskeyText.proceed)
+                    if store.busy { Spacer(); ProgressView() }
+                }
+            }
+            .disabled(password.isEmpty || store.busy)
+            .accessibilityInputLabels(A11y.Spoken.proceed)
+            Button(PasskeyText.cancel) {
+                password = ""
+                store.stopAskingForPassword()
+            }
+            .disabled(store.busy)
+            .accessibilityInputLabels(A11y.Spoken.cancel)
+        } footer: {
+            SectionFooter(store.failure ?? PasskeyText.passwordHint)
+        }
+    }
+
     private func askToRemove(_ passkey: PasskeyAPI.Passkey) {
         removing = passkey
         confirmingRemoval = true
     }
 
-    private func add() {
-        Task { await store.add() }
+    private func startAdding() {
+        Task { await store.startAdding() }
+    }
+
+    private func sendPassword() {
+        guard !password.isEmpty, !store.busy else { return }
+        let typed = password
+        password = ""
+        Task { await store.add(password: typed) }
     }
 }
