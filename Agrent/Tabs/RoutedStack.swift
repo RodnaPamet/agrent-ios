@@ -58,11 +58,13 @@ struct RoutedStack<Root: View>: View {
             NavigationStack(path: $router[path: surface]) { routed }
                 .environment(\.pushRoute, PushRouteAction { router[path: surface].append($0) })
                 .assistantLauncher(surface: surface, chrome: chrome)
+                .overlay(alignment: .bottom) { ChannelPostFailureBar().environment(chrome) }
                 .inner()
         } else {
             NavigationStack(path: $ownPath) { routed }
                 .environment(\.pushRoute, PushRouteAction { ownPath.append($0) })
                 .assistantLauncher(surface: nil, chrome: chrome)
+                .overlay(alignment: .bottom) { ChannelPostFailureBar().environment(chrome) }
                 .inner()
                 .onAppear(perform: ownStackAppeared)
                 .onDisappear { router?.coverGone(sheetID) }

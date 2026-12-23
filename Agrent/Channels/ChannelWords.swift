@@ -91,6 +91,12 @@ enum ChannelWords {
     static let postDeletedAnnouncement = "Публикацията е изтрита. Може да се върне само с «Отмени», "
         + "докато лентата е на екрана."
     static let postNotDeleted = "Публикацията не можа да бъде изтрита. Опитайте отново."
+    /// `lostAnswer`: the server was asked and never heard from, so neither
+    /// «изтрита» nor «не е изтрита» is known.
+    static func postStands(lostAnswer: Bool, because reason: String) -> String {
+        (lostAnswer ? "Не е сигурно, че публикацията е изтрита. Проверете в канала. "
+                    : "Публикацията не можа да бъде изтрита. ") + reason
+    }
 
     /// «Въпрос», «Решен въпрос», or nothing for a plain post.
     static func badge(_ post: ChannelPost) -> String? {

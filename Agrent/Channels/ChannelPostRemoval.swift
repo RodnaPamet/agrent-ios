@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// My own channel post or reply, deleted (agri-saas #3876): «Изтрий», the
 /// question, then «Отмени» for five seconds before anything is sent, as on
@@ -21,6 +22,13 @@ import Observation
 /// The same post is on the feed, in its thread and in a search at once, and a
 /// person can leave the screen inside the window. One store keeps all of them
 /// saying the same, and «Отмени» on whichever of the two is open.
+///
+/// ── A failure follows the person ──
+///
+/// They were told «Публикацията е изтрита.», and by the time the server says
+/// otherwise they may be anywhere in the app. So what went wrong is drawn by
+/// every stack (`ChannelPostFailureBar` in `RoutedStack`), and stays until
+/// they close it.
 @MainActor
 @Observable
 final class ChannelPostRemoval {
@@ -85,20 +93,52 @@ final class ChannelPostRemoval {
         let epoch = SessionEpoch.current
         if undoable == id { undoable = nil }
         stages[id] = .sent
+        // The server may have deleted it and only the answer been lost. It
+        // answers 204 again for a post already gone, so a lost answer is asked
+        // for once more before anything is said about it.
+        var lostAnswer = false
         do {
-            try await send(id)
+            do {
+                try await send(id)
+            } catch let error as URLError {
+                lostAnswer = Self.mayHaveArrived(error)
+                guard SessionEpoch.isCurrent(epoch) else { return }
+                try await send(id)
+            }
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return }
+            if let error = error as? URLError, Self.mayHaveArrived(error) { lostAnswer = true }
+            // Drawn as it came again. After a lost answer that may be wrong:
+            // `answers` makes the open feed or thread ask the server.
             stages[id] = nil
-            // A lost connection may have lost only the answer, so that one is
-            // said as a connection, and the list is read again either way.
-            failure = error is URLError ? UserMessage.text(for: error)
-                : UserMessage.named(error) ?? ChannelWords.postNotDeleted
+            let said = Self.failure(error, lostAnswer: lostAnswer)
+            failure = said
             answers += 1
+            // Here and not on a view: every open stack draws the bar, and each
+            // would say it again.
+            AccessibilityNotification.Announcement(said).post()
             return
         }
         guard SessionEpoch.isCurrent(epoch) else { return }
         answers += 1
+    }
+
+    /// False when the request cannot have left the phone, so the post is
+    /// certainly still there.
+    private static func mayHaveArrived(_ error: URLError) -> Bool {
+        switch error.code {
+        case .notConnectedToInternet, .dataNotAllowed, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost: false
+        default: true
+        }
+    }
+
+    /// The outcome first, then the reason: the reason alone («Няма интернет
+    /// връзка.») does not say what became of a post they were told is gone.
+    private static func failure(_ error: any Error, lostAnswer: Bool) -> String {
+        let reason = error is URLError ? UserMessage.text(for: error) : UserMessage.named(error)
+        if let reason { return ChannelWords.postStands(lostAnswer: lostAnswer, because: reason) }
+        return lostAnswer ? ChannelWords.postStands(lostAnswer: true, because: "Опитайте отново.")
+            : ChannelWords.postNotDeleted
     }
 
     /// Back to how a fresh launch finds it (`SessionReset`). What was still

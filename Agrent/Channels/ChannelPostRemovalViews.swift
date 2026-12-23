@@ -13,9 +13,9 @@ struct DeletePostItem: View {
 }
 
 extension View {
-    /// The question for `asking`, then the bar with «Отмени», or with what the
-    /// server said. On the feed and on a thread alike; `reload` runs after the
-    /// server answered.
+    /// The question for `asking`, then the bar with «Отмени». On the feed and on
+    /// a thread alike; `reload` runs after the server answered. A failure is
+    /// said by `ChannelPostFailureBar`, wherever the person is by then.
     func channelPostRemoval(asking: Binding<ChannelPost?>, reload: @escaping @MainActor () async -> Void) -> some View {
         modifier(ChannelPostRemovalChrome(asking: asking, reload: reload))
     }
@@ -34,13 +34,8 @@ private struct ChannelPostRemovalChrome: ViewModifier {
         content
             .safeAreaInset(edge: .bottom) {
                 if removal.undoable != nil {
-                    bar(ChannelWords.postDeleted, action: TreatmentRemoval.undoTitle, spoken: A11y.Spoken.undo) {
-                        removal.undo()
-                    }
-                } else if let failure = removal.failure {
-                    bar(failure, action: "Затвори", spoken: A11y.spokenNames("Затвори", "Close")) {
-                        removal.dismissFailure()
-                    }
+                    ChannelPostBar(text: ChannelWords.postDeleted, action: TreatmentRemoval.undoTitle,
+                                   spoken: A11y.Spoken.undo) { removal.undo() }
                 }
             }
             .alert(ChannelWords.deletePostTitle, isPresented: isAsking, presenting: asking) { post in
@@ -52,9 +47,6 @@ private struct ChannelPostRemovalChrome: ViewModifier {
                 Text(ChannelWords.deletePostMessage)
             }
             .onChange(of: removal.answers) { Task { await reload() } }
-            .onChange(of: removal.failure) { _, failure in
-                if let failure { AccessibilityNotification.Announcement(failure).post() }
-            }
     }
 
     private func remove(_ post: ChannelPost) {
@@ -64,8 +56,30 @@ private struct ChannelPostRemovalChrome: ViewModifier {
         said.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(said).post()
     }
+}
 
-    private func bar(_ text: String, action: String, spoken: [String], press: @escaping () -> Void) -> some View {
+/// What became of a delete that did not go through, over whichever stack is on
+/// screen (`RoutedStack`): the feed, «Канали» itself, or another tab. An
+/// overlay, so it moves nothing under it; the corner buttons rise above it as
+/// they do above any bottom bar. It waits while «Отмени» for a later post is
+/// up, which sits in the same place and lasts seconds.
+struct ChannelPostFailureBar: View {
+    @State private var removal = ChannelPostRemoval.shared
+
+    var body: some View {
+        if removal.undoable == nil, let failure = removal.failure {
+            ChannelPostBar(text: failure, action: "Затвори", spoken: A11y.Spoken.close) { removal.dismissFailure() }
+        }
+    }
+}
+
+private struct ChannelPostBar: View {
+    let text: String
+    let action: String
+    let spoken: [String]
+    let press: () -> Void
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(text)
                 .font(.subheadline)

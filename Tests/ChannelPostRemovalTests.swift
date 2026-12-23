@@ -9,6 +9,8 @@ final class ChannelPostRemovalTests: XCTestCase {
     private final class Sent {
         var ids: [String] = []
         var refusal: Error?
+        /// Refuses this many times, then answers.
+        var refusals = Int.max
     }
 
     private func post(_ id: String, by author: String = "me", deleted: Bool = false) -> ChannelPost {
@@ -20,7 +22,7 @@ final class ChannelPostRemovalTests: XCTestCase {
     private func removal(_ sent: Sent, window: Duration = .seconds(600)) -> ChannelPostRemoval {
         ChannelPostRemoval(window: window) { id in
             sent.ids.append(id)
-            if let refusal = sent.refusal { throw refusal }
+            if let refusal = sent.refusal, sent.ids.count <= sent.refusals { throw refusal }
         }
     }
 
@@ -74,12 +76,16 @@ final class ChannelPostRemovalTests: XCTestCase {
         XCTAssertTrue(removal.shown(post("a")).deleted)
     }
 
+    /// They were told it is deleted, so what is said is what became of the
+    /// post, never the reason alone.
     func testARefusedDeleteBringsThePostBackAndSaysWhy() async {
         let cases: [(any Error, String)] = [
             (APIClient.APIError.http(status: 500, code: "INTERNAL", message: nil), ChannelWords.postNotDeleted),
             (APIClient.APIError.http(status: 403, code: "CHANNEL_NOT_THE_AUTHOR", message: nil),
-             "Само авторът може да изтрие тази публикация."),
-            (URLError(.notConnectedToInternet), UserMessage.text(for: URLError(.notConnectedToInternet))),
+             "Публикацията не можа да бъде изтрита. Само авторът може да изтрие тази публикация."),
+            (URLError(.notConnectedToInternet), "Публикацията не можа да бъде изтрита. Няма интернет връзка."),
+            (URLError(.timedOut),
+             "Не е сигурно, че публикацията е изтрита. Проверете в канала. Сървърът не отговори навреме."),
         ]
         for (error, says) in cases {
             let sent = Sent()
@@ -91,6 +97,42 @@ final class ChannelPostRemovalTests: XCTestCase {
             XCTAssertEqual(removal.failure, says)
             XCTAssertEqual(removal.answers, 1, "the list is read again: the answer may be all that was lost")
         }
+    }
+
+    /// The server may have deleted it and only the answer been lost: it is
+    /// asked once more, answers 204 for a post already gone, and nothing is said.
+    func testALostAnswerIsAskedForOnceMore() async {
+        let sent = Sent()
+        sent.refusal = URLError(.networkConnectionLost)
+        sent.refusals = 1
+        let removal = self.removal(sent)
+        removal.remove("a")
+        await removal.commit("a")
+        XCTAssertEqual(sent.ids, ["a", "a"])
+        XCTAssertNil(removal.failure)
+        XCTAssertTrue(removal.shown(post("a")).deleted)
+
+        // A refusal is an answer, and is not asked for again.
+        let refused = Sent()
+        refused.refusal = APIClient.APIError.http(status: 403, code: "CHANNEL_NOT_THE_AUTHOR", message: nil)
+        let second = self.removal(refused)
+        second.remove("a")
+        await second.commit("a")
+        XCTAssertEqual(refused.ids, ["a"])
+    }
+
+    /// The person may have left the feed, or «Канали», before the server says
+    /// no: every stack draws the failure, on the bar and off it.
+    func testAFailureIsDrawnWhereverThePersonIs() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let stack = SignOutHygieneTests.code(try String(
+            contentsOf: root.appendingPathComponent("Agrent/Tabs/RoutedStack.swift"), encoding: .utf8))
+        XCTAssertEqual(stack.components(separatedBy: "NavigationStack(path:").count - 1, 2, "positive control")
+        XCTAssertEqual(stack.components(separatedBy: "ChannelPostFailureBar()").count - 1, 2)
+        let thread = try String(contentsOf: root.appendingPathComponent("Agrent/Channels/ChannelThreadView.swift"),
+                                encoding: .utf8)
+        XCTAssertTrue(thread.contains(".channelPostRemoval(asking: $deleting) { await loadPost(); await loadFirst() }"),
+                      "after a lost answer the thread goes on drawing a post that may be gone")
     }
 
     /// Signing out inside the window: the post is never deleted as the next

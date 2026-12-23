@@ -105,7 +105,7 @@ struct ChannelThreadView: View {
                              spoken: A11y.spokenNames("Отговори", "Reply")) { replying = true }
             }
         }
-        .refreshable { await PullToRefresh.bounded { await loadFirst() } }
+        .refreshable { await PullToRefresh.bounded { await loadPost(); await loadFirst() } }
         .task { await loadFirst() }
         .onAppear { UsageEvents.shared.screen(.channelThread) }
         // A frame names the channel, not the post, so any channel frame reads
@@ -118,7 +118,7 @@ struct ChannelThreadView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockingAuthor) {
             replies.removeAll { $0.authorUserId == blockingAuthor }
         }
-        .channelPostRemoval(asking: $deleting) { await loadFirst() }
+        .channelPostRemoval(asking: $deleting) { await loadPost(); await loadFirst() }
         .sheet(isPresented: $replying) {
             ChannelComposer(mode: .reply(postID: post.id)) { Task { await loadFirst() } }
         }
@@ -171,6 +171,13 @@ struct ChannelThreadView: View {
         if let id = await opener.open(handle: target.handle) {
             pushRoute(.directConversation(id: id, title: target.farm))
         }
+    }
+
+    /// The post itself as the server has it now: `loadFirst` reads only the
+    /// replies, so a post deleted by a request whose answer was lost would go
+    /// on being drawn. Unread, the one in hand stays.
+    private func loadPost() async {
+        if let now = try? await ChannelsAPI.post(post.id).post { post = now }
     }
 
     private func loadFirst() async {
