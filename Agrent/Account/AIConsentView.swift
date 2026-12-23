@@ -49,8 +49,8 @@ struct AIConsentSections: View {
             Text(AIConsentText.farmDataBody(consent.provider))
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
-            if !aiOn {
-                SectionFooter { Text(AIConsentText.farmDataNeedsAI) }
+            SectionFooter {
+                if !aiOn { Text(AIConsentText.farmDataNeedsAI) }
             }
         }
         .disabled(consent.saving)
