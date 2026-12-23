@@ -39,8 +39,11 @@ import Foundation
 /// is shown v3, with the note that the text changed, before its next
 /// publication, and `logoWithheld` offers it on a live page.
 ///
-/// The web's final v3 text at agri-saas #3802 (64befd1e), byte for byte
-/// (logo only, no photographs); the hash test moved with it.
+/// The web's final v3 text at agri-saas #3802's head 4c05e1400, byte for
+/// byte (logo only, no photographs); the hash test moved with it. Exactly
+/// "v3" is sent: a newer version is refused
+/// (`FARM_BRAND_CONSENT_VERSION_UNKNOWN`), an older one recorded with the
+/// logo kept off.
 enum PublishingConsent {
     static let version = "v3"
 
@@ -63,6 +66,9 @@ enum PublishingConsent {
     static let confirm = "Съгласявам се и публикувам"
     /// Said above the text when the farm agreed to an older one.
     static let stale = "Текстът за съгласие е обновен, откакто го потвърдихте. Прочетете го отново, преди страницата да стане публична."
+    /// The same on a page that is already public: it stays so, and the new
+    /// text brings the logo (`consentStaleLive`).
+    static let staleLive = "Страницата остава публична. Потвърдете новия текст, за да се покаже и логото."
 
     /// A live page whose logo the server keeps off it: the recorded agreement
     /// predates the text naming it. The web's words and button.

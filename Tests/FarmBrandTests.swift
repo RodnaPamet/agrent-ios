@@ -287,6 +287,14 @@ final class FarmBrandTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Agrent/Admin/PublicProfileView.swift"), encoding: .utf8)
         XCTAssertTrue(view.contains("if draft.logoWithheld {"), "positive control")
         XCTAssertTrue(view.contains("Button(PublishingConsent.logoWithheldAction) { askingConsent = true }"))
+        // On a live page the sheet says it stays public, not «before it becomes
+        // public» (`consentStaleLive` at #3802's 4c05e1400).
+        XCTAssertTrue(view.contains("live: draft?.published ?? false"), "the sheet doesn't know the page is live")
+        XCTAssertEqual(PublishingConsent.staleLive,
+                       "Страницата остава публична. Потвърдете новия текст, за да се покаже и логото.")
+        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Admin/PublishConsentSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("live ? PublishingConsent.staleLive : PublishingConsent.stale"))
     }
 
     /// Logo only (owner, 2026-12-22): photographs are refused by the server

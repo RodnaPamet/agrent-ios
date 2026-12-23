@@ -95,7 +95,7 @@ struct PublicProfileView: View {
             }
         }
         .sheet(isPresented: $askingConsent) {
-            PublishConsentSheet(stale: PublishingConsent.isStale(draft)) { published in
+            PublishConsentSheet(stale: PublishingConsent.isStale(draft), live: draft?.published ?? false) { published in
                 if published { note = Self.publishedNote }
                 await load()
             }
