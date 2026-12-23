@@ -189,13 +189,13 @@ enum AccountDeletionText {
     static let cancelCodeOnWeb = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
         + "Влезте в уеб приложението, въведете кода и отменете изтриването оттам."
 
-    /// The server's date, and what restoring does — including what it does
-    /// not: the sessions the request ended stay ended.
     /// agri-saas #3802's `account.security.deletion.pendingPublicPage`, word
     /// for word: the web says it on its own pending page.
     static let pendingPublicPage = "Ако публичната страница на Ваше стопанство е била свалена, отмяната не я връща "
         + "сама. Публикувайте я отново от редактора на публичния профил."
 
+    /// The server's date, and what restoring does — including what it does
+    /// not: the sessions the request ended stay ended.
     static func pending(erasesAt: Date?) -> String {
         let when = erasesAt.map {
             "Ще бъде изтрит на \(BgDate.fullEndingSentence($0)) Дотогава можете да го възстановите."

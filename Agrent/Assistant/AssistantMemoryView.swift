@@ -17,6 +17,9 @@ struct AssistantMemoryView: View {
     @State private var conversations = PastConversationsStore()
     @State private var editing: AssistantMemoryAPI.Point?
     @State private var confirmingPoints = false
+    /// «Изтрий всичко запомнено» went through: said above the empty list,
+    /// which otherwise looks the same as before when it was empty already.
+    @State private var allForgotten = false
     @State private var confirmingConversations = false
     /// A past conversation opened to read and continue (#525).
     @State private var reading: AssistantMemoryAPI.Conversation?
@@ -89,7 +92,13 @@ struct AssistantMemoryView: View {
         .confirmationDialog(AssistantMemoryText.forgetAllQuestion, isPresented: $confirmingPoints,
                             titleVisibility: .visible) {
             Button(AssistantMemoryText.forgetAll, role: .destructive) {
-                Task { await points.forgetAll() }
+                Task {
+                    guard await points.forgetAll() else { return }
+                    allForgotten = true
+                    var said = AttributedString(AssistantMemoryText.allForgotten)
+                    said.accessibilitySpeechAnnouncementPriority = .high
+                    AccessibilityNotification.Announcement(said).post()
+                }
             }
             .accessibilityInputLabels(A11y.spokenNames(AssistantMemoryText.forgetAll, "Delete all"))
             Button("Отказ", role: .cancel) {}
@@ -141,6 +150,12 @@ struct AssistantMemoryView: View {
             case .failed(let message):
                 failed(message) { await points.load() }
             case .loaded where points.points.isEmpty:
+                if allForgotten {
+                    Label(AssistantMemoryText.allForgotten, systemImage: "checkmark.circle")
+                        .foregroundStyle(Palette.success)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .pageRow()
+                }
                 empty(AssistantMemoryText.emptyTitle, AssistantMemoryText.emptyMessage)
                 // Offered with nothing listed too: «Изтрий всичко» deletes
                 // every row the person has, the earlier versions of a
@@ -406,6 +421,8 @@ enum AssistantMemoryText {
     static let forgottenAnnouncement = "Забравено. Можете да отмените."
     static let forgetAll = "Изтрий всичко запомнено"
     static let forgetAllQuestion = "Да забрави ли Агрент всичко запомнено?"
+    /// After «Изтрий всичко запомнено» went through: the phone's own.
+    static let allForgotten = "Изтрито е всичко запомнено."
     static let forgetAllNote = "Всичко запомнено ще бъде изтрито и няма да може да бъде върнато. Минали разговори остават."
     static let notForgotten = "Не е изтрито"
 

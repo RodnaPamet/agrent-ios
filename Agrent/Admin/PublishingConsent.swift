@@ -49,6 +49,8 @@ enum PublishingConsent {
 
     static let heading = "Съгласие за публикуване"
     static let intro = "Прочетете и потвърдете, преди страницата да стане публична."
+    /// The intro on a page that is public already (`consentIntroLive`).
+    static let introLive = "Прочетете новия текст и го потвърдете."
     static let body = """
         Публикуването прави страницата на стопанството достъпна за всеки в интернет, без профил и без вход.
 

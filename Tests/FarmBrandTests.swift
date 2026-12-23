@@ -295,6 +295,9 @@ final class FarmBrandTests: XCTestCase {
         let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Agrent/Admin/PublishConsentSheet.swift"), encoding: .utf8)
         XCTAssertTrue(sheet.contains("live ? PublishingConsent.staleLive : PublishingConsent.stale"))
+        // Nor does the intro say «before it becomes public» on a live page.
+        XCTAssertEqual(PublishingConsent.introLive, "Прочетете новия текст и го потвърдете.")
+        XCTAssertTrue(sheet.contains("Text(live ? PublishingConsent.introLive : PublishingConsent.intro)"))
     }
 
     /// Logo only (owner, 2026-12-22): photographs are refused by the server

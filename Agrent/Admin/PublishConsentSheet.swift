@@ -43,7 +43,7 @@ struct PublishConsentSheet: View {
                     }
                 }
                 Section {
-                    Text(PublishingConsent.intro)
+                    Text(live ? PublishingConsent.introLive : PublishingConsent.intro)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(PublishingConsent.body)
                         .fixedSize(horizontal: false, vertical: true)

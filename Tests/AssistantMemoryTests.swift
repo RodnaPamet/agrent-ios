@@ -161,7 +161,8 @@ final class AssistantMemoryTests: XCTestCase {
         let memory = store(calls)
         await memory.load()
         memory.forget(wheat)
-        await memory.forgetAll()
+        let done = await memory.forgetAll()
+        XCTAssertTrue(done, "the screen is told it went through")
         XCTAssertEqual(calls.log, ["forget all"], "the swiped point goes with the rest, not on its own")
         XCTAssertEqual(memory.points, [])
         XCTAssertNil(memory.undoable)
@@ -176,7 +177,8 @@ final class AssistantMemoryTests: XCTestCase {
         await memory.load()
         memory.forget(wheat)
         calls.refusal = URLError(.timedOut)
-        await memory.forgetAll()
+        let done = await memory.forgetAll()
+        XCTAssertFalse(done, "nothing is said to have gone")
         XCTAssertEqual(memory.points, [wheat, short])
         XCTAssertNotNil(memory.failure)
     }
@@ -433,5 +435,18 @@ final class AssistantMemoryTests: XCTestCase {
     private func source(_ relative: String) throws -> String {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         return try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
+    }
+
+    /// After «Изтрий всичко запомнено» the screen says it went through, even
+    /// when the list was already empty and would look the same.
+    func testDeletingEverythingIsSaid() throws {
+        XCTAssertTrue(UserMessage.isBulgarianSentence(AssistantMemoryText.allForgotten))
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let view = try String(contentsOf: root.appendingPathComponent("Agrent/Assistant/AssistantMemoryView.swift"),
+                              encoding: .utf8)
+        XCTAssertTrue(view.contains("guard await points.forgetAll() else { return }"))
+        XCTAssertTrue(view.contains("AttributedString(AssistantMemoryText.allForgotten)"), "not announced")
+        XCTAssertTrue(view.contains("if allForgotten {"), "not shown")
+        XCTAssertTrue(view.contains("Task { await conversations.forgetAll() }"), "positive control")
     }
 }
