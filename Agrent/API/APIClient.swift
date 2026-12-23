@@ -1515,7 +1515,15 @@ actor APIClient {
     /// them; `AIConsent` asks the person before the next AI request.
     static let aiConsentNotification = Notification.Name("bg.agrent.app.aiConsent")
 
+    /// Posted when an AI route answered `403 AI_EXTRA_DATA_CONSENT_REQUIRED`:
+    /// the second answer is off, and `AIConsent` records it so.
+    static let aiExtraDataNotification = Notification.Name("bg.agrent.app.aiExtraData")
+
     nonisolated static func noteAIConsent(status: Int, code: String?, params: [String: String]?) {
+        if status == 403, code == "AI_EXTRA_DATA_CONSENT_REQUIRED" {
+            NotificationCenter.default.post(name: aiExtraDataNotification, object: nil)
+            return
+        }
         guard status == 403, code == "AI_CONSENT_REQUIRED" else { return }
         var info: [String: String] = [:]
         if let provider = params?["provider"] { info["provider"] = provider }

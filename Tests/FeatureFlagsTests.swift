@@ -171,7 +171,7 @@ final class FeatureFlagsTests: XCTestCase {
         // The second producer, the foreground refresh: fresh or nothing.
         XCTAssertTrue(code.contains("guard case .loaded(let fresh, .fresh) = answer else {"),
                       "refresh() adopts flags from an answer not known to be fresh")
-        XCTAssertTrue(code.contains("commit(fresh, freshFlags: .some(fresh.featureFlags))"))
+        XCTAssertTrue(code.contains("commit(fresh, freshFlags: .some(fresh.featureFlags), consentMark: consentMark)"))
         // Nothing writes flags to disk: no UserDefaults / AppStorage in the store.
         let store = try String(contentsOf: root.appendingPathComponent("Agrent/Core/FeatureFlags.swift"),
                                encoding: .utf8)
