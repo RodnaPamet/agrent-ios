@@ -20,6 +20,9 @@ import SwiftUI
 struct PublishConsentSheet: View {
     /// The farm agreed once, to an older text.
     let stale: Bool
+    /// The page is published already: «before it becomes public» would be
+    /// untrue, so the note says it stays public (the web's choice too).
+    var live = false
     /// Called with whether the page went public, after either call landed.
     let onDone: @MainActor (_ published: Bool) async -> Void
 
@@ -34,12 +37,13 @@ struct PublishConsentSheet: View {
             PageForm {
                 if stale {
                     Section {
-                        Label(PublishingConsent.stale, systemImage: "exclamationmark.circle")
+                        Label(live ? PublishingConsent.staleLive : PublishingConsent.stale,
+                              systemImage: "exclamationmark.circle")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Section {
-                    Text(PublishingConsent.intro)
+                    Text(live ? PublishingConsent.introLive : PublishingConsent.intro)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(PublishingConsent.body)
                         .fixedSize(horizontal: false, vertical: true)

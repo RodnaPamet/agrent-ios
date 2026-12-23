@@ -6,9 +6,11 @@ import Foundation
 /// across farms").
 ///
 /// The person sees it, corrects it and deletes it ("Yes, see and delete").
-/// A deleted point stays deleted: the server never learns it again from the
-/// same words (rule 5 of the design the owner adopted). An edited one is the
-/// person's and is never rewritten (rule 6).
+/// «Изтрий» deletes for real (owner ruling 2026-12-22, agri-saas #3811): the
+/// row goes, and nothing is kept to recognise it by, so a point the person
+/// says again may be remembered again. «Изтрий всичко» deletes every row of
+/// theirs, earlier versions of a corrected point included. An edited one is
+/// the person's and is never rewritten (rule 6).
 enum AssistantMemoryAPI {
     static let path = "/api/account/assistant-memory"
     static func pointPath(_ id: String) -> String { "\(path)/\(URLEscape.segment(id))" }

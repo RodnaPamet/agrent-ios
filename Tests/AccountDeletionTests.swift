@@ -183,4 +183,16 @@ final class AccountDeletionTests: XCTestCase {
         // suspended screen's «Спри изтриването», both through AuthClient.
         XCTAssertEqual(cancellers, ["Auth/AuthClient.swift"])
     }
+
+    /// Restoring the account doesn't republish a page the deletion took down,
+    /// and the recovery screen says so in the web's words.
+    func testTheRecoveryScreenSaysThePageStaysDown() throws {
+        XCTAssertEqual(AccountDeletionText.pendingPublicPage,
+                       "Ако публичната страница на Ваше стопанство е била свалена, отмяната не я връща сама. "
+                       + "Публикувайте я отново от редактора на публичния профил.")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let view = try String(contentsOf: root.appendingPathComponent("Agrent/Auth/DeletionPendingView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains("Text(Words.pending(erasesAt: erasesAt))"), "positive control")
+        XCTAssertTrue(view.contains("Text(Words.pendingPublicPage)"))
+    }
 }

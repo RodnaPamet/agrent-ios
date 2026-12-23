@@ -119,7 +119,10 @@ final class ForgettableList<Item: Identifiable & Equatable & Sendable> where Ite
     }
 
     /// «Изтрий всичко», asked first by the screen: nothing comes back.
-    func forgetAll() async {
+    /// True when the server deleted it all, so the screen can say so: on an
+    /// already empty list nothing else would change.
+    @discardableResult
+    func forgetAll() async -> Bool {
         timer?.cancel()
         timer = nil
         undoable = nil
@@ -128,11 +131,13 @@ final class ForgettableList<Item: Identifiable & Equatable & Sendable> where Ite
             try await api.forgetAll()
             state = .loaded([], .fresh)
             hidden = []
+            return true
         } catch {
             // Nothing was forgotten, the swiped one included, whose send
             // this cancelled: back in the list, as it is on the server.
             hidden = []
             failure = UserMessage.text(for: error)
+            return false
         }
     }
 
