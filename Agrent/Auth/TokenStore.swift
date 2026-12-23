@@ -55,6 +55,14 @@ struct Tokens: Codable, Equatable, Sendable {
     /// and the next sign-in's id differs from it.
     var sessionID: String? = nil
 
+    /// This account gained a farm after the access token was minted, so the
+    /// token's `memberships` claim lacks it and the server's edge refuses that
+    /// farm until a refresh. NOT an expiry: the token still opens every other
+    /// farm, so a refresh the server puts off (429) must not cost those
+    /// (`APIClient.usableTokens`). Gone with the next pair, as
+    /// `APIClient.rotated` does not carry it.
+    var farmsStale: Bool? = nil
+
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
 }
 

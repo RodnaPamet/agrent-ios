@@ -404,7 +404,7 @@ final class SignOutHygieneTests: XCTestCase {
         XCTAssertEqual(api.components(separatedBy: "TokenStore.clear(ifRefreshToken: seen.refreshToken)").count - 1, 1,
                        "a refused refresh clears whichever session is stored now")
         // The current session's by construction: the terms just accepted and
-        // the farm just created (#297), each expiring the token it holds.
+        // the farm just gained (#297), each marking the token it holds.
         // And a key just spent (agri-saas #3463), and an age just declared
         // (agri-saas OD33), the same way. And the key screen's re-check (#898),
         // twice: the token expired before it asks, and the access mark off once

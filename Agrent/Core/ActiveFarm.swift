@@ -204,6 +204,9 @@ final class FarmStore {
     @Sendable static func dropCachedFarms(_ userID: String, _ slugs: Set<String>) async {
         await ResponseCache.shared.retainFarms(userID: userID, slugs: slugs)
     }
+    /// The list has a farm this phone did not know: the access token predates
+    /// it (`APIClient.membershipsChanged`).
+    @ObservationIgnored private let farmGained: @MainActor () async -> Void
     @ObservationIgnored private let onFarmChange: @MainActor () -> Void
     @ObservationIgnored private let adoptRole: @MainActor (Farm?) -> Void
 
@@ -228,6 +231,7 @@ final class FarmStore {
         loadMe: @escaping @MainActor () async -> CurrentUser? = { await CurrentUserStore.shared.load() },
         loadFarms: @escaping @MainActor () async throws -> [FarmsAPI.Membership] = { try await FarmsAPI.farms() },
         dropLostFarms: @escaping @Sendable (String, Set<String>) async -> Void = FarmStore.dropCachedFarms,
+        farmGained: @escaping @MainActor () async -> Void = { await APIClient.shared.membershipsChanged() },
         onFarmChange: @escaping @MainActor () -> Void = { FarmStore.resetFarmState() },
         adoptRole: @escaping @MainActor (Farm?) -> Void = {
             CurrentUserStore.shared.adoptRoleHere($0?.role, permissions: $0?.permissions)
@@ -239,6 +243,7 @@ final class FarmStore {
         self.loadMe = loadMe
         self.loadFarms = loadFarms
         self.dropLostFarms = dropLostFarms
+        self.farmGained = farmGained
         self.onFarmChange = onFarmChange
         self.adoptRole = adoptRole
         #if DEBUG
@@ -364,6 +369,14 @@ final class FarmStore {
                 // `reset()` already let go of this task; touching `listing`
                 // now could release a NEWER session's request instead.
                 guard SessionEpoch.isCurrent(epoch) else { return }
+                // Before the list is shown or a farm on it opened, so the new
+                // farm's first request already goes out with a token that has
+                // it. Inside the loop: a farm created or opened during this
+                // wait makes the list an old one, like one during the read.
+                if let answer, hasNewFarm(answer) {
+                    await farmGained()
+                    guard SessionEpoch.isCurrent(epoch) else { return }
+                }
             } while answer != nil && choice != choices
             listing = nil
             guard let answer else {
@@ -375,6 +388,22 @@ final class FarmStore {
         }
         listing = task
         await task.value
+    }
+
+    /// Whether `list` has a farm this phone did not know it belonged to —
+    /// joined by an invitation accepted in the browser, most of all.
+    ///
+    /// Against what THIS SESSION has seen: the last list and the open farm, or
+    /// nothing when the person is known to have no farm. The first list after
+    /// a launch has nothing to compare with and counts as nothing new, or every
+    /// launch would spend a token refresh on each person with two farms. A
+    /// farm joined while the app was closed is caught by its first refusal
+    /// instead (`APIClient.tokenMayPredateFarm`).
+    private func hasNewFarm(_ list: [FarmsAPI.Membership]) -> Bool {
+        var known = Set(farms?.map(\.slug) ?? [])
+        if farms == nil, state != .none { return false }
+        if let activeFarm { known.insert(activeFarm.slug) }
+        return list.contains { !known.contains($0.slug) }
     }
 
     /// The list as the server has it NOW. The one place a farm is closed for

@@ -2590,3 +2590,11 @@ be read outdoors fails before any parity gap matters.
   - Not covered: an open listing's own page, and signals sent while the app was in the background (the server keeps none). Pull to refresh works as before.
 - **What moderators can do (#899).** The review notes no longer claim a channel ban. Nothing on the server sets one before agri-saas #3785.
 - **Unverified:** no held account has been let through on the real server, since registration is not open yet, and no live signal has been watched on a phone.
+
+### Built — a farm joined in the browser opens at once (2026-12-23)
+
+- **The gap:** the access token lists the person's farms as they were when it was minted, and the server's edge checks that list. After an invitation accepted in the browser the phone listed the new farm, and every request to it was refused for up to 15 minutes. Only a farm created on the phone marked the token.
+- **The mark:** a farm new to `GET /api/me/farms` marks the token (`Tokens.farmsStale`), and the next request refreshes first. A mark and not an expiry: if the server puts that refresh off, the other farms go on with the token in hand.
+- **The refusal:** a farm joined while the app was closed is caught by its first 403, `cross_tenant_access_denied` or, for a person whose first farm it is, `no_tenant_access`. One refresh and one more try, then none for that farm for 5 minutes, as a farm the person has left answers the same.
+- **A refresh answered 429** never signed anybody out, but every later request asked again. Now nobody asks before `Retry-After` has passed.
+- **Unverified:** no invitation has been accepted against the real server, and no live 429 has been met.
