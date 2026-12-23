@@ -26,8 +26,17 @@ import SwiftUI
 /// screen — `/me` refuses it — but a lifted suspension leaves the
 /// moderator's erasure running, and `/me` then reports it like the person's
 /// own.
+///
+/// ── Handing a farm over meanwhile (owner, 2026-12-22) ──
+///
+/// A person who deleted without handing their farms over can still do it
+/// here while the deletion is pending: «Предай стопанствата си», shown only
+/// when the server names a farm this person alone owns that has other people
+/// in it. Nothing else of the app opens for it.
 struct DeletionPendingView: View {
     let erasesAt: Date?
+    @State private var handover = FarmHandoverStore()
+    @State private var handingOver = false
 
     @Environment(AuthClient.self) private var auth
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -91,6 +100,18 @@ struct DeletionPendingView: View {
                         .accessibilityInputLabels(A11y.Spoken.restoreAccount)
                     }
 
+                    if !auth.cancelRefused, !(handover.farms ?? []).filter({ $0.otherActiveMembers > 0 }).isEmpty {
+                        Button {
+                            handingOver = true
+                        } label: {
+                            Label(FarmHandoverText.open, systemImage: "person.badge.key")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(auth.cancellingDeletion)
+                        .accessibilityInputLabels(A11y.Spoken.farmHandover)
+                    }
+
                     // The one question any Изход asks (`SignOutConfirmation`).
                     // Leaving keeps the deletion as it is.
                     Button(role: .destructive) {
@@ -107,6 +128,8 @@ struct DeletionPendingView: View {
                     .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
                 .controlSize(.large)
+                // A farm's code, when the cancel is refused for want of it.
+                .modifier(CancelSecondFactorPrompt(auth: auth))
             }
             // None of the 24 at the accessibility sizes, as `SuspendedView`:
             // there one long word is wider than what it leaves.
@@ -116,6 +139,10 @@ struct DeletionPendingView: View {
         .task {
             try? await Task.sleep(for: .milliseconds(600))
             titleFocused = true
+        }
+        .task { await handover.load() }
+        .sheet(isPresented: $handingOver) {
+            FarmHandoverSheet(store: handover)
         }
         // A final refusal removes «Възстанови профила» from under the cursor;
         // Изход is the only way on, so that is where it goes. The refusal

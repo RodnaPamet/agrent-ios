@@ -23,10 +23,23 @@ import SwiftUI
 /// Like Изход, a confirmation before anything is sent. Not more than that:
 /// the grace period is what protects against a mistake, and App Review
 /// expects deletion to be easy to reach and to finish.
+///
+/// ── A sole owner's farms first (owner, 2026-12-22) ──
+///
+/// Above the request, the farms this person is the only owner of, each with
+/// a way to hand it over (`FarmHandoverSections`). Not a step to pass: the
+/// request stays one tap away, and with a farm still unhanded the question
+/// says what that leaves behind and its button reads «Продължи без
+/// предаване». Unread or unknown, nothing is shown and the question is the
+/// ordinary one.
 struct DeleteAccountView: View {
     @Environment(AuthClient.self) private var auth
     @State private var confirming = false
     @State private var failure: String?
+    /// The request's answer was lost: it may have been recorded.
+    @State private var unknown = false
+    @State private var confirmingSignOut = false
+    @State private var handover = FarmHandoverStore()
 
     private typealias Words = AccountDeletionText
 
@@ -41,6 +54,8 @@ struct DeleteAccountView: View {
             }
             .pageRow()
 
+            FarmHandoverSections(store: handover)
+
             Section {
                 Button(role: .destructive) {
                     confirming = true
@@ -54,30 +69,52 @@ struct DeleteAccountView: View {
                             .foregroundStyle(Palette.destructive)
                     }
                 }
-                .disabled(auth.requestingDeletion)
+                .disabled(auth.requestingDeletion || handover.sending != nil)
                 .accessibilityInputLabels(A11y.Spoken.deleteAccount)
                 // On the row that asks: the dialog animates from its trigger.
                 .confirmationDialog(Words.confirmTitle, isPresented: $confirming, titleVisibility: .visible) {
-                    Button(Words.action, role: .destructive) {
-                        Task { await delete() }
+                    if handover.unhandedShared.isEmpty {
+                        Button(Words.action, role: .destructive) {
+                            Task { await delete() }
+                        }
+                        .accessibilityInputLabels(A11y.Spoken.deleteAccount)
+                    } else {
+                        Button(FarmHandoverText.continueWithout, role: .destructive) {
+                            Task { await delete() }
+                        }
+                        .accessibilityInputLabels(A11y.Spoken.continueWithoutHandover)
                     }
-                    .accessibilityInputLabels(A11y.Spoken.deleteAccount)
                     Button("Отказ", role: .cancel) {}
                         .accessibilityInputLabels(A11y.Spoken.cancel)
                 } message: {
-                    Text(Words.confirmMessage)
+                    Text(Self.confirmMessage(leaving: handover.unhandedShared.map(\.farmName)))
+                }
+                // As the web offers its sign-in link: signing in again shows
+                // which it was — the recovery screen if it was recorded.
+                // Through the one question every Изход asks
+                // (`SignOutConfirmation`): records not yet sent are lost with
+                // the session, and that is said before it ends.
+                if unknown {
+                    Button(Words.signInAgain) { confirmingSignOut = true }
+                        .accessibilityInputLabels(A11y.Spoken.signInAgain)
+                        .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
             } footer: {
                 SectionFooter {
                     if let failure {
-                        Text(failure).foregroundStyle(Palette.error)
+                        // Unknown is a warning, as on the web: nothing is
+                        // known to have failed.
+                        Text(failure).foregroundStyle(unknown ? Palette.warning : Palette.error)
                     }
                 }
             }
             .pageRow()
         }
         .pageBackground()
+        // The handover's question and code sheet, once for the whole list.
+        .farmHandoverPrompts(handover)
         .inlineTitle(Words.title)
+        .task { await handover.load() }
         .onChange(of: failure) { _, failure in
             guard let failure else { return }
             var line = AttributedString(failure)
@@ -86,16 +123,27 @@ struct DeleteAccountView: View {
         }
     }
 
+    /// The question's words: the ordinary ones, after a warning for each farm
+    /// left with nobody to run it.
+    nonisolated static func confirmMessage(leaving farms: [String]) -> String {
+        (farms.map(FarmHandoverText.warning) + [AccountDeletionText.confirmMessage]).joined(separator: " ")
+    }
+
     /// Sent once, by `AuthClient`. If it landed, this phone's session is
     /// gone with every other and the app goes to the sign-in screen; if it
     /// did not, the person can ask again — the server does not restart the
     /// clock for a second request.
     private func delete() async {
         failure = nil
+        unknown = false
         do {
             try await auth.requestAccountDeletion()
         } catch {
-            failure = UserMessage.text(for: error)
+            // No answer, or a 5xx, which can come after the write committed
+            // (agri-saas #3792): not «not recorded». A 401 never reaches
+            // here — `AuthClient` ends the session on it.
+            unknown = ChatPolicy.outcomeUnknown(error)
+            failure = unknown ? Words.requestUnknown : UserMessage.text(for: error)
         }
     }
 }
@@ -134,6 +182,12 @@ enum AccountDeletionText {
     /// Said once the farm has replaced the recovery screen: nothing else
     /// would tell a VoiceOver user that the restore worked.
     static let restored = "Профилът е възстановен."
+    /// A farm wants its second factor before the cancel is honoured
+    /// (agri-saas #3792) and the refusal names none: the phone has nowhere to
+    /// send a code, so it says where one can be given. The phone's own; the
+    /// named case is `AccountSuspensionText.codeNeeded`.
+    static let cancelCodeOnWeb = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
+        + "Влезте в уеб приложението, въведете кода и отменете изтриването оттам."
 
     /// The server's date, and what restoring does — including what it does
     /// not: the sessions the request ended stay ended.
@@ -150,15 +204,26 @@ enum AccountDeletionText {
     /// recovery screen if it was.
     static let sessionEnded = "Сесията Ви е прекратена и заявката за изтриване вероятно е приета. "
         + "Влезте отново, за да видите състоянието на профила."
+    /// The request's answer was lost to a timeout or a 5xx: agri-saas
+    /// #3792's `requestOutcome.unknown` and `signInAgain`.
+    static let requestUnknown = "Не знаем дали заявката е получена — може да е записана. Влезте отново, за да проверите."
+    static let signInAgain = "Влезте отново"
 
     /// On the sign-in screen once the request is recorded: the server's date,
-    /// never one computed here, and how to undo it.
-    static func requested(erasesAt: Date?) -> String {
-        guard let erasesAt else {
-            return "Профилът Ви ще бъде изтрит. Докато срокът тече, можете да влезете отново "
-                + "и да го възстановите."
+    /// or its number of days, never one computed here, and how to undo it.
+    ///
+    /// agri-saas #3792's `login.deletionRequested` / `…NoDate`, but for the
+    /// way back: the web's «отменете от „Профил“ → „Сигурност“» is the web's
+    /// page, and on the phone signing in opens «Възстанови профила» itself.
+    static func requested(erasesAt: Date?, graceDays: Int? = nil) -> String {
+        let back = " Ако промените решението си, влезте отново и възстановете профила."
+        if let erasesAt {
+            return "Заявката за изтриване е записана. Профилът Ви ще бъде изтрит на "
+                + BgDate.fullEndingSentence(erasesAt) + back
         }
-        return "Профилът Ви ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) Дотогава можете "
-            + "да влезете отново и да го възстановите."
+        if let graceDays, graceDays > 0 {
+            return "Заявката за изтриване е записана. Профилът Ви ще бъде изтрит след \(graceDays) дни." + back
+        }
+        return "Заявката за изтриване е записана." + back
     }
 }

@@ -26,7 +26,11 @@ final class AccountDeletionTests: XCTestCase {
         // The spec makes `erasesAt` nullable; a missing date costs the date,
         // never the answer that the request was recorded.
         let undated = #"{"requested":true,"alreadyRequested":false,"erasesAt":null,"graceDays":30,"sessionsRevoked":1}"#
-        XCTAssertNil(try JSONDecoder().decode(AccountDeletionAPI.Requested.self, from: Data(undated.utf8)).erasesAt)
+        let dateless = try JSONDecoder().decode(AccountDeletionAPI.Requested.self, from: Data(undated.utf8))
+        XCTAssertNil(dateless.erasesAt)
+        XCTAssertEqual(dateless.graceDays, 30, "said instead of the date")
+        let odd = #"{"requested":true,"graceDays":"thirty"}"#
+        XCTAssertNil(try JSONDecoder().decode(AccountDeletionAPI.Requested.self, from: Data(odd.utf8)).graceDays)
     }
 
     /// Nothing pending is success, not an error.
@@ -44,11 +48,17 @@ final class AccountDeletionTests: XCTestCase {
         let date = try XCTUnwrap(BgDate.parseInstant("2026-11-10T21:04:00.000Z"))
         let dated = AccountDeletionText.requested(erasesAt: date)
         XCTAssertTrue(dated.contains(BgDate.fullEndingSentence(date)), dated)
-        XCTAssertTrue(dated.contains("възстановите"), "the way back is not said")
+        XCTAssertTrue(dated.contains("възстановете профила"), "the way back is not said")
         XCTAssertFalse(dated.contains(".."), "the year's «г.» and a full stop: \(dated)")
+        XCTAssertFalse(dated.contains("Сигурност"), "the web's page, not the phone's way back")
         let undated = AccountDeletionText.requested(erasesAt: nil)
-        XCTAssertTrue(undated.contains("възстановите"))
-        for text in [dated, undated, AccountDeletionText.confirmMessage, AccountDeletionText.sessionEnded]
+        XCTAssertTrue(undated.contains("възстановете профила"))
+        // With no date, the server's number of days (#3792's
+        // `login.deletionRequestedNoDate`).
+        let days = AccountDeletionText.requested(erasesAt: nil, graceDays: 30)
+        XCTAssertTrue(days.contains("ще бъде изтрит след 30 дни."), days)
+        for text in [dated, undated, days, AccountDeletionText.confirmMessage, AccountDeletionText.sessionEnded,
+                     AccountDeletionText.requestUnknown]
             + AccountDeletionText.explanation {
             XCTAssertTrue(text.hasSuffix("."), text)
         }
