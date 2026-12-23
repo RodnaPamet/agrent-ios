@@ -111,10 +111,13 @@ struct NewsStrip: View {
                     NewsGlyph(openTopics: openTopics)
                     NewsTape(headlines: headlines, open: open)
                 }
-            } else if let item = current {
+            } else {
+                // A final `else`, so the Group is never empty and the
+                // `onChange`s below always have a view (#428). The caller
+                // shows the strip only with headlines, so `current` is there.
                 HStack(spacing: 4) {
                     NewsGlyph(openTopics: openTopics)
-                    headline(item)
+                    if let item = current { headline(item) }
                     if headlines.count > 1 { nextButton }
                 }
             }

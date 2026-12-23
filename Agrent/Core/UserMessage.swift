@@ -303,6 +303,11 @@ enum UserMessage {
         case "AI_CONSENT_REQUIRED":
             guard let provider = params?["provider"], !provider.isEmpty else { return nil }
             return "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ, \(provider)."
+        case "AI_EXTRA_DATA_CONSENT_REQUIRED":
+            // agri-saas #3789's `errors.AI_EXTRA_DATA_CONSENT_REQUIRED`, with
+            // the provider the server names.
+            guard let provider = params?["provider"], !provider.isEmpty else { return nil }
+            return "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, \(provider)."
         case "MODULE_DISABLED":
             // `params.reason` says which half of AVAILABLE refused (agri-saas
             // #1688): the remedies differ, and only "tenant" has someone who
@@ -1106,13 +1111,17 @@ enum UserMessage {
         // anyway, through `AIConsent`. The version mismatch is the phone's
         // own: its wording is older than the server's, and re-reading this
         // build's text would not show the new one.
+        // `AI_EXTRA_DATA_CONSENT_REQUIRED` is the server catalogue's at
+        // agri-saas #3789's merge f6a767457, the provider added by
+        // `interpolated` when the server names one.
+        "AI_EXTRA_DATA_CONSENT_REQUIRED": "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ.",
+        "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
+        "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
+        "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
         // Handing a farm over before deleting the account (owner,
         // 2026-12-22): agri-saas #3792's `errors.*` at 41a50947.
         "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
         "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик: трябва да е активен член, който не е механизатор и чийто профил не е спрян или заявен за изтриване.",
-        "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
-        "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
-        "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // A direct message carries the farm the person writes as (agri-saas
