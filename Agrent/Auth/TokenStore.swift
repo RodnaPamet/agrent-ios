@@ -62,8 +62,19 @@ struct Tokens: Codable, Equatable, Sendable {
     /// (`APIClient.usableTokens`). Gone with the next pair, as
     /// `APIClient.rotated` does not carry it.
     var farmsStale: Bool? = nil
+    /// When the server issued this pair to the phone. Absent on a pair stored
+    /// before it existed, which reads as not fresh.
+    var mintedAt: Date? = nil
 
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
+
+    /// Issued within the last two minutes, so what its claims say is what the
+    /// server would say now, and a refresh spent to ask again buys nothing. A
+    /// date ahead of the clock is a clock that was changed: not fresh.
+    func isFresh(at now: Date = Date()) -> Bool {
+        guard let mintedAt else { return false }
+        return (0..<120).contains(now.timeIntervalSince(mintedAt))
+    }
 }
 
 enum TokenStore {

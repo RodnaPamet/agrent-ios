@@ -137,13 +137,14 @@ final class AccessRecheckTests: XCTestCase {
         var asked = 0
         var error: (any Error)?
         var clock = ContinuousClock.now
+        var tokenIsFresh = false
     }
 
     private func makeRecheck(_ server: Server) -> AccessRecheck {
         AccessRecheck(ask: {
             server.asked += 1
             if let error = server.error { throw error }
-        }, now: { server.clock })
+        }, tokenIsFresh: { server.tokenIsFresh }, now: { server.clock })
     }
 
     private func refusal(_ code: String, status: Int = 403) -> APIClient.APIError {
@@ -207,6 +208,45 @@ final class AccessRecheckTests: XCTestCase {
         XCTAssertEqual(server.asked, 3, "and so does the wait running out")
     }
 
+    /// A new person meets the screen seconds after signing in: their token has
+    /// just said they are held. It counts as no ask, so the next return does.
+    func testAFreshTokenIsNotSpentOnAnAutomaticAsk() async {
+        let server = Server()
+        server.tokenIsFresh = true
+        let recheck = makeRecheck(server)
+        let skipped = await recheck.check()
+        XCTAssertFalse(skipped)
+        XCTAssertEqual(server.asked, 0)
+        XCTAssertNil(recheck.failure)
+        _ = await recheck.check(byHand: true)
+        XCTAssertEqual(server.asked, 1, "a press asks whatever the token's age")
+        let later = makeRecheck(server)
+        _ = await later.check()
+        server.tokenIsFresh = false
+        _ = await later.check()
+        XCTAssertEqual(server.asked, 2, "the skipped ask was counted as one")
+    }
+
+    /// A check that got no answer leaves the token as it was, so «Продължи»
+    /// goes straight out; and the press may refresh although a wait is on.
+    /// Read from the source: the pair is the simulator's real Keychain.
+    func testAFailedCheckDoesNotStandBeforeTheKey() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let key = SignOutHygieneTests.code(try String(
+            contentsOf: root.appending(path: "Agrent/Auth/AccessKey.swift"), encoding: .utf8))
+        XCTAssertNotNil(key.range(
+            of: #"static func askWhetherHeld\(\) async throws \{\s*try await APIClient\.shared\.renewToken\(\)"#,
+            options: .regularExpression))
+        XCTAssertNotNil(key.range(
+            of: #"await APIClient\.shared\.tryRefreshAgain\(\)\s*return try await APIClient\.shared\.post\(path"#,
+            options: .regularExpression))
+        let api = SignOutHygieneTests.code(try String(
+            contentsOf: root.appending(path: "Agrent/API/APIClient.swift"), encoding: .utf8))
+        XCTAssertNotNil(api.range(
+            of: #"func renewToken\(\) async throws \{\s*_ = try await refresh\(currentTokens\(\)\)\s*\}"#,
+            options: .regularExpression), "the check writes the token before it has an answer")
+    }
+
     /// Offline it says so, and the next return asks again without waiting:
     /// nothing reached the server.
     func testOfflineIsSaidAndTheNextReturnAsksAgain() async {
@@ -229,7 +269,7 @@ final class AccessRecheckTests: XCTestCase {
         let recheck = AccessRecheck(ask: {
             asked += 1
             try await Task.sleep(for: .milliseconds(50))
-        })
+        }, tokenIsFresh: { false })
         async let first = recheck.check()
         async let second = recheck.check(byHand: true)
         let answers = await [first, second]
@@ -239,7 +279,7 @@ final class AccessRecheckTests: XCTestCase {
 
     /// A key spent while a question is out drops the question.
     func testASpentKeyDropsTheQuestion() async {
-        let recheck = AccessRecheck(ask: { try await Task.sleep(for: .seconds(60)) })
+        let recheck = AccessRecheck(ask: { try await Task.sleep(for: .seconds(60)) }, tokenIsFresh: { false })
         let check = Task { await recheck.check() }
         while !recheck.checking { await Task.yield() }
         await recheck.stop()

@@ -26,7 +26,10 @@ enum AccessKeyAPI {
     /// it: under the UI-test seam every write is a 501 that never leaves the
     /// process, and the first real one is the person's own tap.
     static func redeem(_ key: String) async throws -> Redeemed {
-        try await APIClient.shared.post(path, body: Redeem(key: key), as: Redeemed.self)
+        // The person pressed «Продължи»: if the token has lapsed, a refresh
+        // the server put off earlier is tried once more for it.
+        await APIClient.shared.tryRefreshAgain()
+        return try await APIClient.shared.post(path, body: Redeem(key: key), as: Redeemed.self)
     }
 
     /// Ask whether the hold still stands (#898). A read, and never a key.
@@ -42,8 +45,10 @@ enum AccessKeyAPI {
     ///
     /// The hold is read out of the bearer, so the token minted while the
     /// person was held is refused until it lapses, whatever has opened since.
+    /// Refreshed outright, never expired first: when the refresh gets no
+    /// answer the token in hand must still be good for spending a key.
     static func askWhetherHeld() async throws {
-        await APIClient.shared.accessRecheckStarting()
+        try await APIClient.shared.renewToken()
         _ = try await APIClient.shared.data(for: FarmsAPI.farmsPath)
     }
 
@@ -144,11 +149,14 @@ final class AccessRecheck {
     /// inherit them (`SessionEpoch`).
     @ObservationIgnored private var epoch: Int?
     @ObservationIgnored private let ask: @MainActor () async throws -> Void
+    @ObservationIgnored private let tokenIsFresh: @MainActor () -> Bool
     @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
 
     init(ask: @escaping @MainActor () async throws -> Void = { try await AccessKeyAPI.askWhetherHeld() },
+         tokenIsFresh: @escaping @MainActor () -> Bool = { TokenStore.load()?.isFresh() ?? false },
          now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }) {
         self.ask = ask
+        self.tokenIsFresh = tokenIsFresh
         self.now = now
     }
 
@@ -156,7 +164,7 @@ final class AccessRecheck {
     ///
     /// One at a time: a second caller gets false, and the first acts on the
     /// answer. Inside `interval` of an answer it asks nothing, unless the
-    /// person pressed the button. An ask that never reached the server does
+    /// person pressed the button; nor while the token is fresh. An ask that never reached the server does
     /// not count, so the next return to the app tries again.
     func check(byHand: Bool = false) async -> Bool {
         if epoch != SessionEpoch.current {
@@ -169,6 +177,10 @@ final class AccessRecheck {
         }
         guard asking == nil else { return false }
         if !byHand, let lastAnswered, lastAnswered.duration(to: now()) < Self.interval { return false }
+
+        // Everybody new meets this screen seconds after signing in, with a
+        // token that has just said they are held.
+        if !byHand, tokenIsFresh() { return false }
 
         checking = true
         let mine = epoch

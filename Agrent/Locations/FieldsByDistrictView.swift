@@ -55,7 +55,10 @@ struct FieldsByDistrictView: View {
             }
             .formList()
             .pageBackground()
-            .refreshable { await store.load(year: store.year) }
+            .refreshable {
+                await APIClient.shared.tryRefreshAgain()
+                await store.load(year: store.year)
+            }
         }
     }
 

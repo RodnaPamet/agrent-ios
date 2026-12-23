@@ -58,7 +58,10 @@ struct CalendarOverridesView: View {
             }
         }
         .task { await store.load() }
-        .refreshable { await store.load() }
+        .refreshable {
+            await APIClient.shared.tryRefreshAgain()
+            await store.load()
+        }
         .sheet(isPresented: $picking) {
             CalendarWindowPicker(store: store) { target in
                 picking = false

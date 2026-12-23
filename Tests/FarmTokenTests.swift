@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import Agrent
 
@@ -82,19 +83,68 @@ final class FarmTokenTests: XCTestCase {
 
     func testARefusedRefreshIsWaitedOut() throws {
         let refused = APIClient.APIError.http(
-            status: 429, code: "RATE_LIMITED", message: nil, retryAfterSeconds: 900)
+            status: 429, code: "RATE_LIMITED", message: nil, retryAfterSeconds: 40)
         let wait = try XCTUnwrap(RateLimitGate.wait(for: refused))
         let pause = RefreshPause(sessionID: "s1", code: "RATE_LIMITED", wait: wait, at: start)
 
         guard case .http(let status, let code, _, _, let left)? =
-                pause.refusal(for: "s1", at: start.advanced(by: .milliseconds(600_500))) else {
+                pause.refusal(for: "s1", at: start.advanced(by: .milliseconds(10_500))) else {
             return XCTFail("a refresh went out before the server's moment")
         }
         XCTAssertEqual(status, 429)
         XCTAssertEqual(code, "RATE_LIMITED")
-        XCTAssertEqual(left, 300, "the seconds left, rounded up")
-        XCTAssertNil(pause.refusal(for: "s1", at: start.advanced(by: .seconds(900))), "never asks again")
+        XCTAssertEqual(left, 30, "the seconds left, rounded up")
+        XCTAssertNil(pause.refusal(for: "s1", at: start.advanced(by: .seconds(40))), "never asks again")
         XCTAssertNil(pause.refusal(for: "s2", at: start), "another person's sign-in inherits the wait")
+    }
+
+    /// The server's lockout is a quarter of an hour, for an address the phone
+    /// may have left: one try a minute, whatever it says.
+    func testTheWaitIsNeverLongerThanAMinute() {
+        let pause = RefreshPause(sessionID: "s1", code: nil, wait: .seconds(900), at: start)
+        XCTAssertEqual(pause.refusal(for: "s1", at: start)?.retryAfterSeconds, 60)
+        XCTAssertNotNil(pause.refusal(for: "s1", at: start.advanced(by: .seconds(59))))
+        XCTAssertNil(pause.refusal(for: "s1", at: start.advanced(by: .seconds(60))))
+    }
+
+    /// Another address is another network, not another bar of signal.
+    func testAnotherNetworkIsTold() {
+        let home = NWEndpoint.hostPort(host: "192.0.2.1", port: 0), cafe = NWEndpoint.hostPort(host: "198.51.100.1", port: 0)
+        let wifi = NetworkInUse(interface: .wifi, gateways: [home])
+        XCTAssertEqual(wifi, NetworkInUse(interface: .wifi, gateways: [home]))
+        XCTAssertNotEqual(wifi, NetworkInUse(interface: .cellular, gateways: []))
+        XCTAssertNotEqual(wifi, NetworkInUse(interface: .wifi, gateways: [cafe]), "another Wi-Fi")
+    }
+
+    /// Every pull reaches it through one place, or by name.
+    func testAPullMayTryOnceMore() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent")
+        let pull = try String(contentsOf: app.appendingPathComponent("Core/PullToRefresh.swift"), encoding: .utf8)
+        XCTAssertTrue(pull.contains("await APIClient.shared.tryRefreshAgain()"))
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+        var pulls = 0
+        for case let file as URL in files where file.pathExtension == "swift" {
+            let parts = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
+                .components(separatedBy: ".refreshable {").dropFirst()
+            for part in parts {
+                pulls += 1
+                let start = part.prefix(120)
+                XCTAssertTrue(start.contains("PullToRefresh.bounded") || start.contains("tryRefreshAgain()"),
+                              "a pull in \(file.lastPathComponent) stays refused on the phone")
+            }
+        }
+        XCTAssertGreaterThan(pulls, 30, "positive control: the pulls were found")
+    }
+
+    func testAPairIsFreshForTwoMinutes() {
+        let minted = Date(timeIntervalSince1970: 1_800_000_000)
+        var pair = Tokens(accessToken: "a", refreshToken: "r", expiresAt: minted.addingTimeInterval(900))
+        XCTAssertFalse(pair.isFresh(at: minted), "a pair from before the date was kept")
+        pair.mintedAt = minted
+        XCTAssertTrue(pair.isFresh(at: minted.addingTimeInterval(119)))
+        XCTAssertFalse(pair.isFresh(at: minted.addingTimeInterval(120)))
+        XCTAssertFalse(pair.isFresh(at: minted.addingTimeInterval(-60)), "the clock was changed")
     }
 
     /// Kept signed in: only a 401 says the token is dead.

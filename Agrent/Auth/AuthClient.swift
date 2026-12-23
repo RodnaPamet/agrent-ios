@@ -200,6 +200,7 @@ final class AuthClient: NSObject {
     func recheckAccess(byHand: Bool = false) async {
         guard state == .accessKeyRequired else { return }
         let epoch = SessionEpoch.current
+        if byHand { await APIClient.shared.tryRefreshAgain() }
         guard await accessRecheck.check(byHand: byHand),
               SessionEpoch.isCurrent(epoch), state == .accessKeyRequired else { return }
         await APIClient.shared.accessReleased()
@@ -989,7 +990,8 @@ final class AuthClient: NSObject {
             termsPending: granted.termsPending ? true : nil,
             accessPending: granted.accessPending ? true : nil,
             agePending: granted.agePending ? true : nil,
-            sessionID: UUID().uuidString
+            sessionID: UUID().uuidString,
+            mintedAt: Date()
         ))
     }
 
@@ -1128,7 +1130,8 @@ final class AuthClient: NSObject {
             accessToken: payload.accessToken,
             refreshToken: payload.refreshToken,
             expiresAt: Date().addingTimeInterval(TimeInterval(payload.expiresIn)),
-            sessionID: UUID().uuidString
+            sessionID: UUID().uuidString,
+            mintedAt: Date()
         ))
     }
 

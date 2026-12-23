@@ -104,7 +104,10 @@ struct EpordHubView: View {
             }
             .sheet(isPresented: $portal) { EpordWebView(notice: nil, block: nil) }
             .task { await load() }
-            .refreshable { await load() }
+            .refreshable {
+                await APIClient.shared.tryRefreshAgain()
+                await load()
+            }
             .floatingClose { dismiss() }
         }
         .closesForRoutes()
