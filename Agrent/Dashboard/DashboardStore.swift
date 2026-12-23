@@ -273,10 +273,12 @@ final class DashboardStore {
         await loadBriefing(if: Set(preferences.shown(in: permitted())), showCachedFirst: false)
     }
 
-    /// Not asked while the person has not agreed to AI processing (#852):
-    /// the route would refuse, and the block offers the question instead.
+    /// Not asked until the person has given BOTH answers (#852; owner,
+    /// 2026-12-22): the overview is composed from the farm's crops, areas and
+    /// readings, which is the second answer's. Unknown is not yes; the block
+    /// offers the missing answer instead, and the route would refuse anyway.
     private func loadBriefing(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
-        guard wanted.contains(.briefing), !AIConsent.shared.needsConsent else { return }
+        guard wanted.contains(.briefing), AIConsent.shared.farmDataOn else { return }
         if briefing.value == nil { briefing = .loading }
         await CachedResource.loadShowingCacheFirst(
             DashboardAPI.fieldBriefingPath, showCachedFirst: showCachedFirst

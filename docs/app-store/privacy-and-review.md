@@ -27,7 +27,7 @@ The owner ruled on Q1–Q5 and Q7 on 2026-12-21, and on Q6 and Q8 on 2026-12-22 
 
 | # | Ruling | Effect |
 |---|---|---|
-| Q1 | **Third-party AI: ask once, before the first AI use.** | agri-saas is building the server contract: a per-person consent record, a field on `/api/auth/me`, a POST that records consent, and a coded `403 AI_CONSENT_REQUIRED` on every AI route. The iOS screen (#852) names the provider, says what is sent, and offers Agree / Not now. AI stays off until the person agrees, and the rest of the app works without it. Profile («Профил») gets a control to withdraw consent. **Built**: the server in agri-saas #3728, the app in #871. |
+| Q1 | **Third-party AI: ask once, before the first AI use.** | agri-saas is building the server contract: a per-person consent record, a field on `/api/auth/me`, a POST that records consent, and a coded `403 AI_CONSENT_REQUIRED` on every AI route. The iOS screen (#852) names the provider, says what is sent, and offers Agree / Not now. AI stays off until the person agrees, and the rest of the app works without it. Profile («Профил») gets a control to withdraw consent. **Built**: the server in agri-saas #3728, the app in #871. **Since 2026-12-22 (owner): two switches**, «Функции с ИИ» and «Асистентът да вижда данните на стопанството», both off until turned on, each shown with what it allows and changeable in Профил; text version 2026-12-22, so everyone is asked again. Server agri-saas #3789, app #894. |
 | Q2 | **Billing is not configured in production.** `STRIPE_SECRET_KEY` is absent (measured), so every farm resolves to ENTERPRISE. | No paid plans and no 3.1.3(b) risk. `review-notes.md` "no paid features" stands. |
 | Q3 | **Declare Financial Info → Other Financial Info:** linked, not tracking, App Functionality. | Farm costs, stored supplier invoices and insured sums. Added to `PrivacyInfo.xcprivacy` and `PrivacyManifestTests`. |
 | Q4 | **Don't declare the push token as a Device ID.** | No change. |
@@ -160,14 +160,19 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 ✔ **Met** (Q1, #852): agri-saas #3728 is in production (2ed96a86, 2026-12-21), the app's side is #871 (first in TestFlight build 290.1), and the final build carries it.
 
-- **Asked once, before the first AI use.** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил. It links the privacy policy and offers «Съгласен съм» or «Не сега».
+- **Asked once, before the first AI use, with two switches (owner, 2026-12-22; text version 2026-12-22, so everyone is asked again).** The question names the provider (Anthropic, in the USA) and says what is sent. It says the provider may not train on the data and that consent can be withdrawn in Профил, and it links the privacy policy.
+  - Switch one turns on the AI features with what the person sends them.
+  - Switch two lets the assistant also send the farm's records, the conversation so far and the notes it remembered. It can be turned on only while switch one is on.
+  - Both start off. «Запазване» is disabled until switch one is on; «Не сега» sends nothing.
+  - With switch two off, the server keeps the farm's data out of the assistant's requests.
+  - Two features are built from the farm's own data, so they wait for switch two: «Анализ на риска» (the parcel's crop, area, readings, yields and recent work) and the field briefing on «Дом» (built by the server from the farm's crops, areas and satellite readings). With switch two off, each explains why it is empty and offers to turn the switch on.
 - **Where it is asked:**
   - The assistant, «Анализ на риска» and a past conversation show the question in place of the feature.
   - «Подсказка по снимка» does the same.
   - The invoice reader asks before the scanner opens.
-  - On «Дом», the field briefing block offers «Включване» instead of the briefing.
+  - On «Дом», the field briefing block offers «Включване» instead of the briefing: the first question while switch one is off, switch two while only that one is.
 - **The server is the gate.** Every AI route answers `403 AI_CONSENT_REQUIRED` until the person agrees. An older build with no screen sends nothing, and this build shows the question when it meets that answer.
-- **Withdrawal.** Профил → «Функции с изкуствен интелект» → «Оттегляне на съгласието». The server never refuses a withdrawal.
+- **Withdrawal.** Профил → «Функции с изкуствен интелект» shows the same two switches, each changeable at any time. Turning switch one off withdraws both, and the server never refuses that. Switch two can be turned off alone.
 
 ### Guideline 5.1.1(i): privacy policy
 

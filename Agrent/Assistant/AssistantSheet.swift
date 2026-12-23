@@ -13,6 +13,11 @@ struct AssistantSheet: View {
     /// A prepared entry the person chose to open: the launcher closes this
     /// sheet and opens «Нов запис» with it (#483 phase 2).
     var open: (TreatmentDraft) -> Void = { _ in }
+    /// A question the app wrote from the farm's facts waits for the second
+    /// answer (`AssistantFarmDataAsk`), asked here in the intro's place.
+    var asksFarmData = false
+    /// The check before sending could not read the answer: tried again here.
+    var checkAgain: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     /// The sheet's own bars: the composer's must not lift the button on the
@@ -38,7 +43,9 @@ struct AssistantSheet: View {
                                 .foregroundStyle(Palette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if store.turns.isEmpty {
+                        if store.turns.isEmpty, asksFarmData {
+                            AssistantFarmDataAsk(checkAgain: checkAgain)
+                        } else if store.turns.isEmpty {
                             Text(AssistantText.intro)
                                 .font(.subheadline)
                                 .foregroundStyle(Palette.secondaryText)

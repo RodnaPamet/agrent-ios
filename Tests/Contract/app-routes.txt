@@ -5,6 +5,7 @@
 # fails when this differs from what the builders produce, and prints the
 # still calls.
 /api/account/ai-consent
+/api/account/ai-consent/extra-data
 /api/account/assistant-conversations
 /api/account/assistant-conversations/{id}
 /api/account/assistant-memory

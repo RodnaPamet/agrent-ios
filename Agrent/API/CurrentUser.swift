@@ -468,6 +468,9 @@ final class CurrentUserStore {
         // the operator flag, the outbox's owner. So the epoch is captured
         // here and the result is dropped if it has moved.
         let epoch = SessionEpoch.current
+        // Where the AI consent's writes stood when this read began: an answer
+        // that started before one is not adopted over it (`AIConsent.writeMark`).
+        let consentMark = AIConsent.shared.writeMark
         let task = Task<CurrentUser?, Never> {
             let resolution = await fetchCacheFirst()
             let resolved = resolution.user
@@ -478,7 +481,7 @@ final class CurrentUserStore {
             if resolved == nil {
                 Log.auth.error("could not resolve current user, cached or live")
             }
-            commit(resolved, freshFlags: resolution.freshFlags)
+            commit(resolved, freshFlags: resolution.freshFlags, consentMark: consentMark)
             return resolved
         }
         inFlight = task
@@ -519,6 +522,7 @@ final class CurrentUserStore {
         // The same guard as `load()`: an answer for A that lands after Изход
         // is dropped, flags and all — B must not open on A's cohort.
         let epoch = SessionEpoch.current
+        let consentMark = AIConsent.shared.writeMark
         let task = Task<CurrentUser?, Never> {
             let answer = await fetchFresh()
             guard SessionEpoch.isCurrent(epoch) else { return nil }
@@ -530,7 +534,7 @@ final class CurrentUserStore {
                 Log.auth.info("foreground /me refresh failed; keeping the session's user and flags")
                 return answered
             }
-            commit(fresh, freshFlags: .some(fresh.featureFlags))
+            commit(fresh, freshFlags: .some(fresh.featureFlags), consentMark: consentMark)
             return fresh
         }
         inFlight = task
@@ -632,7 +636,7 @@ final class CurrentUserStore {
     /// `freshFlags` — outer nil: no fresh answer, keep what the session has
     /// (all off at launch). Inner nil: a fresh answer from a server with no
     /// `featureFlags` key, which `adopt` reads as all off.
-    private func commit(_ resolved: CurrentUser?, freshFlags: [String: Bool]??) {
+    private func commit(_ resolved: CurrentUser?, freshFlags: [String: Bool]??, consentMark: Int) {
         if let resolved {
             // The identity everything per-user is keyed on — the response
             // cache and the outbox's owner. Adopted from the SERVER's
@@ -649,7 +653,7 @@ final class CurrentUserStore {
         if let freshFlags { flags.adopt(freshFlags) }
         // Only a FRESH answer's AI consent (#852), by the same test: a cached
         // `/me` may be from before the person agreed, and would ask again.
-        if freshFlags != nil { AIConsent.shared.adopt(resolved?.aiConsent) }
+        if freshFlags != nil { AIConsent.shared.adopt(resolved?.aiConsent, readAt: consentMark) }
         // The server's «Напомняне за ЕПОРД» (#831) is the truth; the device
         // setting the card reads is its cache.
         EpordReminder.adoptServer(resolved?.epordReminder)
