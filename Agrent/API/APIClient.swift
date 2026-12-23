@@ -534,6 +534,18 @@ actor APIClient {
     /// `value(forHTTPHeaderField:)` is case-insensitive, so the lowercase
     /// `retry-after` an HTTP/2 response carries is found too. Tested rather
     /// than assumed.
+    /// A 429's wait from its BODY, for the one limiter that sends no header:
+    /// a farm's code check (`…/security/mfa/challenge/verify`) answers
+    /// `{ success: false, error, retryAfterMs }`. Rounded up to whole seconds
+    /// as the server's own message does; the header wins where both exist.
+    static func bodyRetryAfter(status: Int, data: Data) -> Int? {
+        struct Wait: Decodable { let retryAfterMs: Double? }
+        guard status == 429,
+              let ms = (try? JSONDecoder().decode(Wait.self, from: data))?.retryAfterMs,
+              ms.isFinite, ms > 0, ms < 1e12 else { return nil }
+        return Int((ms / 1000).rounded(.up))
+    }
+
     static func retryAfterSeconds(for response: HTTPURLResponse, now: Date = Date()) -> Int? {
         guard response.statusCode == 429 || response.statusCode == 503 else { return nil }
         return retryAfterSeconds(
@@ -1152,6 +1164,7 @@ actor APIClient {
                 status: http.statusCode, code: env?.code, message: env?.message,
                 params: env?.params,
                 retryAfterSeconds: Self.retryAfterSeconds(for: http)
+                    ?? Self.bodyRetryAfter(status: http.statusCode, data: data)
             )
         }
     }

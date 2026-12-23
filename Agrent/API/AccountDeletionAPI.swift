@@ -45,12 +45,15 @@ enum AccountDeletionAPI {
         /// When the erasure runs. Nullable in the spec, so a sentence
         /// without a date exists for it.
         let erasesAt: Date?
+        /// The server's grace period, said when there is no date.
+        let graceDays: Int?
 
-        private enum CodingKeys: String, CodingKey { case alreadyRequested, erasesAt }
+        private enum CodingKeys: String, CodingKey { case alreadyRequested, erasesAt, graceDays }
 
-        init(alreadyRequested: Bool, erasesAt: Date?) {
+        init(alreadyRequested: Bool, erasesAt: Date?, graceDays: Int? = nil) {
             self.alreadyRequested = alreadyRequested
             self.erasesAt = erasesAt
+            self.graceDays = graceDays
         }
 
         init(from decoder: Decoder) throws {
@@ -61,6 +64,7 @@ enum AccountDeletionAPI {
             // date, never the answer that the request was recorded.
             erasesAt = (try? c.decodeIfPresent(String.self, forKey: .erasesAt)).flatMap { $0 }
                 .flatMap(BgDate.parseInstant)
+            graceDays = (try? c.decodeIfPresent(Int.self, forKey: .graceDays)) ?? nil
         }
     }
 

@@ -131,6 +131,8 @@ struct SuspendedView: View {
                     .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
                 .controlSize(.large)
+                // A farm's code, when the cancel is refused for want of it.
+                .modifier(CancelSecondFactorPrompt(auth: auth))
             }
             // None of the 24 at the accessibility sizes: there «стопанството»
             // alone is wider than what is left on any phone smaller than a
@@ -185,10 +187,36 @@ enum AccountSuspensionText {
     static let cancelling = "Отменяне на изтриването"
     static let deletionCancelled = "Изтриването е отменено. Достъпът до профила остава спрян."
 
-    /// The person's own deletion, with the server's date, and — before they
-    /// choose — that cancelling it does not bring the farm back.
+    /// The person's own deletion, with the server's date, and that it can be
+    /// cancelled while suspended: agri-saas #3792's `suspended.erasure.pending`.
+    /// That the access stays suspended after is said once they cancel.
     static func deletionPending(erasesAt: Date) -> String {
-        "Заявили сте изтриване на профила. Той ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) "
-            + "Можете да отмените изтриването, но достъпът до профила ще остане спрян."
+        "Профилът Ви ще бъде изтрит на \(BgDate.fullEndingSentence(erasesAt)) "
+            + "Можете да отмените и докато достъпът е спрян."
+    }
+
+    // ── A farm's code before the cancel: `suspended.erasure.code*` at
+    // agri-saas #3792's merge 4ce82cb0e, word for word. The recovery screen
+    // says the same, as its cancel is refused the same way. ──
+
+    static func codeNeeded(_ farm: String) -> String {
+        "„\(farm)“ изисква код от приложението Ви за кодове. Въведете го, за да отмените изтриването."
+    }
+    static let codeLabel = "Код от приложението"
+    static let codeSubmit = "Потвърди кода"
+    static let codeWrong = "Кодът не е верен. Опитайте отново."
+    /// No authenticator was ever set up for that farm, so no code can be
+    /// given anywhere. The web names its contact address when it has one;
+    /// the phone doesn't know the server's, so it is the web's no-address
+    /// sentence and its link, the privacy page with the contact details.
+    static func codeNotSetUp(_ farm: String) -> String {
+        "„\(farm)“ изисква код, а не сте настроили приложение за кодове, затова изтриването не може да бъде "
+            + "отменено оттук. Свържете се с нас, за да го отменим:"
+    }
+    static let privacyLink = "данни за връзка"
+    /// A 429 on the code (`retryAfterMs`): agri-saas's follow-up to #3792,
+    /// taken ahead of it as the coordinator asked.
+    static func codeWait(seconds: Int) -> String {
+        "Твърде много опити. Изчакайте \(seconds) сек. и въведете нов код."
     }
 }

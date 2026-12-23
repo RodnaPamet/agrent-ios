@@ -1118,6 +1118,10 @@ enum UserMessage {
         "AI_CONSENT_REQUIRED": "Първо дайте съгласие за обработка с изкуствен интелект. Заявката Ви ще бъде изпратена на нашия доставчик на ИИ.",
         "AI_CONSENT_NOT_GIVEN": "Не е дадено съгласие.",
         "AI_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е променен. Обновете приложението, за да го прочетете и потвърдите.",
+        // Handing a farm over before deleting the account (owner,
+        // 2026-12-22): agri-saas #3792's `errors.*` at its merge 4ce82cb0e.
+        "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
+        "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик: трябва да е активен член, който не е механизатор, не е спрян от груповата проверка на стопанството и чийто профил не е спрян или заявен за изтриване.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // A direct message carries the farm the person writes as (agri-saas
