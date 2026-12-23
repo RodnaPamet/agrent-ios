@@ -2625,3 +2625,11 @@ be read outdoors fails before any parity gap matters.
 - **A reply sent to the channel too** is two posts on the server and nothing in either says so. The question says the copy is deleted separately.
 - **Signing out, or iOS ending the app, inside the window** sends nothing, and the post stays.
 - **Unverified:** no post has been deleted on the real server.
+
+### Built — adding the ЕИК later (2026-12-23, agri-saas #3874)
+
+- **Where:** «Профил на стопанството», for an owner or administrator of a farm with no number and no claim (`eik` empty and `eikVerification` `NONE`). The wizard already promised it.
+- **Once:** afterwards only staff change it, so the digits are shown back in a question first. Ten digits (an ЕГН) can't be sent.
+- **After it:** the profile is read again and shows «В процес на проверка». It never says the number was accepted. A lost answer is never sent again by itself: the profile says whether it was filed.
+- **Differs from the web:** the question before sending, and the note about ten digits.
+- **Unverified:** no number has been submitted to the real server.

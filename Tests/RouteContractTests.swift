@@ -205,6 +205,7 @@ final class RouteContractTests: XCTestCase {
         // Google and Apple on an existing account, built against agri-saas
         // #3872 before it merged (2026-12-23). Off this list by the refresh
         // that brings them in; the app's own change merges only after that.
+        "/api/t/{tenantSlug}/admin/farm-profile/eik": "agri-saas #3874: the ЕИК of a farm that has none",
         "/api/account/sign-in-methods": "agri-saas #3872: how the caller signs in",
         "/api/account/sign-in-methods/connect": "agri-saas #3872: starting to connect one",
         "/api/account/sign-in-methods/connect/apple": "agri-saas #3872: Apple's answer from the phone",
@@ -486,6 +487,7 @@ final class RouteContractTests: XCTestCase {
             ]),
             ("AdminAPI.swift", [
                 AdminAPI.membersPath, AdminAPI.invitesPath, AdminAPI.farmProfilePath,
+                AdminAPI.farmEikPath,
                 AdminAPI.invitePath,
                 AdminAPI.deactivatePath("{membershipId}"),
                 AdminAPI.reactivatePath("{membershipId}"),

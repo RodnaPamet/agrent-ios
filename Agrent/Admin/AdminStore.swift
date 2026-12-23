@@ -49,15 +49,19 @@ final class AdminStore {
     /// pass anything else, and nothing in the suite sends the PUT.
     private let sendProfile: (FarmProfileUpdate) async throws -> FarmProfile
     private let fetchProfile: () async throws -> FarmProfile
+    private let sendEik: (String) async throws -> Void
 
     init(
         sendProfile: @escaping (FarmProfileUpdate) async throws -> FarmProfile
             = AdminAPI.saveFarmProfile,
         fetchProfile: @escaping () async throws -> FarmProfile
-            = AdminAPI.fetchFarmProfile
+            = AdminAPI.fetchFarmProfile,
+        sendEik: @escaping (String) async throws -> Void
+            = AdminAPI.submitFarmEik
     ) {
         self.sendProfile = sendProfile
         self.fetchProfile = fetchProfile
+        self.sendEik = sendEik
     }
 
     func load() async {
@@ -186,6 +190,45 @@ final class AdminStore {
     }
 
     func clearSaveNotes() { lastSaveNotes = nil }
+
+    // MARK: The ЕИК of a farm that has none (agri-saas #3874)
+
+    private(set) var submittingEik = false
+    private(set) var eikFailure: String?
+
+    /// Only over a profile the server sent, with no number and no claim. A
+    /// status this build cannot read offers nothing: the number goes once.
+    var mayAddEik: Bool {
+        guard canEditProfile, let profile = profile.value else { return false }
+        return (profile.eik ?? "").trimmingCharacters(in: .whitespaces).isEmpty && profile.eikState == .unclaimed
+    }
+
+    /// Filed for a person at Agrent to check; never «accepted».
+    ///
+    /// Not idempotent, so nothing is sent twice. Whatever comes back, the
+    /// PROFILE says whether it is filed: a lost answer and «вече е подаден»
+    /// both read as done once it says PENDING.
+    func submitEik(_ eik: String) async {
+        guard !submittingEik, mayAddEik else { return }
+        submittingEik = true
+        eikFailure = nil
+        defer { submittingEik = false }
+        var refusal: Error?
+        do {
+            try await sendEik(eik)
+        } catch {
+            refusal = error
+        }
+        if let fresh = try? await fetchProfile() {
+            profile = .loaded(fresh, .fresh)
+        } else if refusal == nil, var held = profile.value {
+            // Filed, and only the reading failed: the form must not offer it
+            // a second time.
+            held.eikVerification = .pending
+            profile = .loaded(held, .fresh)
+        }
+        if let refusal, mayAddEik { eikFailure = EikSubmission.failure(refusal) }
+    }
 
     private(set) var busy: Set<String> = []
     private(set) var writeError: String?

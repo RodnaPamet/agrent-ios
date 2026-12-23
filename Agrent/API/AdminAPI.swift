@@ -13,6 +13,7 @@ enum AdminAPI {
     static var invitesPath: String { "\(base)/members?view=invites" }
 
     static var farmProfilePath: String { "\(base)/farm-profile" }
+    static var farmEikPath: String { "\(base)/farm-profile/eik" }
 
     /// NOT under `/members`, which is the thing the roadmap got wrong and
     /// would have cost a 404 on the one action this screen exists for.
@@ -157,6 +158,13 @@ enum AdminAPI {
     static func saveFarmProfile(_ body: FarmProfileUpdate) async throws -> FarmProfile {
         try await APIClient.shared.put(farmProfilePath, body: body,
                                        ifMatch: body.expectedVersion, as: FarmProfile.self)
+    }
+
+    /// The ЕИК of a farm that has none (agri-saas #3874), once: afterwards only
+    /// staff change it. In the BODY only, as what is typed may be an ЕГН.
+    /// NOT FIRED against production.
+    static func submitFarmEik(_ eik: String) async throws {
+        _ = try await APIClient.shared.postReturningData(farmEikPath, body: ["eik": eik], idempotencyKey: nil)
     }
 
     /// Re-read the profile. For the editor's reload after a 409.

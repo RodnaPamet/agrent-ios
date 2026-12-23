@@ -85,6 +85,7 @@
 /api/t/{tenantSlug}/admin/companies
 /api/t/{tenantSlug}/admin/companies/{id}
 /api/t/{tenantSlug}/admin/farm-profile
+/api/t/{tenantSlug}/admin/farm-profile/eik
 /api/t/{tenantSlug}/admin/integrations/google/connect
 /api/t/{tenantSlug}/admin/invites
 /api/t/{tenantSlug}/admin/market-prices/overrides

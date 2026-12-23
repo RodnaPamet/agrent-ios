@@ -1050,6 +1050,7 @@ enum UserMessage {
         // the key (`FarmProfileText.writable`), so reaching this means an older
         // build or payload did — and the farmer needs to know the rest was not
         // saved either, and where the ЕИК is changed instead.
+        "FARM_EIK_ALREADY_SUBMITTED": "ЕИК на това стопанство вече е подаден. Ако има грешка, пишете на екипа на Agrent.",
         "FARM_PROFILE_EIK_NOT_EDITABLE":
             "ЕИК не може да се променя оттук и профилът не е записан. "
             + "ЕИК се променя само след проверка от екипа на Agrent.",
