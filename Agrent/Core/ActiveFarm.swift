@@ -207,6 +207,13 @@ final class FarmStore {
     /// The list has a farm this phone did not know: the access token predates
     /// it (`APIClient.membershipsChanged`).
     @ObservationIgnored private let farmGained: @MainActor () async -> Void
+
+    /// The app's `farmGained`. Declared `async`, and not written out as the
+    /// init's default: there the compiler does not count the hop to the actor
+    /// and warns that the `await` has nothing to wait for.
+    static func markTokenStale() async {
+        await APIClient.shared.membershipsChanged()
+    }
     @ObservationIgnored private let onFarmChange: @MainActor () -> Void
     @ObservationIgnored private let adoptRole: @MainActor (Farm?) -> Void
 
@@ -231,7 +238,7 @@ final class FarmStore {
         loadMe: @escaping @MainActor () async -> CurrentUser? = { await CurrentUserStore.shared.load() },
         loadFarms: @escaping @MainActor () async throws -> [FarmsAPI.Membership] = { try await FarmsAPI.farms() },
         dropLostFarms: @escaping @Sendable (String, Set<String>) async -> Void = FarmStore.dropCachedFarms,
-        farmGained: @escaping @MainActor () async -> Void = { await APIClient.shared.membershipsChanged() },
+        farmGained: @escaping @MainActor () async -> Void = { await FarmStore.markTokenStale() },
         onFarmChange: @escaping @MainActor () -> Void = { FarmStore.resetFarmState() },
         adoptRole: @escaping @MainActor (Farm?) -> Void = {
             CurrentUserStore.shared.adoptRoleHere($0?.role, permissions: $0?.permissions)
