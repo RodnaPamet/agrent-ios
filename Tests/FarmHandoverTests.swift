@@ -422,4 +422,20 @@ final class FarmHandoverTests: XCTestCase {
         let delete = try String(contentsOf: root.appendingPathComponent("Agrent/Account/DeleteAccountView.swift"), encoding: .utf8)
         XCTAssertTrue(delete.contains("FarmHandoverSections(store: handover)"), "positive control")
     }
+
+    /// With two farms the question, the code sheet and the release are still
+    /// one each: they hang on the intro section, never on `ForEach(farms)`,
+    /// which would give every farm's section its own copy on one binding.
+    func testTwoFarmsShareOneQuestionAndOneCodeSheet() throws {
+        let step = SignOutHygieneTests.code(try source("Agrent/Account/FarmHandover.swift"))
+        let loop = try XCTUnwrap(step.range(of: #"ForEach\(farms\) \{ farm in\s*farmSection\(farm\)\s*\}"#,
+                                            options: .regularExpression), "positive control: the farms' loop moved")
+        let after = step[loop.upperBound...].drop { $0.isWhitespace }
+        XCTAssertFalse(after.hasPrefix("."), "a modifier on ForEach(farms) is copied onto every farm's section")
+        for once in [".confirmationDialog(confirmTitle", ".sheet(item: $factor.owed", ".onChange(of: factor.releases)"] {
+            let at = try XCTUnwrap(step.range(of: once), once)
+            XCTAssertLessThan(at.lowerBound, loop.lowerBound, "\(once) is not on the one intro section")
+            XCTAssertEqual(step.components(separatedBy: once).count - 1, 1, once)
+        }
+    }
 }

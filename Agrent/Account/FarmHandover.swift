@@ -414,9 +414,10 @@ struct FarmHandoverSections: View {
                 SectionHeader(FarmHandoverText.title)
             }
             .pageRow()
-            ForEach(farms) { farm in
-                farmSection(farm)
-            }
+            // On this ONE view, not the ForEach: modifiers on a ForEach go to
+            // every farm's section, so two farms would carry two dialogs and
+            // two sheets on one binding, and an accepted code would send the
+            // handover twice.
             // Once, before the write: whom, which farm, and that it holds
             // whatever becomes of the deletion.
             .confirmationDialog(confirmTitle, isPresented: Binding(
@@ -442,6 +443,9 @@ struct FarmHandoverSections: View {
             }
             .onChange(of: factor.releases) {
                 Task { await store.factorAccepted() }
+            }
+            ForEach(farms) { farm in
+                farmSection(farm)
             }
         }
     }
