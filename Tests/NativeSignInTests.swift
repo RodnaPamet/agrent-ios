@@ -204,6 +204,42 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertEqual(next.newRelayAccount, true, "the key screen refreshes the token as it appears")
     }
 
+    /// agri-saas #3878 asks everybody again when the terms change: by then the
+    /// account is not a new one, and must not be called empty.
+    func testTheSecondAccountNoticeEndsOnceTheyAreInOrHaveAFarm() throws {
+        var new = Tokens(accessToken: "a", refreshToken: "r", expiresAt: .distantFuture, termsPending: true)
+        new.newRelayAccount = true
+        XCTAssertEqual(AuthClient.held(new), .termsPending, "positive control: held, and the notice is due")
+
+        var letIn = new
+        letIn.termsPending = nil
+        XCTAssertNil(AuthClient.held(letIn))
+        letIn.letIn()
+        XCTAssertNil(letIn.newRelayAccount)
+        // Later the terms change, and the same session is held again.
+        letIn.termsPending = true
+        XCTAssertEqual(AuthClient.held(letIn), .termsPending)
+        XCTAssertNil(letIn.newRelayAccount)
+
+        var farm = new
+        farm.gainedFarm()
+        XCTAssertNil(farm.newRelayAccount)
+        XCTAssertEqual(farm.farmsStale, true)
+        XCTAssertEqual(farm.termsPending, true, "a farm lifts no hold")
+
+        // Every way past the holds goes through `stateAfterSignIn`, and a
+        // launch straight into the app says it too.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let auth = SignOutHygieneTests.code(try String(
+            contentsOf: root.appendingPathComponent("Agrent/Auth/AuthClient.swift"), encoding: .utf8))
+        XCTAssertNotNil(auth.range(
+            of: #"func stateAfterSignIn\(\) -> State \{\s*TokenStore\.updateCurrent \{ \$0\.letIn\(\) \}"#,
+            options: .regularExpression))
+        XCTAssertTrue(auth.contains("if state == .signedIn { TokenStore.updateCurrent { $0.letIn() } }"))
+        XCTAssertTrue(auth.contains("Self.held(TokenStore.load()) ?? stateAfterSignIn()"),
+                      "positive control: the holds are asked first")
+    }
+
     /// The guidance is on every screen such a person meets, and names the page
     /// that connects Apple as the page names itself.
     func testTheWayBackToTheFirstAccountIsSaidWhereItIsNeeded() throws {

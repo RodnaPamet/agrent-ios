@@ -352,7 +352,7 @@ final class NewFarmClaimsTests: XCTestCase {
         let api = SignOutHygieneTests.code(try String(
             contentsOf: root.appendingPathComponent("Agrent/API/APIClient.swift"), encoding: .utf8))
         XCTAssertNotNil(api.range(
-            of: #"func membershipsChanged\(\) \{\s*TokenStore\.updateCurrent \{ \$0\.farmsStale = true \}"#,
+            of: #"func membershipsChanged\(\) \{\s*TokenStore\.updateCurrent \{ \$0\.gainedFarm\(\) \}"#,
             options: .regularExpression),
             "membershipsChanged no longer marks the token")
     }

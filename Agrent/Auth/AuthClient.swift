@@ -104,6 +104,8 @@ final class AuthClient: NSObject {
                 suspensionFromKeychain = true
             } else {
                 state = Self.held(tokens) ?? .signedIn
+                // The app may have been ended before `stateAfterSignIn` said so.
+                if state == .signedIn { TokenStore.updateCurrent { $0.letIn() } }
             }
         }
         // A route answered the terms gate's 403 (`APIClient`): this session
@@ -459,6 +461,9 @@ final class AuthClient: NSObject {
     /// `/me` the sign-in has just loaded — the one read made before any
     /// screen is shown.
     private func stateAfterSignIn() -> State {
+        // Reached only once no hold is left, so the second-account notice has
+        // been read and is over (`Tokens.newRelayAccount`).
+        TokenStore.updateCurrent { $0.letIn() }
         // That `/me` was refused as suspended: `APIClient` marked the pair
         // before the read returned, so the mark is here to be read.
         if let tokens = TokenStore.load(), tokens.suspended == true {
