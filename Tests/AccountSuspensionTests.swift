@@ -260,7 +260,7 @@ final class AccountSuspensionTests: XCTestCase {
                           "\(path) cannot ask for a farm's code")
         }
         let prompt = try source("Agrent/Auth/FarmSecondFactor.swift")
-        XCTAssertTrue(prompt.contains("FarmSecondFactor(listens: false)"),
+        XCTAssertTrue(prompt.contains("FarmSecondFactor(listens: false, purpose: .cancelDeletion)"),
                       "the prompt listens to farm routes too")
         XCTAssertTrue(prompt.contains("await auth.cancelFactorAccepted()"), "an accepted code sends nothing")
         XCTAssertTrue(prompt.contains("auth.cancelFactorDismissed(for: asked)"))

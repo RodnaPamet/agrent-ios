@@ -377,7 +377,8 @@ struct ProfileView: View {
     /// A role in Bulgarian, from `MembershipRole` — the server's own
     /// vocabulary, verbatim. A role this build does not know shows nothing
     /// rather than an English token on a Bulgarian page.
-    static func roleLabel(_ role: String?) -> String? {
+    /// Pure, so the handover's candidates (plain values) can say it too.
+    nonisolated static func roleLabel(_ role: String?) -> String? {
         guard let role, let known = MembershipRole(rawValue: role), known != .unknown else { return nil }
         return known.label
     }

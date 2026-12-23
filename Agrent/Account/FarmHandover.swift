@@ -478,16 +478,19 @@ struct FarmHandoverSections: View {
             } else if farm.candidates.filter(\.canOwn).isEmpty {
                 Text(FarmHandoverText.nobodyCan(farm.farmName)).fixedSize(horizontal: false, vertical: true)
             } else {
-                Picker(FarmHandoverText.newOwner, selection: Binding(
+                // The house menu row: a bare Picker's UIKit-drawn value cuts
+                // a long name with its role and email (#160).
+                let people = farm.candidates.filter(\.canOwn)
+                MenuPicker(FarmHandoverText.newOwner, english: "New owner", selection: Binding(
                     get: { store.chosen[farm.tenantSlug] ?? "" },
-                    set: { store.chosen[farm.tenantSlug] = $0.isEmpty ? nil : $0 })) {
+                    set: { store.chosen[farm.tenantSlug] = $0.isEmpty ? nil : $0 }),
+                    value: people.first { $0.userId == store.chosen[farm.tenantSlug] }?
+                        .choice(among: people) ?? FarmHandoverText.choose) {
                     Text(FarmHandoverText.choose).tag("")
-                    let people = farm.candidates.filter(\.canOwn)
                     ForEach(people) { person in
                         Text(person.choice(among: people)).tag(person.userId)
                     }
                 }
-                .accessibilityInputLabels(A11y.Spoken.newOwner)
                 Button {
                     confirming = farm
                 } label: {
@@ -557,8 +560,10 @@ struct FarmHandoverSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                // Only the recovery screen opens this sheet.
+                // Only the recovery screen opens this sheet. Its sections
+                // set their own page rows; said here too, where the list is.
                 FarmHandoverSections(store: store, pending: true)
+                    .pageRow()
             }
             .pageBackground()
             .inlineTitle(FarmHandoverText.open)

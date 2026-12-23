@@ -38,6 +38,7 @@ struct DeleteAccountView: View {
     @State private var failure: String?
     /// The request's answer was lost: it may have been recorded.
     @State private var unknown = false
+    @State private var confirmingSignOut = false
     @State private var handover = FarmHandoverStore()
 
     private typealias Words = AccountDeletionText
@@ -90,9 +91,13 @@ struct DeleteAccountView: View {
                 }
                 // As the web offers its sign-in link: signing in again shows
                 // which it was — the recovery screen if it was recorded.
+                // Through the one question every Изход asks
+                // (`SignOutConfirmation`): records not yet sent are lost with
+                // the session, and that is said before it ends.
                 if unknown {
-                    Button(Words.signInAgain) { auth.signOut() }
+                    Button(Words.signInAgain) { confirmingSignOut = true }
                         .accessibilityInputLabels(A11y.Spoken.signInAgain)
+                        .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
             } footer: {
                 SectionFooter {
