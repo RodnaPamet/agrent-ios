@@ -207,7 +207,18 @@ struct ProfileView: View {
             // «Passkey» (agri-saas #3478): add one here, then sign in with
             // Face ID on the phone or the web. Not behind a flag — a server
             // without the routes answers 404 and the page says so.
+            //
+            // Above it, Google and Apple on this same account (agri-saas
+            // #3872), so «Вход с Apple» with a hidden address opens this
+            // account and not a second, empty one.
             Section {
+                NavigationLink {
+                    SignInMethodsView().floatingBack()
+                } label: {
+                    Label(SignInMethodsText.title, systemImage: "link")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(SignInMethodsText.title, "Свържи Apple", "Свържи Google",
+                                                            "Sign-in methods"))
                 NavigationLink {
                     PasskeysView().floatingBack()
                 } label: {
