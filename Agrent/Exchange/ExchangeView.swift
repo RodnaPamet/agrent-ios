@@ -28,6 +28,16 @@ struct ExchangeView: View {
     @State private var farms = BoardFarmsStore()
     @State private var posting = false
     @State private var flags = FeatureFlags.shared
+    /// Whether Борса itself is what is on screen, not another tab and not a
+    /// listing opened over it.
+    @State private var isShown = false
+    /// Whether each list's top is on screen, by the row it starts with.
+    @State private var topShown: [ListTop: Bool] = [:]
+
+    /// The three lists the live signal reads again (#900). Kept apart: a list
+    /// being replaced says its top went away after the next one said its own
+    /// arrived.
+    private enum ListTop { case board, map, mine }
 
     /// Remembered per user, and the LIST is the default. The map answers
     /// "where are the offers"; the list answers "what is on offer", and
@@ -65,9 +75,35 @@ struct ExchangeView: View {
                     guard let asked, flags.isOn(FarmBrandAPI.flag) else { farms.clear(); return }
                     Task { await farms.load(text: asked.text, regions: asked.regions) }
                 }
+                .onAppear { isShown = true }
+                .onDisappear { isShown = false }
+                // Борса changed somewhere (#900). The frame names no listing
+                // and no farm, so there is nothing in it to filter on.
+                .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
+                    guard (note.object as? LiveUpdates.Frame)?.kind == .listing else { return }
+                    listings.live.signal()
+                    mine.live.signal()
+                }
+                .onChange(of: boardIsReady, initial: true) { _, ready in listings.live.ready = ready }
+                .onChange(of: mineIsReady, initial: true) { _, ready in mine.live.ready = ready }
                 .task { await loadCurrent() }
                 .onChange(of: tab) { Task { await loadCurrent() } }
         }
+    }
+
+    // ── A live change never moves the reader ──
+    //
+    // A `List` keeps its offset when rows are added above, so a new offer at
+    // the top would push what somebody is reading down the screen. The lists
+    // are therefore read again only at their top; further down the change
+    // waits until the reader comes back up (`LiveRefresh.ready`).
+
+    private var boardIsReady: Bool {
+        isShown && tab == .browse && (listings.rows.isEmpty || topShown[showMap ? .map : .board] ?? true)
+    }
+
+    private var mineIsReady: Bool {
+        isShown && tab == .mine && (mine.state.value?.isEmpty ?? true || topShown[.mine] ?? true)
     }
 
     /// The board gets a search field; the other tabs do not.
@@ -197,6 +233,8 @@ struct ExchangeView: View {
                         NavigationLink(value: AppRoute.listing(listing)) {
                             ListingRow(listing: listing)
                         }
+                        .onAppear { if listing.id == listings.rows.first?.id { topShown[.board] = true } }
+                        .onDisappear { if listing.id == listings.rows.first?.id { topShown[.board] = false } }
                     }
                     loadMoreRow
                 } footer: {
@@ -218,7 +256,8 @@ struct ExchangeView: View {
             selectedRegions: listings.query.regions,
             onToggleRegion: { code in Task { await listings.toggleRegion(code) } },
             onClearRegions: { Task { await listings.clearRegions() } },
-            farms: farms.hits
+            farms: farms.hits,
+            onTop: { topShown[.map] = $0 }
         )
         .refreshable { await PullToRefresh.bounded { await listings.load() } }
     }
@@ -390,6 +429,8 @@ struct ExchangeView: View {
                 // grouped card colour on the page — found by the per-list
                 // check in `FormSurfaceTests` (#164).
                 .pageRow()
+                .onAppear { if row.id == mine.state.value?.first?.id { topShown[.mine] = true } }
+                .onDisappear { if row.id == mine.state.value?.first?.id { topShown[.mine] = false } }
             }
             .refreshable { await PullToRefresh.bounded { await mine.load() } }
             .pageBackground()

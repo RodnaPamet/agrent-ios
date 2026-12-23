@@ -2582,3 +2582,11 @@ be read outdoors fails before any parity gap matters.
 - **A heading on two lines** is centred on its rule and takes real room, so it no longer touches the box above.
 - **One place:** a scrolling page stacks its boxes in `FormSections`, a List uses `FormListSection`. `FormLegendPlacementTests` measures both as drawn; `FormBoxTests` fails on a page that spaces its own.
 - **The map marker's two sheets** drew their boxes inside a form's card, with a patch of the page's colour behind each heading. They now sit on the page like the others.
+
+### Built — the gaps found before the App Review build (2026-12-23, #898, #899, #900)
+
+- **The key screen asks again (#898).** As it appears and on every return to the app it refreshes the token and reads `GET /api/me/farms`. It does not read `/me`, which is past the hold and never says `ACCESS_KEY_REQUIRED`. Let through, it moves on as after a spent key, to the terms or the age if they are owed. One ask per two minutes once the server answered (the refresh route allows ten per quarter of an hour). No answer is said, with «Провери отново».
+- **Борса's live signal (#900).** «Обяви» (list and map) and «Моите обяви» read again on a `listing` frame: 2 seconds after the first, then at most every 30. Only at the top of the list; further down the change waits until the reader comes back up, because a `List` would otherwise move under them. All the pages on screen are read again, and a failed read changes nothing.
+  - Not covered: an open listing's own page, and signals sent while the app was in the background (the server keeps none). Pull to refresh works as before.
+- **What moderators can do (#899).** The review notes no longer claim a channel ban. Nothing on the server sets one before agri-saas #3785.
+- **Unverified:** no held account has been let through on the real server, since registration is not open yet, and no live signal has been watched on a phone.
