@@ -198,4 +198,76 @@ final class AccountSuspensionTests: XCTestCase {
         XCTAssertEqual(A11y.Spoken.cancelDeletion.first, AccountSuspensionText.cancel,
                        "Voice Control's first name is not the button's")
     }
+
+    // MARK: - A farm's code before the cancel (agri-saas #3792)
+
+    /// A farm that requires a second factor refuses the cancel with
+    /// `403 MFA_REQUIRED` until this session presents it. With the farm named
+    /// (`params.tenantSlug`) the screen asks for its code; without it the
+    /// phone has nowhere to send one and says where it can be given. Neither
+    /// is final: the button stays.
+    func testACancelRefusedForACodeNamesTheFarm() {
+        typealias E = APIClient.APIError
+        XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 403, code: "MFA_REQUIRED", message: nil,
+                                                       params: ["tenantSlug": "ferma-primer"])),
+                       .owesFactor(slug: "ferma-primer"))
+        XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 403, code: "MFA_REQUIRED", message: nil)),
+                       .factorOnWeb, "no farm named, and the phone guessed one")
+        XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 403, code: "MFA_REQUIRED", message: nil,
+                                                       params: ["tenantSlug": ""])),
+                       .factorOnWeb, "an empty slug is no farm")
+        // Positive controls: the final refusals stay final, the rest retryable.
+        for code in AuthClient.finalCancelRefusals {
+            XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 403, code: code, message: nil)), .pastCancelling, code)
+        }
+        XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 503, code: "SERVICE_UNAVAILABLE", message: nil)), .other)
+        XCTAssertEqual(AuthClient.cancelRefusal(E.http(status: 401, code: "MFA_REQUIRED", message: nil,
+                                                       params: ["tenantSlug": "ferma-primer"])),
+                       .other, "only the 403 is the farm's code")
+        XCTAssertEqual(AuthClient.cancelRefusal(URLError(.notConnectedToInternet)), .other)
+    }
+
+    /// Nothing is sent from outside the two screens, and a closing for one
+    /// farm never clears another's.
+    func testAnAcceptedCodeOutsideTheScreensSendsNothing() async {
+        let auth = AuthClient()
+        auth.awaitCode(.init(ticket: "t", verifier: "v", deadline: Date().addingTimeInterval(300)))
+        await auth.cancelFactorAccepted()
+        XCTAssertEqual(auth.state, .codeRequired, "a cancel ran outside the two screens")
+        XCTAssertFalse(auth.cancellingDeletion)
+        XCTAssertNil(auth.cancelOwesFactor)
+        auth.cancelFactorDismissed(for: "ferma-primer")
+        XCTAssertNil(auth.cancelOwesFactor)
+    }
+
+    /// The phone's own sentences, in Bulgarian and whole.
+    func testTheCodeWordsAreSentences() {
+        for text in [AccountDeletionText.cancelNeedsCode, AccountDeletionText.cancelCodeOnWeb] {
+            XCTAssertTrue(text.hasSuffix("."), text)
+            XCTAssertNotNil(text.range(of: "\\p{Cyrillic}", options: .regularExpression), text)
+            XCTAssertTrue(text.contains("двуфакторно потвърждение"), text)
+        }
+        XCTAssertTrue(AccountDeletionText.cancelCodeOnWeb.contains("уеб приложението"),
+                      "without a farm the person is not told where to give the code")
+    }
+
+    /// Both screens that send the cancel carry the code prompt, and both
+    /// cancels sort their refusal the one way. Read from source: a sheet has
+    /// no runtime seam here.
+    func testBothScreensAskForTheCode() throws {
+        for path in ["Agrent/Auth/SuspendedView.swift", "Agrent/Auth/DeletionPendingView.swift"] {
+            XCTAssertTrue(try source(path).contains(".modifier(CancelSecondFactorPrompt(auth: auth))"),
+                          "\(path) cannot ask for a farm's code")
+        }
+        let prompt = try source("Agrent/Auth/FarmSecondFactor.swift")
+        XCTAssertTrue(prompt.contains("FarmSecondFactor(listens: false)"),
+                      "the prompt listens to farm routes too")
+        XCTAssertTrue(prompt.contains("await auth.cancelFactorAccepted()"), "an accepted code sends nothing")
+        XCTAssertTrue(prompt.contains("auth.cancelFactorDismissed(for: asked)"))
+        let auth = try source("Agrent/Auth/AuthClient.swift")
+        XCTAssertEqual(auth.components(separatedBy: "cancelFailed(error)").count - 1, 2,
+                       "a cancel sorts its refusal its own way")
+        // Positive control: the handover's own prompt, the pattern this follows.
+        XCTAssertTrue(try source("Agrent/Account/FarmHandover.swift").contains("FarmSecondFactor(listens: false)"))
+    }
 }

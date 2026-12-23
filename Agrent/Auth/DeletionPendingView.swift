@@ -128,6 +128,8 @@ struct DeletionPendingView: View {
                     .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
                 .controlSize(.large)
+                // A farm's code, when the cancel is refused for want of it.
+                .modifier(CancelSecondFactorPrompt(auth: auth))
             }
             // None of the 24 at the accessibility sizes, as `SuspendedView`:
             // there one long word is wider than what it leaves.

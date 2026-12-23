@@ -463,6 +463,74 @@ final class AuthClient: NSObject {
     /// moderator's termination, which the person cannot cancel. The screen
     /// then offers only Изход.
     private(set) var cancelRefused = false
+    /// The farm whose code the server wants before it honours the cancel
+    /// (agri-saas #3792): a farm that requires a second factor refuses the
+    /// cancel with `403 MFA_REQUIRED` until this session presents it. The
+    /// screen asks for that farm's code — `/api/account/**` is no farm route,
+    /// so `FarmSecondFactor`'s app-wide prompt never hears of it — and the
+    /// cancel goes again once the code is accepted (`cancelFactorAccepted`).
+    /// A second farm that still wants one is named by the next refusal.
+    private(set) var cancelOwesFactor: String?
+
+    /// What a failed cancel leaves the screen able to do.
+    enum CancelRefusal: Equatable {
+        /// Past cancelling (`finalCancelRefusals`): only Изход is left.
+        case pastCancelling
+        /// A farm wants its code first, and the server named it.
+        case owesFactor(slug: String)
+        /// A farm wants its code first, and the server did not say which:
+        /// a server before #3792's `params.tenantSlug`, which leaves the
+        /// phone nowhere to send a code, so it says where it can be given.
+        case factorOnWeb
+        /// Anything else; trying again may help.
+        case other
+    }
+
+    /// Sorts a cancel's refusal. Static and pure, so the sorting is tested
+    /// without sending a cancel.
+    static func cancelRefusal(_ error: Error) -> CancelRefusal {
+        guard case APIClient.APIError.http(let status, let code?, _, let params, _) = error else { return .other }
+        if finalCancelRefusals.contains(code) { return .pastCancelling }
+        guard status == 403, code == "MFA_REQUIRED" else { return .other }
+        if let slug = params?["tenantSlug"], !slug.isEmpty { return .owesFactor(slug: slug) }
+        return .factorOnWeb
+    }
+
+    /// One handling of a cancel's refusal for both screens.
+    private func cancelFailed(_ error: Error) {
+        switch Self.cancelRefusal(error) {
+        case .pastCancelling:
+            cancelError = UserMessage.text(for: error)
+            cancelRefused = true
+        case .owesFactor(let slug):
+            cancelError = AccountDeletionText.cancelNeedsCode
+            cancelOwesFactor = slug
+        case .factorOnWeb:
+            cancelError = AccountDeletionText.cancelCodeOnWeb
+        case .other:
+            cancelError = UserMessage.text(for: error)
+        }
+    }
+
+    /// The farm's code was accepted: the cancel goes again, from whichever
+    /// screen is up. A suspension lifted meanwhile has swapped the screens,
+    /// and the recovery screen's restore is then the cancel to send.
+    func cancelFactorAccepted() async {
+        cancelOwesFactor = nil
+        switch state {
+        case .suspended(erasesAt: _?): await cancelDeletion()
+        case .deletionPending: await restoreAccount()
+        default: return
+        }
+    }
+
+    /// The code prompt for `slug` was closed without a code: the sentence
+    /// stays, and the button asks again. Only for the farm it was asked for:
+    /// the closing after an accepted code can land after the cancel sent again
+    /// already named the next farm.
+    func cancelFactorDismissed(for slug: String?) {
+        if cancelOwesFactor == slug { cancelOwesFactor = nil }
+    }
 
     /// The cancel's refusals that a retry cannot change.
     /// - `ACCOUNT_ALREADY_ERASED`: past the grace period.
@@ -488,6 +556,7 @@ final class AuthClient: NSObject {
         cancellingDeletion = true
         defer { cancellingDeletion = false }
         cancelError = nil
+        cancelOwesFactor = nil
         let epoch = SessionEpoch.current
         do {
             _ = try await AccountDeletionAPI.cancel()
@@ -527,11 +596,7 @@ final class AuthClient: NSObject {
             }
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return }
-            cancelError = UserMessage.text(for: error)
-            if case APIClient.APIError.http(_, let code?, _, _, _) = error,
-               Self.finalCancelRefusals.contains(code) {
-                cancelRefused = true
-            }
+            cancelFailed(error)
             Log.auth.error("account restore failed: \(Log.summary(for: error), privacy: .public)")
         }
     }
@@ -600,8 +665,10 @@ final class AuthClient: NSObject {
               let tokens = TokenStore.load(), tokens.suspended != true else { return }
         // Nothing of this screen goes along: an error from a cancel tried
         // here would read on the next screen with nothing to explain it.
-        // A final refusal does carry — a termination is still one.
+        // A final refusal does carry — a termination is still one. A code
+        // owed is the recovery screen's to ask again, from its own button.
         cancelError = nil
+        cancelOwesFactor = nil
         suspensionNotice = nil
         // The terms gate first, as a sign-in's own pair would say it: `/me`
         // answers past it, so a lift can find the terms still unaccepted.
@@ -624,6 +691,7 @@ final class AuthClient: NSObject {
         cancellingDeletion = true
         defer { cancellingDeletion = false }
         cancelError = nil
+        cancelOwesFactor = nil
         let epoch = SessionEpoch.current
         do {
             // `APIClient` takes the date off the stored pair as the answer
@@ -646,11 +714,7 @@ final class AuthClient: NSObject {
             }
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return }
-            cancelError = UserMessage.text(for: error)
-            if case APIClient.APIError.http(_, let code?, _, _, _) = error,
-               Self.finalCancelRefusals.contains(code) {
-                cancelRefused = true
-            }
+            cancelFailed(error)
             Log.auth.error("account deletion cancel failed: \(Log.summary(for: error), privacy: .public)")
         }
     }
@@ -972,6 +1036,7 @@ final class AuthClient: NSObject {
         codeError = nil
         cancelError = nil
         cancelRefused = false
+        cancelOwesFactor = nil
         suspensionNotice = nil
         suspensionFromKeychain = false
         state = .signedOut

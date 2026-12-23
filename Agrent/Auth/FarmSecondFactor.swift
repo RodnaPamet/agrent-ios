@@ -162,6 +162,37 @@ final class FarmSecondFactor {
     }
 }
 
+/// The code a farm asks for before a pending deletion's cancel is honoured
+/// (agri-saas #3792), asked on the screen that sent the cancel: the suspended
+/// screen and the recovery screen run with no farm open, so the app's own
+/// prompt, which answers only farm routes, never would.
+struct CancelSecondFactorPrompt: ViewModifier {
+    let auth: AuthClient
+    @State private var factor = FarmSecondFactor(listens: false)
+    /// The farm the sheet was opened for, so its closing clears only that.
+    @State private var asked: String?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: auth.cancelOwesFactor, initial: true) { _, slug in
+                guard let slug else { return }
+                asked = slug
+                factor.ask(for: slug)
+            }
+            .sheet(item: $factor.owed, onDismiss: {
+                auth.cancelFactorDismissed(for: asked)
+            }) { _ in
+                FarmSecondFactorView(prompt: factor)
+            }
+            // Accepted: the cancel goes again by itself, as the person asked
+            // for it already; a second farm that still wants one is named by
+            // the next refusal, which opens this again.
+            .onChange(of: factor.releases) {
+                Task { await auth.cancelFactorAccepted() }
+            }
+    }
+}
+
 /// The code entry, as a sheet over the open farm.
 struct FarmSecondFactorView: View {
     /// The app's prompt by default; a screen's own one where it opened it.

@@ -131,6 +131,8 @@ struct SuspendedView: View {
                     .signOutConfirmation(isPresented: $confirmingSignOut)
                 }
                 .controlSize(.large)
+                // A farm's code, when the cancel is refused for want of it.
+                .modifier(CancelSecondFactorPrompt(auth: auth))
             }
             // None of the 24 at the accessibility sizes: there «стопанството»
             // alone is wider than what is left on any phone smaller than a

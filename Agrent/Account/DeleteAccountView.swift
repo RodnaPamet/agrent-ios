@@ -175,6 +175,15 @@ enum AccountDeletionText {
     /// Said once the farm has replaced the recovery screen: nothing else
     /// would tell a VoiceOver user that the restore worked.
     static let restored = "Профилът е възстановен."
+    /// A farm wants its second factor before the cancel is honoured
+    /// (agri-saas #3792), and the server named it: the code sheet follows.
+    /// The phone's own words; the web asks for the code at sign-in.
+    static let cancelNeedsCode = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
+        + "Въведете кода, за да отмените изтриването."
+    /// The same, from a server that does not name the farm: the phone has
+    /// nowhere to send a code, so it says where one can be given.
+    static let cancelCodeOnWeb = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
+        + "Влезте в уеб приложението, въведете кода и отменете изтриването оттам."
 
     /// The server's date, and what restoring does — including what it does
     /// not: the sessions the request ended stay ended.
