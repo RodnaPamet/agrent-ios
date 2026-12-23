@@ -114,16 +114,16 @@ final class SignInMethodsTests: XCTestCase {
 
     func testConnectingSpendsTheCodeAndReadsTheListAgain() async {
         let asked = Asked()
-        let store = store(asked)
+        let store = self.store(asked)
         await store.connect(.apple)
         XCTAssertEqual(asked.calls, ["begin apple", "complete c1", "read"])
-        XCTAssertEqual(store.notice, .init(text: "Apple е свързан. Вече можете да влизате и с него.", good: true))
+        XCTAssertEqual(store.notice, SignInMethodsStore.Notice(text: "Apple е свързан. Вече можете да влизате и с него.", good: true))
         XCTAssertNil(store.busy)
     }
 
     func testClosingTheSheetSaysNothingAndSpendsNothing() async {
         let asked = Asked()
-        let store = store(asked, begin: SignInConnect.Failure.cancelled)
+        let store = self.store(asked, begin: SignInConnect.Failure.cancelled)
         await store.connect(.google)
         XCTAssertEqual(asked.calls, ["begin google"])
         XCTAssertNil(store.notice)
@@ -135,7 +135,7 @@ final class SignInMethodsTests: XCTestCase {
         let asked = Asked()
         let erases = Date(timeIntervalSince1970: 1_800_000_000)
         let empty = refusal(409, "IDENTITY_ON_EMPTY_ACCOUNT")
-        let store = store(asked, complete: { move, _ in
+        let store = self.store(asked, complete: { move, _ in
             guard move else { throw empty }
             return .init(outcome: .moved, otherAccountErasesAt: erases)
         })
@@ -157,7 +157,7 @@ final class SignInMethodsTests: XCTestCase {
                              ("IDENTITY_HAS_INVITATION", "да я оттегли")] {
             let asked = Asked()
             let refused = refusal(409, code)
-            let store = store(asked, complete: { _, _ in throw refused })
+            let store = self.store(asked, complete: { _, _ in throw refused })
             await store.connect(.apple)
             XCTAssertNil(store.moving, code)
             XCTAssertEqual(store.notice?.good, false, code)
@@ -175,7 +175,7 @@ final class SignInMethodsTests: XCTestCase {
         })
         await back.connect(.apple)
         XCTAssertEqual(asked.calls, ["begin apple", "complete c1", "complete c1", "read"])
-        XCTAssertEqual(back.notice, .init(text: "Apple вече е свързан с този профил.", good: true))
+        XCTAssertEqual(back.notice, SignInMethodsStore.Notice(text: "Apple вече е свързан с този профил.", good: true))
 
         let gone = Asked()
         let offline = store(gone, complete: { _, _ in throw URLError(.networkConnectionLost) })
@@ -206,14 +206,14 @@ final class SignInMethodsTests: XCTestCase {
 
     func testRemovingSaysTheOtherDevicesAreOut() async {
         let asked = Asked()
-        let store = store(asked)
+        let store = self.store(asked)
         await store.remove(.google)
         XCTAssertEqual(asked.calls, ["delete google", "read"])
-        XCTAssertEqual(store.notice, .init(text: "Google е премахнат. Другите Ви устройства излязоха от профила.", good: true))
+        XCTAssertEqual(store.notice, SignInMethodsStore.Notice(text: "Google е премахнат. Другите Ви устройства излязоха от профила.", good: true))
 
         let last = self.store(Asked(), delete: refusal(409, "LAST_SIGN_IN_METHOD"))
         await last.remove(.google)
-        XCTAssertEqual(last.notice, .init(text: "Това е единственият Ви начин за вход. Първо добавете друг.", good: false))
+        XCTAssertEqual(last.notice, SignInMethodsStore.Notice(text: "Това е единственият Ви начин за вход. Първо добавете друг.", good: false))
     }
 
     /// Every refusal these routes document has a sentence of its own here.
