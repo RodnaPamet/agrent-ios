@@ -57,6 +57,15 @@ final class FarmSecondFactor {
         var id: String { slug }
     }
 
+    /// Which words the sheet says: the farm's own prompt, or the code a
+    /// pending deletion's cancel waits for (agri-saas #3792's
+    /// `suspended.erasure.code*`).
+    enum Purpose: Sendable { case farm, cancelDeletion }
+    let purpose: Purpose
+    /// The farm has no authenticator set up, so there is no code to give:
+    /// the cancel's sheet then says whom to write to, and asks for nothing.
+    private(set) var notSetUp = false
+
     /// The farm whose code is being asked for; nil while nothing is owed.
     var owed: Owed?
     private(set) var submitting = false
@@ -72,7 +81,8 @@ final class FarmSecondFactor {
     /// `listens: false` for a prompt a screen opens itself, for a farm it
     /// names (`ask(for:)`): the handover before deleting the account, which
     /// is no farm route and may run with no farm open at all.
-    init(listens: Bool = true) {
+    init(listens: Bool = true, purpose: Purpose = .farm) {
+        self.purpose = purpose
         guard listens else { return }
         observer = NotificationCenter.default.addObserver(
             forName: APIClient.farmSecondFactorNotification, object: nil, queue: .main
@@ -89,6 +99,7 @@ final class FarmSecondFactor {
     func refused(by farm: String?, open: String? = FarmPath.openSlug) {
         guard let farm, !farm.isEmpty, farm == open, owed == nil else { return }
         error = nil
+        notSetUp = false
         owed = Owed(slug: farm)
     }
 
@@ -96,6 +107,7 @@ final class FarmSecondFactor {
     func ask(for farm: String) {
         guard !farm.isEmpty, owed == nil else { return }
         error = nil
+        notSetUp = false
         owed = Owed(slug: farm)
     }
 
@@ -123,17 +135,23 @@ final class FarmSecondFactor {
                 releases += 1
                 Self.announce(Words.released)
             } else {
-                error = answer.remaining.map(AppleSignIn.Text.wrongCode(attemptsLeft:))
-                    ?? AppleSignIn.Text.wrongCodeAgain
+                error = purpose == .cancelDeletion ? AccountSuspensionText.codeWrong
+                    : answer.remaining.map(AppleSignIn.Text.wrongCode(attemptsLeft:)) ?? AppleSignIn.Text.wrongCodeAgain
                 refusals += 1
             }
         } catch {
             guard owed?.slug == farm else { return }
-            // Until web #3792 is live the deletion freeze refuses this route
-            // too: a plain failure, said in words that fit it.
-            if case APIClient.APIError.http(403, "ACCOUNT_DELETION_PENDING"?, _, _, _) = error {
+            switch Self.refusal(error) {
+            case .wait(let seconds):
+                self.error = AccountSuspensionText.codeWait(seconds: seconds)
+            case .notSetUp where purpose == .cancelDeletion:
+                notSetUp = true
+                self.error = nil
+            case .frozen:
+                // A server from before #3792's exemption refuses this route
+                // during the deletion freeze: said in words that fit it.
                 self.error = Words.frozen
-            } else {
+            case .notSetUp, .other:
                 self.error = UserMessage.text(for: error)
             }
         }
@@ -144,7 +162,37 @@ final class FarmSecondFactor {
         owed = nil
         submitting = false
         error = nil
+        notSetUp = false
         refusals = 0
+    }
+
+    /// A refused code, sorted. Pure, so it is tested without a code.
+    enum Refusal: Equatable { case wait(Int), notSetUp, frozen, other }
+
+    static func refusal(_ error: Error) -> Refusal {
+        guard case APIClient.APIError.http(let status, let code, let message, _, let seconds) = error else {
+            return .other
+        }
+        // The verify route's limiter answers `{ success, error, retryAfterMs }`
+        // with no envelope; `APIClient` carries the wait (`bodyRetryAfter`).
+        if status == 429, let seconds, seconds > 0 { return .wait(seconds) }
+        if status == 403, code == "ACCOUNT_DELETION_PENDING" { return .frozen }
+        // No enrolment for that farm: `badRequest('MFA not configured. …')`
+        // in `verifyMfaChallenge`, a generic `VALIDATION_ERROR` told apart
+        // only by its English. Asked of the server as a code of its own.
+        if status == 400, code == "VALIDATION_ERROR", message?.hasPrefix("MFA not configured") == true {
+            return .notSetUp
+        }
+        return .other
+    }
+
+    /// The farm's name for the sentences, from the lists this session has
+    /// read; the slug where none has, as the web does for a farm its page
+    /// did not list.
+    static func farmName(_ slug: String) -> String {
+        if let name = FarmStore.shared.farms?.first(where: { $0.slug == slug })?.name, !name.isEmpty { return name }
+        if let open = ActiveFarm.shared.farm, open.slug == slug, let name = open.name, !name.isEmpty { return name }
+        return slug
     }
 
     private static func announce(_ text: String) {
@@ -168,7 +216,7 @@ final class FarmSecondFactor {
 /// prompt, which answers only farm routes, never would.
 struct CancelSecondFactorPrompt: ViewModifier {
     let auth: AuthClient
-    @State private var factor = FarmSecondFactor(listens: false)
+    @State private var factor = FarmSecondFactor(listens: false, purpose: .cancelDeletion)
     /// The farm the sheet was opened for, so its closing clears only that.
     @State private var asked: String?
 
@@ -207,6 +255,13 @@ struct FarmSecondFactorView: View {
 
     private typealias Words = FarmSecondFactor.Words
     private typealias Shared = AppleSignIn.Text
+    private typealias Cancel = AccountSuspensionText
+
+    private var forCancel: Bool { prompt.purpose == .cancelDeletion }
+    private var farmName: String { prompt.owed.map { FarmSecondFactor.farmName($0.slug) } ?? "" }
+    private var explanation: String { forCancel ? Cancel.codeNeeded(farmName) : Words.explanation }
+    private var fieldLabel: String { forCancel ? Cancel.codeLabel : Shared.codeField }
+    private var submitLabel: String { forCancel ? Cancel.codeSubmit : Shared.confirm }
 
     var body: some View {
         ScrollableState {
@@ -219,51 +274,22 @@ struct FarmSecondFactorView: View {
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text(Words.explanation)
-                    .foregroundStyle(Palette.secondaryText)
-                    .multilineTextAlignment(.center)
-
-                TextField(Shared.codeField, text: $code, prompt: .fieldPrompt(Shared.codePrompt))
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .font(.title.monospacedDigit())
-                    .multilineTextAlignment(.center)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($fieldFocused)
-                    .onSubmit {
-                        if code.count == 6 { Task { await prompt.submit(code) } }
-                    }
-                    .accessibilityLabel(Shared.codeField)
-                    .onChange(of: code) { _, typed in
-                        let digits = AppleSignIn.digits(typed)
-                        if digits != typed { code = digits }
-                    }
-
-                if let error = prompt.error {
-                    Text(error)
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.error)
+                if prompt.notSetUp {
+                    // No code exists to give: whom to write to, and nothing
+                    // to type. The link is the privacy page's contact details.
+                    Text(Cancel.codeNotSetUp(farmName))
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Link(Cancel.privacyLink, destination: PolicyPage.privacy.url)
+                        .accessibilityInputLabels(A11y.spokenNames(Cancel.privacyLink, "Contact details"))
+                } else {
+                    codeEntry
                 }
 
                 VStack(spacing: 12) {
-                    Button {
-                        Task { await prompt.submit(code) }
-                    } label: {
-                        if prompt.submitting {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .accessibilityLabel(Shared.checking)
-                        } else {
-                            Text(Shared.confirm)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity)
-                        }
+                    if !prompt.notSetUp {
+                        submitButton
                     }
-                    .prominentButton()
-                    .disabled(code.count != 6 || prompt.submitting)
-                    .accessibilityInputLabels(A11y.spokenNames(Shared.confirm, "Confirm"))
 
                     Button {
                         prompt.dismiss()
@@ -289,9 +315,67 @@ struct FarmSecondFactorView: View {
             line.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(line).post()
         }
+        // The field is gone from under the cursor: the sentence that replaced
+        // it is said.
+        .onChange(of: prompt.notSetUp) { _, notSetUp in
+            guard notSetUp else { return }
+            var line = AttributedString(Cancel.codeNotSetUp(farmName))
+            line.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(line).post()
+        }
         .onChange(of: prompt.refusals) {
             code = ""
             fieldFocused = true
         }
+    }
+
+    @ViewBuilder
+    private var codeEntry: some View {
+        Text(explanation)
+            .foregroundStyle(Palette.secondaryText)
+            .multilineTextAlignment(.center)
+
+        TextField(fieldLabel, text: $code, prompt: .fieldPrompt(Shared.codePrompt))
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+            .font(.title.monospacedDigit())
+            .multilineTextAlignment(.center)
+            .textFieldStyle(.roundedBorder)
+            .focused($fieldFocused)
+            .onSubmit {
+                if code.count == 6 { Task { await prompt.submit(code) } }
+            }
+            .accessibilityLabel(fieldLabel)
+            .onChange(of: code) { _, typed in
+                let digits = AppleSignIn.digits(typed)
+                if digits != typed { code = digits }
+            }
+
+        if let error = prompt.error {
+            Text(error)
+                .font(.subheadline)
+                .foregroundStyle(Palette.error)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var submitButton: some View {
+        Button {
+            Task { await prompt.submit(code) }
+        } label: {
+            if prompt.submitting {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Shared.checking)
+            } else {
+                Text(submitLabel)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .prominentButton()
+        .disabled(code.count != 6 || prompt.submitting)
+        .accessibilityInputLabels(A11y.spokenNames(submitLabel, "Confirm"))
     }
 }

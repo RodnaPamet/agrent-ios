@@ -503,7 +503,7 @@ final class AuthClient: NSObject {
             cancelError = UserMessage.text(for: error)
             cancelRefused = true
         case .owesFactor(let slug):
-            cancelError = AccountDeletionText.cancelNeedsCode
+            cancelError = AccountSuspensionText.codeNeeded(FarmSecondFactor.farmName(slug))
             cancelOwesFactor = slug
         case .factorOnWeb:
             cancelError = AccountDeletionText.cancelCodeOnWeb

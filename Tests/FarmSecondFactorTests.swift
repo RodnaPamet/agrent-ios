@@ -89,4 +89,79 @@ final class FarmSecondFactorTests: XCTestCase {
         XCTAssertEqual(FarmSecondFactorAPI.verifyPath(in: "ferma-2"),
                        "/api/t/ferma-2/security/mfa/challenge/verify")
     }
+
+    // MARK: - The cancel's code (agri-saas #3792)
+
+    private typealias E = APIClient.APIError
+    private let notConfigured = E.http(status: 400, code: "VALIDATION_ERROR",
+                                       message: "MFA not configured. Please set up MFA first.")
+
+    private func cancelPrompt(_ farm: String = "ferma-2") -> FarmSecondFactor {
+        let p = FarmSecondFactor(listens: false, purpose: .cancelDeletion)
+        p.ask(for: farm)
+        return p
+    }
+
+    /// The refusals the sheet tells apart, with the ones it must not.
+    func testARefusedCodeIsSorted() {
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 429, code: nil, message: nil, retryAfterSeconds: 42)),
+                       .wait(42))
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 429, code: nil, message: nil)), .other,
+                       "a 429 with no wait has no number to say")
+        XCTAssertEqual(FarmSecondFactor.refusal(notConfigured), .notSetUp)
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "VALIDATION_ERROR", message: "Invalid code format")),
+                       .other, "any other validation error is no missing authenticator")
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 403, code: "ACCOUNT_DELETION_PENDING", message: nil)), .frozen)
+        XCTAssertEqual(FarmSecondFactor.refusal(URLError(.timedOut)), .other)
+    }
+
+    /// The verify route's limiter sends its wait in the body, not a header.
+    func testA429sWaitIsReadFromItsBody() {
+        let body = Data(#"{"success":false,"error":"Too many verification attempts.","retryAfterMs":41200}"#.utf8)
+        XCTAssertEqual(APIClient.bodyRetryAfter(status: 429, data: body), 42, "rounded up, as the server's own sentence")
+        XCTAssertNil(APIClient.bodyRetryAfter(status: 400, data: body), "only a 429 waits")
+        XCTAssertNil(APIClient.bodyRetryAfter(status: 429, data: Data(#"{"retryAfterMs":0}"#.utf8)))
+        XCTAssertNil(APIClient.bodyRetryAfter(status: 429, data: Data(#"{"retryAfterMs":"soon"}"#.utf8)))
+        XCTAssertNil(APIClient.bodyRetryAfter(status: 429, data: Data("<html>".utf8)))
+    }
+
+    /// No authenticator for that farm: the cancel's sheet stops asking for a
+    /// code and says whom to write to. The farm's own prompt is unchanged.
+    func testAFarmWithNoAuthenticatorSaysWhomToWriteTo() async {
+        let refusal = notConfigured
+        let p = cancelPrompt()
+        await p.submit("123456") { _, _ in throw refusal }
+        XCTAssertTrue(p.notSetUp)
+        XCTAssertNil(p.error, "a sentence under the contact one")
+        XCTAssertEqual(p.owed?.slug, "ferma-2", "the sheet stays until «Не сега»")
+        p.dismiss()
+        p.ask(for: "ferma-3")
+        XCTAssertFalse(p.notSetUp, "the next farm starts asking again")
+
+        let farm = prompt()
+        await farm.submit("123456") { _, _ in throw refusal }
+        XCTAssertFalse(farm.notSetUp, "positive control: the farm's prompt says what it said")
+        XCTAssertEqual(farm.error, UserMessage.text(for: notConfigured))
+    }
+
+    /// The cancel's sheet uses the web's words for a wrong code; a wait is
+    /// said with its seconds on both.
+    func testTheCancelsSheetSaysTheWebsWords() async {
+        let p = cancelPrompt()
+        await p.submit("000000") { _, _ in .init(success: false, remaining: 3) }
+        XCTAssertEqual(p.error, AccountSuspensionText.codeWrong)
+        await p.submit("000000") { _, _ in throw E.http(status: 429, code: nil, message: nil, retryAfterSeconds: 30) }
+        XCTAssertEqual(p.error, "Твърде много опити. Изчакайте 30 сек. и въведете нов код.")
+
+        XCTAssertEqual(AccountSuspensionText.codeNeeded("Синтетична ферма"),
+                       "„Синтетична ферма“ изисква код от приложението Ви за кодове. Въведете го, за да отмените изтриването.")
+        XCTAssertEqual(AccountSuspensionText.codeNotSetUp("Синтетична ферма"),
+                       "„Синтетична ферма“ изисква код, а не сте настроили приложение за кодове, затова изтриването "
+                       + "не може да бъде отменено оттук. Свържете се с нас, за да го отменим:")
+        XCTAssertEqual(AccountSuspensionText.codeLabel, "Код от приложението")
+        XCTAssertEqual(AccountSuspensionText.codeSubmit, "Потвърди кода")
+        XCTAssertEqual(AccountSuspensionText.privacyLink, "данни за връзка")
+        XCTAssertEqual(FarmSecondFactor.farmName("sintetichna-nyama-takava"), "sintetichna-nyama-takava",
+                       "a farm no list has read is named by its slug, as on the web")
+    }
 }

@@ -242,10 +242,10 @@ final class AccountSuspensionTests: XCTestCase {
 
     /// The phone's own sentences, in Bulgarian and whole.
     func testTheCodeWordsAreSentences() {
-        for text in [AccountDeletionText.cancelNeedsCode, AccountDeletionText.cancelCodeOnWeb] {
+        for text in [AccountSuspensionText.codeNeeded("Синтетична ферма"), AccountDeletionText.cancelCodeOnWeb] {
             XCTAssertTrue(text.hasSuffix("."), text)
             XCTAssertNotNil(text.range(of: "\\p{Cyrillic}", options: .regularExpression), text)
-            XCTAssertTrue(text.contains("двуфакторно потвърждение"), text)
+            XCTAssertTrue(text.contains("код"), text)
         }
         XCTAssertTrue(AccountDeletionText.cancelCodeOnWeb.contains("уеб приложението"),
                       "without a farm the person is not told where to give the code")

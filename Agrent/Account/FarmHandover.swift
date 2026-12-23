@@ -337,7 +337,7 @@ extension FarmHandoverStore {
 }
 
 /// The words: agri-saas #3792's `account.security.deletion.farms.*` at
-/// 41a50947, but for `noLongerNeeded`, `choose` and `open`, the phone's
+/// 4ce82cb0e (its merge), but for `noLongerNeeded`, `choose` and `open`, the phone's
 /// own.
 enum FarmHandoverText {
     static let title = "Стопанства, които ще останат без собственик"
@@ -361,6 +361,11 @@ enum FarmHandoverText {
     static let handOver = "Предай собствеността"
     static let continueWithout = "Продължи без предаване"
     static let mechanisatorCant = "Механизатор не може да стане собственик. Първо му дайте друга роля от „Членове“."
+    /// While the deletion is pending roles can't be changed, so «first give
+    /// them another role» alone would send the person to a refusal.
+    static let mechanisatorCantPending = "Механизатор не може да стане собственик, а докато профилът Ви чака "
+        + "изтриване, ролите не могат да се променят. За да предадете стопанството на него, първо отменете "
+        + "изтриването, дайте му друга роля от „Членове“ и заявете изтриването отново."
     static func nobodyCan(_ farm: String) -> String {
         "В „\(farm)“ има други хора, но никой от тях не може да стане собственик в момента."
     }
@@ -368,7 +373,8 @@ enum FarmHandoverText {
         "\(name) да стане ли собственик на „\(farm)“?"
     }
     static let enterCode = "Въведи кода"
-    static let confirmMessage = "Промяната важи веднага. Ако после откажете изтриването на профила, тя няма да бъде отменена."
+    static let confirmMessage = "Промяната важи веднага и новият собственик ще получи имейл за нея. "
+        + "Ако после откажете изтриването на профила, тя няма да бъде отменена."
     static func needsSecondFactor(_ farm: String) -> String {
         "„\(farm)“ изисква код от приложението Ви за кодове. Въведете го, за да предадете собствеността."
     }
@@ -391,6 +397,9 @@ enum FarmHandoverText {
 /// name, so a failed read shows nothing and the flow goes on as before.
 struct FarmHandoverSections: View {
     @Bindable var store: FarmHandoverStore
+    /// Shown while the deletion is pending (the recovery screen's sheet),
+    /// where a mechanisator's role can't be changed first.
+    var pending = false
     /// The farm whose handover waits for its one question.
     @State private var confirming: FarmHandoverAPI.Farm?
     /// The code a farm asks for, asked here: from the recovery screen there
@@ -513,7 +522,7 @@ struct FarmHandoverSections: View {
                         Text(FarmHandoverText.warning(farm.farmName))
                     }
                     if !store.isDone(farm.tenantSlug), farm.excludedMechanisators > 0 {
-                        Text(FarmHandoverText.mechanisatorCant)
+                        Text(pending ? FarmHandoverText.mechanisatorCantPending : FarmHandoverText.mechanisatorCant)
                     }
                     if let failure = store.failure[farm.tenantSlug] {
                         // Unknown is a warning, as on the web: nothing is
@@ -548,7 +557,8 @@ struct FarmHandoverSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                FarmHandoverSections(store: store)
+                // Only the recovery screen opens this sheet.
+                FarmHandoverSections(store: store, pending: true)
             }
             .pageBackground()
             .inlineTitle(FarmHandoverText.open)

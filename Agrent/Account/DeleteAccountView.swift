@@ -176,12 +176,9 @@ enum AccountDeletionText {
     /// would tell a VoiceOver user that the restore worked.
     static let restored = "Профилът е възстановен."
     /// A farm wants its second factor before the cancel is honoured
-    /// (agri-saas #3792), and the server named it: the code sheet follows.
-    /// The phone's own words; the web asks for the code at sign-in.
-    static let cancelNeedsCode = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
-        + "Въведете кода, за да отмените изтриването."
-    /// The same, from a server that does not name the farm: the phone has
-    /// nowhere to send a code, so it says where one can be given.
+    /// (agri-saas #3792) and the refusal names none: the phone has nowhere to
+    /// send a code, so it says where one can be given. The phone's own; the
+    /// named case is `AccountSuspensionText.codeNeeded`.
     static let cancelCodeOnWeb = "Едно от стопанствата Ви изисква двуфакторно потвърждение. "
         + "Влезте в уеб приложението, въведете кода и отменете изтриването оттам."
 

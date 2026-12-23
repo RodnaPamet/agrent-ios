@@ -400,4 +400,24 @@ final class FarmHandoverTests: XCTestCase {
         let pending = try source("Agrent/Auth/DeletionPendingView.swift")
         XCTAssertTrue(pending.contains("FarmHandoverSheet(store: handover)"), "the step from the recovery screen")
     }
+
+    /// #3792 at its merge 4ce82cb0e: the new owner is emailed, and a pending
+    /// deletion can't change a mechanisator's role first.
+    func testTheFinalWordsAreTheWebs() throws {
+        XCTAssertEqual(FarmHandoverText.confirmMessage,
+                       "Промяната важи веднага и новият собственик ще получи имейл за нея. "
+                       + "Ако после откажете изтриването на профила, тя няма да бъде отменена.")
+        XCTAssertEqual(FarmHandoverText.mechanisatorCantPending,
+                       "Механизатор не може да стане собственик, а докато профилът Ви чака изтриване, ролите не могат "
+                       + "да се променят. За да предадете стопанството на него, първо отменете изтриването, дайте му "
+                       + "друга роля от „Членове“ и заявете изтриването отново.")
+        XCTAssertTrue(UserMessage.bulgarian["HANDOVER_CANDIDATE_INELIGIBLE"]?
+            .contains("не е спрян от груповата проверка на стопанството") == true)
+        // The recovery screen's sheet is the pending one; Профил's isn't.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let handover = try String(contentsOf: root.appendingPathComponent("Agrent/Account/FarmHandover.swift"), encoding: .utf8)
+        XCTAssertTrue(handover.contains("FarmHandoverSections(store: store, pending: true)"))
+        let delete = try String(contentsOf: root.appendingPathComponent("Agrent/Account/DeleteAccountView.swift"), encoding: .utf8)
+        XCTAssertTrue(delete.contains("FarmHandoverSections(store: handover)"), "positive control")
+    }
 }
