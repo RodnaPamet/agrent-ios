@@ -69,6 +69,14 @@ equivalent.
 screen, that nothing of it remains after a return, and a return in the middle
 of the photo picker, the document scanner and a passkey.
 
+## Adding a passkey asks who is adding it (owner, 2026-12-23)
+
+- **What is asked is the server's:** `addProof` on `GET /account/passkeys`. `PASSWORD` opens a password field in the page before anything is sent. `SIGN_IN_AGAIN` (an account without a password, signed in more than ten minutes ago) replaces «Добави passkey» with a sentence: sign out and in again. `NONE`, no field or an unknown word goes straight on, as before.
+- **The password** is in the first request's body only. The page empties it on «Продължи», «Отказ» and on leaving; the store passes it through and keeps nothing.
+- **Refusals:** `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT` and a 429 keep the field open with their sentence; `RECENT_SIGN_IN_REQUIRED` leads to the sentence above. The server catalogue's words.
+- **Order:** the server's flag `auth.passkey-person-check` is turned on after this build is out. Until then a build that sends no password still adds a passkey; after it, an older one says «Passkey не беше добавен. Опитайте отново.».
+- **Unverified:** written without Xcode, so not compiled or run by its author: CI is the first build. On a phone: the field's focus, iOS offering the saved password, and the passkey sheet over the page.
+
 ## Server contract agri-saas #3818 (2026-12-22)
 
 - **Queued work waits** on `ENTRA_GROUP_REQUIRED` and `AGE_CONFIRMATION_REQUIRED`, which were already in `OutboxStore.sessionStateCodes`: either gate can lift, so neither marks the work refused.

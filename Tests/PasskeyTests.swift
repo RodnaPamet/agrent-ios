@@ -59,32 +59,127 @@ final class PasskeyTests: XCTestCase {
 
     private struct Refused: Error {}
     private final class Flag { var on = false }
+    private final class Sent { var passwords: [String?] = [] }
+
+    private func list(_ rows: [PasskeyAPI.Passkey] = [], _ proof: PasskeyAPI.AddProof? = nil) -> PasskeyAPI.List {
+        PasskeyAPI.List(passkeys: rows, addProof: proof)
+    }
+
+    private func refusal(_ status: Int, _ code: String) -> APIClient.APIError {
+        .http(status: status, code: code, message: nil, params: nil, retryAfterSeconds: nil)
+    }
 
     func testClosingTheSystemSheetSaysNothing() async {
-        let store = PasskeysStore(read: { [] }, create: { throw PasskeyCeremony.Failure.cancelled }, delete: { _ in })
-        await store.add()
+        let store = PasskeysStore(read: { [self] in list() },
+                                  create: { _ in throw PasskeyCeremony.Failure.cancelled }, delete: { _ in })
+        await store.startAdding()
         XCTAssertNil(store.failure)
     }
 
     func testAFailedAddSaysSoAndAnAddedOneIsListed() async {
         let made = Flag()
-        let store = PasskeysStore(read: { [self] in made.on ? [passkey("a")] : [] },
-                                  create: { made.on = true }, delete: { _ in })
-        await store.add()
+        let store = PasskeysStore(read: { [self] in list(made.on ? [passkey("a")] : []) },
+                                  create: { _ in made.on = true }, delete: { _ in })
+        await store.startAdding()
         XCTAssertEqual(store.passkeys, .loaded([passkey("a")], .fresh))
 
-        let failing = PasskeysStore(read: { [] }, create: { throw Refused() }, delete: { _ in })
-        await failing.add()
+        let failing = PasskeysStore(read: { [self] in list() }, create: { _ in throw Refused() }, delete: { _ in })
+        await failing.startAdding()
         XCTAssertEqual(failing.failure, PasskeyText.addFailed)
     }
 
+    // MARK: - Who is adding it (owner, 2026-12-23)
+
+    func testTheListSaysWhatAddingAsksForAndAnUnknownWordAsksForNothing() throws {
+        func proof(_ json: String) throws -> PasskeyAPI.AddProof? {
+            try JSONDecoder().decode(PasskeyAPI.List.self, from: Data(json.utf8)).addProof
+        }
+        XCTAssertEqual(try proof(#"{"passkeys":[],"addProof":"PASSWORD"}"#), .password)
+        XCTAssertEqual(try proof(#"{"passkeys":[],"addProof":"SIGN_IN_AGAIN"}"#), .signInAgain)
+        XCTAssertEqual(try proof(#"{"passkeys":[],"addProof":"NONE"}"#), .nothing)
+        XCTAssertEqual(try proof(#"{"passkeys":[],"addProof":"SOMETHING_NEW"}"#), .nothing)
+        XCTAssertEqual(try proof(#"{"passkeys":[],"addProof":7}"#), .nothing)
+        XCTAssertNil(try proof(#"{"passkeys":[]}"#))
+    }
+
+    func testThePasswordIsInTheBodyAndAbsentWhenThereIsNone() throws {
+        XCTAssertEqual(try json(PasskeyAPI.AddStart(currentPassword: "проба"))["currentPassword"] as? String, "проба")
+        XCTAssertTrue(try json(PasskeyAPI.AddStart(currentPassword: nil)).isEmpty)
+    }
+
+    func testAnAccountWithAPasswordIsAskedBeforeAnythingIsSent() async {
+        let sent = Sent()
+        let store = PasskeysStore(read: { [self] in list([], .password) },
+                                  create: { sent.passwords.append($0) }, delete: { _ in })
+        await store.load()
+        await store.startAdding()
+        XCTAssertTrue(store.askingForPassword)
+        XCTAssertTrue(sent.passwords.isEmpty)
+
+        await store.add(password: "проба")
+        XCTAssertEqual(sent.passwords, ["проба"])
+        XCTAssertFalse(store.askingForPassword)
+        XCTAssertNil(store.failure)
+    }
+
+    func testAWrongPasswordSaysSoAndKeepsAsking() async {
+        let store = PasskeysStore(read: { [self] in list([], .password) },
+                                  create: { [self] _ in throw refusal(403, "CURRENT_PASSWORD_INCORRECT") },
+                                  delete: { _ in })
+        await store.load()
+        await store.startAdding()
+        await store.add(password: "друга")
+        XCTAssertTrue(store.askingForPassword)
+        XCTAssertEqual(store.failure, UserMessage.bulgarian["CURRENT_PASSWORD_INCORRECT"])
+
+        store.stopAskingForPassword()
+        XCTAssertFalse(store.askingForPassword)
+        XCTAssertNil(store.failure)
+    }
+
+    func testTooManyTriesIsSaidAsThatAndKeepsAsking() async {
+        let store = PasskeysStore(read: { [self] in list([], .password) },
+                                  create: { [self] _ in throw refusal(429, "RATE_LIMITED") }, delete: { _ in })
+        await store.load()
+        await store.startAdding()
+        await store.add(password: "проба")
+        XCTAssertTrue(store.askingForPassword)
+        XCTAssertEqual(store.failure, UserMessage.text(for: refusal(429, "RATE_LIMITED")))
+        XCTAssertNotEqual(store.failure, PasskeyText.addFailed)
+    }
+
+    func testTheServersRefusalLeadsToTheStepItNames() async {
+        // The list was read before the account changed, or the ten minutes
+        // since signing in ran out with the page open.
+        let password = PasskeysStore(read: { [self] in list([], .nothing) },
+                                     create: { [self] _ in throw refusal(403, "CURRENT_PASSWORD_REQUIRED") },
+                                     delete: { _ in })
+        await password.load()
+        await password.startAdding()
+        XCTAssertTrue(password.askingForPassword)
+        XCTAssertEqual(password.failure, UserMessage.bulgarian["CURRENT_PASSWORD_REQUIRED"])
+
+        let again = PasskeysStore(read: { [self] in list([], .nothing) },
+                                  create: { [self] _ in throw refusal(403, "RECENT_SIGN_IN_REQUIRED") },
+                                  delete: { _ in })
+        await again.load()
+        await again.startAdding()
+        XCTAssertFalse(again.askingForPassword)
+        XCTAssertEqual(again.addProof, .signInAgain)
+        // The page's own sentence stands where the button was.
+        XCTAssertNil(again.failure)
+        XCTAssertNotNil(UserMessage.bulgarian["RECENT_SIGN_IN_REQUIRED"])
+    }
+
     func testARemovedPasskeyLeavesOnlyOnceTheServerAgrees() async {
-        let store = PasskeysStore(read: { [self] in [passkey("a"), passkey("b")] }, create: {}, delete: { _ in })
+        let store = PasskeysStore(read: { [self] in list([passkey("a"), passkey("b")]) }, create: { _ in },
+                                  delete: { _ in })
         await store.load()
         await store.remove("a")
         XCTAssertEqual(store.passkeys, .loaded([passkey("b")], .fresh))
 
-        let failing = PasskeysStore(read: { [self] in [passkey("a")] }, create: {}, delete: { _ in throw Refused() })
+        let failing = PasskeysStore(read: { [self] in list([passkey("a")]) }, create: { _ in },
+                                    delete: { _ in throw Refused() })
         await failing.load()
         await failing.remove("a")
         XCTAssertEqual(failing.passkeys, .loaded([passkey("a")], .fresh))
