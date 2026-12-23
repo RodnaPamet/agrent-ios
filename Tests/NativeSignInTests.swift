@@ -183,6 +183,52 @@ final class AppleSignInTests: XCTestCase {
                       "nothing turns the refusal into the terms screen")
     }
 
+    // MARK: - A second account behind «Hide My Email» (agri-saas #3872)
+
+    /// Said by the sign-in that made the account, kept through a refresh, and
+    /// absent on every pair and answer from before.
+    func testANewRelayAccountIsReadAndKept() throws {
+        func grant(_ extra: String) throws -> AppleSignIn.Granted {
+            let json = #"{"accessToken":"a","refreshToken":"r","expiresIn":900"# + extra + "}"
+            return try JSONDecoder().decode(AppleSignIn.Granted.self, from: Data(json.utf8))
+        }
+        XCTAssertTrue(try grant(#","newRelayAccount":true"#).newRelayAccount)
+        XCTAssertFalse(try grant(#","newRelayAccount":false"#).newRelayAccount)
+        XCTAssertFalse(try grant("").newRelayAccount, "an older server's answer")
+
+        let old = #"{"accessToken":"a","refreshToken":"r","expiresAt":0}"#
+        XCTAssertNil(try JSONDecoder().decode(Tokens.self, from: Data(old.utf8)).newRelayAccount)
+        var stored = Tokens(accessToken: "a", refreshToken: "r", expiresAt: .distantPast)
+        stored.newRelayAccount = true
+        let next = APIClient.rotated(stored, to: Tokens(accessToken: "b", refreshToken: "s", expiresAt: .distantFuture))
+        XCTAssertEqual(next.newRelayAccount, true, "the key screen refreshes the token as it appears")
+    }
+
+    /// The guidance is on every screen such a person meets, and names the page
+    /// that connects Apple as the page names itself.
+    func testTheWayBackToTheFirstAccountIsSaidWhereItIsNeeded() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func read(_ path: String) throws -> String {
+            try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+        }
+        for screen in ["Agrent/Auth/AccessKeyView.swift", "Agrent/Auth/TermsAcceptanceView.swift"] {
+            let view = try read(screen)
+            XCTAssertTrue(view.contains(".signOutConfirmation("), "positive control: \(screen)")
+            XCTAssertTrue(view.contains("RelayAccountNotice()"), screen)
+        }
+        XCTAssertTrue(try read("Agrent/AgrentApp.swift").contains("RelayAccountText.beforeApple"))
+        for screen in ["Agrent/Core/FarmGate.swift", "Agrent/Account/FarmWizardView.swift"] {
+            XCTAssertTrue(try read(screen).contains("RelayAccountText.noFarmHint"), screen)
+        }
+        XCTAssertTrue(try read("Agrent/Auth/AuthClient.swift")
+            .contains("newRelayAccount: granted.newRelayAccount ? true : nil"))
+        for text in [RelayAccountText.body, RelayAccountText.noFarmHint] {
+            XCTAssertTrue(text.contains("„\(SignInMethodsText.title)“"), text)
+            XCTAssertTrue(text.hasSuffix("."), text)
+        }
+        XCTAssertEqual(SignInMethodsText.connect(.apple), "Свържете Apple", "the button the notice names")
+    }
+
     // MARK: - Pending terms live with the session
 
     /// A pair stored before the field existed is not pending; a pending one

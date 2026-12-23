@@ -1688,6 +1688,7 @@ actor APIClient {
         next.suspended = stored.suspended
         next.suspendedErasesAt = stored.suspendedErasesAt
         next.sessionID = stored.sessionID
+        next.newRelayAccount = stored.newRelayAccount
         return next
     }
 

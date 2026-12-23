@@ -200,9 +200,14 @@ enum AppleSignIn {
         /// (agri-saas OD33): the age screen comes after the other holds.
         /// Lenient for the reason `termsPending` is.
         let agePending: Bool
+        /// THIS sign-in created an account on an Apple relay address
+        /// (agri-saas #3872). Said once, by this answer alone: the next
+        /// sign-in finds the account there. Lenient as the rest are.
+        let newRelayAccount: Bool
 
         private enum CodingKeys: String, CodingKey {
             case accessToken, refreshToken, expiresIn, termsPending, accessPending, agePending
+            case newRelayAccount
         }
 
         init(from decoder: Decoder) throws {
@@ -213,6 +218,7 @@ enum AppleSignIn {
             termsPending = (try? c.decodeIfPresent(Bool.self, forKey: .termsPending)) ?? false
             accessPending = (try? c.decodeIfPresent(Bool.self, forKey: .accessPending)) ?? false
             agePending = (try? c.decodeIfPresent(Bool.self, forKey: .agePending)) ?? false
+            newRelayAccount = (try? c.decodeIfPresent(Bool.self, forKey: .newRelayAccount)) ?? false
         }
     }
 

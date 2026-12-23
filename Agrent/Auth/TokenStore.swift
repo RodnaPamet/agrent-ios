@@ -65,6 +65,12 @@ struct Tokens: Codable, Equatable, Sendable {
     /// When the server issued this pair to the phone. Absent on a pair stored
     /// before it existed, which reads as not fresh.
     var mintedAt: Date? = nil
+    /// This sign-in CREATED the account, on an address Apple made up («Hide My
+    /// Email», agri-saas #3872). Somebody who already has an account is then in
+    /// a second, empty one, and the key and terms screens say so before they
+    /// spend anything on it. Kept with the pair, and across its refreshes, so
+    /// a relaunch on those screens still says it.
+    var newRelayAccount: Bool? = nil
 
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
 

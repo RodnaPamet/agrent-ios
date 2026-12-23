@@ -314,6 +314,10 @@ final class AuthClient: NSObject {
         request.nonce = AppleSignIn.hashed(raw)
     }
 
+    /// This session's sign-in made a new account behind «Hide My Email», so
+    /// the person may have meant another (`RelayAccountNotice`).
+    var isNewRelayAccount: Bool { TokenStore.load()?.newRelayAccount == true }
+
     /// The Apple requests waiting for an answer — for tests.
     var appleRequestsInFlight: Int { appleNonces.count }
 
@@ -991,7 +995,8 @@ final class AuthClient: NSObject {
             accessPending: granted.accessPending ? true : nil,
             agePending: granted.agePending ? true : nil,
             sessionID: UUID().uuidString,
-            mintedAt: Date()
+            mintedAt: Date(),
+            newRelayAccount: granted.newRelayAccount ? true : nil
         ))
     }
 

@@ -62,6 +62,15 @@ struct FarmWizardView: View {
                     .font(.callout)
                 }
                 content
+                // A person with no farm may be in a second account they never
+                // meant to make (agri-saas #3872): said before they build a
+                // farm in it. «Профил» above has the Изход it speaks of.
+                if context == .onboarding, model.step != .done {
+                    Text(RelayAccountText.noFarmHint)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
