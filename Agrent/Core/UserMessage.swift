@@ -1133,7 +1133,6 @@ enum UserMessage {
         // server catalogue's words.
         "CURRENT_PASSWORD_REQUIRED": "Въведете текущата си парола, за да добавите passkey.",
         "CURRENT_PASSWORD_INCORRECT": "Текущата парола не е вярна.",
-        "RECENT_SIGN_IN_REQUIRED": "Излезте от профила и влезте отново, после добавете passkey до десет минути.",
         // Handing a farm over before deleting the account (owner,
         // 2026-12-22): agri-saas #3792's `errors.*` at its merge 4ce82cb0e.
         "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
@@ -1141,7 +1140,7 @@ enum UserMessage {
         // Changing how one signs in (agri-saas #3872): the server catalogue's
         // `errors.*`. `RECENT_SIGN_IN_REQUIRED` is met by the two pages that
         // make such a change, which also offer the way (`SignInChangeRefusal`).
-        "RECENT_SIGN_IN_REQUIRED": "Влезте отново, за да промените начините си за вход.",
+        "RECENT_SIGN_IN_REQUIRED": "Излезте от профила и влезте отново, за да промените начините си за вход.",
         "ADDRESS_NOT_PROVEN": "Имейлът на профила Ви още не е потвърден. Влезте веднъж с Google или Apple със същия имейл и опитайте отново.",
         "SIGN_IN_METHOD_UNAVAILABLE": "Този начин за вход не е наличен тук.",
         "REDIRECT_URI_NOT_ALLOWED": "Приложението изпрати неразрешен адрес. Обновете го и опитайте отново.",

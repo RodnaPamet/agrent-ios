@@ -11,6 +11,9 @@ struct PasskeysView: View {
     @State private var password = ""
     @FocusState private var passwordFocused: Bool
 
+    /// Adding, or any change, waits for a new sign-in.
+    private var signsInAgain: Bool { store.mustSignIn || store.addProof == .signInAgain }
+
     var body: some View {
         List {
             switch store.passkeys {
@@ -19,13 +22,16 @@ struct PasskeysView: View {
             case .failed(let message):
                 ErrorState(message: message) { await store.load() }.pageRow()
             case .loaded(let rows, _):
+                // First, with the «Изход» it speaks of: it can answer a press
+                // on any row, and a line under the list was easy to miss.
+                if signsInAgain { SignInAgainSection() }
                 Section {
                     if rows.isEmpty {
                         Text(PasskeyText.none).foregroundStyle(Palette.secondaryText)
                     }
                     ForEach(rows) { row in
                         PasskeyRow(passkey: row) { askToRemove(row) }
-                            .disabled(store.busy)
+                            .disabled(store.busy || store.mustSignIn)
                     }
                 } footer: {
                     SectionFooter((store.askingForPassword ? nil : store.failure) ?? PasskeyText.intro)
@@ -33,12 +39,7 @@ struct PasskeysView: View {
                 .pageRow()
                 if store.askingForPassword {
                     passwordStep.pageRow()
-                } else if store.addProof == .signInAgain {
-                    Section {
-                        Text(PasskeyText.signInAgain).foregroundStyle(Palette.secondaryText)
-                    }
-                    .pageRow()
-                } else {
+                } else if !signsInAgain {
                     Section {
                         Button(action: startAdding) {
                             HStack {

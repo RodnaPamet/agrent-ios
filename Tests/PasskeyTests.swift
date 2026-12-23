@@ -185,4 +185,44 @@ final class PasskeyTests: XCTestCase {
         XCTAssertEqual(failing.passkeys, .loaded([passkey("a")], .fresh))
         XCTAssertEqual(failing.failure, PasskeyText.removeFailed)
     }
+
+    /// agri-saas #3872: adding or removing a passkey needs a recent
+    /// sign-in. «Опитайте отново» would be refused every time, so the
+    /// page offers Изход instead and says no failure beside it.
+    func testAnOldSessionIsAskedToSignInAgainForEitherChange() async {
+        func old() -> Error { APIClient.APIError.http(status: 403, code: "RECENT_SIGN_IN_REQUIRED", message: nil) }
+        let adding = PasskeysStore(read: { [self] in list() }, create: { _ in throw old() }, delete: { _ in })
+        await adding.startAdding()
+        XCTAssertTrue(adding.mustSignIn)
+        XCTAssertNil(adding.failure)
+
+        let removing = PasskeysStore(read: { [self] in list([passkey("a")]) }, create: { _ in },
+                                     delete: { _ in throw old() })
+        await removing.load()
+        await removing.remove("a")
+        XCTAssertTrue(removing.mustSignIn)
+        XCTAssertNil(removing.failure)
+        XCTAssertEqual(removing.passkeys, .loaded([passkey("a")], .fresh))
+    }
+
+    /// The last way in is the server's to refuse, and its reason is said.
+    func testANamedRefusalIsSaidAndAnUnnamedOneKeepsThePagesSentence() async {
+        func store(_ status: Int, _ code: String) -> PasskeysStore {
+            PasskeysStore(read: { [self] in list() }, create: { _ in }, delete: { _ in
+                throw APIClient.APIError.http(status: status, code: code, message: "English prose here")
+            })
+        }
+        let last = store(409, "LAST_SIGN_IN_METHOD")
+        await last.remove("a")
+        XCTAssertEqual(last.failure, "Това е единственият Ви начин за вход. Първо добавете друг.")
+        XCTAssertFalse(last.mustSignIn)
+
+        let unnamed = store(500, "INTERNAL")
+        await unnamed.remove("a")
+        XCTAssertEqual(unnamed.failure, PasskeyText.removeFailed)
+
+        let code = store(403, "MFA_REQUIRED")
+        await code.remove("a")
+        XCTAssertEqual(code.failure, SignInMethodsText.farmWantsCode)
+    }
 }
