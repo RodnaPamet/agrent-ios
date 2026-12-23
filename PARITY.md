@@ -2465,6 +2465,15 @@ be read outdoors fails before any parity gap matters.
 - **Strings:** from agri-saas #3792 at its merge 4ce82cb0e (`farms.confirmBody` now says the new owner is emailed; `mechanisatorNotePending` on the recovery screen's sheet), `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
 - **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
+### Built, held for the web — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802)
+
+- **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.
+- **A farm that agreed to v2** sees v3, with «Текстът за съгласие е обновен…», before its next publication.
+- **`logoWithheld`:** on a live page whose logo the server keeps off, «Публикуване» shows the web's notice and «Прочети и потвърди». That opens the consent sheet, which records v3 and publishes again. The field reads tolerantly: missing or odd is false.
+- **Final web text:** the v3 body is byte-identical to agri-saas #3802 at its head 4c05e1400 (and at 64befd1e before it); exactly `v3` is sent, as a newer version is refused with `FARM_BRAND_CONSENT_VERSION_UNKNOWN`. On a live page the stale note is `consentStaleLive` («Страницата остава публична…»), as on the web. The notice and its button are the web's final Bulgarian. The phone ships Bulgarian only, so the English v3 body isn't copied.
+- **No photographs:** the phone never sends `photoMediaHashes`; any value is now refused with 400 `FARM_BRAND_PHOTOS_UNAVAILABLE`. «Публична страница» draws the gallery only when `photoUrls` isn't empty, and an empty list is the expected answer.
+- **Not built:** uploading or showing the logo on the phone.
+
 ### Built — AI consent with two switches (owner, 2026-12-22; agri-saas #3789, live 2026-12-22)
 
 - **Why:** the 2026-12-21 text said only what the person sends goes to the provider, but the assistant also sends the farm's records, the conversation so far and remembered notes. Version `2026-12-22`, so everyone is asked again.

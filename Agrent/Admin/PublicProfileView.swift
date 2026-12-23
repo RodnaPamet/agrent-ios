@@ -95,7 +95,7 @@ struct PublicProfileView: View {
             }
         }
         .sheet(isPresented: $askingConsent) {
-            PublishConsentSheet(stale: PublishingConsent.isStale(draft)) { published in
+            PublishConsentSheet(stale: PublishingConsent.isStale(draft), live: draft?.published ?? false) { published in
                 if published { note = Self.publishedNote }
                 await load()
             }
@@ -241,6 +241,20 @@ struct PublicProfileView: View {
             Section {
                 Label(SoftHyphens.display(Self.publishedState), systemImage: "globe")
                     .accessibilityLabel(Self.publishedState)
+                // Live without its logo: the agreement on record predates the
+                // text naming it. The consent sheet records the current one
+                // and publishes again, which brings the logo back.
+                if draft.logoWithheld {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(PublishingConsent.logoWithheld, systemImage: "exclamationmark.circle")
+                            .foregroundStyle(Palette.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(PublishingConsent.logoWithheldAction) { askingConsent = true }
+                            .buttonStyle(.bordered)
+                            .accessibilityInputLabels(A11y.spokenNames(PublishingConsent.logoWithheldAction,
+                                                                       "Прочети", "Read and confirm"))
+                    }
+                }
                 // The share kit (P6.9): Viber when installed, WhatsApp, the
                 // share sheet and copy, the farm's name then its link.
                 ShareKitButtons(kit: ShareKit(text: draft.displayName ?? "", url: url), subject: .profile)
