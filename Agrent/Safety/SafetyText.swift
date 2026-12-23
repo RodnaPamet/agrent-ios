@@ -12,7 +12,30 @@ enum SafetyText {
     static let detailPrompt = "Какво да разгледаме?"
     static let detailHint = "Не пишете лични данни на хора, които ги няма в съдържанието."
     static let send = "Изпрати"
-    static let sent = "Сигналът е изпратен. Ще го разгледаме."
+    static let sent = "Сигналът е изпратен. Ще го разгледаме. Решението ще видите в „Профил“ → „\(myReports)“."
+
+    // MARK: «Моите сигнали» (agri-saas #3876, the web's words)
+
+    static let myReports = "Моите сигнали"
+    static let noReports = "Не сте подавали сигнали."
+    static let reportsFooter = "Когато решим сигнал, ще Ви пишем и на имейла. Казваме Ви дали сме предприели действие, но не и какво точно, защото то засяга друг човек."
+    static let subjects = [
+        "LISTING": "Обява",
+        "MESSAGE": "Съобщение в борсата",
+        "PROFILE": "Профил",
+        "THREAD": "Разговор",
+        "DIRECT_MESSAGE": "Лично съобщение",
+        "CHANNEL_POST": "Публикация в канал",
+        "ACCOUNT": "Профил на потребител",
+    ]
+    static let statuses = [
+        "RECEIVED": "Получен",
+        "TRIAGED": "Преглежда се",
+        "ACTIONED": "Предприехме действие",
+        "REJECTED": "Не предприехме действие",
+    ]
+    static func reportedOn(_ date: Date) -> String { "Подаден на \(BgDate.full(date))" }
+    static func reportNumber(_ id: String) -> String { "№ \(id)" }
     static let sentHeader = "Благодарим"
 
     static let block = "Блокирай потребителя"

@@ -228,6 +228,18 @@ struct ProfileView: View {
             }
             .pageRow()
 
+            // The reports I sent and what came of them (agri-saas #3876). Not
+            // behind the blocking flag: reporting never is.
+            Section {
+                NavigationLink {
+                    MyReportsView().floatingBack()
+                } label: {
+                    Label(SafetyText.myReports, systemImage: "flag")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(SafetyText.myReports, "Сигнали", "My reports"))
+            }
+            .pageRow()
+
             // Everyone I blocked, to unblock (agrent-ios #755). The person's,
             // across farms, like the account itself.
             if flags.isOn(SafetyAPI.blockFlag) {
