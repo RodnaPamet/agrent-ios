@@ -24,7 +24,7 @@ struct PasskeysView: View {
             case .loaded(let rows, _):
                 // First, with the «Изход» it speaks of: it can answer a press
                 // on any row, and a line under the list was easy to miss.
-                if signsInAgain { SignInAgainSection() }
+                if signsInAgain { SignInAgainSection(hasWayBack: rows.isEmpty ? nil : true) }
                 Section {
                     if rows.isEmpty {
                         Text(PasskeyText.none).foregroundStyle(Palette.secondaryText)

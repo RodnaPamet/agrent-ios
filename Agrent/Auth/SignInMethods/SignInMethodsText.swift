@@ -6,6 +6,10 @@ import Foundation
 enum SignInMethodsText {
     static let recentNeeded = "За да промените начините си за вход, влезте отново. Така знаем, че сте Вие. "
         + "Изберете «Изход», влезте и веднага след това направете промяната."
+    /// In place of `recentNeeded` for somebody who could not come back.
+    static let noWayBack = "За да промените начините си за вход, трябва да влезете отново, но Вие влизате с "
+        + "Microsoft, а той вече не се предлага. Не излизайте от профила, защото няма да можете да се върнете. "
+        + "Пишете на екипа на Agrent."
     static let farmWantsCode = "Едно от стопанствата Ви изисква код за двуфакторно потвърждение. "
         + "Отворете го, въведете кода и опитайте отново."
 
@@ -36,7 +40,7 @@ enum SignInMethodsText {
         case .alreadyConnected: "\(provider.name) вече е свързан с този профил."
         case .moved:
             if let date = done.otherAccountErasesAt {
-                "\(provider.name) вече отваря този профил. Празният профил ще бъде изтрит на \(BgDate.full(date))."
+                "\(provider.name) вече отваря този профил. Празният профил ще бъде изтрит на \(BgDate.fullEndingSentence(date))"
             } else {
                 "\(provider.name) вече отваря този профил."
             }

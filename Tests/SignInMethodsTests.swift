@@ -22,8 +22,33 @@ final class SignInMethodsTests: XCTestCase {
         let list = try JSONDecoder().decode(API.Methods.self, from: Data(json.utf8))
         XCTAssertEqual(list.methods.map(\.provider), [.google, .apple, .microsoft])
         XCTAssertFalse(list.signedInRecently)
+        XCTAssertEqual(list.passkeys, 0)
         XCTAssertEqual(list.methods.map(SignInMethodsText.standing),
                        ["Това е единственият Ви начин за вход.", "Не е свързан", "Свързан"])
+    }
+
+    /// Microsoft has no button any more, so «Изход» would lock such a person
+    /// out of the account for good.
+    func testAnAccountWithOnlyMicrosoftHasNoWayBack() throws {
+        func way(_ connected: [API.Provider], passkeys: Int = 0) -> Bool {
+            API.Methods(methods: [.google, .apple, .microsoft].map {
+                .init(provider: $0, connected: connected.contains($0), canDisconnect: false, connectableInApp: false)
+            }, passkeys: passkeys, signedInRecently: false).hasWayBack
+        }
+        XCTAssertFalse(way([.microsoft]))
+        XCTAssertTrue(way([.microsoft], passkeys: 1))
+        XCTAssertTrue(way([.microsoft, .google]))
+        XCTAssertTrue(way([.microsoft, .apple]))
+        XCTAssertTrue(way([.google]))
+        XCTAssertTrue(way([]), "came in some other way, which this list does not name")
+
+        let section = SignOutHygieneTests.code(try read("Agrent/Auth/SignInMethods/SignInAgainSection.swift"))
+        XCTAssertNotNil(section.range(of: #"if hasWayBack \{\s*Button \{\s*confirmingSignOut = true"#,
+                                      options: .regularExpression), "«Изход» is offered to somebody it locks out")
+        XCTAssertEqual(section.components(separatedBy: "confirmingSignOut = true").count - 1, 1)
+        for page in ["Agrent/Auth/SignInMethods/SignInMethodsView.swift", "Agrent/Auth/Passkeys/PasskeysView.swift"] {
+            XCTAssertTrue(try read(page).contains("SignInAgainSection(hasWayBack: "), page)
+        }
     }
 
     func testOnlyGoogleNamesAWayBack() throws {
@@ -149,7 +174,8 @@ final class SignInMethodsTests: XCTestCase {
         await store.move(question)
         XCTAssertEqual(asked.calls, ["begin apple", "complete c1", "complete c1 move", "read"])
         XCTAssertEqual(store.notice?.good, true)
-        XCTAssertEqual(store.notice?.text.contains(BgDate.full(erases)), true, "says when the empty one goes")
+        XCTAssertEqual(store.notice?.text.hasSuffix(BgDate.fullEndingSentence(erases)), true, "says when the empty one goes")
+        XCTAssertEqual(store.notice?.text.contains(".."), false, "the year's «г.» is the full stop")
     }
 
     func testAnAccountInUseOrAwaitedIsRefusedWithWhatToDo() async {

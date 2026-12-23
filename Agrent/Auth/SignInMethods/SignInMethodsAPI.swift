@@ -53,11 +53,23 @@ enum SignInMethodsAPI {
 
     struct Methods: Decodable, Equatable, Sendable {
         let methods: [Method]
+        /// How many passkeys the account has.
+        let passkeys: Int
         /// False means every change below is refused until a new sign-in.
         let signedInRecently: Bool
 
-        init(methods: [Method], signedInRecently: Bool) {
+        /// Whether a person who leaves could sign in again. Microsoft has no
+        /// button any more, so alone it lets nobody back in.
+        var hasWayBack: Bool {
+            func connected(_ provider: Provider) -> Bool {
+                methods.contains { $0.provider == provider && $0.connected }
+            }
+            return !connected(.microsoft) || connected(.google) || connected(.apple) || passkeys > 0
+        }
+
+        init(methods: [Method], passkeys: Int = 0, signedInRecently: Bool) {
             self.methods = methods
+            self.passkeys = passkeys
             self.signedInRecently = signedInRecently
         }
 
@@ -77,10 +89,11 @@ enum SignInMethodsAPI {
                            connectableInApp: row.connectableInApp)
                 }
             }
+            passkeys = try c.decode(Int.self, forKey: .passkeys)
             signedInRecently = try c.decode(Bool.self, forKey: .signedInRecently)
         }
 
-        private enum CodingKeys: String, CodingKey { case methods, signedInRecently }
+        private enum CodingKeys: String, CodingKey { case methods, passkeys, signedInRecently }
     }
 
     // MARK: Connecting

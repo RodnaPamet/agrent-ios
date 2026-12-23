@@ -2614,14 +2614,16 @@ be read outdoors fails before any parity gap matters.
 - **A sign-in that opens another, empty account** is moved here only after a yes, with the same code. One that opens an account in use, or one with an invitation waiting, is refused with what to do.
 - **A lost answer** is asked for once more with the same code. The list is read again after every change that was sent.
 - **A recent sign-in:** the server takes these changes, and adding or removing a passkey, only within 15 minutes of signing in. A token refresh does not count. Both pages then offer «Изход», instead of «Опитайте отново». This is also what `addProof: SIGN_IN_AGAIN` shows now. The words name no number of minutes, because the passkey check says ten and #3872 fifteen.
-- **Guidance for the second account:** the key and terms screens say it when the server reports that this sign-in made a new account on a hidden address (`newRelayAccount`, kept with the tokens). The sign-in screen says it beside Apple's button, and the no-farm screen says it to everyone.
+- **No «Изход» there for an account whose only way in is Microsoft** (no Google, Apple or passkey): Microsoft has no button any more, so leaving would lock the person out. Both pages say to write to us, with the contact page.
+- **Guidance for the second account:** the key and terms screens say it when the server reports that this sign-in made a new account on a hidden address (`newRelayAccount`, kept with the tokens until the holds end or there is a farm, as the terms can be asked again later). The sign-in screen says it beside Apple's button, and the no-farm screen says it to everyone.
 - **Differs from the web:** the app has no «Сигурност» page, so the words name „Профил“ → „Вход с Google и Apple“.
 - **Unverified:** nothing has been connected, moved or removed on the real server, and neither sheet has been opened on a phone.
 
 ### Built — «Моите сигнали», and deleting my own channel post (2026-12-23, agri-saas #3876)
 
-- **«Моите сигнали» in Профил:** each report, its reason, its number and where it stands. Never behind the blocking flag. It says whether we acted, never what was done, since that concerns somebody else. A kind or a status this build has no word for leaves its own line out.
+- **«Моите сигнали» in Профил:** each report, its reason, its number and where it stands. Never behind the blocking flag. It says whether we acted, never what was done, since that concerns somebody else. A kind or a status this build has no word for leaves its own line out. This row and «Блокирани потребители» are hidden only from a person who is a MECHANISATOR in every farm, because the server refuses them both.
 - **«Изтрий» on my own post or reply** in a channel, from its menu. It asks, then holds «Отмени» for 5 seconds (20 under VoiceOver or Switch Control) before anything is sent, because the server has no way back. The post keeps its place and its answers and reads «Публикацията не е налична.»
+- **When it can't be deleted** after «Отмени» has gone, every stack says so, with the reason, until it is closed: the person was told it was deleted and may be anywhere by then. A lost answer is asked for once more. If that is lost too, it says it is not sure, and the thread reads the post again.
 - **A reply sent to the channel too** is two posts on the server and nothing in either says so. The question says the copy is deleted separately.
 - **Signing out, or iOS ending the app, inside the window** sends nothing, and the post stays.
 - **Unverified:** no post has been deleted on the real server.

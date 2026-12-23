@@ -9,7 +9,7 @@ struct SignInMethodsView: View {
 
     var body: some View {
         List {
-            if store.mustSignIn { SignInAgainSection() }
+            if store.mustSignIn { SignInAgainSection(hasWayBack: store.methods.value?.hasWayBack) }
             if let notice = store.notice {
                 Section {
                     Text(notice.text)
@@ -43,12 +43,9 @@ struct SignInMethodsView: View {
         .inlineTitle(SignInMethodsText.title)
         .refreshable { await PullToRefresh.bounded { await store.load() } }
         .task { await store.load() }
-        // Said, not only shown: both appear above the pressed button.
+        // Said, not only shown: it appears above the pressed button.
         .onChange(of: store.notice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.text).post() }
-        }
-        .onChange(of: store.mustSignIn) { _, must in
-            if must { AccessibilityNotification.Announcement(SignInMethodsText.recentNeeded).post() }
         }
         .alert(SignInMethodsText.moveTitle, isPresented: asksToMove, presenting: store.moving) { asked in
             Button(SignInMethodsText.moveConfirm(asked.provider)) { Task { await store.move(asked) } }
@@ -79,15 +76,17 @@ private struct SignInMethodRow: View {
     let remove: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // Stacked at the accessibility sizes, where a name and a button side
+        // by side break mid-word.
+        AdaptiveRow(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(method.provider.name)
                 Text(SignInMethodsText.standing(method))
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
             if busy {
                 ProgressView()
             } else if method.canDisconnect {
