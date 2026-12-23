@@ -111,6 +111,8 @@ struct DeleteAccountView: View {
             .pageRow()
         }
         .pageBackground()
+        // The handover's question and code sheet, once for the whole list.
+        .farmHandoverPrompts(handover)
         .inlineTitle(Words.title)
         .task { await handover.load() }
         .onChange(of: failure) { _, failure in

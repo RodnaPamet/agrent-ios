@@ -75,6 +75,9 @@ final class FarmSecondFactor {
     /// Bumped each time a farm is released: `FarmGate` keys the open farm's
     /// tabs on it, so every screen that was refused loads again.
     private(set) var releases = 0
+    /// The farm the last accepted code was for; nil once another is asked.
+    /// A sheet's closing reads it to tell an accepted code from «Не сега».
+    private(set) var released: String?
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -100,6 +103,7 @@ final class FarmSecondFactor {
         guard let farm, !farm.isEmpty, farm == open, owed == nil else { return }
         error = nil
         notSetUp = false
+        released = nil
         owed = Owed(slug: farm)
     }
 
@@ -108,6 +112,7 @@ final class FarmSecondFactor {
         guard !farm.isEmpty, owed == nil else { return }
         error = nil
         notSetUp = false
+        released = nil
         owed = Owed(slug: farm)
     }
 
@@ -131,9 +136,11 @@ final class FarmSecondFactor {
             // code was out: its answer is then nobody's.
             guard owed?.slug == farm else { return }
             if answer.success {
+                released = farm
                 owed = nil
                 releases += 1
-                Self.announce(Words.released)
+                // The cancel's code unlocks no farm on screen: said plainly.
+                Self.announce(purpose == .cancelDeletion ? Words.accepted : Words.released)
             } else {
                 error = purpose == .cancelDeletion ? AccountSuspensionText.codeWrong
                     : answer.remaining.map(AppleSignIn.Text.wrongCode(attemptsLeft:)) ?? AppleSignIn.Text.wrongCodeAgain
@@ -147,11 +154,13 @@ final class FarmSecondFactor {
             case .notSetUp where purpose == .cancelDeletion:
                 notSetUp = true
                 self.error = nil
+            case .notSetUp:
+                self.error = Words.notSetUp
             case .frozen:
                 // A server from before #3792's exemption refuses this route
                 // during the deletion freeze: said in words that fit it.
                 self.error = Words.frozen
-            case .notSetUp, .other:
+            case .other:
                 self.error = UserMessage.text(for: error)
             }
         }
@@ -163,6 +172,7 @@ final class FarmSecondFactor {
         submitting = false
         error = nil
         notSetUp = false
+        released = nil
         refusals = 0
     }
 
@@ -178,11 +188,11 @@ final class FarmSecondFactor {
         if status == 429, let seconds, seconds > 0 { return .wait(seconds) }
         if status == 403, code == "ACCOUNT_DELETION_PENDING" { return .frozen }
         // No enrolment for that farm: `badRequest('MFA not configured. …')`
-        // in `verifyMfaChallenge`, a generic `VALIDATION_ERROR` told apart
-        // only by its English. Asked of the server as a code of its own.
-        if status == 400, code == "VALIDATION_ERROR", message?.hasPrefix("MFA not configured") == true {
-            return .notSetUp
-        }
+        // in `verifyMfaChallenge`, a generic 400 (`BAD_REQUEST`) told apart
+        // only by its English, whatever its code. agri-saas's follow-up gives
+        // it `MFA_NOT_CONFIGURED`, taken too.
+        if code == "MFA_NOT_CONFIGURED" { return .notSetUp }
+        if status == 400, message?.hasPrefix("MFA not configured") == true { return .notSetUp }
         return .other
     }
 
@@ -205,6 +215,11 @@ final class FarmSecondFactor {
             + "код от приложението си за кодове."
         static let notNow = "Не сега"
         static let released = "Кодът е приет. Стопанството е отключено."
+        static let accepted = "Кодът е приет."
+        /// No authenticator for this farm, on the farm's own prompt and the
+        /// handover's: the phone's own, as the web has no such sentence there.
+        static let notSetUp = "Стопанството изисква код, а не сте настроили приложение за кодове. "
+            + "Настройте го от уеб приложението и опитайте отново."
         static let frozen = "Кодът не може да бъде проверен, докато профилът Ви е заявен за изтриване. "
             + "Опитайте отново по-късно."
     }
@@ -228,7 +243,8 @@ struct CancelSecondFactorPrompt: ViewModifier {
                 factor.ask(for: slug)
             }
             .sheet(item: $factor.owed, onDismiss: {
-                auth.cancelFactorDismissed(for: asked)
+                // «Не сега» only: an accepted code's closing is the release's.
+                if factor.released == nil { auth.cancelFactorDismissed(for: asked) }
             }) { _ in
                 FarmSecondFactorView(prompt: factor)
             }

@@ -93,7 +93,9 @@ final class FarmSecondFactorTests: XCTestCase {
     // MARK: - The cancel's code (agri-saas #3792)
 
     private typealias E = APIClient.APIError
-    private let notConfigured = E.http(status: 400, code: "VALIDATION_ERROR",
+    /// What `badRequest()` sends: `BAD_REQUEST`, the code of every plain
+    /// `ValidationError` (agri-saas `src/lib/errors/types.ts`).
+    private let notConfigured = E.http(status: 400, code: "BAD_REQUEST",
                                        message: "MFA not configured. Please set up MFA first.")
 
     private func cancelPrompt(_ farm: String = "ferma-2") -> FarmSecondFactor {
@@ -109,8 +111,13 @@ final class FarmSecondFactorTests: XCTestCase {
         XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 429, code: nil, message: nil)), .other,
                        "a 429 with no wait has no number to say")
         XCTAssertEqual(FarmSecondFactor.refusal(notConfigured), .notSetUp)
-        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "VALIDATION_ERROR", message: "Invalid code format")),
-                       .other, "any other validation error is no missing authenticator")
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "VALIDATION_ERROR",
+                                                       message: "MFA not configured. Please set up MFA first.")),
+                       .notSetUp, "whatever the 400's code")
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "MFA_NOT_CONFIGURED", message: nil)), .notSetUp,
+                       "the follow-up's own code")
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "BAD_REQUEST", message: "Invalid code format")),
+                       .other, "any other bad request is no missing authenticator")
         XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 403, code: "ACCOUNT_DELETION_PENDING", message: nil)), .frozen)
         XCTAssertEqual(FarmSecondFactor.refusal(URLError(.timedOut)), .other)
     }
@@ -126,7 +133,8 @@ final class FarmSecondFactorTests: XCTestCase {
     }
 
     /// No authenticator for that farm: the cancel's sheet stops asking for a
-    /// code and says whom to write to. The farm's own prompt is unchanged.
+    /// code and says whom to write to. The farm's own prompt says so in its
+    /// own words, and keeps its field.
     func testAFarmWithNoAuthenticatorSaysWhomToWriteTo() async {
         let refusal = notConfigured
         let p = cancelPrompt()
@@ -140,8 +148,9 @@ final class FarmSecondFactorTests: XCTestCase {
 
         let farm = prompt()
         await farm.submit("123456") { _, _ in throw refusal }
-        XCTAssertFalse(farm.notSetUp, "positive control: the farm's prompt says what it said")
-        XCTAssertEqual(farm.error, UserMessage.text(for: notConfigured))
+        XCTAssertFalse(farm.notSetUp, "the farm's own prompt keeps its field")
+        XCTAssertEqual(farm.error, FarmSecondFactor.Words.notSetUp, "said, not «Проверете полетата…»")
+        XCTAssertTrue(UserMessage.isBulgarianSentence(FarmSecondFactor.Words.notSetUp))
     }
 
     /// The cancel's sheet uses the web's words for a wrong code; a wait is
@@ -163,5 +172,18 @@ final class FarmSecondFactorTests: XCTestCase {
         XCTAssertEqual(AccountSuspensionText.privacyLink, "данни за връзка")
         XCTAssertEqual(FarmSecondFactor.farmName("sintetichna-nyama-takava"), "sintetichna-nyama-takava",
                        "a farm no list has read is named by its slug, as on the web")
+    }
+
+    /// An accepted code is remembered for its farm, so a sheet's closing can
+    /// tell it from «Не сега»; the next farm asked starts without it.
+    func testTheAcceptedFarmIsRemembered() async {
+        let p = FarmSecondFactor(listens: false)
+        p.ask(for: "ferma-2")
+        await p.submit("000000") { _, _ in .init(success: false, remaining: 2) }
+        XCTAssertNil(p.released, "a wrong code releases nothing")
+        await p.submit("123456") { _, _ in .init(success: true, remaining: nil) }
+        XCTAssertEqual(p.released, "ferma-2")
+        p.ask(for: "ferma-3")
+        XCTAssertNil(p.released)
     }
 }

@@ -76,7 +76,7 @@ final class FarmHandoverTests: XCTestCase {
         let farm = try XCTUnwrap(store.farms?.first)
         store.askFactor(for: farm)
         XCTAssertEqual(store.owesFactor, "kod")
-        await store.factorAccepted()
+        await store.factorAccepted(for: "kod")
         XCTAssertNil(store.owesFactor)
         XCTAssertEqual(store.farms?.first?.candidates.map(\.userId), ["u-a"])
         XCTAssertFalse(store.farms?.first?.needsSecondFactor ?? true)
@@ -301,8 +301,7 @@ final class FarmHandoverTests: XCTestCase {
     }
 
     /// After the code is accepted, the same handover goes again — to the
-    /// same person, without asking twice — even if the prompt's closing
-    /// came first.
+    /// same person, without asking twice.
     func testAnAcceptedCodeSendsTheSameHandoverAgain() async throws {
         let seen = Seen()
         let store = FarmHandoverStore(read: { [json = answer] in FarmHandoverAPI.decodeFarms(Data(json.utf8)) },
@@ -319,13 +318,12 @@ final class FarmHandoverTests: XCTestCase {
         let farm = try XCTUnwrap(store.farms?.first)
         store.chosen[farm.tenantSlug] = "u-a"
         _ = await store.handOver(farm)
-        store.factorDismissed()
-        await store.factorAccepted()
+        await store.factorAccepted(for: "sintetichna")
         XCTAssertEqual(seen.sent.map(\.1), ["u-a", "u-a"])
         XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
         XCTAssertNil(store.owesFactor)
         // Nothing to send again a second time.
-        await store.factorAccepted()
+        await store.factorAccepted(for: "sintetichna")
         XCTAssertEqual(seen.sent.count, 2)
     }
 
@@ -396,8 +394,8 @@ final class FarmHandoverTests: XCTestCase {
 
         // The handover itself asks once first, naming whom and which farm.
         let step = try source("Agrent/Account/FarmHandover.swift")
-        XCTAssertTrue(step.contains("confirming = farm"))
-        XCTAssertTrue(step.contains("FarmHandoverText.confirmTitle(name: person.label, farm: farm.farmName)"))
+        XCTAssertTrue(step.contains("store.confirm(farm)"))
+        XCTAssertTrue(step.contains("FarmHandoverText.confirmTitle(name: person.label, farm: asked.farm.farmName)"))
 
         let pending = try source("Agrent/Auth/DeletionPendingView.swift")
         XCTAssertTrue(pending.contains("FarmHandoverSheet(store: handover)"), "the step from the recovery screen")
@@ -424,18 +422,117 @@ final class FarmHandoverTests: XCTestCase {
     }
 
     /// With two farms the question, the code sheet and the release are still
-    /// one each: they hang on the intro section, never on `ForEach(farms)`,
-    /// which would give every farm's section its own copy on one binding.
+    /// one each: one modifier on each List, never on `ForEach(farms)` or a
+    /// section, whose copies would share one binding.
     func testTwoFarmsShareOneQuestionAndOneCodeSheet() throws {
         let step = SignOutHygieneTests.code(try source("Agrent/Account/FarmHandover.swift"))
-        let loop = try XCTUnwrap(step.range(of: #"ForEach\(farms\) \{ farm in\s*farmSection\(farm\)\s*\}"#,
-                                            options: .regularExpression), "positive control: the farms' loop moved")
-        let after = step[loop.upperBound...].drop { $0.isWhitespace }
-        XCTAssertFalse(after.hasPrefix("."), "a modifier on ForEach(farms) is copied onto every farm's section")
-        for once in [".confirmationDialog(confirmTitle", ".sheet(item: $factor.owed", ".onChange(of: factor.releases)"] {
-            let at = try XCTUnwrap(step.range(of: once), once)
-            XCTAssertLessThan(at.lowerBound, loop.lowerBound, "\(once) is not on the one intro section")
-            XCTAssertEqual(step.components(separatedBy: once).count - 1, 1, once)
+        let sections = try XCTUnwrap(step.range(of: "struct FarmHandoverSections: View {"), "positive control")
+        let prompts = try XCTUnwrap(step.range(of: "struct FarmHandoverPrompts: ViewModifier {"), "positive control")
+        XCTAssertLessThan(sections.lowerBound, prompts.lowerBound, "positive control: the order this reads by")
+        let sectionsBody = String(step[sections.upperBound..<prompts.lowerBound])
+        // Per-farm announcements are each section's own; these are the list's.
+        for once in [".confirmationDialog(", ".sheet(", ".onChange(of: store.owesFactor)", ".onChange(of: factor.releases)"] {
+            XCTAssertFalse(sectionsBody.contains(once), "\(once) is in the sections, copied per farm")
+            XCTAssertTrue(step[prompts.upperBound...].contains(once), once)
         }
+        XCTAssertTrue(step.contains(".pageBackground()\n            .farmHandoverPrompts(store)"), "the recovery sheet's list")
+        let delete = SignOutHygieneTests.code(try source("Agrent/Account/DeleteAccountView.swift"))
+        XCTAssertTrue(delete.contains(".farmHandoverPrompts(handover)"), "Профил's list")
+        XCTAssertEqual(delete.components(separatedBy: ".farmHandoverPrompts(").count - 1, 1)
+    }
+
+    /// The question pins whom it named: a choice changed while the code is
+    /// asked for is not sent unasked.
+    func testTheConfirmedPersonIsTheOneSentAfterTheCode() async throws {
+        let (store, seen) = refusingOnce()
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        store.confirm(farm)
+        let asked = try XCTUnwrap(store.confirming)
+        XCTAssertEqual(asked.userId, "u-a")
+        _ = await store.handOver(asked.farm, to: asked.userId)
+        store.chosen[farm.tenantSlug] = "u-b"
+        await store.factorAccepted(for: "sintetichna")
+        XCTAssertEqual(seen.sent.map(\.1), ["u-a", "u-a"], "the re-send went to a person nobody confirmed")
+    }
+
+    /// «Не сега», another farm's code, or another farm's release: the
+    /// refused handover is not sent on them.
+    func testAHandoverIsSentAgainOnlyOnItsOwnFarmsCode() async throws {
+        do {
+            let (store, seen) = refusingOnce()
+            await store.load()
+            let farm = try XCTUnwrap(store.farms?.first)
+            store.chosen[farm.tenantSlug] = "u-a"
+            _ = await store.handOver(farm)
+            store.factorDismissed()
+            await store.factorAccepted(for: "sintetichna")
+            XCTAssertEqual(seen.sent.count, 1, "«Не сега» then a later code sent it unasked")
+        }
+        do {
+            let (store, seen) = refusingOnce()
+            await store.load()
+            let farms = try XCTUnwrap(store.farms)
+            store.chosen[farms[0].tenantSlug] = "u-a"
+            _ = await store.handOver(farms[0])
+            store.askFactor(for: farms[2])
+            XCTAssertEqual(store.owesFactor, "nikoy")
+            await store.factorAccepted(for: "nikoy")
+            XCTAssertEqual(seen.sent.count, 1, "another farm's code sent the first farm's handover")
+        }
+        do {
+            let (store, seen) = refusingOnce()
+            await store.load()
+            let farm = try XCTUnwrap(store.farms?.first)
+            store.chosen[farm.tenantSlug] = "u-a"
+            _ = await store.handOver(farm)
+            await store.factorAccepted(for: "nikoy")
+            XCTAssertEqual(seen.sent.count, 1, "another farm's release")
+            await store.factorAccepted(for: "sintetichna")
+            XCTAssertEqual(seen.sent.count, 1, "dropped once another farm's code came")
+        }
+    }
+
+    /// A list read again keeps a farm handed over on this screen: the server
+    /// no longer lists it, and its «вече е собственик» row would vanish.
+    func testAReadAgainKeepsTheFarmsDoneHere() async throws {
+        let seen = Seen()
+        seen.refuse = false
+        let json = answer
+        let store = FarmHandoverStore(read: {
+            guard seen.sent.isEmpty else {
+                // Gone once handed over, as the server lists it.
+                return FarmHandoverAPI.decodeFarms(Data(json.utf8))?.filter { $0.tenantSlug != "sintetichna" }
+            }
+            return FarmHandoverAPI.decodeFarms(Data(json.utf8))
+        }, send: { slug, user in
+            seen.sent.append((slug, user))
+            return FarmHandoverAPI.Handover(tenantSlug: slug, newOwnerUserId: user)
+        })
+        await store.load()
+        let farm = try XCTUnwrap(store.farms?.first)
+        store.chosen[farm.tenantSlug] = "u-a"
+        let ok = await store.handOver(farm)
+        XCTAssertTrue(ok)
+        await store.reload()
+        XCTAssertEqual(store.farms?.map(\.tenantSlug), ["sintetichna", "sama", "nikoy"], "kept in its place")
+        XCTAssertEqual(store.handedOver["sintetichna"], "Иван Тестов")
+    }
+
+    private func refusingOnce() -> (FarmHandoverStore, Seen) {
+        let seen = Seen()
+        let json = answer
+        let store = FarmHandoverStore(read: { FarmHandoverAPI.decodeFarms(Data(json.utf8)) },
+                                      send: { slug, user in
+                                          seen.sent.append((slug, user))
+                                          if seen.refuse {
+                                              seen.refuse = false
+                                              throw APIClient.APIError.http(status: 403, code: "MFA_REQUIRED", message: nil,
+                                                                            params: nil, retryAfterSeconds: nil)
+                                          }
+                                          return FarmHandoverAPI.Handover(tenantSlug: slug, newOwnerUserId: user)
+                                      })
+        return (store, seen)
     }
 }

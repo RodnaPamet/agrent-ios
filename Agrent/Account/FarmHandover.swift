@@ -181,10 +181,23 @@ final class FarmHandoverStore {
     /// The farm whose second factor the handover was refused for: its code
     /// is asked for right here, then the handover is sent again.
     private(set) var owesFactor: String?
-    /// The farm to send again once its code is accepted. Kept apart from
-    /// `owesFactor`, which the prompt's closing clears: the closing and the
-    /// release arrive in either order.
-    @ObservationIgnored private(set) var retrying: String?
+    /// The handover to send again once ITS farm's code is accepted: the farm
+    /// and the person confirmed for it, pinned when the question was answered,
+    /// so a choice changed meanwhile is never sent unasked. Kept apart from
+    /// `owesFactor`, which the prompt's closing clears. Dropped when the
+    /// prompt closes without a code, or another farm's code is asked for.
+    @ObservationIgnored private(set) var retrying: (slug: String, userId: String)?
+
+    /// A handover waiting for its one question: the farm, and whom it goes to,
+    /// read from the choice when «Предай собствеността» was tapped.
+    struct Confirmation: Identifiable, Equatable {
+        let farm: FarmHandoverAPI.Farm
+        let userId: String
+        var id: String { farm.tenantSlug }
+        var person: FarmHandoverAPI.Candidate? { farm.candidates.first { $0.userId == userId } }
+    }
+    /// The question on screen, if any.
+    var confirming: Confirmation?
 
     @ObservationIgnored private let read: @MainActor () async -> [FarmHandoverAPI.Farm]?
     @ObservationIgnored private let send: @MainActor (String, String) async throws -> FarmHandoverAPI.Handover
@@ -207,12 +220,31 @@ final class FarmHandoverStore {
     func reload() async {
         let epoch = SessionEpoch.current
         guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return }
-        farms = fresh
+        farms = keepingDone(fresh)
+    }
+
+    /// The list read again, with the farms finished on this screen kept in
+    /// their places: the server stops listing a farm once it has another
+    /// owner, and «… вече е собственик» would vanish with it.
+    private func keepingDone(_ fresh: [FarmHandoverAPI.Farm]) -> [FarmHandoverAPI.Farm] {
+        var kept = fresh
+        for (index, farm) in (farms ?? []).enumerated()
+        where isDone(farm.tenantSlug) && !kept.contains(where: { $0.tenantSlug == farm.tenantSlug }) {
+            kept.insert(farm, at: min(index, kept.endIndex))
+        }
+        return kept
     }
 
     /// «Въведете кода» on a farm whose code is owed before anyone is listed.
     func askFactor(for farm: FarmHandoverAPI.Farm) {
+        if retrying?.slug != farm.tenantSlug { retrying = nil }
         owesFactor = farm.tenantSlug
+    }
+
+    /// «Предай собствеността»: the question, with the person chosen now.
+    func confirm(_ farm: FarmHandoverAPI.Farm) {
+        guard let userId = chosen[farm.tenantSlug] else { return }
+        confirming = Confirmation(farm: farm, userId: userId)
     }
 
     /// Farms that will be left with nobody to run them, and have people in
@@ -222,9 +254,11 @@ final class FarmHandoverStore {
     }
 
     /// «Предай собствеността». True when the server made the change.
+    /// `userId` is the person the question named; the current choice only
+    /// where no question was asked (tests, and nothing else).
     @discardableResult
-    func handOver(_ farm: FarmHandoverAPI.Farm) async -> Bool {
-        guard sending == nil, let userId = chosen[farm.tenantSlug],
+    func handOver(_ farm: FarmHandoverAPI.Farm, to confirmed: String? = nil) async -> Bool {
+        guard sending == nil, let userId = confirmed ?? chosen[farm.tenantSlug],
               let person = farm.candidates.first(where: { $0.userId == userId }), person.canOwn else { return false }
         sending = farm.tenantSlug
         failure[farm.tenantSlug] = nil
@@ -243,7 +277,7 @@ final class FarmHandoverStore {
             if case APIClient.APIError.http(403, "MFA_REQUIRED"?, _, _, _) = error {
                 failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
                 owesFactor = farm.tenantSlug
-                retrying = farm.tenantSlug
+                retrying = (farm.tenantSlug, userId)
             } else if Self.answerLost(error) {
                 // «Not handed over» would be a claim the app cannot support:
                 // the change may have been made. It says so, and asks the
@@ -276,12 +310,12 @@ final class FarmHandoverStore {
         guard SessionEpoch.isCurrent(epoch) else { return false }
         unchecked.remove(slug)
         guard !fresh.contains(where: { $0.tenantSlug == slug }) else {
-            farms = fresh
+            farms = keepingDone(fresh)
             failure[slug] = FarmHandoverText.handoverFailed
             return false
         }
         // Kept in its place, so the row can say who owns it now.
-        var kept = fresh
+        var kept = keepingDone(fresh)
         let at = farms?.firstIndex(where: { $0.tenantSlug == slug }) ?? kept.endIndex
         kept.insert(farm, at: min(at, kept.endIndex))
         farms = kept
@@ -322,18 +356,27 @@ extension FarmHandoverStore {
     /// already confirmed; otherwise the list is read again, now with the
     /// farm's candidates. The server recomputes what the session owes on
     /// every request, so no new tokens are needed first.
-    func factorAccepted() async {
+    ///
+    /// Only for the farm whose code was accepted: a handover refused for
+    /// another farm is not sent on this one's code.
+    func factorAccepted(for slug: String?) async {
         owesFactor = nil
-        guard let slug = retrying, let farm = farms?.first(where: { $0.tenantSlug == slug }) else {
+        guard let pinned = retrying, pinned.slug == slug,
+              let farm = farms?.first(where: { $0.tenantSlug == pinned.slug }) else {
+            retrying = nil
             await reload()
             return
         }
         retrying = nil
-        await handOver(farm)
+        await handOver(farm, to: pinned.userId)
     }
 
-    /// The code prompt was closed without a code: the sentence stays.
-    func factorDismissed() { owesFactor = nil }
+    /// The code prompt was closed without a code: the sentence stays, and
+    /// nothing is sent later on another code.
+    func factorDismissed() {
+        owesFactor = nil
+        retrying = nil
+    }
 }
 
 /// The words: agri-saas #3792's `account.security.deletion.farms.*` at
@@ -400,12 +443,6 @@ struct FarmHandoverSections: View {
     /// Shown while the deletion is pending (the recovery screen's sheet),
     /// where a mechanisator's role can't be changed first.
     var pending = false
-    /// The farm whose handover waits for its one question.
-    @State private var confirming: FarmHandoverAPI.Farm?
-    /// The code a farm asks for, asked here: from the recovery screen there
-    /// is no open farm whose prompt could ask it.
-    @State private var factor = FarmSecondFactor(listens: false)
-
     var body: some View {
         if let farms = store.farms, !farms.isEmpty {
             Section {
@@ -414,46 +451,10 @@ struct FarmHandoverSections: View {
                 SectionHeader(FarmHandoverText.title)
             }
             .pageRow()
-            // On this ONE view, not the ForEach: modifiers on a ForEach go to
-            // every farm's section, so two farms would carry two dialogs and
-            // two sheets on one binding, and an accepted code would send the
-            // handover twice.
-            // Once, before the write: whom, which farm, and that it holds
-            // whatever becomes of the deletion.
-            .confirmationDialog(confirmTitle, isPresented: Binding(
-                get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                titleVisibility: .visible, presenting: confirming) { farm in
-                Button(FarmHandoverText.handOver, role: .destructive) {
-                    Task { await store.handOver(farm) }
-                }
-                .accessibilityInputLabels(A11y.Spoken.handOver)
-                Button("Отказ", role: .cancel) {}
-                    .accessibilityInputLabels(A11y.Spoken.cancel)
-            } message: { _ in
-                Text(FarmHandoverText.confirmMessage)
-            }
-            .onChange(of: store.owesFactor) { _, slug in
-                if let slug { factor.ask(for: slug) }
-            }
-            .sheet(item: $factor.owed, onDismiss: {
-                // Closed by «Не сега»; a release has already sent it again.
-                store.factorDismissed()
-            }) { _ in
-                FarmSecondFactorView(prompt: factor)
-            }
-            .onChange(of: factor.releases) {
-                Task { await store.factorAccepted() }
-            }
             ForEach(farms) { farm in
                 farmSection(farm)
             }
         }
-    }
-
-    private var confirmTitle: String {
-        guard let farm = confirming, let id = store.chosen[farm.tenantSlug],
-              let person = farm.candidates.first(where: { $0.userId == id }) else { return FarmHandoverText.handOver }
-        return FarmHandoverText.confirmTitle(name: person.label, farm: farm.farmName)
     }
 
     @ViewBuilder
@@ -496,7 +497,7 @@ struct FarmHandoverSections: View {
                     }
                 }
                 Button {
-                    confirming = farm
+                    store.confirm(farm)
                 } label: {
                     if store.sending == farm.tenantSlug {
                         ProgressView()
@@ -557,6 +558,63 @@ struct FarmHandoverSections: View {
 
 /// The step on its own page, from the recovery screen: the handover stays
 /// possible while the deletion is pending.
+/// The handover's question and its farm's code sheet, ONCE per list.
+///
+/// On the `List` itself, never on `ForEach(farms)` or a section: modifiers on
+/// a ForEach go to every farm's section, so two farms carried two dialogs and
+/// two sheets on one binding, and an accepted code ran its re-send twice. A
+/// section is lazy too: with a few farms at a large text size it scrolls out
+/// of the list while a dialog or sheet is bound to it.
+struct FarmHandoverPrompts: ViewModifier {
+    @Bindable var store: FarmHandoverStore
+    /// The code a farm asks for, asked here: from the recovery screen there
+    /// is no open farm whose prompt could ask it.
+    @State private var factor = FarmSecondFactor(listens: false)
+
+    func body(content: Content) -> some View {
+        content
+            // Once, before the write: whom, which farm, and that it holds
+            // whatever becomes of the deletion.
+            .confirmationDialog(confirmTitle, isPresented: Binding(
+                get: { store.confirming != nil }, set: { if !$0 { store.confirming = nil } }),
+                titleVisibility: .visible, presenting: store.confirming) { asked in
+                Button(FarmHandoverText.handOver, role: .destructive) {
+                    // The person the question named, not the choice later.
+                    Task { await store.handOver(asked.farm, to: asked.userId) }
+                }
+                .accessibilityInputLabels(A11y.Spoken.handOver)
+                Button("Отказ", role: .cancel) {}
+                    .accessibilityInputLabels(A11y.Spoken.cancel)
+            } message: { _ in
+                Text(FarmHandoverText.confirmMessage)
+            }
+            .onChange(of: store.owesFactor) { _, slug in
+                if let slug { factor.ask(for: slug) }
+            }
+            .sheet(item: $factor.owed, onDismiss: {
+                // Closed by «Не сега» drops the re-send; closed by an
+                // accepted code, the release below sends it.
+                if factor.released == nil { store.factorDismissed() }
+            }) { _ in
+                FarmSecondFactorView(prompt: factor)
+            }
+            .onChange(of: factor.releases) {
+                Task { await store.factorAccepted(for: factor.released) }
+            }
+    }
+
+    private var confirmTitle: String {
+        guard let asked = store.confirming, let person = asked.person else { return FarmHandoverText.handOver }
+        return FarmHandoverText.confirmTitle(name: person.label, farm: asked.farm.farmName)
+    }
+}
+
+extension View {
+    func farmHandoverPrompts(_ store: FarmHandoverStore) -> some View {
+        modifier(FarmHandoverPrompts(store: store))
+    }
+}
+
 struct FarmHandoverSheet: View {
     @Bindable var store: FarmHandoverStore
     @Environment(\.dismiss) private var dismiss
@@ -570,6 +628,7 @@ struct FarmHandoverSheet: View {
                     .pageRow()
             }
             .pageBackground()
+            .farmHandoverPrompts(store)
             .inlineTitle(FarmHandoverText.open)
             .floatingClose { dismiss() }
         }
