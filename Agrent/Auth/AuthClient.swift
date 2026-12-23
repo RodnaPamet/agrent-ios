@@ -184,11 +184,35 @@ final class AuthClient: NSObject {
     func accessGranted() async {
         guard state == .accessKeyRequired else { return }
         let epoch = SessionEpoch.current
+        await accessRecheck.stop()
+        guard SessionEpoch.isCurrent(epoch) else { return }
         await APIClient.shared.accessGranted()
+        await leaveKeyScreen(epoch)
+    }
+
+    /// Whether the key screen is still needed (#898), kept here so its wait
+    /// between two asks outlives the screen.
+    let accessRecheck = AccessRecheck()
+
+    /// The key screen is up, or the person came back to it: ask whether the
+    /// account is still held, and move on as after a spent key when it is
+    /// not. A held answer and no answer both stay; the screen says the second.
+    func recheckAccess(byHand: Bool = false) async {
+        guard state == .accessKeyRequired else { return }
+        let epoch = SessionEpoch.current
+        if byHand { await APIClient.shared.tryRefreshAgain() }
+        guard await accessRecheck.check(byHand: byHand),
+              SessionEpoch.isCurrent(epoch), state == .accessKeyRequired else { return }
+        await APIClient.shared.accessReleased()
+        await leaveKeyScreen(epoch)
+    }
+
+    /// The hold's mark is off the pair: on to wherever a sign-in would land.
+    private func leaveKeyScreen(_ epoch: Int) async {
         _ = await CurrentUserStore.shared.load()
         guard SessionEpoch.isCurrent(epoch), state == .accessKeyRequired else { return }
         state = Self.held(TokenStore.load()) ?? stateAfterSignIn()
-        Log.auth.info("access key spent")
+        Log.auth.info("access hold left")
     }
 
     /// A route answered the age hold: only a signed-in session moves. One on
@@ -966,7 +990,8 @@ final class AuthClient: NSObject {
             termsPending: granted.termsPending ? true : nil,
             accessPending: granted.accessPending ? true : nil,
             agePending: granted.agePending ? true : nil,
-            sessionID: UUID().uuidString
+            sessionID: UUID().uuidString,
+            mintedAt: Date()
         ))
     }
 
@@ -1105,7 +1130,8 @@ final class AuthClient: NSObject {
             accessToken: payload.accessToken,
             refreshToken: payload.refreshToken,
             expiresAt: Date().addingTimeInterval(TimeInterval(payload.expiresIn)),
-            sessionID: UUID().uuidString
+            sessionID: UUID().uuidString,
+            mintedAt: Date()
         ))
     }
 

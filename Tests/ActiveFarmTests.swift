@@ -61,7 +61,8 @@ final class FarmStoreTests: XCTestCase {
         identity: SessionIdentity, memory: FarmMemory? = nil, mirror: ActiveFarm = ActiveFarm(),
         answer: CurrentUser?, asked: (() -> Void)? = nil, changed: (() -> Void)? = nil,
         list: FarmList? = nil, roles: ((String?) -> Void)? = nil,
-        dropped: (@Sendable (String, Set<String>) async -> Void)? = nil
+        dropped: (@Sendable (String, Set<String>) async -> Void)? = nil,
+        gained: (() -> Void)? = nil
     ) -> FarmStore {
         let list = list ?? FarmList([nil])
         return FarmStore(
@@ -76,6 +77,8 @@ final class FarmStoreTests: XCTestCase {
             loadFarms: { try list.load() },
             // Never the app's real cache from a test.
             dropLostFarms: dropped ?? { _, _ in },
+            // Never the simulator's real Keychain from a test.
+            farmGained: { gained?() },
             onFarmChange: { changed?() },
             adoptRole: { roles?($0?.role) })
     }
@@ -106,6 +109,54 @@ final class FarmStoreTests: XCTestCase {
                           dropped: { _, _ in none.fulfill() })
         await farms.refreshFarms()
         await fulfillment(of: [none], timeout: 0.5)
+    }
+
+    // MARK: - A farm joined in the browser (the token predates it)
+
+    /// A farm new to the list marks the token, once, and before it is opened.
+    func testAFarmNewToTheListMarksTheToken() async {
+        let one = member("ferma-1", "Ферма 1", "OWNER"), two = member("ferma-2", "Ферма 2", "AGRONOMIST")
+        var marks = 0
+        let farms = store(identity: identity(nil), answer: me("usr_b", tenant: ("ferma-1", "Ферма 1")),
+                          list: FarmList([[one], [one, two], [one, two], [two]]), gained: { marks += 1 })
+        await farms.resolve()
+        await farms.refreshFarms()
+        XCTAssertEqual(marks, 0, "the open farm is not new")
+        await farms.refreshFarms()
+        XCTAssertEqual(marks, 1, "a farm joined since opens with a token that lacks it")
+        await farms.refreshFarms()
+        XCTAssertEqual(marks, 1, "every read of the same list costs a refresh")
+        await farms.refreshFarms()
+        XCTAssertEqual(marks, 1, "a farm that went is not one that came")
+    }
+
+    /// The first list after a launch has nothing to be compared with: a person
+    /// with two farms must not pay a refresh on every launch.
+    func testTheFirstListAfterALaunchMarksNothing() async {
+        let memory = FarmMemory(defaults: defaults)
+        memory.remember(Farm(slug: "ferma-2", name: "Ферма 2"), for: "usr_a")
+        var marks = 0
+        let farms = store(identity: identity("usr_a"), memory: memory, answer: nil,
+                          list: FarmList([[member("ferma-1", "Ферма 1", "OWNER"),
+                                           member("ferma-2", "Ферма 2", "OWNER")]]), gained: { marks += 1 })
+        await farms.refreshFarms()
+        XCTAssertEqual(farms.memberSlugs, ["ferma-1", "ferma-2"], "positive control: the list was read")
+        XCTAssertEqual(marks, 0)
+    }
+
+    /// Invited while the phone said «Нямате стопанство»: the token lists no
+    /// farm at all, and is marked while the farm is still closed.
+    func testAFirstFarmByInvitationMarksTheTokenBeforeItOpens() async {
+        let mirror = ActiveFarm()
+        var openAtMark: [String?] = []
+        let farms = store(identity: identity(nil), mirror: mirror, answer: me("usr_b", tenant: nil),
+                          list: FarmList([[member("ferma-1", "Ферма 1", "AGRONOMIST")]]),
+                          gained: { openAtMark.append(mirror.farm?.slug) })
+        await farms.resolve()
+        XCTAssertEqual(farms.state, .none, "positive control")
+        await farms.refreshFarms()
+        XCTAssertEqual(openAtMark, [nil], "the farm opened before the token was marked")
+        XCTAssertEqual(mirror.farm?.slug, "ferma-1")
     }
 
     private actor Recorded {

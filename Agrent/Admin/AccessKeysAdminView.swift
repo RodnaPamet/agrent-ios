@@ -38,7 +38,10 @@ struct AccessKeysAdminView: View {
             }
         }
         .task { await store.load() }
-        .refreshable { await store.load() }
+        .refreshable {
+            await APIClient.shared.tryRefreshAgain()
+            await store.load()
+        }
         .sheet(isPresented: $making) {
             AccessKeysMakeSheet(store: store)
         }

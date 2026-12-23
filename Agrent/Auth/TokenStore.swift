@@ -55,7 +55,26 @@ struct Tokens: Codable, Equatable, Sendable {
     /// and the next sign-in's id differs from it.
     var sessionID: String? = nil
 
+    /// This account gained a farm after the access token was minted, so the
+    /// token's `memberships` claim lacks it and the server's edge refuses that
+    /// farm until a refresh. NOT an expiry: the token still opens every other
+    /// farm, so a refresh the server puts off (429) must not cost those
+    /// (`APIClient.usableTokens`). Gone with the next pair, as
+    /// `APIClient.rotated` does not carry it.
+    var farmsStale: Bool? = nil
+    /// When the server issued this pair to the phone. Absent on a pair stored
+    /// before it existed, which reads as not fresh.
+    var mintedAt: Date? = nil
+
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
+
+    /// Issued within the last two minutes, so what its claims say is what the
+    /// server would say now, and a refresh spent to ask again buys nothing. A
+    /// date ahead of the clock is a clock that was changed: not fresh.
+    func isFresh(at now: Date = Date()) -> Bool {
+        guard let mintedAt else { return false }
+        return (0..<120).contains(now.timeIntervalSince(mintedAt))
+    }
 }
 
 enum TokenStore {

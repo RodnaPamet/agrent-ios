@@ -120,6 +120,8 @@ final class LiveUpdates {
         case .notification: await NotificationsStore.shared.refresh()
         case .channel: await ChannelUnreadStore.shared.refresh()
         case .dm: await ExchangeUnreadStore.shared.refreshDirect()
+        // Борса keeps no app-wide store: its open lists listen
+        // (`ExchangeView`, #900).
         case .listing, .unknown: break
         }
     }

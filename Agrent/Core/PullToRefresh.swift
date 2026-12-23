@@ -33,7 +33,12 @@ enum PullToRefresh {
         _ seconds: Double = gestureBound,
         _ work: @escaping @Sendable () async -> Void
     ) async {
-        let task = Task { await work() }
+        let task = Task {
+            // The person asked, so a token refresh the server put off is
+            // tried once more rather than refused on the phone.
+            await APIClient.shared.tryRefreshAgain()
+            await work()
+        }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await task.value }
             group.addTask { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }

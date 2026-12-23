@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// One place that knows about bearer tokens, refresh and idempotency.
 ///
@@ -31,6 +32,12 @@ actor APIClient {
     }
 
     private var refreshing: Refreshing?
+    /// The server's «not yet» to a refresh, and whose session met it.
+    private var refreshPause: RefreshPause?
+    /// Watches for another network while `refreshPause` holds.
+    private var networkWatch: Task<Void, Never>?
+    /// Which farms a refresh was already spent on after the edge refused them.
+    private var farmAsks = FarmTokenAsks()
     /// Cancels of the account's deletion that succeeded (#283). A `/me`
     /// refusal sent before one and answered after it may still carry the
     /// date the cancel just removed, so its word on the deletion is taken
@@ -1077,8 +1084,7 @@ actor APIClient {
         // Before the tokens: a refresh is a request too, and nothing goes
         // out for a farm path with no farm in it (`FarmPath`, #192).
         guard !FarmPath.isUnscoped(path) else { throw APIError.noFarmOpen }
-        var tokens = try currentTokens()
-        if tokens.isExpired { tokens = try await refresh(tokens) }
+        var tokens = try await usableTokens()
         let cancelsBefore = deletionCancels
 
         var (data, http) = try await perform(
@@ -1086,6 +1092,15 @@ actor APIClient {
             ifNoneMatch: ifNoneMatch, session: session)
         if http.statusCode == 401 {
             tokens = try await refresh(tokens)
+            (data, http) = try await perform(
+                path, method, body, idempotencyKey, ifMatch, tokens, contentType,
+                ifNoneMatch: ifNoneMatch, session: session)
+        } else if let farm = FarmPath.slug(in: path),
+                  Self.tokenMayPredateFarm(status: http.statusCode, code: Self.envelope(from: data)?.code),
+                  let renewed = try await pair(knowing: farm, after: tokens) {
+            // Once, and a write too: the edge refused it before any route ran,
+            // so nothing was written, and it goes again under the same key.
+            tokens = renewed
             (data, http) = try await perform(
                 path, method, body, idempotencyKey, ifMatch, tokens, contentType,
                 ifNoneMatch: ifNoneMatch, session: session)
@@ -1255,8 +1270,7 @@ actor APIClient {
     }
 
     private func eventStream(_ path: String, payload: Data?) async throws -> AsyncThrowingStream<Data, Error> {
-        var tokens = try currentTokens()
-        if tokens.isExpired { tokens = try await refresh(tokens) }
+        var tokens = try await usableTokens()
         var (bytes, http) = try await openEventStream(path, payload, tokens)
         if http.statusCode == 401 {
             tokens = try await refresh(tokens)
@@ -1367,6 +1381,50 @@ actor APIClient {
         }
     }
 
+    /// The pair a request goes out with: refreshed first when it has expired,
+    /// or when the account gained a farm since it was minted.
+    ///
+    /// For the farm alone, a refresh the server did not answer is no reason to
+    /// stop: the token in hand still opens everything it did before, and only
+    /// the new farm needs the next one. A refused refresh (`notSignedIn`) and
+    /// no network are still thrown.
+    private func usableTokens() async throws -> Tokens {
+        let tokens = try currentTokens()
+        if tokens.isExpired { return try await refresh(tokens) }
+        guard tokens.farmsStale == true else { return tokens }
+        do {
+            return try await refresh(tokens)
+        } catch APIError.http(let status, _, _, _, _) {
+            Log.auth.info("refresh for a new farm put off (\(status, privacy: .public)); going on with the token in hand")
+            return tokens
+        }
+    }
+
+    /// The edge's two answers for a farm that is not in the token's
+    /// `memberships` claim (agri-saas `checkTenantAccess`): not among the
+    /// farms it lists, or it lists none at all — a person whose first farm
+    /// came by invitation. The claim is as old as the token, so a farm joined
+    /// since is refused until a refresh, up to fifteen minutes.
+    static func tokenMayPredateFarm(status: Int, code: String?) -> Bool {
+        status == 403 && (code == "cross_tenant_access_denied" || code == "no_tenant_access")
+    }
+
+    /// A pair minted after `seen` was refused `farm`, or nil when a refresh
+    /// was already spent on this farm lately and the refusal stands.
+    ///
+    /// Several requests of one screen are refused together: the first
+    /// refreshes, and the others join it or take the pair it stored, which
+    /// costs the server nothing. Everything up to `refresh` marking itself in
+    /// flight runs without a suspension, so two cannot both be the first.
+    private func pair(knowing farm: String, after seen: Tokens) async throws -> Tokens? {
+        let underWay = refreshing.map { $0.sessionID == seen.sessionID } ?? false
+        if !underWay, Self.refreshDecision(seen: seen, stored: TokenStore.load()) == .perform,
+           !farmAsks.allow(farm, session: seen.sessionID, at: .now) {
+            return nil
+        }
+        return try await refresh(seen)
+    }
+
     private func currentTokens() throws -> Tokens {
         #if DEBUG
         // THE KEYCHAIN IS NOT TOUCHED UNDER THE SEAM, and that is the whole
@@ -1437,10 +1495,24 @@ actor APIClient {
     /// step, as `termsAccepted` does — the bearer carries the hold, so the next
     /// request must refresh into a token minted after the key.
     func accessGranted() {
+        tryRefreshAgain()
         TokenStore.updateCurrent {
             $0.accessPending = nil
             $0.expiresAt = .distantPast
         }
+    }
+
+    /// A pair minted now, for asking whether the hold still stands (#898).
+    /// Nothing is marked first: when no answer comes, the pair in hand is as
+    /// good as it was.
+    func renewToken() async throws {
+        _ = try await refresh(currentTokens())
+    }
+
+    /// The server no longer holds the account, though no key was spent here:
+    /// only the mark goes. The token is the one that was just let through.
+    func accessReleased() {
+        TokenStore.updateCurrent { $0.accessPending = nil }
     }
 
     // MARK: - The age declaration (agri-saas OD33)
@@ -1462,6 +1534,7 @@ actor APIClient {
     /// `agePending` out of the bearer, so the next request must refresh into a
     /// token minted after the declaration.
     func ageConfirmed() {
+        tryRefreshAgain()
         TokenStore.updateCurrent {
             $0.agePending = nil
             $0.expiresAt = .distantPast
@@ -1498,6 +1571,7 @@ actor APIClient {
     /// until it lapses — up to fifteen minutes. Expired here, the very next
     /// request refreshes first and carries a token minted after it.
     func termsAccepted() {
+        tryRefreshAgain()
         TokenStore.updateCurrent {
             $0.termsPending = nil
             // The acceptance carries the age declaration (agri-saas OD33),
@@ -1507,13 +1581,15 @@ actor APIClient {
         }
     }
 
-    /// The account gained a farm (`FarmsAPI.create`, #297): the access token
-    /// treated as EXPIRED, for `termsAccepted`'s reason — the server's gate
-    /// reads the farms out of the bearer's `memberships` claim, so the token
-    /// minted before the farm existed refuses it until it lapses. Expired
-    /// here, the next request refreshes first and carries the new farm.
+    /// The account gained a farm: created here (`FarmsAPI.create`, #297), or
+    /// found on the farm list after an invitation accepted in the browser
+    /// (`FarmStore.refreshFarms`). The server's gate reads the farms out of the
+    /// bearer's `memberships` claim, so the token minted before refuses the new
+    /// farm until it lapses. Marked here, the next request refreshes first and
+    /// carries it. Marked rather than expired, as `termsAccepted` does: this
+    /// token still opens every other farm (`Tokens.farmsStale`).
     func membershipsChanged() {
-        TokenStore.updateCurrent { $0.expiresAt = .distantPast }
+        TokenStore.updateCurrent { $0.farmsStale = true }
     }
 
     // MARK: - The suspension (agrent-ios#283)
@@ -1626,6 +1702,43 @@ actor APIClient {
             : .alreadyRotated(stored)
     }
 
+    /// Let the next refresh go out although the server's wait is not over:
+    /// the person asked (a pull, a press, a step that needs a new token), or
+    /// the phone is on another network, whose address the limit never saw.
+    /// Once: another 429 closes it again.
+    func tryRefreshAgain() {
+        refreshPause = nil
+        networkWatch?.cancel()
+        networkWatch = nil
+    }
+
+    /// Close refreshes for `pause`, and open them early on another network.
+    private func pauseRefreshes(_ pause: RefreshPause) {
+        networkWatch?.cancel()
+        refreshPause = pause
+        let watch = Task {
+            // The first path is the network the refusal came on.
+            var refusedOn: NetworkInUse?
+            for await path in NWPathMonitor() {
+                if Task.isCancelled { return }
+                // Between two networks there is none: wait for the next.
+                guard path.status == .satisfied else { continue }
+                let network = NetworkInUse(path)
+                if let refusedOn, refusedOn != network {
+                    Log.auth.info("another network; the token refresh may be tried again")
+                    tryRefreshAgain()
+                    return
+                }
+                refusedOn = network
+            }
+        }
+        networkWatch = watch
+        Task {
+            try? await Task.sleep(for: RefreshPause.longest)
+            watch.cancel()
+        }
+    }
+
     /// Single-flight, and single-flight was NOT enough.
     ///
     /// ── The bug this fixes, measured in production ──
@@ -1684,6 +1797,11 @@ actor APIClient {
         if let refreshing, refreshing.sessionID == seen.sessionID {
             return try await refreshing.task.value
         }
+        // The server put refreshes off, and an ask right after is a sure 429
+        // which some of its limiters count again. Every request of every
+        // screen comes through here once the token has lapsed, so without this
+        // each of them asked. The tokens stay, and so does the person.
+        if let refusal = refreshPause?.refusal(for: seen.sessionID, at: .now) { throw refusal }
         let task = Task<Tokens, Error> {
             // Its own marker only: a newer session's refresh may have taken
             // the place meanwhile, and clearing that one would let its token
@@ -1790,11 +1908,21 @@ actor APIClient {
                     // proxy's, or the other application on this hostname —
                     // reached this, and without a code it now says what every
                     // other 429 says.
-                    throw APIError.http(status: status,
-                                        code: code ?? (status == 429 ? nil : "TOKEN_REFRESH_FAILED"),
-                                        message: nil,
-                                        retryAfterSeconds: (response as? HTTPURLResponse)
-                                            .flatMap { Self.retryAfterSeconds(for: $0) })
+                    let refusal = APIError.http(status: status,
+                                                code: code ?? (status == 429 ? nil : "TOKEN_REFRESH_FAILED"),
+                                                message: nil,
+                                                retryAfterSeconds: (response as? HTTPURLResponse)
+                                                    .flatMap { Self.retryAfterSeconds(for: $0) })
+                    // A 429 is waited out by every later refresh of this
+                    // session, not only by the request that met it. That one
+                    // is told the same wait, or the outbox would sit out the
+                    // server's quarter of an hour on its own.
+                    if let wait = RateLimitGate.wait(for: refusal) {
+                        let pause = RefreshPause(sessionID: seen.sessionID, code: code, wait: wait, at: .now)
+                        pauseRefreshes(pause)
+                        throw pause.refusal(for: seen.sessionID, at: .now) ?? refusal
+                    }
+                    throw refusal
                 }
 
                 Log.auth.error(
@@ -1820,7 +1948,8 @@ actor APIClient {
                 accessToken: r.accessToken,
                 refreshToken: r.refreshToken,
                 expiresAt: Date().addingTimeInterval(TimeInterval(r.expiresIn)),
-                sessionID: seen.sessionID
+                sessionID: seen.sessionID,
+                mintedAt: Date()
             )
             // NOT saved if the session ended while this was in flight: that
             // would resurrect a signed-out user's tokens. The pair is still
@@ -1841,5 +1970,82 @@ actor APIClient {
         }
         refreshing = Refreshing(sessionID: seen.sessionID, task: task)
         return try await task.value
+    }
+}
+
+/// A refresh the server refused with a 429, and until when.
+///
+/// Never longer than a minute, whatever `Retry-After` says. The server can say
+/// a quarter of an hour, and it says it to an ADDRESS: the phone may be on
+/// another one long before, and a person must not be kept out of the app that
+/// long for what their neighbours on the same carrier did. One try a minute
+/// costs the server little.
+///
+/// Held for the session that met it. The limiter counts by address, so another
+/// person signing in on this phone may meet the same wait, but they are told so
+/// by their own first ask rather than by somebody else's refusal.
+struct RefreshPause {
+    static let longest: Duration = .seconds(60)
+
+    private let sessionID: String?
+    private let code: String?
+    private var gate = RateLimitGate()
+
+    init(sessionID: String?, code: String?, wait: Duration, at now: ContinuousClock.Instant) {
+        self.sessionID = sessionID
+        self.code = code
+        gate.close(for: min(wait, Self.longest), at: now)
+    }
+
+    /// The same 429 the server gave, with the seconds LEFT of this pause: the
+    /// outbox pauses on it as on the original. nil once the moment has come.
+    func refusal(for session: String?, at now: ContinuousClock.Instant) -> APIClient.APIError? {
+        guard session == sessionID, let left = gate.remaining(at: now) else { return nil }
+        // Rounded up, or the last part of a second would read as «now».
+        let seconds = Int(left.components.seconds) + (left.components.attoseconds > 0 ? 1 : 0)
+        return .http(status: 429, code: code, message: nil, retryAfterSeconds: seconds)
+    }
+}
+
+/// Which network the phone is on, as far as a limit kept by address goes: the
+/// interface in use and its gateways, so another Wi-Fi counts and a change of
+/// signal does not.
+struct NetworkInUse: Equatable, Sendable {
+    let interface: NWInterface.InterfaceType?
+    let gateways: [NWEndpoint]
+
+    init(interface: NWInterface.InterfaceType?, gateways: [NWEndpoint]) {
+        self.interface = interface
+        self.gateways = gateways
+    }
+
+    init(_ path: NWPath) {
+        let kinds: [NWInterface.InterfaceType] = [.wifi, .wiredEthernet, .cellular, .other]
+        self.init(interface: kinds.first { path.usesInterfaceType($0) }, gateways: path.gateways)
+    }
+}
+
+/// Which farms a refresh was spent on after the edge refused them.
+///
+/// A farm the person has LEFT is refused with the same code as one just
+/// joined, and with every token. So one refresh per farm and session, then
+/// none for `interval`: the server allows few of them, for a whole address.
+struct FarmTokenAsks {
+    static let interval: Duration = .seconds(300)
+
+    private struct Key: Hashable {
+        let session: String?
+        let farm: String
+    }
+
+    private var spent: [Key: ContinuousClock.Instant] = [:]
+
+    /// Whether to spend one now; true records it.
+    mutating func allow(_ farm: String, session: String?, at now: ContinuousClock.Instant) -> Bool {
+        spent = spent.filter { $0.value.duration(to: now) < Self.interval }
+        let key = Key(session: session, farm: farm)
+        guard spent[key] == nil else { return false }
+        spent[key] = now
+        return true
     }
 }

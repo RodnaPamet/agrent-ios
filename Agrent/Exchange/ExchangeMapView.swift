@@ -28,6 +28,8 @@ struct ExchangeMapView: View {
     var onClearRegions: () -> Void = {}
     /// The farms the board's search found (2026-10-24), under the map.
     var farms: [FarmDirectoryHit] = []
+    /// Whether the map itself, the top of this list, is on screen (#900).
+    var onTop: (Bool) -> Void = { _ in }
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -48,6 +50,8 @@ struct ExchangeMapView: View {
                     canvas(map)
                         .frame(height: 260)
                         .listRowInsets(EdgeInsets())
+                        .onAppear { onTop(true) }
+                        .onDisappear { onTop(false) }
                 } else {
                     // The asset is bundled, so this cannot happen from a
                     // network failure — only from a build that shipped

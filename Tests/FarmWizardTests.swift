@@ -339,7 +339,7 @@ final class FarmErrorShapeTests: XCTestCase {
 /// so the order is read from the source — with a positive control.
 @MainActor
 final class NewFarmClaimsTests: XCTestCase {
-    func testCreatingAFarmExpiresTheTokenThatPredatesIt() throws {
+    func testCreatingAFarmMarksTheTokenThatPredatesIt() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let farms = SignOutHygieneTests.code(try String(
             contentsOf: root.appendingPathComponent("Agrent/API/FarmsAPI.swift"), encoding: .utf8))
@@ -352,8 +352,8 @@ final class NewFarmClaimsTests: XCTestCase {
         let api = SignOutHygieneTests.code(try String(
             contentsOf: root.appendingPathComponent("Agrent/API/APIClient.swift"), encoding: .utf8))
         XCTAssertNotNil(api.range(
-            of: #"func membershipsChanged\(\) \{\s*TokenStore\.updateCurrent \{ \$0\.expiresAt = \.distantPast \}"#,
+            of: #"func membershipsChanged\(\) \{\s*TokenStore\.updateCurrent \{ \$0\.farmsStale = true \}"#,
             options: .regularExpression),
-            "membershipsChanged no longer expires the token")
+            "membershipsChanged no longer marks the token")
     }
 }
