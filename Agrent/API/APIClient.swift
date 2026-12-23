@@ -1443,6 +1443,19 @@ actor APIClient {
         }
     }
 
+    /// Before asking whether the hold still stands (#898): the access token
+    /// expired, so the question goes out with a claim minted now. The mark
+    /// stays until the answer.
+    func accessRecheckStarting() {
+        TokenStore.updateCurrent { $0.expiresAt = .distantPast }
+    }
+
+    /// The server no longer holds the account, though no key was spent here:
+    /// only the mark goes. The token is the one that was just let through.
+    func accessReleased() {
+        TokenStore.updateCurrent { $0.accessPending = nil }
+    }
+
     // MARK: - The age declaration (agri-saas OD33)
 
     /// Posted when a route answered `403 AGE_CONFIRMATION_REQUIRED`;

@@ -126,6 +126,162 @@ final class AccessHoldTests: XCTestCase {
     }
 }
 
+// MARK: - Whether the hold still stands (#898)
+
+/// A person held before registration opened to everybody must not stay on the
+/// key screen after it. Nothing here asks a server.
+@MainActor
+final class AccessRecheckTests: XCTestCase {
+
+    private final class Server {
+        var asked = 0
+        var error: (any Error)?
+        var clock = ContinuousClock.now
+    }
+
+    private func makeRecheck(_ server: Server) -> AccessRecheck {
+        AccessRecheck(ask: {
+            server.asked += 1
+            if let error = server.error { throw error }
+        }, now: { server.clock })
+    }
+
+    private func refusal(_ code: String, status: Int = 403) -> APIClient.APIError {
+        .http(status: status, code: code, message: nil)
+    }
+
+    func testAnOpenAnswerLetsThePersonOn() async {
+        let server = Server()
+        let recheck = makeRecheck(server)
+        let open = await recheck.check()
+        XCTAssertTrue(open)
+        XCTAssertNil(recheck.failure)
+        XCTAssertFalse(recheck.checking)
+    }
+
+    func testAHeldAnswerStaysAndSaysNothing() async {
+        let server = Server()
+        server.error = refusal("ACCESS_KEY_REQUIRED")
+        let recheck = makeRecheck(server)
+        let open = await recheck.check()
+        XCTAssertFalse(open)
+        XCTAssertNil(recheck.failure, "still held is what the screen already says")
+    }
+
+    /// The server asks for the key first: being asked for the next thing
+    /// means the key is no longer wanted.
+    func testWhatIsAskedAfterTheKeyMeansTheKeyIsNotWanted() {
+        XCTAssertEqual(AccessRecheck.answer(to: refusal("TERMS_ACCEPTANCE_REQUIRED")), .open)
+        XCTAssertEqual(AccessRecheck.answer(to: refusal("AGE_CONFIRMATION_REQUIRED")), .open)
+        XCTAssertEqual(AccessRecheck.answer(to: refusal("ACCESS_KEY_REQUIRED")), .held)
+        XCTAssertEqual(AccessRecheck.answer(to: refusal("ACCOUNT_SUSPENDED")), .dropped)
+        XCTAssertEqual(AccessRecheck.answer(to: APIClient.APIError.notSignedIn), .dropped)
+        XCTAssertEqual(AccessRecheck.answer(to: CancellationError()), .dropped)
+    }
+
+    /// No other failure may open the app.
+    func testNoOtherFailureIsAnOpenDoor() {
+        for error: any Error in [refusal("FORBIDDEN"), refusal("NOT_FOUND", status: 404),
+                                 refusal("INTERNAL", status: 500), URLError(.timedOut)] {
+            guard case .unanswered(let text) = AccessRecheck.answer(to: error) else {
+                XCTFail("\(error) was read as an answer")
+                continue
+            }
+            XCTAssertTrue(text.hasPrefix(AccessKeyText.unchecked))
+            XCTAssertTrue(text.hasSuffix("."), text)
+        }
+    }
+
+    /// Going in and out of the app does not ask every time; time passing, or
+    /// the person's own press, does.
+    func testAnAnswerIsNotAskedForAgainAtOnce() async {
+        let server = Server()
+        server.error = refusal("ACCESS_KEY_REQUIRED")
+        let recheck = makeRecheck(server)
+        for _ in 0..<5 { _ = await recheck.check() }
+        XCTAssertEqual(server.asked, 1)
+        _ = await recheck.check(byHand: true)
+        XCTAssertEqual(server.asked, 2, "a press asks")
+        server.clock += AccessRecheck.interval
+        _ = await recheck.check()
+        XCTAssertEqual(server.asked, 3, "and so does the wait running out")
+    }
+
+    /// Offline it says so, and the next return asks again without waiting:
+    /// nothing reached the server.
+    func testOfflineIsSaidAndTheNextReturnAsksAgain() async {
+        let server = Server()
+        server.error = URLError(.notConnectedToInternet)
+        let recheck = makeRecheck(server)
+        let offline = await recheck.check()
+        XCTAssertFalse(offline)
+        XCTAssertEqual(recheck.failure, "Не успяхме да проверим дали достъпът вече е отворен. Няма интернет връзка.")
+        server.error = nil
+        let open = await recheck.check()
+        XCTAssertTrue(open)
+        XCTAssertNil(recheck.failure)
+        XCTAssertEqual(server.asked, 2)
+    }
+
+    /// Two returns at once are one question, and only one caller acts on it.
+    func testOneQuestionAtATime() async {
+        var asked = 0
+        let recheck = AccessRecheck(ask: {
+            asked += 1
+            try await Task.sleep(for: .milliseconds(50))
+        })
+        async let first = recheck.check()
+        async let second = recheck.check(byHand: true)
+        let answers = await [first, second]
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(answers.filter { $0 }.count, 1)
+    }
+
+    /// A key spent while a question is out drops the question.
+    func testASpentKeyDropsTheQuestion() async {
+        let recheck = AccessRecheck(ask: { try await Task.sleep(for: .seconds(60)) })
+        let check = Task { await recheck.check() }
+        while !recheck.checking { await Task.yield() }
+        await recheck.stop()
+        let open = await check.value
+        XCTAssertFalse(open)
+        XCTAssertNil(recheck.failure, "a dropped question is not a failure to show")
+    }
+
+    /// Only the key screen asks: anywhere else nothing is sent.
+    func testOnlyAHeldSessionAsks() async {
+        let auth = AuthClient()
+        auth.awaitCode(.init(ticket: "t", verifier: "v", deadline: Date().addingTimeInterval(300)))
+        await auth.recheckAccess(byHand: true)
+        XCTAssertEqual(auth.state, .codeRequired)
+        XCTAssertFalse(auth.accessRecheck.checking)
+    }
+
+    /// The question goes to a route the hold refuses. `/me` is under
+    /// `/api/auth/`, which the hold lets through, so its 200 says nothing.
+    func testTheQuestionIsNotAskedWhereTheHoldLetsEverythingThrough() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ path: String) throws -> String {
+            try String(contentsOf: root.appending(path: path), encoding: .utf8)
+        }
+        XCTAssertTrue(MeAPI.path.hasPrefix("/api/auth/"), "positive control: /me is past the hold")
+        XCTAssertFalse(FarmsAPI.farmsPath.hasPrefix("/api/auth/"))
+        let key = try source("Agrent/Auth/AccessKey.swift")
+        XCTAssertTrue(key.contains("APIClient.shared.data(for: FarmsAPI.farmsPath)"))
+        // Both moments are wired: the screen appearing, and the return.
+        let view = try source("Agrent/Auth/AccessKeyView.swift")
+        XCTAssertTrue(view.contains(".signOutConfirmation("), "positive control")
+        XCTAssertTrue(view.contains("if foreground.isReturn(to: phase) { recheck() }"))
+        XCTAssertTrue(view.contains("await auth.recheckAccess(byHand: byHand)"))
+    }
+
+    func testTheWordsAreBulgarianAndPlain() {
+        for text in [AccessKeyText.unchecked, AccessKeyText.checkAgain, AccessKeyText.checking] {
+            XCTAssertNil(text.range(of: "[A-Za-z]", options: .regularExpression), text)
+        }
+    }
+}
+
 // MARK: - «Ключове за достъп» on the phone (owner, 2026-12-08)
 
 @MainActor
