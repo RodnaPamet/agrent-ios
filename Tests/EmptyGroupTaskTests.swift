@@ -13,27 +13,82 @@ final class EmptyGroupTaskTests: XCTestCase {
     private static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// A `Group {` whose whole content is one `if` with no `else`, followed
-    /// by a `.task` or `.onAppear`. Line-based, for this repo's formatting:
-    /// the brace that closes the Group sits at the Group's own indent.
+    /// A view that can be nothing, followed by a `.task`, `.onAppear` or
+    /// `.onChange`. Two shapes, line-based for this repo's formatting (a
+    /// closing brace sits at its opener's own indent):
+    ///
+    /// - a `Group {` whose whole content is one `if` chain with no final
+    ///   `else` — an `else if` is still a condition (#894 widened it from a
+    ///   bare `if`, and `.onChange` joined: it too never fires on no view);
+    /// - a `@ViewBuilder var` of the same shape, used by name with such a
+    ///   modifier after it: «Дом»'s overview hung its consent read on
+    ///   exactly this, and never read on a cold launch (#894).
     static func offenders(in text: String) -> [String] {
         let lines = text.components(separatedBy: "\n")
         var found: [String] = []
         for (i, line) in lines.enumerated() where line.trimmingCharacters(in: .whitespaces) == "Group {" {
-            let indent = line.prefix { $0 == " " }
-            guard let close = lines[(i + 1)...].firstIndex(where: { $0 == indent + "}" }) else { continue }
-            let body = lines[(i + 1)..<close]
-            guard body.first?.trimmingCharacters(in: .whitespaces).hasPrefix("if ") == true,
-                  !body.contains(where: { $0.hasPrefix(indent + "    } else") }),
-                  // One `if` and nothing beside it: its own closing brace is
-                  // the body's last line.
-                  body.last == indent + "    }" else { continue }
-            let modifiers = lines[(close + 1)...].prefix { $0.trimmingCharacters(in: .whitespaces).hasPrefix(".") }
-            if modifiers.contains(where: { $0.contains(".task") || $0.contains(".onAppear") }) {
-                found.append(body.first!.trimmingCharacters(in: .whitespaces))
+            let indent = String(line.prefix { $0 == " " })
+            guard let body = Self.conditionalBody(lines, after: i, indent: indent) else { continue }
+            if Self.modifiers(lines, from: i + 2 + body.count).contains(where: Self.isRead),
+               let first = body.first(where: { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }) {
+                found.append(first.trimmingCharacters(in: .whitespaces))
             }
         }
+        var maybeEmpty: Set<String> = []
+        for (i, line) in lines.enumerated() where i > 0
+            && lines[i - 1].trimmingCharacters(in: .whitespaces) == "@ViewBuilder" {
+            guard let name = Self.viewProperty(line) else { continue }
+            if Self.conditionalBody(lines, after: i, indent: String(line.prefix { $0 == " " })) != nil {
+                maybeEmpty.insert(name)
+            }
+        }
+        for (i, line) in lines.enumerated() {
+            let name = line.trimmingCharacters(in: .whitespaces)
+            guard maybeEmpty.contains(name) else { continue }
+            if Self.modifiers(lines, from: i + 1).contains(where: Self.isRead) { found.append(name) }
+        }
         return found
+    }
+
+    /// The lines between an opener at `after` and its closing brace, when
+    /// they are one `if` chain with no final `else`; nil otherwise. Comment
+    /// lines are left out of the shape but counted in the length.
+    private static func conditionalBody(_ lines: [String], after i: Int, indent: String) -> [String]? {
+        guard let close = lines[(i + 1)...].firstIndex(where: { $0 == indent + "}" }) else { return nil }
+        let all = Array(lines[(i + 1)..<close])
+        let code = all.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        guard code.first?.trimmingCharacters(in: .whitespaces).hasPrefix("if ") == true,
+              !code.contains(indent + "    } else {"),
+              // One chain and nothing beside it: its own closing brace is
+              // the body's last line.
+              code.last == indent + "    }" else { return nil }
+        return all
+    }
+
+    /// The name in `var name: some View {`, `private` or not.
+    private static func viewProperty(_ line: String) -> String? {
+        var rest = line.trimmingCharacters(in: .whitespaces)
+        for prefix in ["private ", "fileprivate "] where rest.hasPrefix(prefix) { rest.removeFirst(prefix.count) }
+        guard rest.hasPrefix("var "), rest.hasSuffix(": some View {") else { return nil }
+        let name = rest.dropFirst(4).dropLast(": some View {".count)
+        return name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } && !name.isEmpty ? String(name) : nil
+    }
+
+    /// The modifier lines that follow, comments skipped.
+    private static func modifiers(_ lines: [String], from start: Int) -> [String] {
+        guard start < lines.count else { return [] }
+        var out: [String] = []
+        for line in lines[start...] {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("//") { continue }
+            guard trimmed.hasPrefix(".") else { break }
+            out.append(trimmed)
+        }
+        return out
+    }
+
+    private static func isRead(_ modifier: String) -> Bool {
+        modifier.contains(".task") || modifier.contains(".onAppear") || modifier.contains(".onChange")
     }
 
     func testNoReadHangsOnAGroupThatCanBeEmpty() throws {
@@ -72,5 +127,56 @@ final class EmptyGroupTaskTests: XCTestCase {
                 .task { await load() }
         """
         XCTAssertEqual(Self.offenders(in: withElse), [])
+
+        let elseIfChain = """
+                Group {
+                    if a {
+                        Text("a")
+                    } else if let b {
+                        Text(b)
+                    }
+                }
+                .onChange(of: a) { load() }
+        """
+        XCTAssertEqual(Self.offenders(in: elseIfChain), ["if a {"], "an else-if chain can still be empty")
+    }
+
+    /// Positive control for the second shape: «Дом»'s overview as #894
+    /// first had it — a `@ViewBuilder` chain with no final `else`, its
+    /// consent read hung on the property's name.
+    func testTheCheckSeesAViewBuilderThatCanBeEmpty() {
+        let broken = """
+            @ViewBuilder
+            private var briefingSection: some View {
+                briefingContent
+                    .onChange(of: aiConsent.farmDataOn) { _, on in load() }
+                    .task { await aiConsent.refreshIfUnknown() }
+            }
+
+            @ViewBuilder
+            private var briefingContent: some View {
+                // Before the person has agreed.
+                if aiConsent.needsConsent {
+                    Text("a")
+                } else if asks {
+                    Text("b")
+                } else if let payload {
+                    Text(payload)
+                }
+            }
+        """
+        XCTAssertEqual(Self.offenders(in: broken), ["briefingContent"])
+
+        let fine = broken.replacingOccurrences(of: """
+                    Text(payload)
+                }
+        """, with: """
+                    Text(payload)
+                } else {
+                    ProgressView()
+                }
+        """)
+        XCTAssertNotEqual(fine, broken, "the replacement applied")
+        XCTAssertEqual(Self.offenders(in: fine), [], "with a final else it always draws")
     }
 }

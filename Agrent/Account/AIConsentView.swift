@@ -1,32 +1,62 @@
 import SwiftUI
 
 /// The question itself (#852): who the provider is, what is sent, what the
-/// provider may not do with it, and the two answers. Sections only, so the
-/// same words sit in a sheet of their own (`AIConsentSheet`) and in place of
-/// an AI feature's own sheet (`AIConsentGate`).
+/// provider may not do with it, and the two switches (owner, 2026-12-22).
+/// Sections only, so the same words sit in a sheet of their own
+/// (`AIConsentSheet`) and in place of an AI feature's own sheet
+/// (`AIConsentGate`).
 ///
-/// «Съгласен съм» is the one write, and only the person's tap sends it.
-/// «Не сега» sends nothing: the AI features stay off and the question comes
-/// back the next time the person reaches for one.
+/// BOTH SWITCHES START OFF, never set for the person: an answer is what they
+/// turn on. The second can be turned on only while the first is, and turning
+/// the first off turns the second off with it.
+///
+/// «Запазване» is the one write, only on the person's tap, and only with the
+/// first switch on. «Не сега» sends nothing: the AI features stay off and the
+/// question comes back the next time the person reaches for one.
 struct AIConsentSections: View {
     /// After the server recorded the agreement.
     var agreed: () -> Void = {}
     let notNow: () -> Void
 
     @State private var consent = AIConsent.shared
+    @State private var aiOn = false
+    @State private var farmDataOn = false
 
     var body: some View {
         Section {
             Text(AIConsentText.intro(consent.provider))
         }
+        // In the web's order: each switch above what it lets go.
         Section {
-            Text(AIConsentText.sentBody)
-        } header: {
-            SectionHeader(AIConsentText.sentTitle)
+            Toggle(AIConsentText.aiSwitch, isOn: $aiOn)
+                .accessibilityInputLabels(A11y.Spoken.aiSwitch)
+                .onChange(of: aiOn) { _, on in if !on { farmDataOn = false } }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AIConsentText.aiLead)
+                ForEach(AIConsentText.sent, id: \.self) { line in
+                    Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)) }
+                        .labelStyle(.titleAndIcon)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .disabled(consent.saving)
+        Section {
+            Toggle(AIConsentText.farmDataSwitch, isOn: $farmDataOn)
+                .disabled(!aiOn)
+                .accessibilityInputLabels(A11y.Spoken.aiFarmData)
+                .accessibilityHint(aiOn ? "" : AIConsentText.farmDataNeedsAI)
+            Text(AIConsentText.farmDataBody(consent.provider))
+                .fixedSize(horizontal: false, vertical: true)
+        } footer: {
+            SectionFooter {
+                if !aiOn { Text(AIConsentText.farmDataNeedsAI) }
+            }
+        }
+        .disabled(consent.saving)
         Section {
             Text(AIConsentText.training(consent.provider))
-            Text(AIConsentText.askedOnce)
+            Text(AIConsentText.change)
             Link(destination: PolicyPage.privacy.url) {
                 Label(AIConsentText.privacyLink, systemImage: PolicyPage.privacy.icon)
             }
@@ -34,19 +64,19 @@ struct AIConsentSections: View {
         }
         Section {
             Button {
-                Task { if await consent.agree() { agreed() } }
+                Task { if await consent.agree(farmData: farmDataOn) { agreed() } }
             } label: {
                 if consent.saving {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         // A spinner alone would leave the button nameless.
-                        .accessibilityLabel(AIConsentText.agree)
+                        .accessibilityLabel(AIConsentText.save)
                 } else {
-                    Label(AIConsentText.agree, systemImage: "checkmark.circle")
+                    Label(AIConsentText.save, systemImage: "checkmark.circle")
                 }
             }
-            .disabled(consent.saving)
-            .accessibilityInputLabels(A11y.Spoken.aiAgree)
+            .disabled(consent.saving || !aiOn)
+            .accessibilityInputLabels(A11y.Spoken.aiSave)
             Button {
                 consent.clearFailure()
                 notNow()
@@ -125,6 +155,98 @@ struct AIConsentGate<Content: View>: View {
     }
 }
 
+/// Where the app itself would write farm facts into a question — «Анализ на
+/// риска» — and the second answer is not yes: the question waits, and this
+/// asks for that answer instead. Switch 1 alone covers what the person sends
+/// themselves; facts the app gathers from the farm are what switch 2 is for,
+/// so they never leave on switch 1 alone.
+///
+/// The switch itself, here, rather than a way to Профил: the setting is the
+/// same one (`agreeFarmData`), and the sheet would have to close to reach it.
+/// What it allows is shown in full above the button, as the web does — never
+/// a switch turned on from a sentence about one field. Where it lives is
+/// said, so it can be found to turn off.
+struct AssistantFarmDataAsk: View {
+    /// The answer could not be read — the check before sending, or the
+    /// first read of all: the button tries the read again instead, under
+    /// the web's «Настройката не можа да се зареди…». Said here, from this
+    /// view's own state, never through the shared `failure`, which Профил
+    /// would show later as an error of its own.
+    var checkAgain: (() -> Void)? = nil
+
+    @State private var consent = AIConsent.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(AIConsentText.farmDataAsk)
+                .fixedSize(horizontal: false, vertical: true)
+            if let checkAgain {
+                Text(AIConsentText.loadFailed)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.error)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(action: checkAgain) {
+                    Label(AIConsentText.retry, systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityInputLabels(A11y.Spoken.aiRetry)
+            } else {
+                FarmDataSwitchText()
+                Button {
+                    Task { await consent.agreeFarmData() }
+                } label: {
+                    if consent.saving {
+                        ProgressView().accessibilityLabel(AIConsentText.farmDataSwitch)
+                    } else {
+                        Label(AIConsentText.farmDataEnable, systemImage: "sparkles")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(consent.saving)
+                .accessibilityInputLabels(A11y.Spoken.aiFarmDataEnable)
+            }
+            Text(AIConsentText.farmDataWhere)
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let failure = consent.failure {
+                Text(failure)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // `initial`: the failure may be there before this view is, and would
+        // otherwise never be said.
+        .onChange(of: consent.failure, initial: true) { _, failure in
+            if let failure { AccessibilityNotification.Announcement(failure).post() }
+        }
+        .onChange(of: checkAgain != nil, initial: true) { _, unread in
+            if unread { AccessibilityNotification.Announcement(AIConsentText.loadFailed).post() }
+        }
+        .onDisappear { consent.clearFailure() }
+    }
+}
+
+/// What the second switch allows, under its name: the same words as the
+/// consent sheet, wherever the switch can be turned on from (owner via the
+/// coordinator, 2026-12-22: never a switch without what it allows).
+struct FarmDataSwitchText: View {
+    @State private var consent = AIConsent.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(AIConsentText.farmDataSwitch)
+                .font(.subheadline.weight(.semibold))
+            Text(AIConsentText.farmDataBody(consent.provider))
+                .font(.footnote)
+                .foregroundStyle(Palette.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct AsksAIConsent: ViewModifier {
     @Binding var isPresented: Bool
     let then: () -> Void
@@ -153,9 +275,13 @@ extension View {
     }
 }
 
-/// «Функции с изкуствен интелект» in Профил: where the person stands, and the
-/// way to change it — «Оттегляне на съгласието» is never refused, and turns
-/// every AI feature off for them on the next request.
+/// «Функции с изкуствен интелект» in Профил: the same two switches, each
+/// changeable at any time (owner, 2026-12-22).
+///
+/// - The first on opens the question, so the words are read before anything
+///   is recorded; off withdraws both answers, never refused by the server.
+/// - The second sends its own write, on or off, and only while the first is
+///   on: the person read what it means when they agreed to this wording.
 ///
 /// Draws nothing until the state is known, so it reads nothing itself: a
 /// `.task` on a view that can be empty never runs (`EmptyGroupTaskTests`).
@@ -167,45 +293,65 @@ struct AIConsentSettings: View {
     var body: some View {
         if let state = consent.state {
             Section {
-                if state.required {
-                    Text(AIConsentText.offDescription(state.provider))
-                    Button {
-                        asking = true
-                    } label: {
-                        Label(AIConsentText.enable, systemImage: "sparkles")
-                    }
-                    .accessibilityInputLabels(A11y.Spoken.aiEnable)
-                } else {
-                    Text(AIConsentText.onDescription(date: state.consentedOn, provider: state.provider))
-                    Button(role: .destructive) {
-                        Task {
-                            if await consent.withdraw() {
-                                AccessibilityNotification.Announcement(AIConsentText.withdrawn).post()
+                Toggle(AIConsentText.aiSwitch, isOn: Binding(
+                    get: { !state.required },
+                    set: { on in
+                        if on {
+                            asking = true
+                        } else {
+                            Task {
+                                if await consent.withdraw() {
+                                    AccessibilityNotification.Announcement(AIConsentText.withdrawn).post()
+                                }
                             }
                         }
-                    } label: {
-                        if consent.saving {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .accessibilityLabel(AIConsentText.withdraw)
-                        } else {
-                            Label(AIConsentText.withdraw, systemImage: "hand.raised")
+                    }))
+                    .accessibilityInputLabels(A11y.Spoken.aiSwitch)
+                Toggle(AIConsentText.farmDataSwitch, isOn: Binding(
+                    get: { state.farmDataOn },
+                    set: { on in
+                        Task {
+                            if on { await consent.agreeFarmData() } else { await consent.withdrawFarmData() }
                         }
-                    }
-                    .disabled(consent.saving)
-                    .accessibilityInputLabels(A11y.Spoken.aiWithdraw)
-                }
+                    }))
+                    .disabled(state.required)
+                    .accessibilityInputLabels(A11y.Spoken.aiFarmData)
+                    .accessibilityHint(state.required ? AIConsentText.farmDataNeedsAIFirst : "")
+                // What the second switch allows, under it, as on the web:
+                // it is turned on from here with no other text in between.
+                Text(AIConsentText.farmDataBody(state.provider))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             } header: {
                 SectionHeader(AIConsentText.settingsTitle)
             } footer: {
                 SectionFooter {
-                    // The sheet says its own failure; this is the switch's.
-                    if !asking, let failure = consent.failure {
-                        Text(failure).foregroundStyle(Palette.error)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if state.required {
+                            Text(AIConsentText.offDescription(state.provider))
+                            Text(AIConsentText.farmDataNeedsAIFirst)
+                        } else {
+                            Text(AIConsentText.onDescription(date: state.consentedOn))
+                            Text(state.farmDataOn ? AIConsentText.farmDataOnDescription(date: state.farmDataConsentedOn)
+                                 : AIConsentText.farmDataOff)
+                        }
+                        // The sheet says its own failure; this is the switches'.
+                        if !asking, let failure = consent.failure {
+                            Text(failure).foregroundStyle(Palette.error)
+                        }
                     }
                 }
             }
+            .disabled(consent.saving)
             .asksAIConsent(isPresented: $asking)
+            // Said, not only shown: the line appears in a footer the
+            // VoiceOver focus is not on.
+            .onChange(of: consent.failure) { _, failure in
+                if !asking, let failure { AccessibilityNotification.Announcement(failure).post() }
+            }
+            // The failure is shared: it must not greet the person on «Дом».
+            .onDisappear { consent.clearFailure() }
         }
     }
 }

@@ -2435,6 +2435,67 @@ be read outdoors fails before any parity gap matters.
 - **No photographs:** the phone never sends `photoMediaHashes`; any value is now refused with 400 `FARM_BRAND_PHOTOS_UNAVAILABLE`. «Публична страница» draws the gallery only when `photoUrls` isn't empty, and an empty list is the expected answer.
 - **Not built:** uploading or showing the logo on the phone.
 
+### Built — AI consent with two switches (owner, 2026-12-22; agri-saas #3789, live 2026-12-22)
+
+- **Why:** the 2026-12-21 text said only what the person sends goes to the provider, but the assistant also sends the farm's records, the conversation so far and remembered notes. Version `2026-12-22`, so everyone is asked again.
+- **Two switches, both off at first and never set for the person:**
+  - «Функции с ИИ» is the first.
+  - «Асистентът да вижда данните на стопанството» works only while the first is on, and turning the first off turns it off.
+  - «Запазване» stays disabled while the first is off; «Не сега» sends nothing.
+  - One `POST /api/account/ai-consent {agree, version, extraData}` records both.
+- **Профил:** the same two switches.
+  - The first on opens the question, so the words are read first. Off is `DELETE`, which withdraws both.
+  - The second has its own `POST` / `DELETE /ai-consent/extra-data`.
+  - The footer says which way the farm's data stands. The server keeps the data out when the second is off; the phone only shows it.
+- **`extraData` on the wire:** always sent on `POST /ai-consent`, true or false, because the server requires a boolean.
+- **Facts the app writes itself go on the second switch only.** «Анализ на риска» puts the parcel's crop, area, readings, yields, work and weeds into its question.
+  - With the second switch off or unknown, nothing is sent. The sheet asks for that switch in the intro's place, then sends the question once it's on.
+  - The person can still type their own question meanwhile, which needs only the first switch.
+  - `testEveryQuestionTheAppWritesIsGatedOnTheSecondAnswer` derives the writers from the source, so a new one fails until it's gated.
+- **The field overview moves to the second switch** (owner, 2026-12-22). The server builds it from the farm's crops, areas and readings.
+  - It's read only when the second answer is yes; while that's unknown, nothing is asked.
+  - With the first switch on and the second off, the block explains why and offers «Включване», the same setting as in Профил. The overview is read once that's on.
+  - The server refuses it with `AI_EXTRA_DATA_CONSENT_REQUIRED`, with `{provider, currentVersion}`. That code's sentence names the provider, and it turns only the second answer off locally.
+- **Still on the first switch:** the photo hint (the person's photo) and the invoice scan (the file the person chose).
+- **Words:** `aiConsent.*` and the three `errors` codes are word for word from agri-saas #3789's merge f6a767457 (live 2026-12-22). The sheet follows the web's order:
+  - the intro;
+  - «Функции с ИИ» over its list of what each feature sends;
+  - «Асистентът да вижда данните на стопанството» over what it adds;
+  - the training sentence, «Можете да промените…» and the privacy link.
+  - In Профил: «Включени от {date}.», «Включено от {date}.» and «Първо включете „Функции с ИИ“.»
+- **Contract, checked against the spec at f6a767457:**
+  - `POST /ai-consent` always sends `extraData`. Both POSTs answer an outdated or missing field with `400 AI_CONSENT_VERSION_MISMATCH` carrying `currentVersion`, not a 409.
+  - `POST /ai-consent/extra-data` is refused with `403 AI_CONSENT_REQUIRED` while the first switch isn't current.
+  - `AI_EXTRA_DATA_CONSENT_REQUIRED` is reachable only on the field briefing.
+  - The route snapshot is refreshed at that commit; it adds `/api/account/ai-consent/extra-data`.
+- **The phone's own words:**
+  - A wording newer than this build's says «Обновете приложението» where the web says to reload the page. `AI_CONSENT_VERSION_MISMATCH` says the same.
+  - A server older than this build's wording is refused locally: «Функциите с ИИ не могат да се включат в момента.»
+  - The «Анализ на риска» ask, which the web doesn't have.
+- **Against a server before #3789** (`currentVersion` 2026-12-21, no `extraData`):
+  - nothing is agreed from this build;
+  - a person who agreed to 2026-12-21 keeps the AI features, but the overview and «Анализ на риска» wait for a second answer that server can't record.
+  - So this build ships after #3789 is live.
+- **Older builds after #3789:** the server's 2026-12-22 is newer than their wording, so they say «Текстът на съгласието е променен. Обновете приложението…» and send nothing. One that posts before it has read the state gets 400 `AI_CONSENT_VERSION_MISMATCH`, which says the same sentence.
+- **`extraData` on the way in** is decoded optionally: a server before it, or an odd value, reads as off.
+- **Never consent to unseen words, in either direction:**
+  - A server newer than this build says «Обновете приложението».
+  - A server still on 2026-12-21 says the AI features can't be turned on right now, and nothing is recorded.
+  - A server `AI_CONSENT_VERSION_MISMATCH` is said the same way, by which side is behind.
+- **Strings:** the web's, at #3789's merge f6a767457. The phone's own are listed above.
+- **Routes:** the snapshot is refreshed at f6a767457 and carries `/api/account/ai-consent/extra-data`.
+- **The phone is the only gate for «Анализ на риска»'s facts.** The server can't tell them from typed words.
+  - So the sheet reads `GET /api/account/ai-consent` right before sending, and sends only on a fresh yes.
+  - A failed read says «Настройката не можа да се зареди…» with «Опитайте отново».
+  - A question the person typed meanwhile stays in the composer.
+- **A stale answer can't undo a write.** A `/me` (or our own read) that started before or during a consent write is not adopted after it (`AIConsent.writeMark`). Otherwise a `/me` started before «switch off» could answer after it and turn the switch back on.
+- **The second switch is never turned on without its text.** `farmDataBody` is shown everywhere it can be turned on: the consent sheet, «Анализ на риска»'s ask, «Дом»'s overview block, and Профил under the switch.
+- **«Към разходи» in «Документи»** asks the consent question first, as «Нов разход» does before its scan.
+- **Offline, cold launch:** the field overview isn't shown from the cache until the consent state is known.
+  - It's read from a fresh `/me` or `GET /ai-consent`, and the consent is kept in memory only, never on disk.
+  - So a launch with no signal shows no overview, where it used to show the cached one.
+  - Accepted by the coordinator's review, 2026-12-22. The rest of «Дом» shows from the cache as before.
+
 ### Built — a page taken down by moderation (agri-saas #3759)
 
 - `GET /farm-brand`'s `removedByModeration` (false when absent). While it is true, «Публичен профил» shows the web's notice in place of «Страницата е публикувана», the share kit, «Карта за печат (A6)» and «Отвори страницата», even though `published` may still read true.

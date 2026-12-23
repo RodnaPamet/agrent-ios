@@ -45,6 +45,11 @@ private struct DocumentsScreen: View {
     @State private var showsMessage = false
     /// A document read into expenses (#482): «От фактура» once it has lines.
     @State private var invoice: InvoiceReview?
+    /// «Към разходи» before the person has agreed to AI processing (#852):
+    /// the question first, as «Нов разход» asks before its scan, and the
+    /// document is read once they have.
+    @State private var askingAIConsent = false
+    @State private var awaitingConsent: FarmDocument?
 
     private var mayUpload: Bool { people.user?.mayWrite == true }
 
@@ -94,6 +99,13 @@ private struct DocumentsScreen: View {
             }
             .sheet(item: $invoice) { review in
                 InvoiceReviewView(review: review, crops: []) {}
+            }
+            // After the sheet has gone; «Не сега» leaves the document
+            // waiting, and the next «Към разходи» replaces it.
+            .asksAIConsent(isPresented: $askingAIConsent) {
+                guard let document = awaitingConsent else { return }
+                awaitingConsent = nil
+                Task { await readInvoice(document) }
             }
             .sheet(item: $pending) { file in
                 DocumentUploadSheet(file: file, settings: store.settings.value, store: store)
@@ -309,6 +321,12 @@ private struct DocumentsScreen: View {
     /// The document read as an invoice: «От фактура» with its lines, or
     /// why not. The row shows it working, as it does while opening.
     private func readInvoice(_ document: FarmDocument) async {
+        // The invoice goes to the AI provider: not before the person agreed.
+        if AIConsent.shared.needsConsent {
+            awaitingConsent = document
+            askingAIConsent = true
+            return
+        }
         guard opening == nil else { return }
         opening = document.id
         defer { opening = nil }
