@@ -195,6 +195,8 @@ struct ChannelFeedView: View {
     @State private var reporting: ReportSubject?
     @State private var blockingAuthor: String?
     @State private var confirmingBlock = false
+    @State private var removal = ChannelPostRemoval.shared
+    @State private var deleting: ChannelPost?
 
     static let refresh: Duration = .seconds(30)
 
@@ -229,8 +231,11 @@ struct ChannelFeedView: View {
                 .pageRow()
             }
             Section {
-                ForEach(posts) { post in
-                    NavigationLink(value: post) { ChannelPostRow(post: post) }
+                ForEach(posts) { held in
+                    let post = removal.shown(held)
+                    // The post as it came, so «Отмени» on the thread's own
+                    // screen has its words to bring back.
+                    NavigationLink(value: held) { ChannelPostRow(post: post) }
                         .disabled(post.deleted && post.replyCount == 0)
                         .contextMenu { safetyItems(post) }
                         .accessibilityActions { safetyItems(post) }
@@ -290,6 +295,7 @@ struct ChannelFeedView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockingAuthor) {
             posts.removeAll { $0.authorUserId == blockingAuthor }
         }
+        .channelPostRemoval(asking: $deleting) { await loadNewest() }
         .sheet(isPresented: $composing) {
             ChannelComposer(mode: .post(channelID: channel.id)) { Task { await loadNewest() } }
         }
@@ -323,7 +329,8 @@ struct ChannelFeedView: View {
         }
     }
 
-    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post.
+    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post,
+    /// «Изтрий» on my own.
     @ViewBuilder
     private func safetyItems(_ post: ChannelPost) -> some View {
         if post.isReportable(by: me.user?.id) {
@@ -331,6 +338,8 @@ struct ChannelFeedView: View {
                 report: { reporting = .channelPost(post.id) },
                 block: flags.isOn(SafetyAPI.blockFlag)
                     ? { blockingAuthor = post.authorUserId; confirmingBlock = true } : nil)
+        } else if post.isDeletable(by: me.user?.id) {
+            DeletePostItem { deleting = post }
         }
     }
 
@@ -418,10 +427,14 @@ struct ChannelPostRow: View {
     /// the thread would fight the row's own tap.
     var showsMedia = false
     @State private var people = CurrentUserStore.shared
+    @State private var removal = ChannelPostRemoval.shared
     /// «Отвори» on a listing card opens the listing on this stack.
     @Environment(\.pushRoute) private var pushRoute
 
     var body: some View {
+        // Collapsed here, so every list that draws a post I just deleted
+        // agrees, «За мен» and the search included.
+        let post = removal.shown(self.post)
         VStack(alignment: .leading, spacing: 4) {
             // A removed post names nobody (agri-saas #2989 §3): a name above
             // a blank body would read as an accusation. Its time only.

@@ -127,6 +127,13 @@ enum ChannelsAPI {
         _ = try await APIClient.shared.putReturningData(resolvedPath(postID), body: ["resolved": resolved])
     }
 
+    /// My own post or reply (agri-saas #3876). The author's alone, 204 again
+    /// when it was already gone, and with no way back: `ChannelPostRemoval`
+    /// waits out «Отмени» first. NOT FIRED against production.
+    static func deletePost(_ postID: String) async throws {
+        _ = try await APIClient.shared.deleteReturningData(onePostPath(postID))
+    }
+
     /// One post carrying a photo or a voice note, with an optional caption.
     /// The field name says which; the server checks the type by its bytes.
     /// `idempotencyKey` is the composed message's, as for `post` (#676): a

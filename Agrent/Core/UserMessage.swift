@@ -1156,6 +1156,7 @@ enum UserMessage {
         "LAST_SIGN_IN_METHOD": "Това е единственият Ви начин за вход. Първо добавете друг.",
         "SIGN_IN_METHOD_NOT_FOUND": "Профилът Ви няма такъв вход.",
         "SSO_SESSION_NOT_ALLOWED": "Влезли сте през единния вход на стопанството. За това действие влезте със собствения си начин за вход.",
+        "CHANNEL_NOT_THE_AUTHOR": "Само авторът може да изтрие тази публикация.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // A direct message carries the farm the person writes as (agri-saas

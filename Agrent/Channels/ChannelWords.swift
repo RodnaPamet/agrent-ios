@@ -80,6 +80,18 @@ enum ChannelWords {
     /// are one state by design, so nothing here tells them apart.
     static let deleted = "Публикацията не е налична."
 
+    // MARK: Deleting my own (agri-saas #3876)
+
+    static let deletePostTitle = "Да изтрием ли публикацията?"
+    /// The copy: a reply sent with «Изпрати и в канала» is two posts on the
+    /// server, and nothing in either says so.
+    static let deletePostMessage = "Текстът, снимката или гласовата бележка изчезват за всички и не могат да се "
+        + "върнат. Ако отговорът е изпратен и в канала, копието там се изтрива отделно."
+    static let postDeleted = "Публикацията е изтрита."
+    static let postDeletedAnnouncement = "Публикацията е изтрита. Може да се върне само с «Отмени», "
+        + "докато лентата е на екрана."
+    static let postNotDeleted = "Публикацията не можа да бъде изтрита. Опитайте отново."
+
     /// «Въпрос», «Решен въпрос», or nothing for a plain post.
     static func badge(_ post: ChannelPost) -> String? {
         guard post.isQuestion else { return nil }
