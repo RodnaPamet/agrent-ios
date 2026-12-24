@@ -807,7 +807,7 @@ final class RoutedStackTests: XCTestCase {
         // And the modifier itself: up while the sheet is, closed by its own
         // `dismiss`.
         let covers = SignOutHygieneTests.code(try source("Agrent/Tabs/RouteCovers.swift"))
-        XCTAssertTrue(covers.contains(".onAppear { router?.coverAppeared(id, close: { dismiss() }) }"))
+        XCTAssertTrue(covers.contains(".onAppear { router?.coverAppeared(id, close: { willClose(); dismiss() }) }"))
         XCTAssertTrue(covers.contains(".onDisappear { router?.coverGone(id) }"))
     }
 

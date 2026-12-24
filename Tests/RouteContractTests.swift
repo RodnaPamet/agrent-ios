@@ -383,7 +383,8 @@ final class RouteContractTests: XCTestCase {
             // «Редактирай» on a task: the fields, then the assignee (#382).
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
-            ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id)]),
+            ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id),
+                                    JournalAPI.recordPath(id)]),
             // «Подсказка по снимка» (agri-saas P10.8, #3652).
             ("PhotoHintAPI.swift", [PhotoHintAPI.path]),
             // «Ново мероприятие»'s save and its read by handle (#293).

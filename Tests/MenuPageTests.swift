@@ -66,7 +66,10 @@ final class MenuPageTests: XCTestCase {
         let menu = SignOutHygieneTests.code(try source("Agrent/Design/AppMenu.swift"))
         let pages = SignOutHygieneTests.code(try source("Agrent/Tabs/MenuPage.swift"))
         let sheet = try Regex(#"\.sheet\(isPresented: \$\w+\) \{\s*(\w+)\("#)
+        // «Долна лента» is where the person arranges the bar: this phone's
+        // own setting, with no page the server could name.
         let types = menu.matches(of: sheet).compactMap { $0.output[1].substring.map(String.init) }
+            .filter { $0 != "TabCustomiserView" }
         XCTAssertEqual(types.count, 8, "positive control: the menu's sheets were read")
         for type in types {
             XCTAssertTrue(pages.contains("\(type)("), "\(type) opens from the menu only")
