@@ -583,6 +583,8 @@ with one product under its minimum, one below zero and past its date, one lot
 without a price and one that was free. The same products are the last five of
 `items.json`, with units stock is kept in (the first five carry dose rates).
 `units.json` is the seeded unit catalogue, with invented ids.
+`inventory-lot.json` is the list's lot AN-118 alone, as `GET …/lots/[id]`
+sends it: «Преброй» reads its lot again before it sends anything.
 
 `assistant-stream-delivery.txt` is the assistant's answer with a prepared
 delivery (`kind: "stock_receipt"`), and `inventory-receipt.json` the 201 of

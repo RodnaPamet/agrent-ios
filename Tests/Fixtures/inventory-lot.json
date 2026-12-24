@@ -1,0 +1,19 @@
+{
+  "id": "lot_fixture_2",
+  "lotCode": "AN-118",
+  "item": {
+    "id": "itm_fixture_7",
+    "name": "Амониева селитра, синтетична",
+    "category": "FERTILIZER"
+  },
+  "unit": {
+    "id": "unt_kg",
+    "symbol": "kg"
+  },
+  "location": null,
+  "quantityOnHand": 900,
+  "expiresAt": null,
+  "receivedAt": "2026-02-10T00:00:00.000Z",
+  "unitCostAmount": 0.41,
+  "lowStock": true
+}

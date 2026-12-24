@@ -59,12 +59,22 @@ struct StockFormWarning: View {
 /// Why it was not saved, or that nobody knows and what to do about it.
 struct StockWriteFailureRow: View {
     let failure: StockWriteFailure
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(failure.message, systemImage: failure.isUnknown ? "questionmark.circle" : "exclamationmark.triangle")
-                .foregroundStyle(Palette.error)
-                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                // Beside the icon «Сървърът» was cut to «Сървъръ-т» at the
+                // largest size; the box's heading already says what this is.
+                if typeSize.isAccessibilitySize {
+                    Text(failure.message)
+                } else {
+                    Label(failure.message,
+                          systemImage: failure.isUnknown ? "questionmark.circle" : "exclamationmark.triangle")
+                }
+            }
+            .foregroundStyle(Palette.error)
+            .fixedSize(horizontal: false, vertical: true)
             if failure.isUnknown {
                 StockFormNote(StockWriteFailure.unknownNote)
             }

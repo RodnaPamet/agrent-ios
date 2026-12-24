@@ -70,17 +70,18 @@ struct AssistantSheet: View {
                 .scrollDismissesKeyboard(.immediately)
                 // «Записано», the last line, ended under «Затвори».
                 .contentMargins(.bottom, FloatingCorner.room, for: .scrollContent)
-                .onChange(of: store.turns) { before, _ in
+                .onChange(of: store.turns) {
                     guard let last = store.turns.last else { return }
-                    guard last.opensForm else {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
-                        return
-                    }
-                    // What it prepared is what comes next: the button in view,
-                    // over any note or promotion under it, and the keyboard
-                    // out of its way.
-                    withAnimation { proxy.scrollTo(AssistantTurnView.preparedID(last.id), anchor: .bottom) }
-                    if before.last?.opensForm != true { keyboardAway += 1 }
+                    show(last.id, in: proxy)
+                }
+                // What it prepared is what comes next, so the keyboard goes
+                // out of its way. Watched on its own: an answer changes the
+                // turns several times in one frame, and SwiftUI does not call
+                // `onChange` for every one. The one it left out was this one.
+                .onChange(of: prepared) {
+                    guard let prepared else { return }
+                    keyboardAway += 1
+                    show(prepared, in: proxy)
                 }
             }
             .pageBackground()
@@ -157,6 +158,23 @@ struct AssistantSheet: View {
         }
     }
 
+    /// The end of a turn, or the button to what it prepared. The button in
+    /// the middle, with some of the answer over it and the note under it: at
+    /// the largest sizes the note alone fills the screen, and a promotion or
+    /// a warning can stand under it at any size.
+    private func show(_ turn: UUID, in proxy: ScrollViewProxy) {
+        withAnimation {
+            proxy.scrollTo(turn, anchor: .bottom)
+            // Not there for somebody who may not write: the end stands.
+            proxy.scrollTo(AssistantTurnView.preparedID(turn), anchor: .center)
+        }
+    }
+
+    /// The last turn, when its answer came with a form to open.
+    private var prepared: UUID? {
+        store.turns.last.flatMap { $0.opensForm ? $0.id : nil }
+    }
+
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ComposerField(title: "Въпрос", prompt: AssistantText.prompt,
@@ -202,7 +220,7 @@ private struct AssistantTurnView: View {
     /// A prepared delivery, over the conversation too (#905).
     @State private var delivery: PreparedDelivery?
 
-    /// The prepared record inside a turn, to scroll to.
+    /// The button to the prepared record inside a turn, to scroll to.
     static func preparedID(_ turn: UUID) -> String { "prepared-\(turn.uuidString)" }
 
     var body: some View {
@@ -256,7 +274,7 @@ private struct AssistantTurnView: View {
                 // to check and save. Only for someone who may write, and
                 // only a draft this phone has a form for.
                 if let proposal, people.user?.mayWrite ?? false {
-                    prepared(proposal).id(Self.preparedID(turn.id))
+                    prepared(proposal)
                 }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
@@ -343,6 +361,7 @@ private struct AssistantTurnView: View {
             }
             .accessibilityLabel(title)
             .accessibilityInputLabels(A11y.spokenNames(title, spoken))
+            .id(Self.preparedID(turn.id))
             Text(note)
                 .font(.footnote)
                 .foregroundStyle(warns ? Palette.warning : Palette.secondaryText)

@@ -4278,7 +4278,9 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("50e-delivery-empty", app: app)
         XCTAssertFalse(app.staticTexts["Количество"].exists, "fields for no product yet")
-        let own = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
+        // «Белите» is a row of «Склад» under the sheet as well.
+        let own = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Белите' AND label CONTAINS 'води се'")).firstMatch
         if reveal(own, in: app, what: "the product «Белите»") {
             own.tap()
             Thread.sleep(forTimeInterval: 1)
@@ -4286,9 +4288,10 @@ final class A11yShotsTests: XCTestCase {
             app.swipeUp()
             let expiry = app.switches["Срок на годност"].firstMatch
             if reveal(expiry, in: app, what: "«Срок на годност»") {
-                // On the switch itself: a tap in the row's middle does nothing.
-                expiry.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+                // The switch inside the row: a tap on the row does nothing.
+                expiry.switches.firstMatch.tap()
                 Thread.sleep(forTimeInterval: 1)
+                XCTAssertEqual(expiry.value as? String, "1", "the expiry was not switched on")
                 app.swipeUp()
                 Thread.sleep(forTimeInterval: 1)
                 capture("50e3-delivery-expiry", app: app)
@@ -4377,6 +4380,7 @@ final class A11yShotsTests: XCTestCase {
         // Brought into view by the app itself, with the keyboard away.
         // `isHittable` alone said yes to a button under the question field.
         XCTAssertTrue(open.isHittable && open.frame.midY < field.frame.minY - 20, "the button is out of reach")
+        XCTAssertGreaterThan(open.frame.minY, app.navigationBars["Агрент"].frame.maxY - 1, "the button is above the screen")
         XCTAssertFalse(app.keyboards.element.exists, "the keyboard covers what was prepared")
         open.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
