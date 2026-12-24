@@ -266,6 +266,11 @@ struct MainTabView: View {
         .sheet(item: $router.menuSheet) { sheet in
             sheet.surface.menuScreen(opening: sheet.route)
         }
+        // And a page that is on no tab (#909), which the assistant opens by
+        // name: Админ, «Машини», «Потребители».
+        .sheet(item: $router.menuPage) { sheet in
+            MenuPageScreen(page: sheet.page)
+        }
         .environment(router)
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on

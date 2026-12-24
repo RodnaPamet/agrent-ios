@@ -652,13 +652,14 @@ final class RoutedStackTests: XCTestCase {
             SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8))
                 .range(of: #"(?<![A-Za-z])ProfileView\(\)"#, options: .regularExpression) != nil
         }.map(\.lastPathComponent).sorted()
-        XCTAssertEqual(profileHosts, ["AdminView.swift", "FarmGate.swift"],
+        // `MenuPage.swift` puts each in a stack of its own too (#909).
+        XCTAssertEqual(profileHosts, ["AdminView.swift", "FarmGate.swift", "MenuPage.swift"],
                        "ProfileView is now built somewhere else; its exemption above no longer holds")
 
         let consoleHosts = try files.filter {
             SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8)).contains("AdminPromotionsView()")
         }.map(\.lastPathComponent).sorted()
-        XCTAssertEqual(consoleHosts, ["AdminView.swift"],
+        XCTAssertEqual(consoleHosts, ["AdminView.swift", "MenuPage.swift"],
                        "AdminPromotionsView is now built somewhere else; its exemption above no longer holds")
 
         // Positive control: the pattern does find the view-pushing links in

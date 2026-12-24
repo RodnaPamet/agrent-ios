@@ -74,14 +74,17 @@ final class ProfileTests: XCTestCase {
     /// The one other opener is `FarmGate`'s farm-less states (#179): with no
     /// farm open there are no tabs, no menu and so no Админ, and a person who
     /// belongs to no farm must still be able to reach Изход.
+    ///
+    /// And by name (`MenuPage`, #909), when the assistant is asked for it.
     func testAdminOpensProfileInEveryState() throws {
         // «Профил» itself, not «Публичен профил» (`PublicProfileView()`),
         // which the publish prompt on «Дом» opens as a route.
         let openers = try appSources().filter {
             $0.1.range(of: #"(?<![A-Za-z])ProfileView\(\)"#, options: .regularExpression) != nil
         }
-        XCTAssertEqual(Set(openers.map(\.0)), ["Agrent/Admin/AdminView.swift", "Agrent/Core/FarmGate.swift"],
-                       "Профил is opened from somewhere other than Админ and the farm gate")
+        XCTAssertEqual(Set(openers.map(\.0)), ["Agrent/Admin/AdminView.swift", "Agrent/Core/FarmGate.swift",
+                                              "Agrent/Tabs/MenuPage.swift"],
+                       "Профил is opened from somewhere other than Админ, the farm gate and the pages by name")
 
         let admin = try source("Agrent/Admin/AdminView.swift")
         let row = try XCTUnwrap(admin.range(of: "Section { accountRow }"),
