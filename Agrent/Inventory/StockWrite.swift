@@ -17,11 +17,20 @@ enum StockWriteFailure: Equatable, Sendable {
 
     /// `UserMessage`'s words, but for a product: there it is «Препаратът»,
     /// and what went missing here can be seed or fuel.
+    ///
+    /// A used key too: elsewhere the form drops it (`CreateKey`), so "not
+    /// saved, try again" is true there. Here the key comes from the body, so
+    /// the same press meets the same refusal, and the stock may already be in.
     private static func message(for error: Error) -> String {
-        if case APIClient.APIError.http(_, "PRODUCT_NOT_FOUND", _, _, _) = error {
-            return "Продуктът не е намерен. Може да е изтрит."
+        guard case APIClient.APIError.http(_, let code, _, _, _) = error else {
+            return UserMessage.text(for: error)
         }
-        return UserMessage.text(for: error)
+        return switch code {
+        case "PRODUCT_NOT_FOUND": "Продуктът не е намерен. Може да е изтрит."
+        case "IDEMPOTENCY_KEY_REUSED":
+            "Този запис вече е направен с други данни. Проверете го, преди да запишете пак."
+        default: UserMessage.text(for: error)
+        }
     }
 
     var isUnknown: Bool { if case .unknown = self { true } else { false } }

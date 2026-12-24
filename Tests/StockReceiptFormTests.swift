@@ -372,6 +372,15 @@ final class StockReceiptFormTests: XCTestCase {
         }
     }
 
+    /// A key the server has already used is not "nothing was saved, try
+    /// again" here: the delivery may be in stock.
+    func testAUsedKeySaysToCheckFirst() {
+        let used = APIClient.APIError.http(status: 409, code: "IDEMPOTENCY_KEY_REUSED", message: nil)
+        XCTAssertEqual(StockWriteFailure(used, after: nil).message,
+                       "Този запис вече е направен с други данни. Проверете го, преди да запишете пак.")
+        XCTAssertNotEqual(UserMessage.text(for: used), StockWriteFailure(used, after: nil).message)
+    }
+
     /// The chosen product was deleted while the form was open.
     func testAProductThatIsGoneIsNotKeptChosen() async throws {
         let gone = APIClient.APIError.http(status: 404, code: "PRODUCT_NOT_FOUND", message: nil)
