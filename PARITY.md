@@ -2674,6 +2674,8 @@ be read outdoors fails before any parity gap matters.
 - **What is open is sent with the question** (`OnScreen`): the task, the diary
   record or the parcel by id, a list's filters as codes. The server reads the
   record as the person; the AI provider is told only that one is open.
+- **A mechanisator has no ✨** (#915), nor the analysis under «Риск»: the
+  server refuses their role, so every answer was an error.
 - **Not yet**: an expense, a document, a stock item and a ЕПОРД notice by id
   (no server screen for them, agri-saas #3897 follow-up); pages only the web
   has (#910); undo for a switch such as «Тема».

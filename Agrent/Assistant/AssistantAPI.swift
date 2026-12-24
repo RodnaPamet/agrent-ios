@@ -9,6 +9,15 @@ enum AssistantAPI {
     /// button can go between one use and the next.
     static let flag = "assistant.enabled"
 
+    /// Whether ✨ is offered here: the flag, and not to a mechanisator, whose
+    /// role the server refuses on this route (403). A button whose every
+    /// answer is an error is worse than none (#915); a small assistant for
+    /// their own work comes later.
+    @MainActor
+    static var isOffered: Bool { offered(flag: FeatureFlags.shared.isOn(flag), isOperator: BottomTabsStore.shared.isOperator) }
+
+    static func offered(flag: Bool, isOperator: Bool) -> Bool { flag && !isOperator }
+
     static var streamPath: String { "\(FarmPath.root)/assistant/stream" }
 
     /// One turn, as its events arrive. Refusals decided before the stream

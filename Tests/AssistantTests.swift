@@ -520,6 +520,13 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(chrome.height, 80, "a bar that grew is reported once, not twice")
     }
 
+    /// The server refuses a mechanisator here (#915).
+    func testAMechanisatorIsNotOfferedTheAssistant() {
+        XCTAssertTrue(AssistantAPI.offered(flag: true, isOperator: false))
+        XCTAssertFalse(AssistantAPI.offered(flag: true, isOperator: true))
+        XCTAssertFalse(AssistantAPI.offered(flag: false, isOperator: false))
+    }
+
     func testTheFlagIsTheServers() {
         XCTAssertEqual(AssistantAPI.flag, "assistant.enabled")
         XCTAssertTrue(AssistantAPI.streamPath.hasSuffix("/assistant/stream"))

@@ -78,7 +78,6 @@ struct ParcelHistoryView: View {
     /// The pest thresholds for this year's crop (#636), and whether they are open.
     @State private var thresholds = AgroThresholdsStore()
     @State private var showingThresholds = false
-    @State private var flags = FeatureFlags.shared
 
     /// The «+» that is open, and which screen it is on (`creatingSheets`).
     @State private var creating: Creating?
@@ -567,7 +566,7 @@ struct ParcelHistoryView: View {
             // words.
             VStack(alignment: .leading, spacing: 16) {
                 SectionTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont)
-                if flags.isOn(AssistantAPI.flag) {
+                if AssistantAPI.isOffered {
                     Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
                         riskReading(reading, freshness)
                     }
@@ -607,7 +606,7 @@ struct ParcelHistoryView: View {
                     .buttonStyle(.borderless)
                     .accessibilityInputLabels(A11y.spokenNames("Прагове", "Вредители", "Thresholds"))
                 }
-                if flags.isOn(AssistantAPI.flag) {
+                if AssistantAPI.isOffered {
                     Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "sparkles")

@@ -25,14 +25,13 @@ struct AssistantLauncher: View {
     /// sheet has gone.
     @State private var pending: PreparedEntry?
     @State private var entry: PreparedEntry?
-    @State private var flags = FeatureFlags.shared
 
     private var store: AssistantStore { shared ?? own }
 
     /// Kept while the chat or its form is up: they are presented from here,
     /// and would go with the button.
     private var isShown: Bool {
-        flags.isOn(AssistantAPI.flag) && (!onlyAsWayBack || store.isAway || open || entry != nil)
+        AssistantAPI.isOffered && (!onlyAsWayBack || store.isAway || open || entry != nil)
     }
 
     var body: some View {
