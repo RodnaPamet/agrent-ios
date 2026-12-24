@@ -105,6 +105,10 @@ struct JournalDetailView: View {
         TreatmentCorrection.offered(entry, to: people.user) || ActivityCorrection.offered(entry, to: people.user)
     }
 
+    /// The entry's PDF, for whoever may download the farm's files (agri-saas
+    /// #3877).
+    private var offersExport: Bool { people.user?.mayExport ?? true }
+
     /// The facts in the journal's sections (#770).
     private var sections: JournalSections {
         JournalSections(date: occurredAt.map(BgDate.full) ?? LogEntry.noDate,
@@ -178,7 +182,7 @@ struct JournalDetailView: View {
                                     spoken: A11y.Spoken.correctTreatment) { correcting = true }
                         : nil,
                     handle.flatMap { handle in
-                        guard kind != nil else { return nil }
+                        guard kind != nil, offersExport else { return nil }
                         let title = pdf.generating ? "Изготвяне на PDF…"
                             : activity ? "Дневник на стопанството" : "Изтегли PDF"
                         return BarAction(title, systemImage: "doc.richtext",

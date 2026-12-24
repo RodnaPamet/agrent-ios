@@ -15,7 +15,7 @@ struct JournalListView: View {
     @State private var flags = FeatureFlags.shared
     /// The blocks and crops the filter offers, read once for this screen.
     @State private var filterOptions = JournalFilterOptions()
-    /// Whose role decides whether «Нов запис» is offered.
+    /// Whose role decides whether «Нов запис» and «Дневник (PDF)» are offered.
     @State private var people = CurrentUserStore.shared
     /// Treatments kept on the phone, shown above the entries (#324).
     @State private var outbox = OutboxStore.shared
@@ -35,6 +35,9 @@ struct JournalListView: View {
     private func visible(_ entries: [LogEntry]) -> [LogEntry] {
         removal.hidden.isEmpty ? entries : entries.filter { !removal.isHidden($0) }
     }
+
+    /// «Дневник (PDF)», for whoever may download the farm's files.
+    private var offersExport: Bool { people.user?.mayExport ?? true }
 
     private var waiting: [PendingOperation] {
         JournalStore.waiting(in: outbox.pending, farm: FarmPath.openSlug, listed: store.entries)
@@ -87,7 +90,8 @@ struct JournalListView: View {
                 //   as well, which is the real gate.
                 // - Type, crop, block and period (#252); the icon's fill says
                 //   a filter is on, and the name stays «Филтри» either way.
-                // - The БАБХ ДНЕВНИК for a location and a period (#246).
+                // - The БАБХ ДНЕВНИК for a location and a period (#246), not to
+                //   a role the server refuses every export (agri-saas #3877).
                 BarActions([
                     BarAction(Epord.title, systemImage: Epord.symbol, hint: Epord.hint,
                               spoken: A11y.Spoken.epord) { epordOpen = true },
@@ -99,8 +103,10 @@ struct JournalListView: View {
                               ? "line.3.horizontal.decrease.circle.fill"
                               : "line.3.horizontal.decrease.circle",
                               spoken: A11y.Spoken.filters) { filtering = true },
-                    BarAction("Дневник (PDF)", systemImage: "doc.richtext",
-                              spoken: A11y.Spoken.farmRecord) { exportingRecord = true },
+                    offersExport
+                        ? BarAction("Дневник (PDF)", systemImage: "doc.richtext",
+                                    spoken: A11y.Spoken.farmRecord) { exportingRecord = true }
+                        : nil,
                 ])
                 // «Нов запис», the rightmost (owner, 2026-11-06; `ScreenAction`).
                 // It was a wide bar at the bottom.

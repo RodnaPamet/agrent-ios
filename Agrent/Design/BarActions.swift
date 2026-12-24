@@ -54,12 +54,12 @@ struct BarActions: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        switch BarActionsLayout.of(actions.count) {
-        case .none:
-            ToolbarItem(placement: .primaryAction) { EmptyView() }
-        case .single:
+        // Nothing at all for `.none`, rather than an item with nothing in it: a
+        // role without the export right has no action on a journal entry.
+        let layout = BarActionsLayout.of(actions.count)
+        if layout == .single {
             ToolbarItem(placement: .primaryAction) { Self.button(actions[0]) }
-        case .menu:
+        } else if layout == .menu {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(actions) { Self.button($0) }

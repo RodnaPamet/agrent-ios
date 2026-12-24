@@ -32,7 +32,7 @@ USER-GENERATED CONTENT
 Channels («Канали», menu), personal messages («Съобщения») and the exchange («Борса») show content from other users. On any other person's post, message or listing, «Сигнализирай» (Report) files a notice to our moderation queue, which a person reviews within 24 hours. «Блокирай потребителя» (Block user) hides that person's posts and stops them contacting you. Blocked people are listed in Профил → «Блокирани потребители», where you can unblock them. Reports a person has sent, and whether we acted, are in Профил → «Моите сигнали». A person can delete their own channel post or reply from its menu. Moderators can remove a post, a listing, an exchange message or a farm's public page, and can suspend or close an account. Every user accepts the terms of service, which do not tolerate objectionable content or abuse, before using the app. Contact: https://app.agrent.bg/dsa-contact
 
 ACCOUNT DELETION
-Menu (top left) → «Админ» → the account row at the top (Профил) → «Изтриване на профила» → «Изтрий профила». The account is frozen at once and deleted after a 30-day grace period, during which the user can restore it.
+Menu (top left) → «Админ» → the account row at the top (Профил) → «Изтриване на профила» → «Изтрий профила». The account is frozen at once and deleted after a 30-day grace period, during which the user can restore it. The deletion screen also tells people who used Sign in with Apple how to remove Agrent from their Apple account.
 
 PAYMENTS
 None. The app has no in-app purchases and no paid features, and shows no links to pay outside the app.

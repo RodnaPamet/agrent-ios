@@ -732,7 +732,7 @@ final class FarmRoleTests: XCTestCase {
     func testTheServersTierDecidesWhoIsOfferedAWrite() throws {
         let tier = #"{"canRead":true,"canWrite":%@,"canAdmin":false,"canAudit":false,"canExport":false}"#
         let editorRefused = try meAnswering(role: "EDITOR", permissions: tier.replacingOccurrences(of: "%@", with: "false"))
-        XCTAssertEqual(editorRefused.permissions, .init(canWrite: false, canAdmin: false))
+        XCTAssertEqual(editorRefused.permissions, .init(canWrite: false, canAdmin: false, canExport: false))
         XCTAssertFalse(editorRefused.mayWrite, "an editor the server says may not write")
         let readerAllowed = try meAnswering(role: "READER", permissions: tier.replacingOccurrences(of: "%@", with: "true"))
         XCTAssertTrue(readerAllowed.mayWrite, "a reader the server says may write")
@@ -786,6 +786,24 @@ final class FarmRoleTests: XCTestCase {
         XCTAssertTrue(try meAnswering(role: "READER", permissions: nil).mayAdmin, "no tier at all offers it")
     }
 
+    /// The export right offers the ДНЕВНИК as a PDF and the СЕУ and GPS packs
+    /// (agri-saas #3877): the server's `canExport`, and not told offers it.
+    func testTheServersTierDecidesWhoIsOfferedAnExport() throws {
+        let tier = #"{"canRead":true,"canWrite":false,"canAdmin":false,"canAudit":false,"canExport":%@}"#
+        let reader = try meAnswering(role: "READER", permissions: tier.replacingOccurrences(of: "%@", with: "false"))
+        XCTAssertFalse(reader.mayExport, "a reader the server refuses every export")
+        let auditor = try meAnswering(role: "AUDITOR", permissions: tier.replacingOccurrences(of: "%@", with: "true"))
+        XCTAssertTrue(auditor.mayExport, "an auditor may export without writing")
+
+        let older = try JSONDecoder().decode(CurrentUser.Permissions.self, from: Data(#"{"canWrite":false}"#.utf8))
+        XCTAssertNil(older.canExport, "a remembered tier without the field")
+        XCTAssertTrue(reader.inFarm(role: "READER", permissions: older).mayExport, "not told offers it")
+        XCTAssertTrue(try meAnswering(role: "READER", permissions: nil).mayExport, "no tier at all offers it")
+
+        // The open farm's own right, not the oldest membership's.
+        XCTAssertFalse(auditor.inFarm(role: "READER", permissions: .init(canWrite: false, canExport: false)).mayExport)
+    }
+
     // MARK: - The farm list's tier (agri-saas #1787)
 
     private func farms(_ rows: String) async throws -> [FarmsAPI.Membership] {
@@ -802,8 +820,10 @@ final class FarmRoleTests: XCTestCase {
             + #"{"slug":"c","name":"В","role":"EDITOR","permissions":"tier"},"#
             + #"{"slug":"d","name":"Г","role":"EDITOR"}"#)
         XCTAssertEqual(rows.map(\.permissions),
-                       [.init(canWrite: true, canAdmin: true), .init(canWrite: false, canAdmin: false), nil, nil])
-        XCTAssertEqual(Farm(rows[1]).permissions, .init(canWrite: false, canAdmin: false), "the farm keeps its row's tier")
+                       [.init(canWrite: true, canAdmin: true, canExport: true),
+                        .init(canWrite: false, canAdmin: false, canExport: false), nil, nil])
+        XCTAssertEqual(Farm(rows[1]).permissions, .init(canWrite: false, canAdmin: false, canExport: false),
+                       "the farm keeps its row's tier")
 
         do {
             _ = try await farms(#"{"slug":"x","name":"Х","permissions":{"canWrite":true}}"#)

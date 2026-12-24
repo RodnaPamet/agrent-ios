@@ -181,6 +181,10 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         /// a farm remembered before this field (`ActiveFarm`) was written
         /// without it, and a missing key must not cost it its decode.
         var canAdmin: Bool? = nil
+        /// Downloading the farm's files: the ДНЕВНИК as a PDF, the СЕУ and
+        /// GPS packs (agri-saas #3877). Optional as `canAdmin` is, and for
+        /// the same reason.
+        var canExport: Bool? = nil
     }
 
     private enum Outer: String, CodingKey { case user, featureFlags, tenant }
@@ -277,6 +281,13 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// the server's refusal is a sentence that can be read, and the action is
     /// behind a confirmation either way.
     var mayAdmin: Bool { permissions?.canAdmin ?? true }
+
+    /// Whether to OFFER a download of the farm's files, on the server's
+    /// `canExport` for the open farm (agri-saas #3877: every export refuses a
+    /// role without the right). Fails open when not told, as `mayWrite` does:
+    /// the refusal (`ROLE_PERMISSION_WITHHELD`) is a sentence that can be
+    /// read. A file somebody uploaded is not an export.
+    var mayExport: Bool { permissions?.canExport ?? true }
 
     /// This person as they stand in ONE farm: `role` replaced by their role
     /// there, when it is known, and the tier with it — the farm's own when

@@ -11,6 +11,11 @@ import SwiftUI
 /// (GDPR Art 17(3)(b)), and a page that promised more would be the one place
 /// the app and the notice disagreed. The whole notice is one link away.
 ///
+/// The last one is not the notice's but the web delete screen's, word for
+/// word: how to remove Agrent from one's Apple account. The server keeps no
+/// Apple token, so it cannot do that itself, and Apple (TN3194) then asks the
+/// app to say how. Said to everyone, as nothing here knows who uses Apple.
+///
 /// ── No number of days before the request ──
 ///
 /// The grace period comes from the server (`DELETION_GRACE_DAYS`) and is not
@@ -155,7 +160,8 @@ enum AccountDeletionText {
     static let deleting = "Изтриване"
     static let privacyLink = "Политика за поверителност"
 
-    /// The privacy notice's three paragraphs, in a phone's length.
+    /// The privacy notice's paragraphs, in a phone's length, then the web
+    /// delete screen's on Sign in with Apple, word for word.
     static let explanation = [
         "Ще бъдете отписани от всички устройства, а профилът Ви ще престане да се вижда "
             + "от други стопанства веднага.",
@@ -168,6 +174,8 @@ enum AccountDeletionText {
             + "принадлежат и на другата страна.",
         "Не можем да изтрием всичко: сигнал за съдържание, който сте подали, остава свързан "
             + "с Вас, защото законът ни задължава да пазим запис за него.",
+        "Ако влизате с Apple, премахнете и връзката с Agrent от своя Apple акаунт: «Настройки» → "
+            + "Вашето име → «Вход с Apple» → Agrent. Това можете да направите само Вие.",
     ]
 
     static let confirmTitle = "Изтриване на профила?"
