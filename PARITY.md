@@ -2662,10 +2662,15 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   - **Never a total across units.** A product with lots in kilograms and in litres says both.
   - **Every page is read** before anything is added up. If a later page fails, the screen says the quantities may be incomplete.
 - **A product:** its lots, each with what is left, when it came, its expiry and price («без цена» when there is none, never 0). «Преброй» takes what the person counted and sends the difference with a reason; the lot is read again first, and if it moved meanwhile nothing goes until they have seen the new figure. «Въведи цена» sets or corrects a price.
+  - **A lot that cannot be read** is left out, and the screen says the quantities may be incomplete.
 - **«Нова доставка»,** the «+»: product (searched among the farm's, or «Нов продукт» in place), quantity in the units of its measure, price per unit or in total, day, supplier, batch and expiry, and «Запиши и в „Разходи“» when there is a price. One request, `POST /inventory/receipts`, with one key per content: a retry after a lost answer is the same delivery. It then says what the stock was and is.
+  - **An answer lost on any of the three tries of one tap** is «Неясен резултат», even when the last try only had no signal. The fields are then locked to what was sent.
+  - **The rest of the form comes after the product.** A reason it cannot be saved stands in the box it is about.
+  - **An expiry date is picked, never filled in.** A product kept in a dose rate (кг/дка) is said and stopped: its unit is changed on the web.
 - **The assistant** prepares a delivery (`kind: "stock_receipt"`), and «Отвори доставката» opens that form over the conversation, filled in. The same name, whatever its case and spaces, is chosen; near names are only offered; an unknown one becomes a new product. A unit the product cannot be kept in is shown, never converted.
+  - **A delivery whose answer was lost keeps its form** for as long as the conversation: the button opens the same one, and says it may be saved already. A form filled in anew is another request to the server, and could book it twice. The expense from an invoice still has that gap (`InvoiceReviewView`).
   - The question carries `X-Agrent-Proposals`: the kinds this phone opens, from the one list the decoder uses. An older phone sends none and is prepared no delivery.
-- **Saved is saved, for every kind:** the button becomes «Записано» for the rest of the conversation. Before, a saved entry or expense was still offered, and a second tap opened it again. Kept in memory under the turn, with none of its words.
+- **Saved is saved, for every kind:** the button becomes «Записано» for the rest of the conversation. Before, a saved entry or expense was still offered, and a second tap opened it again. Kept in memory under the turn, with none of its words. An entry that waits on the phone for a signal says that instead.
 - **The conversation at the accessibility text sizes** opens full height and puts the keyboard away when scrolled. At half height there was room for one line of an answer, and the button of what it prepared was out of sight.
 - **A risk analysis' prepared entry** now opens «Нов запис» too. Its button did nothing.
 - **Differs from the web:** a count is typed as what is there, not as a change; the mechanisator's screen has none of it.

@@ -59,9 +59,9 @@ struct AssistantLauncher: View {
             // The usual form, filled: the person checks it, picks the
             // parcels and the unit, and sends it as any record.
             .sheet(item: $entry, onDismiss: FarmRecordAPI.removeGenerated) { entry in
-                TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft) {
-                    store.markSaved(entry.id)
-                }
+                TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft,
+                                   onSaved: { store.markSaved(entry.id) },
+                                   onWaiting: { store.markWaiting(entry.id) })
             }
         }
     }

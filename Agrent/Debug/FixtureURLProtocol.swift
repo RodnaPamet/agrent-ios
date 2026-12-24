@@ -136,10 +136,22 @@ final class FixtureURLProtocol: URLProtocol {
         // can reach «Записано»; here too nothing leaves the process, and
         // without the argument it is refused as every write is.
         if method == "POST", UITestSeam.isDelivery,
+           path == FixtureCatalogue.inFixtureFarm(InventoryAPI.receiptsPath), UITestSeam.losesDelivery {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
+        if method == "POST", UITestSeam.isDelivery,
            path == FixtureCatalogue.inFixtureFarm(InventoryAPI.receiptsPath),
            let file = Self.bundle.url(forResource: "inventory-receipt", withExtension: "json"),
            let data = try? Data(contentsOf: file) {
             finish(status: 201, body: data)
+            return
+        }
+
+        // The lots, and not one product's or one lot's: those have no query.
+        if method == "GET", UITestSeam.isStockEmpty,
+           FixtureCatalogue.inFixtureFarm(InventoryAPI.lotsPath()).hasPrefix(path + "?") {
+            finish(status: 200, body: Data(#"{"items":[],"pageInfo":{"nextCursor":null,"hasNextPage":false}}"#.utf8))
             return
         }
 

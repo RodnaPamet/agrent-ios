@@ -20,6 +20,9 @@ struct TreatmentEntryFlow: View {
     let recorder: TreatmentRecorder
     /// The journal refreshes behind the sheet once an entry is saved.
     let onSaved: () -> Void
+    /// Kept on the phone, not sent yet (#324). For a caller that says more
+    /// than "read again" when it is saved; without it `onSaved` is called.
+    let onWaiting: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: TreatmentDraft
@@ -33,9 +36,10 @@ struct TreatmentEntryFlow: View {
     /// parcel's history, #608), chosen at once when the farm grows it, so
     /// that parcel is ticked under its crop with nothing to pick.
     init(recorder: TreatmentRecorder, prefill: TreatmentDraft? = nil, preselect: Set<String> = [],
-         cropValue: String? = nil, onSaved: @escaping () -> Void) {
+         cropValue: String? = nil, onSaved: @escaping () -> Void, onWaiting: (() -> Void)? = nil) {
         self.recorder = recorder
         self.onSaved = onSaved
+        self.onWaiting = onWaiting
         // What the chat resolved (#663) joins what the caller asked for: a
         // machine's route or the parcel the form was opened from.
         self.preselect = preselect.union(prefill?.saidParcels ?? [])
@@ -212,7 +216,7 @@ struct TreatmentEntryFlow: View {
             saved = .init(handle: kept.key, record: kept.record, fields: kept.fields,
                           cropLabel: kept.cropLabel, waiting: afterUpdate ? .update : .signal)
             path = []
-            onSaved()
+            (onWaiting ?? onSaved)()
         case .failed(let text):
             failure = text
             feedback.refused()

@@ -12,14 +12,16 @@ struct StockReceiptView: View {
     /// Called the moment the delivery is saved, before the sheet closes.
     let onSaved: () -> Void
 
-    init(
-        proposed: AssistantProposal.StockReceiptFields? = nil,
-        presetID: String? = nil,
-        nonce: String = UUID().uuidString,
-        onSaved: @escaping () -> Void
-    ) {
+    /// From «Склад», or from one product of it.
+    init(presetID: String? = nil) {
+        self.init(form: StockReceiptForm(presetID: presetID))
+    }
+
+    /// The conversation's, which keeps the form itself: see
+    /// `AssistantStore.deliveryForm`.
+    init(form: StockReceiptForm, onSaved: @escaping () -> Void = {}) {
         self.onSaved = onSaved
-        _form = State(initialValue: StockReceiptForm(proposed: proposed, presetID: presetID, nonce: nonce))
+        _form = State(initialValue: form)
     }
 
     @State private var form: StockReceiptForm
@@ -36,6 +38,7 @@ struct StockReceiptView: View {
 
     private var items: [InputItem] { catalogue.items.value ?? [] }
     private var units: [Unit] { catalogue.units.value ?? [] }
+    private var isUnknown: Bool { form.failure?.isUnknown == true }
 
     var body: some View {
         NavigationStack {
@@ -47,8 +50,9 @@ struct StockReceiptView: View {
                 }
             }
             // Between «Отказ» and «Запиши» the two words were cut at the
-            // largest text sizes; the bar does not grow a second line.
-            .inlineTitle(typeSize.isAccessibilitySize ? "Доставка" : "Нова доставка")
+            // largest text sizes, and beside «Опитай пак» at every size; the
+            // bar does not grow a second line.
+            .inlineTitle(typeSize.isAccessibilitySize || isUnknown ? "Доставка" : "Нова доставка")
             .toolbar { bar }
         }
         // A lost answer is not swiped away by accident: «Отказ» leaves it.
@@ -65,7 +69,11 @@ struct StockReceiptView: View {
     private var bar: some ToolbarContent {
         if form.saved == nil {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Отказ") { dismiss() }
+                Button("Отказ") {
+                    // It may have landed after the last try gave up.
+                    if isUnknown { StockChanges.shared.changed() }
+                    dismiss()
+                }
                     .disabled(form.saving)
                     .accessibilityInputLabels(A11y.Spoken.cancel)
             }
@@ -76,7 +84,7 @@ struct StockReceiptView: View {
                     .accessibilityInputLabels(A11y.Spoken.done)
             } else if form.saving {
                 ProgressView().accessibilityLabel("Записва се")
-            } else if form.failure?.isUnknown == true {
+            } else if isUnknown {
                 Button("Опитай пак") { Task { await save() } }
                     .accessibilityInputLabels(A11y.Spoken.retry)
             } else {
@@ -92,10 +100,12 @@ struct StockReceiptView: View {
     private func save() async {
         if await form.save(costsAvailable: costsAvailable) {
             onSaved()
-        } else if form.failure?.isUnknown == false, form.draft.product == .new {
-            // A name taken since the list was read is refused; the list then
-            // has the product to choose.
+        } else if form.failure?.isUnknown == false {
+            // A new name taken since the list was read is refused, and the
+            // list then has the product to choose. So is a product that has
+            // been deleted, and then it must not stay chosen.
             await catalogue.load()
+            if case .loaded(let items, .fresh) = catalogue.items { form.dropProduct(missingFrom: items) }
         }
     }
 
@@ -110,20 +120,18 @@ struct StockReceiptView: View {
                     }
                 }
                 StockReceiptProductSection(form: form, catalogue: catalogue)
-                Group {
-                    if form.draft.product != .none { amount }
-                    price
-                    delivery
-                    more
-                }
-                .disabled(form.locked)
-                if let problem = form.problem(among: items), form.draft.product != .none {
-                    // Why «Запиши» is dimmed, to those who do not hear hints.
-                    Text(problem)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .formPageRow()
+                // Nothing to fill in before there is a product: the near
+                // names were lost among fields that did not apply yet.
+                if form.draft.product != .none {
+                    Group {
+                        amount
+                        if form.draft.rateText == nil {
+                            price
+                            delivery
+                            more
+                        }
+                    }
+                    .disabled(form.locked)
                 }
             }
             .formList()
@@ -132,14 +140,32 @@ struct StockReceiptView: View {
             .onChange(of: form.failure) { _, failure in
                 guard let failure else { return }
                 AccessibilityNotification.Announcement(failure.message).post()
-                withAnimation { scroll.scrollTo(Self.failureRow, anchor: .top) }
+                // By its lower edge: to the top, the box's heading, which says
+                // that it is not known, went under the bar.
+                withAnimation { scroll.scrollTo(Self.failureRow, anchor: .bottom) }
             }
         }
     }
 
     private static let failureRow = "failure"
 
+    /// Why «Запиши» is dimmed, beside the fields it is about: at the end of
+    /// the form it was under the keyboard, and named fields far above it.
+    @ViewBuilder
+    private func missing(_ place: StockReceiptDraft.Place) -> some View {
+        if let missing = form.missing(among: items), missing.place == place { StockFormNote(missing.text) }
+    }
+
+    @ViewBuilder
     private var amount: some View {
+        if let rate = form.draft.rateText {
+            FormListSection("Колко") { StockFormWarning(rate) }
+        } else {
+            amountFields
+        }
+    }
+
+    private var amountFields: some View {
         FormListSection("Колко") {
             FieldRow("Количество") {
                 TextField("Количество", text: $form.draft.quantityText, prompt: .fieldPrompt("0"))
@@ -151,13 +177,11 @@ struct StockReceiptView: View {
                 ForEach(form.draft.units(among: units)) { Text(StockUnits.word($0)).tag(Unit?.some($0)) }
             }
             if let misfit = form.draft.misfitText {
-                Label(misfit, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.warning)
-                    .fixedSize(horizontal: false, vertical: true)
+                StockFormWarning(misfit)
             } else if form.draft.product == .new {
                 StockFormNote("Продуктът ще се води в тази мярка.")
             }
+            missing(.amount)
         }
     }
 
@@ -182,13 +206,14 @@ struct StockReceiptView: View {
                 Toggle("Запиши и в „Разходи“", isOn: $form.draft.recordsPurchase)
                     .accessibilityInputLabels(A11y.spokenNames("Запиши и в Разходи", "Разходи", "Expenses"))
             }
+            missing(.price)
         }
     }
 
     private var priceTitle: String {
         switch form.draft.priceKind {
         case .total: "Обща цена, EUR"
-        case .each: form.draft.unit.map { "Цена за 1 \(StockUnits.word($0)), EUR" } ?? "Цена за единица, EUR"
+        case .each: form.draft.unit.map { "Цена за 1\(StockText.space)\(StockUnits.word($0)), EUR" } ?? "Цена за единица, EUR"
         }
     }
 
@@ -197,6 +222,7 @@ struct StockReceiptView: View {
             DatePicker("Дата", selection: $form.draft.day, in: ...Date(), displayedComponents: .date)
                 .tint(Palette.DatePill.tint)
             StockTextField("Доставчик", text: $form.draft.supplier, example: "По избор")
+            missing(.delivery)
         }
     }
 
@@ -205,10 +231,19 @@ struct StockReceiptView: View {
             StockTextField("Номер на партидата", text: $form.draft.lotCode, example: "По избор")
             Toggle("Срок на годност", isOn: $form.draft.hasExpiry)
             if form.draft.hasExpiry {
-                DatePicker("Годна до", selection: $form.draft.expiry, displayedComponents: .date)
+                DatePicker("Годна до", selection: expiry, displayedComponents: .date)
                     .tint(Palette.DatePill.tint)
             }
+            missing(.more)
         }
+    }
+}
+
+extension StockReceiptView {
+    /// The picker has to show some day; nothing is kept until one is picked,
+    /// and the note under it says so.
+    private var expiry: Binding<Date> {
+        Binding { form.draft.expiry ?? Date() } set: { form.draft.expiry = $0 }
     }
 }
 
@@ -229,7 +264,11 @@ private struct StockReceiptProductSection: View {
 
     var body: some View {
         FormListSection("Продукт") {
-            if let failure = catalogue.failure, !isRead {
+            if form.locked {
+                // What was sent. Opened again from the conversation it is
+                // shown before the list has been read, or without it.
+                rows.disabled(true)
+            } else if let failure = catalogue.failure, !isRead {
                 Text(failure)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -244,7 +283,10 @@ private struct StockReceiptProductSection: View {
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                rows.disabled(form.locked)
+                rows
+                if let missing = form.missing(among: items), missing.place == .product, !isTaken {
+                    StockFormNote(missing.text)
+                }
             }
         }
     }
@@ -264,7 +306,7 @@ private struct StockReceiptProductSection: View {
     private var search: some View {
         let found = ProductMatch.suggestions(form.draft.name, in: items)
         StockTextField("Име", text: $form.draft.name, example: "Търсете или въведете име")
-        if form.onlyNear, !found.isEmpty {
+        if form.onlyNear, !found.isEmpty, !typed.isEmpty {
             StockFormNote("Нямате продукт с точно това име. Изберете от близките или добавете нов.")
         }
         ForEach(found.prefix(Self.listed)) { item in
@@ -286,10 +328,8 @@ private struct StockReceiptProductSection: View {
         }
     }
 
-    private var newTitle: String {
-        let name = form.draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? "Нов продукт" : "Нов продукт „\(name)“"
-    }
+    private var typed: String { form.draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var newTitle: String { typed.isEmpty ? "Нов продукт" : "Нов продукт „\(typed)“" }
 
     private var match: ProductMatch { ProductMatch.of(form.draft.name, in: items) }
     private var isTaken: Bool { if case .exact = match { true } else { false } }
@@ -363,7 +403,7 @@ private struct StockProductChoice: View {
     let choose: () -> Void
 
     static func detail(_ item: InputItem) -> String {
-        [StockCategory.label(for: item.category), item.defaultUnit.map { "води се в \(StockUnits.word($0))" }]
+        [StockCategory.label(for: item.category), item.defaultUnit.map { "води се в\(StockText.space)\(StockUnits.word($0))" }]
             .compactMap(\.self).joined(separator: ", ")
     }
 

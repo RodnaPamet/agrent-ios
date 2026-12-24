@@ -42,6 +42,20 @@ struct StockFormNote: View {
     }
 }
 
+/// The same, for what will go wrong unless something is changed.
+struct StockFormWarning: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .font(.footnote)
+            .foregroundStyle(Palette.warning)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Why it was not saved, or that nobody knows and what to do about it.
 struct StockWriteFailureRow: View {
     let failure: StockWriteFailure

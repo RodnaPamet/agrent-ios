@@ -14,7 +14,7 @@ final class InventoryTests: XCTestCase {
             F.lot("c", F.belite, 120),
         ])
         XCTAssertEqual(products.map(\.name), ["Амониева селитра", "Белите"])
-        XCTAssertEqual(products[0].totalText, "1\u{00A0}550 кг".replacingOccurrences(of: "\u{00A0}", with: Self.group))
+        XCTAssertEqual(products[0].totalText, "1\(Self.group)550\(F.space)кг")
         XCTAssertEqual(products[0].lots.map(\.id), ["a", "b"], "what came first is used first")
     }
 
@@ -24,7 +24,7 @@ final class InventoryTests: XCTestCase {
     /// Kilograms and tonnes are said side by side, never added up.
     func testNoTotalAcrossUnits() {
         let product = StockProduct.group([F.lot("a", F.belite, 120), F.lot("b", F.belite, 2, unit: F.t)])[0]
-        XCTAssertEqual(product.totals.map(\.text), ["120 кг", "2 т"])
+        XCTAssertEqual(product.totals.map(\.text), ["120\(F.space)кг", "2\(F.space)т"])
     }
 
     func testUnderTheMinimumIsAboutTheProduct() {
@@ -77,7 +77,7 @@ final class InventoryTests: XCTestCase {
             "two": .loaded(page([F.lot("b", F.belite, 20)], next: nil), .fresh),
         ], items: [F.item("i_belite", "Белите", minimum: "150")]))
         await store.load()
-        XCTAssertEqual(store.product("i_belite")?.totalText, "120 кг")
+        XCTAssertEqual(store.product("i_belite")?.totalText, "120\(F.space)кг")
         XCTAssertEqual(store.stock.value?.incomplete, false)
         XCTAssertEqual(store.product("i_belite")?.low, true, "120 of 150, from the catalogue's minimum")
     }
@@ -117,9 +117,10 @@ final class InventoryTests: XCTestCase {
         }
     }
 
-    private func count(_ shelf: Shelf) -> StockCount {
+    private func count(_ shelf: Shelf, delays: [Duration] = [],
+                       changed: @escaping @MainActor () -> Void = {}) -> StockCount {
         StockCount(lot: F.lot("a", F.belite, 120), nonce: "n", calls: .init(
-            lot: { _ in await shelf.lot() }, adjust: { try await shelf.adjust($1, $2) }))
+            lot: { _ in await shelf.lot() }, adjust: { try await shelf.adjust($1, $2) }), delays: delays, changed: changed)
     }
 
     /// 120 written, 97,5 counted: −22,5 is sent, not 97,5.
@@ -127,14 +128,14 @@ final class InventoryTests: XCTestCase {
         let shelf = Shelf(120)
         let count = count(shelf)
         count.countedText = "97,5"
-        XCTAssertEqual(count.differenceText, "С 22,5 кг по-малко от записаното.")
+        XCTAssertEqual(count.differenceText, "С 22,5\(F.space)кг по-малко, отколкото е в склада.")
         let saved = await count.save()
         XCTAssertTrue(saved)
         let sent = await shelf.sent
         XCTAssertEqual(sent.map(\.change.delta), [Decimal(string: "-22.5")!])
         XCTAssertEqual(sent.map(\.change.reason), ["Преброяване"])
         count.countedText = "125"
-        XCTAssertEqual(count.differenceText, "С 5 кг повече от записаното.")
+        XCTAssertEqual(count.differenceText, "С 5\(F.space)кг повече, отколкото е в склада.")
     }
 
     /// Something was taken out while the person was counting: nothing goes
@@ -158,7 +159,7 @@ final class InventoryTests: XCTestCase {
     func testNothingToSend() async {
         let shelf = Shelf(120)
         let count = count(shelf)
-        for (typed, problem) in [("", "Въведете колко има."), ("120", "Толкова е и записано. Няма какво да се променя."),
+        for (typed, problem) in [("", "Въведете колко има."), ("120", "Толкова е и в склада. Няма какво да се променя."),
                                  ("-1", "Количеството не може да е под нула.")] {
             count.countedText = typed
             XCTAssertEqual(count.problem, problem)
@@ -188,6 +189,72 @@ final class InventoryTests: XCTestCase {
         let sent = await shelf.sent
         XCTAssertEqual(sent.map(\.change.delta), [-20, -20])
         XCTAssertEqual(Set(sent.map(\.key)).count, 1)
+    }
+
+    /// One row nobody can read costs itself, not the warehouse; and the
+    /// totals then say they are not whole.
+    func testAnUnreadableLotIsSkippedAndSaid() async throws {
+        let json = #"""
+        {"items":[
+          {"id":"a","lotCode":"L-1","item":{"id":"i_belite","name":"Белите"},"unit":{"id":"u_kg","symbol":"kg"},"quantityOnHand":100},
+          {"id":"b","lotCode":"L-2","item":null,"unit":{"id":"u_kg","symbol":"kg"},"quantityOnHand":20}],
+         "pageInfo":{"nextCursor":null,"hasNextPage":false}}
+        """#
+        let page = try await InventoryAPI.decodeLots(from: Data(json.utf8))
+        XCTAssertEqual(page.items.map(\.id), ["a"])
+        for kept in [false, true] {
+            let store = InventoryStore(reads: .init(
+                kept: { _ in kept ? (page, Date()) : nil },
+                page: { _ in kept ? .loading : .loaded(page, .fresh) }, items: { [] }))
+            await store.load()
+            XCTAssertEqual(store.stock.value?.incomplete, true, "kept: \(kept)")
+        }
+    }
+
+    /// As with a delivery: the last of three attempts does not speak for the
+    /// first, whose answer was lost.
+    func testEveryAttemptOfACountCounts() async {
+        let offline = URLError(.notConnectedToInternet)
+        let shelf = Shelf(120, failures: [URLError(.timedOut), offline, offline])
+        var told = 0
+        let count = count(shelf, delays: [.zero, .zero]) { told += 1 }
+        count.countedText = "100"
+        _ = await count.save()
+        let sent = await shelf.sent
+        XCTAssertEqual(sent.count, 3)
+        XCTAssertEqual(count.failure?.isUnknown, true)
+        XCTAssertEqual(told, 1, "it may be on the shelf already")
+    }
+
+    /// Two lots offer the same two actions; by ear each says which it is.
+    func testALotIsToldFromAnotherByEar() {
+        XCTAssertEqual(F.lot("a", F.belite, 120, code: "AN-118").spokenName, "партида AN-118")
+        XCTAssertEqual(F.lot("a", F.belite, 120, code: "", received: "2026-08-03").spokenName,
+                       "партида от \(BgDate.full(BgDate.parseISODay("2026-08-03")!))")
+        XCTAssertEqual(F.lot("a", F.belite, 120, code: "").spokenName, "партида с 120\(F.space)кг")
+    }
+
+    // MARK: - What the screens say
+
+    private func source(_ path: String) throws -> String {
+        try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/\(path)"), encoding: .utf8)
+    }
+
+    /// Nothing takes stock out by itself yet, so the empty screen may not
+    /// say that it does.
+    func testTheEmptyWarehousePromisesOnlyWhatItDoes() throws {
+        let view = try source("Inventory/InventoryView.swift")
+        XCTAssertTrue(view.contains("Запишете първата доставка: какво е дошло и колко."), "positive control")
+        XCTAssertFalse(view.contains("вади"))
+    }
+
+    /// Both sheets name the retry and bring the reason into view.
+    func testBothSheetsOfferTheRetryAndShowTheFailure() throws {
+        let sheets = try source("Inventory/StockLotSheets.swift")
+        XCTAssertEqual(sheets.components(separatedBy: "A11y.Spoken.retry").count - 1, 2, "the count's and the price's")
+        XCTAssertEqual(sheets.components(separatedBy: "StockSheetList(failure:").count - 1, 2, "one list for both")
+        XCTAssertTrue(sheets.contains("scrollTo(StockSheetRow.failure"))
     }
 
     // MARK: - A price

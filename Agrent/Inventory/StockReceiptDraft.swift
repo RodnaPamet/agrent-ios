@@ -37,14 +37,20 @@ struct StockReceiptDraft: Equatable, Sendable {
     var day: Date
     var lotCode = ""
     var hasExpiry = false
-    var expiry: Date
+    /// nil until the person picks it: the date is on the label, and one
+    /// filled in for them would be kept as if it were.
+    var expiry: Date?
 
-    /// The unit's key from the conversation, until a product settles it.
+    /// A unit's key from the conversation or picked by hand. Never the one a
+    /// product brought with it: that one goes when the product does.
     private var saidUnit: String?
+    /// The conversation's, so it may be called their words.
+    private var unitWasSaid = false
+    /// The unit the product brought. Another one in `unit` was picked by hand.
+    private var fittedUnitID: String?
 
     init(today: Date = Date()) {
         day = today
-        expiry = Calendar.current.date(byAdding: .year, value: 1, to: today) ?? today
     }
 
     // MARK: - From the conversation
@@ -56,6 +62,7 @@ struct StockReceiptDraft: Equatable, Sendable {
         category = fields.category.flatMap { StockCategory(rawValue: $0.uppercased()) }
         quantityText = fields.quantity.map { NewListingView.fieldText($0.value) } ?? ""
         saidUnit = fields.unitLabel?.lowercased()
+        unitWasSaid = saidUnit != nil
         if let total = fields.totalCostAmount {
             priceText = NewListingView.fieldText(total.value)
             priceKind = .total
@@ -81,22 +88,35 @@ struct StockReceiptDraft: Equatable, Sendable {
     // MARK: - The product
 
     mutating func choose(_ item: InputItem, units: [Unit]) {
+        keepPickedUnit()
         product = .existing(item)
         name = item.name
         fitUnit(units)
     }
 
     mutating func makeNew(units: [Unit]) {
+        keepPickedUnit()
         product = .new
         fitUnit(units)
     }
 
-    /// Back to the list, with what else was typed kept.
+    /// Back to the list, with what else was typed kept. The name of a
+    /// product being left goes: searched for, it found only that product.
+    /// A new one's was typed, and is still what they are looking for.
     mutating func clearProduct() {
-        if misfit == nil, let unit { saidUnit = unit.key.lowercased() }
+        keepPickedUnit()
+        if case .existing = product { name = "" }
         product = .none
         misfit = nil
         unit = nil
+        fittedUnitID = nil
+    }
+
+    /// A unit picked by hand goes with the quantity to the next product.
+    private mutating func keepPickedUnit() {
+        guard let unit, unit.id != fittedUnitID else { return }
+        saidUnit = unit.key.lowercased()
+        unitWasSaid = false
     }
 
     /// The units the chosen product takes.
@@ -123,6 +143,7 @@ struct StockReceiptDraft: Equatable, Sendable {
         } else {
             unit = choices.first { $0.key.lowercased() == "kg" }
         }
+        fittedUnitID = unit?.id
     }
 
     /// What to say about a unit that does not fit, or nil.
@@ -132,7 +153,7 @@ struct StockReceiptDraft: Equatable, Sendable {
         guard case .existing(let item) = product, let own = item.defaultUnit else {
             return "Мярката „\(word)“ не може да се избере. Изберете друга."
         }
-        return "Казахте „\(word)“, а продуктът се води в \(StockUnits.word(own)). "
+        return "\(unitWasSaid ? "Казахте" : "Избрахте") „\(word)“, а продуктът се води в\(StockText.space)\(StockUnits.word(own)). "
             + "Изберете мярка и проверете количеството и цената."
     }
 
@@ -148,11 +169,48 @@ struct StockReceiptDraft: Equatable, Sendable {
 
     // MARK: - What is missing
 
+    static let expiryMissing = "Изберете срока на годност от етикета."
+
+    /// The fields a reason belongs to, box by box.
+    enum Place: Hashable, Sendable { case product, amount, price, delivery, more }
+
+    struct Missing: Equatable, Sendable {
+        let place: Place
+        let text: String
+
+        init(_ place: Place, _ text: String) {
+            self.place = place
+            self.text = text
+        }
+    }
+
     static let maxQuantity = Decimal(999_999_999_999)
     static let maxUnitPrice = Decimal(9_999_999_999)
 
+    /// Chosen, and kept in a unit nothing can be delivered in (л/дка). The
+    /// server takes no other for it, and refuses kilograms with words about
+    /// a dose; only another unit on the product itself helps.
+    var rateText: String? {
+        guard case .existing(let item) = product, let unit = item.defaultUnit, StockUnits.isRate(unit) else { return nil }
+        return "Този продукт се води в „\(StockUnits.word(unit))“, а това е норма. Сменете мярката му в сайта."
+    }
+
     /// The first thing that keeps the delivery from being sent, in words.
-    func problem(today: Date = Date()) -> String? {
+    func problem(today: Date = Date()) -> String? { missing(today: today)?.text }
+
+    /// The same, with the box it is about.
+    func missing(today: Date = Date()) -> Missing? {
+        if let text = productProblem { return .init(.product, text) }
+        if let text = rateText ?? amountProblem { return .init(.amount, text) }
+        if let text = priceProblem { return .init(.price, text) }
+        if BgDate.isoDay(day) > BgDate.isoDay(today) { return .init(.delivery, "Датата не може да е в бъдещето.") }
+        if supplier.count > 200 { return .init(.delivery, "Името на доставчика е твърде дълго.") }
+        if lotCode.count > 120 { return .init(.more, "Номерът на партидата е твърде дълъг.") }
+        if hasExpiry, expiry == nil { return .init(.more, Self.expiryMissing) }
+        return nil
+    }
+
+    private var productProblem: String? {
         switch product {
         case .none:
             return "Изберете продукт."
@@ -160,27 +218,31 @@ struct StockReceiptDraft: Equatable, Sendable {
             if name.isBlank { return "Въведете име на продукта." }
             if name.count > 200 { return "Името е твърде дълго." }
             guard let category else { return "Изберете вид на продукта." }
-            if category == .pesticide {
-                if registrationText.isBlank { return "Въведете номера на разрешението на препарата." }
-                guard let days = quarantine, days >= 0 else { return "Въведете карантинния срок в дни." }
-            }
+            guard category == .pesticide else { return nil }
+            if registrationText.isBlank { return "Въведете номера на разрешението на препарата." }
+            // The server's own limit; past it the answer was only
+            // «Проверете данните».
+            if registrationText.trimmed.count > 120 { return "Номерът на разрешението е твърде дълъг." }
+            guard let days = quarantine, days >= 0 else { return "Въведете карантинния срок в дни." }
+            return nil
         case .existing:
-            break
+            return nil
         }
+    }
+
+    private var amountProblem: String? {
         if quantityText.isBlank { return "Въведете количество." }
         guard let quantity else { return "Количеството не е разчетено." }
         if quantity <= 0 { return "Количеството трябва да е над нула." }
         if quantity > Self.maxQuantity { return "Количеството е твърде голямо." }
-        if unit == nil { return "Изберете мярка." }
-        if !priceText.isBlank {
-            guard let price else { return "Цената не е разчетена." }
-            if price < 0 { return "Цената не може да е под нула." }
-            if price > (priceKind == .each ? Self.maxUnitPrice : Self.maxQuantity) { return "Цената е твърде голяма." }
-        }
-        if BgDate.isoDay(day) > BgDate.isoDay(today) { return "Датата не може да е в бъдещето." }
-        if supplier.count > 200 { return "Името на доставчика е твърде дълго." }
-        if lotCode.count > 120 { return "Номерът на партидата е твърде дълъг." }
-        return nil
+        return unit == nil ? "Изберете мярка." : nil
+    }
+
+    private var priceProblem: String? {
+        guard !priceText.isBlank else { return nil }
+        guard let price else { return "Цената не е разчетена." }
+        if price < 0 { return "Цената не може да е под нула." }
+        return price > (priceKind == .each ? Self.maxUnitPrice : Self.maxQuantity) ? "Цената е твърде голяма." : nil
     }
 
     private var quarantine: Int? { Int(quarantineText.trimmingCharacters(in: .whitespaces)) }
@@ -212,7 +274,7 @@ struct StockReceiptDraft: Equatable, Sendable {
             // Always said, as a day: left out, a retry after midnight would
             // be another delivery's body under the first one's key.
             receivedAt: BgDate.isoDay(day),
-            expiresAt: hasExpiry ? BgDate.isoDay(expiry) : nil,
+            expiresAt: hasExpiry ? expiry.map { BgDate.isoDay($0) } : nil,
             lotCode: lotCode.isBlank ? nil : lotCode.trimmed,
             supplier: supplier.isBlank ? nil : supplier.trimmed,
             recordPurchase: offersPurchase(costsAvailable: costsAvailable) && recordsPurchase ? true : nil)

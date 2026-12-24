@@ -140,4 +140,29 @@ final class StockReceiptProposalTests: XCTestCase {
         XCTAssertTrue(sheet.contains("store.markSaved("))
         XCTAssertFalse(sheet.contains("onSaved: {}"))
     }
+
+    /// Waiting is not saved, and once it is saved it no longer waits.
+    func testAWaitingTurnIsNotASavedOne() async {
+        let store = await conversation()
+        let turn = store.turns[0].id
+        store.markWaiting(turn)
+        XCTAssertFalse(store.saved.contains(turn))
+        XCTAssertTrue(store.waiting.contains(turn))
+        store.markSaved(turn)
+        XCTAssertFalse(store.waiting.contains(turn))
+    }
+
+    /// A treatment kept on the phone with no signal is not in the diary yet,
+    /// so its turn may not say «Записано».
+    func testAQueuedTreatmentIsNotCalledSaved() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let flow = try String(contentsOf: root.appendingPathComponent(
+            "Agrent/Journal/Treatment/TreatmentEntryFlow.swift"), encoding: .utf8)
+        let queued = try XCTUnwrap(flow.components(separatedBy: "case .queued(").last?.components(separatedBy: "case .failed(").first)
+        XCTAssertTrue(queued.contains("waiting:"), "positive control")
+        XCTAssertTrue(queued.contains("onWaiting"), "a queued treatment is reported as a saved one")
+        let launcher = try String(contentsOf: root.appendingPathComponent(
+            "Agrent/Assistant/AssistantLauncher.swift"), encoding: .utf8)
+        XCTAssertTrue(launcher.contains("store.markWaiting(entry.id)"))
+    }
 }

@@ -34,12 +34,25 @@ enum StockUnits {
         "each": "бр.", "ea": "бр.",
         "ha": "ха", "dca": "дка", "ac": "акра", "m2": "м²", "m²": "м²",
         "m": "м", "km": "км",
+        // The dose rates. No quantity is kept in one, but a product can have
+        // one by mistake, and then its name is said (`isRate`).
+        "l-per-dca": "л/дка", "ml-per-dca": "мл/дка", "kg-per-dca": "кг/дка", "g-per-dca": "г/дка",
+        "l-per-ha": "л/ха", "ml-per-ha": "мл/ха", "kg-per-ha": "кг/ха", "g-per-ha": "г/ха",
+        "l/dca": "л/дка", "ml/dca": "мл/дка", "kg/dca": "кг/дка", "g/dca": "г/дка",
+        "l/ha": "л/ха", "ml/ha": "мл/ха", "kg/ha": "кг/ха", "g/ha": "г/ха",
+        "pct": "%",
     ]
 
     /// Smallest first, for a picker.
     private static let order = ["g", "kg", "t", "ml", "l", "each", "m2", "dca", "ha", "ac", "m", "km"]
 
     static func dimension(of key: String) -> Dimension? { dimensions[key.lowercased()] }
+
+    /// So much per area, or a share: it says how to spray, and nothing in a
+    /// shed is counted in it.
+    static func isRate(_ unit: Unit) -> Bool {
+        unit.measure == "RATE" || unit.key.lowercased().contains("-per-") || unit.key.lowercased() == "pct"
+    }
 
     /// «кг» for a key or a symbol; the word itself when it is unknown.
     static func word(_ keyOrSymbol: String) -> String {
@@ -84,19 +97,22 @@ enum StockUnits {
 /// is what the column holds: 0,0025 т is 2,5 кг and must not read «0 т».
 enum StockText {
     static let noPrice = "без цена"
+    /// Between a figure and its unit, and before a short word that would
+    /// otherwise end a line alone («води се в / кг», «Цена за 1 / кг»).
+    static let space = "\u{00A0}"
 
     static func number(_ value: Decimal) -> String {
         value.formatted(.number.precision(.fractionLength(0...4)).grouping(.automatic).locale(BgDate.locale))
     }
 
     /// «120 кг».
-    static func amount(_ value: Decimal, _ unit: String) -> String { "\(number(value)) \(unit)" }
+    static func amount(_ value: Decimal, _ unit: String) -> String { number(value) + space + unit }
 
     /// «0,85 EUR за кг», or «без цена»: a missing price is never 0.
     static func price(_ value: Decimal?, per unit: String) -> String {
         guard let value else { return noPrice }
         let figure = value.formatted(
             .number.precision(.fractionLength(2...4)).grouping(.automatic).locale(BgDate.locale))
-        return "\(figure) EUR за \(unit)"
+        return "\(figure)\(space)EUR за\(space)\(unit)"
     }
 }

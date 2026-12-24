@@ -45,19 +45,13 @@ struct StockProductView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .delivery:
-                StockReceiptView(presetID: id) {}
-                    // Saved or not known: either way it is read again.
-                    .onDisappear(perform: reload)
+                StockReceiptView(presetID: id)
             case .count(let lot):
-                StockCountSheet(lot: lot, onChange: reload)
+                StockCountSheet(lot: lot)
             case .price(let lot):
-                StockPriceSheet(lot: lot, onChange: reload)
+                StockPriceSheet(lot: lot)
             }
         }
-    }
-
-    private func reload() {
-        Task { await store.load(showCachedFirst: false) }
     }
 
     private func page(_ product: StockProduct) -> some View {
@@ -85,6 +79,7 @@ struct StockProductView: View {
             }
         }
         .formList()
+        .contentMargins(.bottom, FloatingCorner.room, for: .scrollContent)
         .pageBackground()
         .refreshable { await PullToRefresh.bounded { await store.load(showCachedFirst: false) } }
     }
@@ -92,14 +87,22 @@ struct StockProductView: View {
     @ViewBuilder
     private func actions(_ lot: InventoryLot) -> some View {
         let priceTitle = lot.unitCostAmount == nil ? "Въведи цена" : "Промени цената"
-        Button { sheet = .count(lot) } label: { Label("Преброй", systemImage: "number") }
+        Button { sheet = .count(lot) } label: { actionLabel("Преброй", icon: "number") }
             .foregroundStyle(Palette.Gold.text)
-            .accessibilityHint("Партида \(lot.lotCode)")
+            // Which lot is in the name, not a hint: hints are read late and
+            // can be off, and every lot has the same two actions.
+            .accessibilityLabel("Преброй, \(lot.spokenName)")
             .accessibilityInputLabels(A11y.spokenNames("Преброй", "Count"))
-        Button { sheet = .price(lot) } label: { Label(priceTitle, systemImage: "eurosign.circle") }
+        Button { sheet = .price(lot) } label: { actionLabel(priceTitle, icon: "eurosign.circle") }
             .foregroundStyle(Palette.Gold.text)
-            .accessibilityHint("Партида \(lot.lotCode)")
+            .accessibilityLabel("\(priceTitle), \(lot.spokenName)")
             .accessibilityInputLabels(A11y.spokenNames(priceTitle, "Цена", "Price"))
+    }
+
+    private func actionLabel(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 

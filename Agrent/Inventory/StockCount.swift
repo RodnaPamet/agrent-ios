@@ -13,8 +13,9 @@ import Observation
 final class StockCount {
     struct Calls: Sendable {
         var lot: @Sendable (_ id: String) async throws -> InventoryLot = { try await InventoryAPI.lot($0) }
-        var adjust: @Sendable (_ id: String, _ change: InventoryAPI.Adjustment, _ key: String) async throws -> Void = { id, change, key in
-            try await IdempotentRetry.run { try await InventoryAPI.adjust(id, change, idempotencyKey: key) }
+        /// ONE attempt; the count repeats it (`delays`).
+        var adjust: @Sendable (_ id: String, _ change: InventoryAPI.Adjustment, _ key: String) async throws -> Void = {
+            try await InventoryAPI.adjust($0, $1, idempotencyKey: $2)
         }
     }
 
@@ -31,13 +32,20 @@ final class StockCount {
 
     private let nonce: String
     private let calls: Calls
+    private let delays: [Duration]
+    private let changed: @MainActor () -> Void
     /// What was sent, while its answer is lost.
     private var sent: InventoryAPI.Adjustment?
 
-    init(lot: InventoryLot, nonce: String = UUID().uuidString, calls: Calls = Calls()) {
+    /// `changed`: the lot is not what it was, or may not be.
+    init(lot: InventoryLot, nonce: String = UUID().uuidString, calls: Calls = Calls(),
+         delays: [Duration] = IdempotentRetry.delays,
+         changed: @escaping @MainActor () -> Void = { StockChanges.shared.changed() }) {
         self.lot = lot
         self.nonce = nonce
         self.calls = calls
+        self.delays = delays
+        self.changed = changed
     }
 
     var locked: Bool { saving || failure?.isUnknown == true }
@@ -47,11 +55,13 @@ final class StockCount {
     /// What goes to the server, or nil while there is nothing to send.
     var difference: Decimal? { counted.map { $0 - lot.quantityOnHand } }
 
-    /// «с 22,5 кг по-малко» / «с 3 кг повече».
+    /// «С 22,5 кг по-малко, отколкото е в склада.» The other figure is named
+    /// by where it is, not «записаното»: on this screen «Запиши» is the
+    /// person's own count.
     var differenceText: String? {
         guard problem == nil, let difference else { return nil }
         let amount = StockText.amount(abs(difference), lot.unitWord)
-        return difference < 0 ? "С \(amount) по-малко от записаното." : "С \(amount) повече от записаното."
+        return difference < 0 ? "С \(amount) по-малко, отколкото е в склада." : "С \(amount) повече, отколкото е в склада."
     }
 
     var problem: String? {
@@ -60,10 +70,17 @@ final class StockCount {
         guard let counted else { return "Количеството не е разчетено." }
         if counted < 0 { return "Количеството не може да е под нула." }
         if counted > StockReceiptDraft.maxQuantity { return "Количеството е твърде голямо." }
-        if counted == lot.quantityOnHand { return "Толкова е и записано. Няма какво да се променя." }
+        if counted == lot.quantityOnHand { return "Толкова е и в склада. Няма какво да се променя." }
         if reasonText.isEmpty { return "Въведете причина." }
         if reasonText.count > 500 { return "Причината е твърде дълга." }
         return nil
+    }
+
+    /// What to show under the field: the difference, or why there is nothing
+    /// to save. Nothing before the first digit: an empty field speaks for
+    /// itself.
+    var noteText: String? {
+        countedText.trimmingCharacters(in: .whitespaces).isEmpty ? nil : differenceText ?? problem
     }
 
     private var reasonText: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -77,6 +94,8 @@ final class StockCount {
         failure = nil
         moved = false
         defer { saving = false }
+        // What all the attempts together say, not the last one alone.
+        var outcome = previous
         do {
             let change: InventoryAPI.Adjustment
             if previous?.isUnknown == true, let sent {
@@ -94,10 +113,15 @@ final class StockCount {
                 change = InventoryAPI.Adjustment(delta: difference, reason: reasonText)
                 sent = change
             }
-            try await calls.adjust(lot.id, change, CostIdempotencyKey.mint(nonce: nonce, draft: change))
+            let (id, key) = (lot.id, CostIdempotencyKey.mint(nonce: nonce, draft: change))
+            try await IdempotentRetry.run(
+                delays: delays, failed: { outcome = StockWriteFailure($0, after: outcome) }
+            ) { try await calls.adjust(id, change, key) }
+            changed()
             return true
         } catch {
-            failure = StockWriteFailure(error, after: previous)
+            failure = outcome ?? StockWriteFailure(error, after: previous)
+            if failure?.isUnknown == true { changed() }
             return false
         }
     }

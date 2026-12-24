@@ -77,6 +77,10 @@ final class A11yShotsTests: XCTestCase {
     /// `UITestSeam.deliveryArgument`: the assistant's answer prepares a
     /// delivery, and the delivery saves (#905).
     private static let deliveryArgument = "AGRENT_UITEST_DELIVERY"
+    /// `UITestSeam.deliveryLostArgument`: its answer never comes.
+    private static let deliveryLostArgument = "AGRENT_UITEST_DELIVERY_LOST"
+    /// `UITestSeam.emptyStockArgument`: nothing in «Склад» yet.
+    private static let emptyStockArgument = "AGRENT_UITEST_EMPTY_STOCK"
     /// `UITestSeam.linkOnReturnPrefix`, copied for the same reason: a
     /// notification's link, opened as the app comes back from Home (#714).
     private static let linkOnReturnPrefix = "AGRENT_UITEST_LINK_ON_RETURN="
@@ -4199,8 +4203,9 @@ final class A11yShotsTests: XCTestCase {
     }
 
     /// «Склад» (#905) from the menu: the products, one with its lots, the
-    /// count's difference, a price, and the empty «Нова доставка». Nothing is
-    /// saved: without `deliveryArgument` the seam refuses the write.
+    /// count's difference, a price, and «Нова доставка» empty and filled.
+    /// Nothing is saved: without `deliveryArgument` the seam refuses the
+    /// write, and a refused count and price show what a lost answer does.
     func testWarehouse() {
         let app = XCUIApplication()
         app.launchArguments.append(Self.seamArgument)
@@ -4223,7 +4228,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Продукт"].waitForExistence(timeout: 10), "the product did not open")
         Thread.sleep(forTimeInterval: 1)
         capture("50b-warehouse-product", app: app)
-        let count = app.buttons["Преброй"].firstMatch
+        let count = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Преброй, партида'")).firstMatch
         XCTAssertTrue(reveal(count, in: app, what: "«Преброй»"), "a lot offers no count")
         Thread.sleep(forTimeInterval: 1)
         capture("50b2-warehouse-lot", app: app)
@@ -4232,18 +4237,34 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(reveal(counted, in: app, what: "the counted figure"), "no field for what was counted")
         counted.tap()
         counted.typeText("880")
-        let difference = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'по-малко от записаното'")).firstMatch
+        let difference = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'по-малко, отколкото'")).firstMatch
         XCTAssertTrue(difference.waitForExistence(timeout: 5), "the difference is not said\n\(app.debugDescription)")
+        // Said, and at the largest sizes scrolled to, once the typing stops.
+        Thread.sleep(forTimeInterval: 2)
         capture("50c-warehouse-count", app: app)
+        app.buttons["Запиши"].tap()
+        // Refused as a server error, which may have come after the write:
+        // three attempts, then nobody knows.
+        XCTAssertTrue(app.buttons["Опитай пак"].waitForExistence(timeout: 20), "a lost count cannot be retried")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50c2-warehouse-count-unknown", app: app)
         app.buttons["Отказ"].tap()
 
-        let price = app.buttons["Въведи цена"].firstMatch
+        let price = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Въведи цена, партида'")).firstMatch
         XCTAssertTrue(reveal(price, in: app, what: "«Въведи цена»"), "a lot without a price offers none")
         price.tap()
-        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Цена за 1'")).firstMatch
-            .waitForExistence(timeout: 5), "no price field")
+        let amount = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Цена за 1'")).firstMatch
+        XCTAssertTrue(amount.waitForExistence(timeout: 5), "no price field")
         Thread.sleep(forTimeInterval: 1)
         capture("50d-warehouse-price", app: app)
+        if reveal(amount, in: app, what: "the price field") {
+            amount.tap()
+            amount.typeText("0,85")
+            app.buttons["Запиши"].tap()
+            XCTAssertTrue(app.buttons["Опитай пак"].waitForExistence(timeout: 20), "a lost price cannot be retried")
+            Thread.sleep(forTimeInterval: 1)
+            capture("50d2-warehouse-price-unknown", app: app)
+        }
         app.buttons["Отказ"].tap()
 
         revealCornerButtons(app)
@@ -4256,9 +4277,36 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertFalse(app.buttons["Запиши"].isEnabled, "an empty delivery can be saved")
         Thread.sleep(forTimeInterval: 1)
         capture("50e-delivery-empty", app: app)
-        app.swipeUp()
+        XCTAssertFalse(app.staticTexts["Количество"].exists, "fields for no product yet")
+        let own = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
+        if reveal(own, in: app, what: "the product «Белите»") {
+            own.tap()
+            Thread.sleep(forTimeInterval: 1)
+            capture("50e2-delivery-chosen", app: app)
+            app.swipeUp()
+            let expiry = app.switches["Срок на годност"].firstMatch
+            if reveal(expiry, in: app, what: "«Срок на годност»") {
+                // On the switch itself: a tap in the row's middle does nothing.
+                expiry.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+                Thread.sleep(forTimeInterval: 1)
+                app.swipeUp()
+                Thread.sleep(forTimeInterval: 1)
+                capture("50e3-delivery-expiry", app: app)
+            }
+        }
+    }
+
+    /// «Склад» before the first delivery (#905).
+    func testWarehouseEmpty() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, Self.emptyStockArgument]
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» on the root")
+        XCTAssertTrue(tapMenuRow("Склад", in: app), "«Склад» is not in the menu")
+        XCTAssertTrue(app.staticTexts["Складът е празен"].waitForExistence(timeout: 15), app.debugDescription)
         Thread.sleep(forTimeInterval: 1)
-        capture("50e2-delivery-empty-end", app: app)
+        capture("50f-warehouse-empty", app: app)
     }
 
     /// The farmer's own request, end to end (#905): the assistant prepares
@@ -4266,7 +4314,46 @@ final class A11yShotsTests: XCTestCase {
     /// says 120 → 220, and the conversation then says «Записано».
     func testAssistantDelivery() {
         let app = XCUIApplication()
+        let open = openPreparedDelivery(app, lost: false)
+        app.buttons["Запиши"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '220\u{00A0}кг'")).firstMatch
+            .waitForExistence(timeout: 10), "the new stock is not said\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51d-delivery-saved", app: app)
+        app.buttons["Готово"].tap()
+
+        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Записано'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "the conversation does not say it is saved")
+        XCTAssertFalse(open.exists, "a saved delivery is offered again")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51e-assistant-saved", app: app)
+    }
+
+    /// The same request with the answer lost: the form says it does not know,
+    /// the conversation keeps saying so, and the button opens the SAME form.
+    func testAssistantDeliveryLost() {
+        let app = XCUIApplication()
+        let open = openPreparedDelivery(app, lost: true)
+        app.buttons["Запиши"].tap()
+        XCTAssertTrue(app.buttons["Опитай пак"].waitForExistence(timeout: 20), "a lost delivery cannot be retried")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51f-delivery-unknown", app: app)
+        app.buttons["Отказ"].tap()
+        let warning = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Може вече да е записана'")).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), "the conversation does not say it may be saved")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51g-assistant-unknown", app: app)
+        open.tap()
+        XCTAssertTrue(app.buttons["Опитай пак"].waitForExistence(timeout: 10), "opened again it is another delivery")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51h-delivery-opened-again", app: app)
+    }
+
+    /// From the farmer's words to the filled form. Returns the button that
+    /// opened it.
+    private func openPreparedDelivery(_ app: XCUIApplication, lost: Bool) -> XCUIElement {
         app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", Self.deliveryArgument]
+        if lost { app.launchArguments.append(Self.deliveryLostArgument) }
         app.launch()
         assertSeamActive(app)
         let calculator = labelled("Калкулатор", in: app.tabBars.buttons)
@@ -4287,17 +4374,10 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("51b-assistant-delivery", app: app)
 
-        // At the largest sizes the end of the answer is shown and the button
-        // is just above it: back up, in the strip over the keyboard. The
-        // first drag also puts the keyboard away.
+        // Brought into view by the app itself, with the keyboard away.
         // `isHittable` alone said yes to a button under the question field.
-        for _ in 0..<6 where !open.isHittable || open.frame.midY > field.frame.minY - 20 || open.frame.midY < 130 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.18))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.28)))
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        XCTAssertTrue(reveal(open, in: app, what: "«Отвори доставката»"), "the button is out of reach")
-        capture("51b2-assistant-button", app: app)
+        XCTAssertTrue(open.isHittable && open.frame.midY < field.frame.minY - 20, "the button is out of reach")
+        XCTAssertFalse(app.keyboards.element.exists, "the keyboard covers what was prepared")
         open.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
             .waitForExistence(timeout: 15), "the product was not chosen\n\(app.debugDescription)")
@@ -4305,18 +4385,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled, "the filled delivery cannot be saved")
         Thread.sleep(forTimeInterval: 1)
         capture("51c-delivery-filled", app: app)
-        save.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '220 кг'")).firstMatch
-            .waitForExistence(timeout: 10), "the new stock is not said\n\(app.debugDescription)")
-        Thread.sleep(forTimeInterval: 1)
-        capture("51d-delivery-saved", app: app)
-        app.buttons["Готово"].tap()
-
-        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Записано'")).firstMatch
-        XCTAssertTrue(saved.waitForExistence(timeout: 10), "the conversation does not say it is saved")
-        XCTAssertFalse(open.exists, "a saved delivery is offered again")
-        Thread.sleep(forTimeInterval: 1)
-        capture("51e-assistant-saved", app: app)
+        return open
     }
 
     /// The superuser's «Промоции» console (#529), from Админ on the platform

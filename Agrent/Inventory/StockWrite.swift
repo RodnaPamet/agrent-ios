@@ -15,6 +15,15 @@ enum StockWriteFailure: Equatable, Sendable {
         }
     }
 
+    /// `UserMessage`'s words, but for a product: there it is «Препаратът»,
+    /// and what went missing here can be seed or fuel.
+    private static func message(for error: Error) -> String {
+        if case APIClient.APIError.http(_, "PRODUCT_NOT_FOUND", _, _, _) = error {
+            return "Продуктът не е намерен. Може да е изтрит."
+        }
+        return UserMessage.text(for: error)
+    }
+
     var isUnknown: Bool { if case .unknown = self { true } else { false } }
 
     /// What this attempt's error says, given what the one before it did.
@@ -23,7 +32,7 @@ enum StockWriteFailure: Equatable, Sendable {
     /// settles it. No signal on the retry says nothing about the first try,
     /// and neither does a 401 or a rate limit in front of the route.
     init(_ error: Error, after previous: StockWriteFailure?) {
-        let message = UserMessage.text(for: error)
+        let message = Self.message(for: error)
         let mayHaveLanded: Bool
         switch error {
         case let url as URLError:

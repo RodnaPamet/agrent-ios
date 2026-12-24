@@ -24,11 +24,15 @@ private struct InventoryScreen: View {
     @State private var people = CurrentUserStore.shared
     @State private var query = ""
     @State private var receiving = false
+    @State private var changes = StockChanges.shared
 
     private var mayWrite: Bool { people.user?.mayWrite == true }
 
     var body: some View {
         content
+            // The list has the page's colour itself; the empty, loading and
+            // failed pages stood on the system's black.
+            .pageBackground()
             .navigationTitle("Склад")
             .appMenu()
             .toolbar {
@@ -39,13 +43,11 @@ private struct InventoryScreen: View {
             .navigationDestination(for: StockProductRoute.self) { route in
                 StockProductView(id: route.id, store: store).floatingBack()
             }
-            .sheet(isPresented: $receiving) {
-                // Saved or not known: either way the shelves are read again.
-                Task { await store.load(showCachedFirst: false) }
-            } content: {
-                StockReceiptView {}
-            }
+            .sheet(isPresented: $receiving) { StockReceiptView() }
             .task { if store.stock.value == nil { await store.load() } }
+            // Saved or not known, from here, from a product or from the
+            // conversation: either way the shelves are read again.
+            .onChange(of: changes.revision) { Task { await store.load(showCachedFirst: false) } }
             .task { _ = await people.load() }
     }
 
@@ -72,7 +74,7 @@ private struct InventoryScreen: View {
             "Складът е празен",
             icon: "shippingbox",
             message: mayWrite
-                ? "Запишете първата доставка: какво е дошло и колко. После Агрент вади оттук вложеното в Дневника."
+                ? "Запишете първата доставка: какво е дошло и колко."
                 : "Тук ще са продуктите, когато някой запише доставка."
         ) {
             if mayWrite {

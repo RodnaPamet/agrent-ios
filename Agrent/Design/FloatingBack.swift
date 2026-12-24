@@ -128,6 +128,9 @@ struct FloatingCornerButton: View {
 
 /// Where the corner control sits, and how see-through it is.
 enum FloatingCorner {
+    /// What a page leaves free at its end so its last row can be scrolled
+    /// clear of the control: the disc, and 12 pt under and over it.
+    static let room: CGFloat = 76
     /// The frosted disc's strength: half of `.ultraThinMaterial`.
     static let discOpacity = 0.5
     static let ringOpacity = 0.6

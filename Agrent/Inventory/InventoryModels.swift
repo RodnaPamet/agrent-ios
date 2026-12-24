@@ -66,6 +66,14 @@ struct InventoryLot: Decodable, Identifiable, Equatable, Hashable, Sendable {
     /// Its box's title: «Партида AN-118».
     var heading: String { lotCode.isEmpty ? "Партида" : "Партида \(lotCode)" }
 
+    /// The lot by ear, after an action's name: two lots offer the same
+    /// «Преброй», and one without a number has only its day or its amount.
+    var spokenName: String {
+        if !lotCode.isEmpty { return "партида \(lotCode)" }
+        if let received = BgDate.parseInstantOrDay(receivedAt) { return "партида от \(BgDate.full(received))" }
+        return "партида с \(amountText)"
+    }
+
     var amountText: String { StockText.amount(quantityOnHand, unitWord) }
     var priceText: String { StockText.price(unitCostAmount, per: unitWord) }
     var expiry: Date? { BgDate.parseInstantOrDay(expiresAt) }
@@ -80,9 +88,28 @@ struct InventoryLotsPage: Decodable, Equatable, Sendable {
     }
     let items: [InventoryLot]
     let pageInfo: PageInfo
+    /// A row could not be read and was left out: the totals are not whole.
+    var hasUnreadable = false
 
     /// Where the next page starts, or nil at the end.
     var next: String? { pageInfo.hasNextPage ? pageInfo.nextCursor : nil }
+}
+
+extension InventoryLotsPage {
+    private enum CodingKeys: String, CodingKey { case items, pageInfo }
+
+    /// Row by row: one lot nobody can read costs itself, not the warehouse.
+    init(from decoder: Decoder) throws {
+        struct Lossy: Decodable {
+            let lot: InventoryLot?
+            init(from decoder: Decoder) throws { lot = try? InventoryLot(from: decoder) }
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let rows = try c.decode([Lossy].self, forKey: .items)
+        items = rows.compactMap(\.lot)
+        hasUnreadable = items.count < rows.count
+        pageInfo = try c.decode(PageInfo.self, forKey: .pageInfo)
+    }
 }
 
 /// What a product's stock is, across its lots.

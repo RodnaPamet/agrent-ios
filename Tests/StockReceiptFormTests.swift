@@ -3,6 +3,9 @@ import XCTest
 
 /// Synthetic products and units, as the wire sends them.
 enum StockFixtures {
+    /// A figure and its unit never part at the end of a line.
+    static let space = "\u{00A0}"
+
     static func unit(_ key: String, symbol: String? = nil, measure: String = "WEIGHT") -> Agrent.Unit {
         decode(#"{"id":"u_\#(key)","key":"\#(key)","name":"\#(key)","symbol":"\#(symbol ?? key)","measure":"\#(measure)"}"#)
     }
@@ -109,12 +112,16 @@ final class StockUnitsTests: XCTestCase {
         XCTAssertEqual(StockUnits.word("mL"), "мл")
         XCTAssertEqual(StockUnits.word("ea"), "бр.")
         XCTAssertEqual(StockUnits.word("bu"), "bu", "an unknown unit is shown as it came")
+        for (wire, word) in [("l-per-dca", "л/дка"), ("L/dca", "л/дка"), ("ml-per-ha", "мл/ха"), ("kg/ha", "кг/ха"),
+                             ("g-per-dca", "г/дка"), ("pct", "%")] {
+            XCTAssertEqual(StockUnits.word(wire), word)
+        }
     }
 
     func testAMissingPriceIsNeverZero() {
         XCTAssertEqual(StockText.price(nil, per: "кг"), "без цена")
-        XCTAssertEqual(StockText.price(0, per: "кг"), "0,00 EUR за кг")
-        XCTAssertEqual(StockText.price(Decimal(string: "0.4125"), per: "кг"), "0,4125 EUR за кг")
+        XCTAssertEqual(StockText.price(0, per: "кг"), "0,00\(F.space)EUR за\(F.space)кг")
+        XCTAssertEqual(StockText.price(Decimal(string: "0.4125"), per: "кг"), "0,4125\(F.space)EUR за\(F.space)кг")
     }
 }
 
@@ -144,9 +151,11 @@ final class StockReceiptFormTests: XCTestCase {
         try JSONDecoder().decode(AssistantProposal.StockReceiptFields.self, from: Data(json.utf8))
     }
 
-    private func form(_ server: Server, _ json: String = #"{"productName":"белите","quantity":100,"unitLabel":"kg"}"#)
-        throws -> StockReceiptForm {
-        let form = StockReceiptForm(proposed: try said(json), nonce: "turn") { try await server.take($0, $1) }
+    private func form(_ server: Server, _ json: String = #"{"productName":"белите","quantity":100,"unitLabel":"kg"}"#,
+                      delays: [Duration] = [], changed: @escaping @MainActor () -> Void = {}) throws -> StockReceiptForm {
+        let form = StockReceiptForm(proposed: try said(json), nonce: "turn", delays: delays, changed: changed) {
+            try await server.take($0, $1)
+        }
         form.meet(F.items, units: F.units)
         return form
     }
@@ -171,8 +180,8 @@ final class StockReceiptFormTests: XCTestCase {
         XCTAssertNil(body.unitCostAmount, "no price was said, so none is sent")
         XCTAssertNil(body.totalCostAmount)
         XCTAssertNil(body.recordPurchase)
-        XCTAssertEqual(form.saved?.answer?.beforeText, "120 кг")
-        XCTAssertEqual(form.saved?.answer?.afterText, "220 кг")
+        XCTAssertEqual(form.saved?.answer?.beforeText, "120\(F.space)кг")
+        XCTAssertEqual(form.saved?.answer?.afterText, "220\(F.space)кг")
     }
 
     /// What is nil is left out: the server refuses `itemId: null` beside a
@@ -316,15 +325,72 @@ final class StockReceiptFormTests: XCTestCase {
         XCTAssertEqual(keys[0], keys[1])
     }
 
-    /// The sheet was closed on a lost answer and opened again from the same
-    /// button: the same turn, so the same key.
-    func testTheSameTurnIsTheSameDelivery() async throws {
-        let server = Server([.failure(URLError(.timedOut)), .success(Self.answer)])
+    /// Half of the key is the turn, half is the body: the same words filled
+    /// in anew are the same request only while nothing else has changed. The
+    /// conversation therefore keeps the form (`AssistantStoreDeliveryTests`).
+    func testTheKeyIsTheTurnAndTheBody() async throws {
+        let server = Server([.success(Self.answer), .success(Self.answer), .success(Self.answer)])
         _ = await (try form(server)).save(costsAvailable: true)
         _ = await (try form(server)).save(costsAvailable: true)
+        let corrected = try form(server)
+        corrected.draft.quantityText = "101"
+        _ = await corrected.save(costsAvailable: true)
         let keys = await server.keys
-        XCTAssertEqual(keys.count, 2)
         XCTAssertEqual(keys[0], keys[1])
+        XCTAssertNotEqual(keys[0], keys[2])
+    }
+
+    /// One tap is up to three attempts, and the last alone can say too
+    /// little: an answer lost on the first may be in the books, whatever
+    /// came of the other two.
+    func testEveryAttemptOfATapCounts() async throws {
+        let offline = URLError(.notConnectedToInternet)
+        let server = Server([.failure(URLError(.timedOut)), .failure(offline), .failure(offline)])
+        let form = try form(server, delays: [.zero, .zero])
+        _ = await form.save(costsAvailable: true)
+        let keys = await server.keys
+        XCTAssertEqual(keys.count, 3)
+        XCTAssertEqual(Set(keys).count, 1)
+        XCTAssertEqual(form.failure?.isUnknown, true, "the first attempt may be in the books")
+        XCTAssertTrue(form.locked)
+        // Never on its way at all is known, and the fields stay open.
+        let never = try self.form(Server([.failure(offline), .failure(offline), .failure(offline)]),
+                                  delays: [.zero, .zero])
+        _ = await never.save(costsAvailable: true)
+        XCTAssertEqual(never.failure?.isUnknown, false, "positive control")
+    }
+
+    /// The shelves are read again when a delivery is in, and when it may be.
+    func testTheShelvesAreToldOfASaveAndOfALostOne() async throws {
+        let refusal = APIClient.APIError.http(status: 409, code: "LOT_CODE_ALREADY_EXISTS", message: nil)
+        for (outcome, told) in [(Result<StockReceiptAnswer?, any Error>.success(nil), 1),
+                                (.failure(URLError(.timedOut)), 1), (.failure(refusal), 0)] {
+            var count = 0
+            let form = try form(Server([outcome]), changed: { count += 1 })
+            _ = await form.save(costsAvailable: true)
+            XCTAssertEqual(count, told, "\(outcome)")
+        }
+    }
+
+    /// The chosen product was deleted while the form was open.
+    func testAProductThatIsGoneIsNotKeptChosen() async throws {
+        let gone = APIClient.APIError.http(status: 404, code: "PRODUCT_NOT_FOUND", message: nil)
+        let form = try form(Server([.failure(gone)]))
+        _ = await form.save(costsAvailable: true)
+        XCTAssertEqual(form.failure?.message, "Продуктът не е намерен. Може да е изтрит.")
+        form.dropProduct(missingFrom: F.items)
+        XCTAssertEqual(form.draft.product, .existing(F.belite), "still in the list")
+        form.dropProduct(missingFrom: [F.nitrate])
+        XCTAssertEqual(form.draft.product, .none)
+        XCTAssertEqual(form.draft.quantityText, "100", "what was typed is kept")
+    }
+
+    /// A lost delivery is what was sent, whatever the list says since.
+    func testALostDeliveryKeepsItsProduct() async throws {
+        let form = try form(Server([.failure(URLError(.timedOut))]))
+        _ = await form.save(costsAvailable: true)
+        form.dropProduct(missingFrom: [])
+        XCTAssertEqual(form.draft.product, .existing(F.belite))
     }
 
     /// The server said no: the fields open, and a corrected delivery is
@@ -369,5 +435,188 @@ final class StockReceiptFormTests: XCTestCase {
         XCTAssertTrue(saved)
         XCTAssertNotNil(form.saved)
         XCTAssertNil(form.saved?.answer)
+    }
+
+    // MARK: - What the fields do
+
+    /// «Смени продукта» on one of the farm's own: its name is not what the
+    /// person is looking for next. What they typed for a new one is kept.
+    func testChangingTheProductForgetsTheOldName() {
+        var draft = StockReceiptDraft()
+        draft.choose(F.belite, units: F.units)
+        draft.clearProduct()
+        XCTAssertEqual(draft.name, "", "the search is still for the product just left")
+        draft.name = "Дизел"
+        draft.makeNew(units: F.units)
+        draft.clearProduct()
+        XCTAssertEqual(draft.name, "Дизел")
+    }
+
+    /// Kilograms nobody chose are not carried to a product kept in litres.
+    func testAUnitNobodyChoseIsNotCarriedOver() {
+        var draft = StockReceiptDraft()
+        draft.choose(F.belite, units: F.units)
+        draft.clearProduct()
+        draft.choose(F.herbicide, units: F.units)
+        XCTAssertEqual(draft.unit?.key, "l")
+        XCTAssertNil(draft.misfitText)
+        // Chosen by hand, it is theirs, and it is not called their words.
+        draft.unit = F.ml
+        draft.clearProduct()
+        draft.choose(F.belite, units: F.units)
+        XCTAssertNil(draft.unit)
+        XCTAssertEqual(draft.misfitText,
+                       "Избрахте „мл“, а продуктът се води в\(F.space)кг. Изберете мярка и проверете количеството и цената.")
+    }
+
+    /// Straight from one product to another, with no «Смени продукта»
+    /// between: grams picked by hand must not become kilograms.
+    func testAPickedUnitSurvivesANearProduct() {
+        var draft = StockReceiptDraft()
+        draft.name = "белите семена"
+        draft.makeNew(units: F.units)
+        draft.unit = F.g
+        draft.quantityText = "500"
+        draft.choose(F.belite, units: F.units)
+        XCTAssertEqual(draft.unit?.key, "g")
+    }
+
+    /// The server takes 120 characters.
+    func testALongRegistrationNumberIsStopped() {
+        var draft = StockReceiptDraft()
+        draft.name = "Синтетичен препарат"
+        draft.makeNew(units: F.units)
+        draft.category = .pesticide
+        draft.quantityText = "5"
+        draft.quarantineText = "7"
+        draft.registrationText = String(repeating: "9", count: 120)
+        XCTAssertNil(draft.problem())
+        draft.registrationText += "9"
+        XCTAssertEqual(draft.problem(), "Номерът на разрешението е твърде дълъг.")
+    }
+
+    /// An expiry date nobody read off the label is not sent.
+    func testAnExpiryIsPickedNeverInvented() {
+        var draft = StockReceiptDraft()
+        draft.choose(F.belite, units: F.units)
+        draft.quantityText = "5"
+        draft.hasExpiry = true
+        XCTAssertEqual(draft.problem(), "Изберете срока на годност от етикета.")
+        XCTAssertNil(draft.body(costsAvailable: true))
+        let day = BgDate.parseISODay("2027-08-31")!
+        draft.expiry = day
+        XCTAssertNil(draft.problem())
+        XCTAssertEqual(draft.body(costsAvailable: true)?.expiresAt, "2027-08-31")
+    }
+
+    /// A product kept in a dose rate has no quantity in the shed, and the
+    /// server refuses every other unit.
+    func testAProductKeptInARateIsSaid() {
+        var draft = StockReceiptDraft()
+        draft.choose(F.item("i_rate", "Синтетичен листен тор", category: "FERTILIZER", unit: F.rate), units: F.units)
+        draft.quantityText = "5"
+        XCTAssertEqual(draft.problem(),
+                       "Този продукт се води в „кг/дка“, а това е норма. Сменете мярката му в сайта.")
+        XCTAssertNil(draft.body(costsAvailable: true))
+    }
+
+    /// Each reason stands in the box it is about.
+    func testAReasonIsSaidBesideItsField() {
+        var draft = StockReceiptDraft()
+        XCTAssertEqual(draft.missing()?.place, .product)
+        draft.choose(F.belite, units: F.units)
+        XCTAssertEqual(draft.missing()?.place, .amount)
+        draft.quantityText = "5"
+        XCTAssertNil(draft.missing())
+        draft.priceText = "евтино"
+        XCTAssertEqual(draft.missing()?.place, .price)
+        draft.priceText = ""
+        draft.supplier = String(repeating: "д", count: 201)
+        XCTAssertEqual(draft.missing()?.place, .delivery)
+        draft.supplier = ""
+        draft.lotCode = String(repeating: "9", count: 121)
+        XCTAssertEqual(draft.missing()?.place, .more)
+    }
+}
+
+/// «Отвори доставката», pressed again after an answer was lost (#905).
+@MainActor
+final class AssistantStoreDeliveryTests: XCTestCase {
+    private typealias F = StockFixtures
+
+    private actor Server {
+        private(set) var keys: [String] = []
+        private var failures: [any Error]
+        init(_ failures: [any Error]) { self.failures = failures }
+        func take(_ key: String) throws -> StockReceiptAnswer? {
+            keys.append(key)
+            if !failures.isEmpty { throw failures.removeFirst() }
+            return nil
+        }
+    }
+
+    private let turn = UUID()
+    private let diesel = AssistantProposal.StockReceiptFields(productName: "Дизел", category: "FUEL",
+                                                              quantity: WireDecimal(500), unitLabel: "l")
+
+    private func store(_ server: Server) -> AssistantStore {
+        AssistantStore(ask: { _ in throw CancellationError() }, makeDelivery: { fields, nonce in
+            StockReceiptForm(proposed: fields, nonce: nonce, delays: [], changed: {}) { try await server.take($1) }
+        })
+    }
+
+    /// The delivery had landed, and with it the new product. A form filled in
+    /// anew found «Дизел» in the list, sent another body under another key,
+    /// and the farm had 1000 litres.
+    func testALostDeliveryOpensAsItWasSent() async {
+        let server = Server([URLError(.timedOut)])
+        let store = store(server)
+        let form = store.deliveryForm(for: turn, fields: diesel)
+        form.meet(F.items, units: F.units)
+        _ = await form.save(costsAvailable: true)
+        store.closeDelivery(for: turn)
+        XCTAssertTrue(store.deliveryIsUnknown(turn))
+
+        let again = store.deliveryForm(for: turn, fields: diesel)
+        again.meet(F.items + [F.item("i_diesel", "Дизел", category: "FUEL", unit: F.l)], units: F.units)
+        XCTAssertTrue(again.locked, "what was sent can be changed")
+        // Nor does a figure that reaches the draft make it another delivery.
+        again.draft.quantityText = "550"
+        let saved = await again.save(costsAvailable: true)
+        XCTAssertTrue(saved)
+        let keys = await server.keys
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(keys[0], keys[1], "one delivery, sent as two")
+        XCTAssertFalse(store.deliveryIsUnknown(turn))
+    }
+
+    /// Closed with nothing sent, or refused for sure: the next one starts
+    /// from what the assistant prepared.
+    func testAFormThatSentNothingIsNotKept() async {
+        let refusal = APIClient.APIError.http(status: 409, code: "LOT_CODE_ALREADY_EXISTS", message: nil)
+        let store = store(Server([refusal]))
+        let first = store.deliveryForm(for: turn, fields: diesel)
+        XCTAssertTrue(first === store.deliveryForm(for: turn, fields: diesel), "one form while it is open")
+        store.closeDelivery(for: turn)
+        let second = store.deliveryForm(for: turn, fields: diesel)
+        XCTAssertFalse(first === second)
+        second.meet(F.items, units: F.units)
+        _ = await second.save(costsAvailable: true)
+        store.closeDelivery(for: turn)
+        XCTAssertFalse(second === store.deliveryForm(for: turn, fields: diesel))
+        XCTAssertFalse(store.deliveryIsUnknown(turn))
+    }
+
+    /// Another conversation holds nothing of this one's.
+    func testANewConversationForgetsThem() async {
+        let store = store(Server([URLError(.timedOut)]))
+        let form = store.deliveryForm(for: turn, fields: diesel)
+        form.meet(F.items, units: F.units)
+        _ = await form.save(costsAvailable: true)
+        XCTAssertTrue(store.deliveryIsUnknown(turn), "positive control")
+        store.markWaiting(turn)
+        store.newConversation()
+        XCTAssertTrue(store.deliveries.isEmpty)
+        XCTAssertTrue(store.waiting.isEmpty)
     }
 }

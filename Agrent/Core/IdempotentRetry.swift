@@ -36,9 +36,15 @@ enum IdempotentRetry {
     /// Runs `write`, and again after each delay while the failure is one
     /// worth retrying. Throws the last failure when it is not, or when the
     /// delays run out. `sleep` is a seam for the tests.
+    ///
+    /// `failed` hears of EVERY attempt that failed, the last included. Only
+    /// the last is thrown, and on its own it can say too little: a first try
+    /// whose answer was lost, then two with no signal, ends in "never sent"
+    /// (#905).
     static func run<T>(
         delays: [Duration] = IdempotentRetry.delays,
         sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        failed: (Error) -> Void = { _ in },
         _ write: () async throws -> T
     ) async throws -> T {
         var remaining = delays[...]
@@ -46,6 +52,7 @@ enum IdempotentRetry {
             do {
                 return try await write()
             } catch {
+                failed(error)
                 guard let next = remaining.popFirst(),
                       let wait = delay(after: error, planned: next),
                       !Task.isCancelled

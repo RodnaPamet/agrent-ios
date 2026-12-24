@@ -9,7 +9,8 @@ import Observation
 /// The server sends at most a hundred lots at a time, and a total worked out
 /// from half of them is a wrong total. So the pages are read to the end
 /// before anything is added up, and when one of them cannot be read the page
-/// says the list is not whole (`incomplete`).
+/// says the list is not whole (`incomplete`). So it does when a row in one
+/// of them could not be read (`InventoryLotsPage.hasUnreadable`).
 @MainActor
 @Observable
 final class InventoryStore {
@@ -81,6 +82,7 @@ final class InventoryStore {
         var seen: Set<String> = []
         var freshness = Freshness.fresh
         var cursor: String?
+        var unreadable = false
         for _ in 0..<maxPages {
             switch await reads.page(cursor) {
             case .loading:
@@ -91,7 +93,10 @@ final class InventoryStore {
             case .loaded(let page, let age):
                 if case .stale = age { freshness = age }
                 lots += page.items.filter { seen.insert($0.id).inserted }
-                guard let next = page.next else { return .success((lots, page.pageInfo.hasNextPage, freshness)) }
+                unreadable = unreadable || page.hasUnreadable
+                guard let next = page.next else {
+                    return .success((lots, unreadable || page.pageInfo.hasNextPage, freshness))
+                }
                 // The same page over again: no way forward from here.
                 if next == cursor { return .success((lots, true, freshness)) }
                 cursor = next
@@ -102,7 +107,7 @@ final class InventoryStore {
 
     private nonisolated static func kept(_ reads: Reads) async -> (Stock, Date)? {
         guard let first = await reads.kept(nil) else { return nil }
-        var stock = Stock(lots: first.value.items)
+        var stock = Stock(lots: first.value.items, incomplete: first.value.hasUnreadable)
         var seen = Set(stock.lots.map(\.id))
         var next = first.value.next
         var pages = 1
@@ -112,6 +117,7 @@ final class InventoryStore {
                 break
             }
             stock.lots += page.value.items.filter { seen.insert($0.id).inserted }
+            if page.value.hasUnreadable { stock.incomplete = true }
             next = page.value.next
             pages += 1
         }
