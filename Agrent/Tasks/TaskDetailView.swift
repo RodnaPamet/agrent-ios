@@ -84,6 +84,7 @@ struct TaskDetailView: View {
         // content underneath, and a navigation bar repeating it says nothing
         // while costing the width that made `inlineTitle` necessary.
         .inlineTitle(summary.key ?? "Задача")
+        .asksAbout(.task(summary.id))
         .sheet(item: $epordNotice) { prefill in
             EpordNewNoticeView(prefill: prefill) { _ in
                 // Prepared: this task does not ask again.

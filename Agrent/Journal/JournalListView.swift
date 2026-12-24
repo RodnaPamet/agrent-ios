@@ -174,6 +174,7 @@ struct JournalListView: View {
                     Task { await store.apply(chosen) }
                 }
             }
+            .asksAbout(.list(.journal, ["recordType": store.filter.type?.rawValue]))
             .task {
                 await takeAsk()
                 if store.state.value == nil { await store.load() }

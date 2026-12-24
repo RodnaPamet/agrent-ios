@@ -81,6 +81,7 @@ struct TasksListView: View {
             .taskRemoval(removal, asking: $confirmingRemoval, confirming: $confirming) {
                 await store.load()
             }
+            .asksAbout(.list(.tasks, ["taskStatus": filter.status?.rawValue, "due": filter.due?.rawValue]))
             .task { if store.state.value == nil { await store.load() } }
             .onChange(of: ask.pending, initial: true) {
                 guard let asked = ask.take(for: .tasks) else { return }

@@ -200,6 +200,66 @@ final class AssistantDestinationTests: XCTestCase {
 
     // MARK: - The filters a page opens with
 
+    /// Every screen's name is one the server knows, and what an open record
+    /// says it is, is a page the server serves: from the server's own list
+    /// (`scripts/refresh-assistant-actions.sh`). A name it does not know is
+    /// silently dropped there, so the assistant would never open the screen.
+    func testEveryScreenIsNamedAsTheServerNamesIt() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Contract/assistant-actions.txt")
+        let rows = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            .filter { !$0.hasPrefix("#") }.map { $0.split(separator: " ") }
+        XCTAssertGreaterThan(rows.count, 300, "the copy is cut short")
+        let keys = Set(rows.map { String($0[0]) }), pages = Set(rows.map { String($0[2]) })
+        for destination in AssistantDestination.allCases {
+            XCTAssertTrue(keys.contains(destination.rawValue), destination.rawValue)
+        }
+        for page in [AssistantPageContext.task("t"), .diaryRecord("e"), .parcel("p")] {
+            XCTAssertTrue(pages.contains(page.route), page.route)
+        }
+        XCTAssertFalse(keys.contains("diary.opens"), "positive control")
+    }
+
+    /// «Приключи тази задача» (#909): the screen on top says what is open, in
+    /// whichever order SwiftUI tells the two screens of a push or a pop.
+    func testAQuestionIsAboutTheScreenOnTop() {
+        let screen = OnScreen()
+        let list = UUID(), detail = UUID()
+        XCTAssertEqual(screen.page(over: .tasks), .surface(.tasks), "nothing said, so the tab itself")
+
+        screen.show(.list(.tasks, ["due": "overdue", "taskStatus": nil]), by: list)
+        XCTAssertEqual(screen.page(over: .tasks)?.filters, ["due": "overdue"])
+        // Pushed: the new screen appears first, then the old one leaves.
+        screen.show(.task("t1"), by: detail)
+        screen.hide(list)
+        XCTAssertEqual(screen.page(over: .tasks)?.route, "/t/[tenantSlug]/farm-tasks/[taskId]")
+        XCTAssertEqual(screen.page(over: .tasks)?.selectedIds, ["t1"])
+        XCTAssertNil(screen.page(over: nil), "a menu page covers it")
+        // Back: the list appears first, then the record leaves.
+        screen.show(.list(.tasks, [:]), by: list)
+        screen.hide(detail)
+        XCTAssertEqual(screen.page(over: .tasks), .surface(.tasks))
+
+        // A filter changed on the list under a record never hides the record.
+        screen.show(.diaryRecord("e1"), by: detail)
+        screen.show(.list(.journal, ["recordType": "HARVEST"]), by: list)
+        XCTAssertEqual(screen.page(over: .journal)?.selectedIds, ["e1"])
+        screen.reset()
+        XCTAssertEqual(screen.page(over: .journal), .surface(.journal))
+    }
+
+    /// The server refuses a filter that is not a code: agri-saas
+    /// `PageContextSchema`.
+    func testWhatIsSentIsWhatTheServerTakes() throws {
+        let code = try Regex("[A-Za-z0-9_,:.-]{1,64}")
+        for type in LogEntryType.allCases { XCTAssertNotNil(try code.wholeMatch(in: type.rawValue)) }
+        for status in WorkItemStatus.allCases { XCTAssertNotNil(try code.wholeMatch(in: status.rawValue)) }
+        XCTAssertNil(try code.wholeMatch(in: "Пшеница"), "positive control")
+        // Absent, not null, on a list without filters.
+        let sent = try JSONEncoder().encode(AssistantPageContext.list(.tasks, ["due": nil]))
+        XCTAssertFalse(String(decoding: sent, as: UTF8.self).contains("filters"))
+    }
+
     /// One taking, by the screen they are for, and nothing kept when there
     /// is nothing to filter by.
     func testFiltersAreTakenOnceByTheirOwnScreen() {

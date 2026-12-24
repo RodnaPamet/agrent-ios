@@ -25,14 +25,17 @@ struct AssistantRequest: Encodable, Sendable {
 
 /// What the person is looking at, as IDENTIFIERS only: the web PAGE
 /// TEMPLATE the screen corresponds to, brackets intact
-/// (`/t/[tenantSlug]/journal`), never a concrete URL — so no slug and no
-/// record id ride in it (agri-saas #2591 checks it against a generated set
-/// of page templates). Never a title, a label, or anything typed, a search
+/// (`/t/[tenantSlug]/journal`), never a concrete URL (agri-saas #2591 checks it
+/// against a generated set of page templates). An open record's id goes beside
+/// it, and a list's filters as the server's own codes (`OnScreen`). Never a title, a label, or anything typed, a search
 /// term included — the server reads this into the prompt, so it is an
 /// injection surface, and it answers 400 to a field it does not know.
 struct AssistantPageContext: Encodable, Equatable, Sendable {
     let route: String
     var selectedIds: [String]? = nil
+    /// The server takes codes only (letters, digits and `_,:.-`, up to 64),
+    /// so a crop's or a block's name is never one of these.
+    var filters: [String: String]? = nil
 
     /// A bar or menu surface: its web page's template, or nothing for a
     /// surface the web has no page for — a route outside the server's set

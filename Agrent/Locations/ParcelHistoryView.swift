@@ -148,6 +148,7 @@ struct ParcelHistoryView: View {
     var body: some View {
         content
             .inlineTitle(ParcelHistoryCopy.screenTitle)
+            .asksAbout(.parcel(parcelID))
             // Once, on the screen, outside the List: a destination declared
             // inside a lazy row would come and go with the row.
             .navigationDestination(for: DrillIn.self) { list($0).floatingBack() }

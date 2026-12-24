@@ -1,0 +1,10 @@
+data: {"type": "thinking"}
+
+data: {"type": "tool_call", "name": "open_screen"}
+
+data: {"type": "tool_result", "name": "open_screen", "ok": true, "truncated": false}
+
+data: {"type": "answer", "text": "Отварям задачите за следващите 7 дни.", "links": [], "open": {"key": "tasks.open", "label": "Задачи: следващите 7 дни", "params": {"due": "next7d"}, "web": "/farm-tasks?due=next7d", "mode": "now"}}
+
+data: {"type": "done", "truncatedAny": false, "partialAny": false}
+

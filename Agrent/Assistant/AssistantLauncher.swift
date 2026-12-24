@@ -63,7 +63,7 @@ struct AssistantLauncher: View {
                     UsageEvents.shared.record(.assistantEntryOpened)
                 }
             }) {
-                AssistantSheet(store: store, context: surface.flatMap(AssistantPageContext.surface)) { prepared in
+                AssistantSheet(store: store, context: OnScreen.shared.page(over: surface)) { prepared in
                     pending = prepared
                     open = false
                 }

@@ -590,3 +590,7 @@ sends it: «Преброй» reads its lot again before it sends anything.
 delivery (`kind: "stock_receipt"`), and `inventory-receipt.json` the 201 of
 `POST …/inventory/receipts`: 120 kg before, 220 kg after. Both are answered
 only under `UITestSeam.deliveryArgument`.
+
+`assistant-stream-page.txt` and `assistant-stream-choices.txt` are the
+assistant opening «Задачи» by itself, and offering three pages: one that
+opens, one with a filter the phone lacks, one this person may not open (#909).

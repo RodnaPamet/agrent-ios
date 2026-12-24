@@ -1,0 +1,10 @@
+data: {"type": "thinking"}
+
+data: {"type": "tool_call", "name": "open_screen"}
+
+data: {"type": "tool_result", "name": "open_screen", "ok": true, "truncated": false}
+
+data: {"type": "answer", "text": "Кое от тези да отворя?", "links": [], "choices": [{"key": "knowledge.trends", "label": "Тенденции", "params": {}, "web": "/trends", "mode": "tap"}, {"key": "diary.open", "label": "Дневник: Прибиране, планирани", "params": {"recordType": "HARVEST", "recordStatus": "PLANNED"}, "web": "/journal", "mode": "tap"}, {"key": "platform.access-keys", "label": "Ключове за достъп", "params": {}, "web": "/admin/access-keys", "mode": "tap"}]}
+
+data: {"type": "done", "truncatedAny": false, "partialAny": false}
+

@@ -76,6 +76,7 @@ struct ExchangeView: View {
                     guard let asked, flags.isOn(FarmBrandAPI.flag) else { farms.clear(); return }
                     Task { await farms.load(text: asked.text, regions: asked.regions) }
                 }
+                .asksAbout(.list(.exchange, ["region": boardRegion]))
                 .onAppear { isShown = true }
                 .onDisappear { isShown = false }
                 // Борса changed somewhere (#900). The frame names no listing
@@ -179,6 +180,12 @@ struct ExchangeView: View {
         tab = .browse
         await listings.load()
         return true
+    }
+
+    /// The oblast the board is narrowed to, for the assistant: one, as it asks
+    /// for one.
+    private var boardRegion: String? {
+        tab == .browse && listings.query.regions.count == 1 ? listings.query.regions.first : nil
     }
 
     private func loadCurrent() async {

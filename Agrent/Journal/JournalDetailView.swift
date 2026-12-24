@@ -160,6 +160,7 @@ struct JournalDetailView: View {
         }
         .pageBackground()
         .inlineTitle("Запис")
+        .asksAbout(.diaryRecord(entry.id))
         // «Коригирай» and «Изтегли PDF» at the top right (owner, 2026-10-26),
         // as a task's «Редактирай» and the journal's «Дневник (PDF)» are,
         // rather than as two more full-width buttons under the facts.
