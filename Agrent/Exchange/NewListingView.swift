@@ -58,6 +58,7 @@ struct NewListingView: View {
 
     @State private var sending = false
     @State private var failure: Failure?
+    @State private var createKey = CreateKey<CreateExchangeListing>()
 
     init(onPosted: @escaping () -> Void) {
         self.onPosted = onPosted
@@ -397,13 +398,15 @@ struct NewListingView: View {
                 ))
                 editing.onSaved(saved)
             } else {
-                _ = try await ExchangeAPI.createListing(draft)
+                _ = try await ExchangeAPI.createListing(draft, idempotencyKey: createKey.key(for: draft))
+                createKey.succeeded()
                 onPosted()
             }
             dismiss()
         } catch let error as URLError {
             failure = .unknown(UserMessage.text(for: error))
         } catch {
+            createKey.failed(error)
             failure = .refused(UserMessage.text(for: error))
         }
     }

@@ -35,9 +35,10 @@ struct SpatialImportFile: Equatable, Sendable {
 ///
 /// ── A create with no answer ──
 ///
-/// `POST /locations` reads no idempotency key, and the server allows two
-/// blocks of one name. So a create whose reply was lost, such as a timeout on
-/// a field connection, may have made a block the phone never heard of. The
+/// The server allows two blocks of one name, and this run's `Idempotency-Key`
+/// (agri-saas #3896) ends with the window. So a create whose reply was lost,
+/// such as a timeout on a field connection, may have made a block the phone
+/// never heard of. The
 /// run says so (`unconfirmedBlock`) and calls `changed` all the same, so the
 /// list behind re-reads, and «Карта» reads it again as the window closes. A
 /// block that was made then appears, and the next window chooses it (a
@@ -81,13 +82,14 @@ final class SpatialImportRun {
     /// answer the app could read (this type's header).
     private(set) var unconfirmedBlock: String?
 
-    private let createBlock: (String) async throws -> Location
+    private let createBlock: (String, String) async throws -> Location
+    private var blockKey = CreateKey<String>()
     private let upload: (String, SpatialImportFile, String?) async throws -> SpatialImportAccepted
     private let job: (String, String) async throws -> ImportJobStatus
     private let pause: () async -> Void
 
     init(
-        createBlock: @escaping (String) async throws -> Location = LocationsAPI.create(name:),
+        createBlock: @escaping (String, String) async throws -> Location = LocationsAPI.create(name:idempotencyKey:),
         upload: @escaping (String, SpatialImportFile, String?) async throws -> SpatialImportAccepted = {
             try await SpatialImportAPI.upload(
                 locationID: $0, file: $1.bytes, fileName: $1.name, format: $1.format, cropType: $2)
@@ -121,10 +123,12 @@ final class SpatialImportRun {
         case .newBlock(let name):
             phase = .creatingBlock
             do {
-                let block = try await createBlock(name)
+                let block = try await createBlock(name, blockKey.key(for: name))
+                blockKey.succeeded()
                 createdBlock = block
                 locationID = block.id
             } catch {
+                blockKey.failed(error)
                 if let reason = NotMade(error) {
                     notMade = reason
                     phase = .choosing
@@ -206,17 +210,14 @@ final class SpatialImportRun {
     /// Everything else MAY have made the block, and is not a `NotMade`
     /// (`init?`): a lost reply (a timeout, a dropped connection, a failed
     /// TLS handshake), a 5xx, or a 201 the app could not read. A 5xx is on
-    /// this side although `NewCostView` takes any answer as final: a cost
-    /// retried unchanged carries its `Idempotency-Key`, and this create
-    /// carries none, so a 502 or 504 from in front of the server, which can
-    /// come after the row was written, is not taken as a "no".
+    /// this side although `NewCostView` takes any answer as final: this run
+    /// ends here and its key with it, so a 502 or 504 from in front of the
+    /// server, which can come after the row was written, is not taken as a
+    /// "no".
     ///
-    /// The allow-list is #265's, and its own caveat is sharper here. Were iOS
-    /// ever to report one of those codes after the body had left, a second
-    /// «Импортирай» would make a second block, because no key makes the
-    /// retry the same request. Taken anyway: the other way, a farmer with no
-    /// signal would lose the window and the picked file, and be told that a
-    /// block that cannot exist «may already» exist.
+    /// The allow-list is #265's. Were iOS ever to report one of those codes
+    /// after the body had left, a second «Импортирай» with the same name
+    /// carries the same key, and the server answers with the first block.
     enum NotMade: Equatable, Sendable {
         /// `PLAN_LIMIT_EXCEEDED` for locations.
         case planLimit

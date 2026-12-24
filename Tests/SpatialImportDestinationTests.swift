@@ -219,14 +219,16 @@ final class SpatialImportRunTests: XCTestCase {
         /// The poll's answers in order; the last one repeats.
         var states: [String] = [#"{"jobId":"job_1","state":"completed","failedReason":null,"result":null}"#]
         var changes = 0
+        var blockKeys: [String] = []
     }
 
     private let file = SpatialImportFile(name: "Синтетичен север.kml", bytes: Data("<kml/>".utf8), format: .kml)
 
     private func run(_ wire: Wire) -> SpatialImportRun {
         SpatialImportRun(
-            createBlock: { name in
+            createBlock: { name, key in
                 wire.log.append("create:\(name)")
+                wire.blockKeys.append(key)
                 return try wire.made.get()
             },
             upload: { block, _, _ in
@@ -356,6 +358,7 @@ final class SpatialImportRunTests: XCTestCase {
         XCTAssertEqual(wire.log, ["create:Синтетичен север", "create:Синтетичен север", "upload:loc_new", "poll:loc_new"])
         XCTAssertEqual(run.phase, .done(nil))
         XCTAssertNil(run.notMade)
+        XCTAssertEqual(Set(wire.blockKeys).count, 1, "the second press must be the same create to the server")
     }
 
     /// The block was made and the upload failed: the block is kept and

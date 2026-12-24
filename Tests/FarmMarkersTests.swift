@@ -53,6 +53,53 @@ final class FarmMarkersTests: XCTestCase {
         XCTAssertEqual(FarmMarkerWords.spoken(marker("x")), "Маркер без бележка")
     }
 
+    /// A press after a lost answer is the same marker to the server, whose
+    /// answer replaces the one a reload may have brought; the next is new.
+    @MainActor
+    func testALostAnswerKeepsTheKeyAndTheMarkerIsListedOnce() async throws {
+        let store = FarmMarkersStore(markers: [marker("a")])
+        let place = CLLocationCoordinate2D(latitude: 42.55, longitude: 25.18)
+        var keys: [String] = []
+        do {
+            _ = try await store.add(at: place, note: "", photo: nil) { _, key in
+                keys.append(key)
+                throw URLError(.timedOut)
+            }
+            XCTFail("a timeout went through")
+        } catch {}
+        for _ in 0..<2 {
+            _ = try await store.add(at: place, note: "", photo: nil) { _, key in
+                keys.append(key)
+                return self.marker("a")
+            }
+        }
+        XCTAssertEqual(store.markers.map(\.id), ["a"])
+        XCTAssertEqual(keys[0], keys[1])
+        XCTAssertNotEqual(keys[1], keys[2], "a marker that was made ended its key")
+    }
+
+    /// Made, but its photo was not: «Запази» again is about the same marker.
+    @MainActor
+    func testAFailedPhotoKeepsTheMarkersKey() async throws {
+        let store = FarmMarkersStore()
+        let place = CLLocationCoordinate2D(latitude: 42.55, longitude: 25.18)
+        var keys: [String] = []
+        var photoFails = true
+        for _ in 0..<2 {
+            let said = try await store.add(at: place, note: "", photo: Data([1])) { _, key in
+                keys.append(key)
+                return self.marker("a")
+            } attach: { _, _ in
+                if photoFails { throw URLError(.timedOut) }
+                return self.marker("a")
+            }
+            XCTAssertEqual(said == nil, !photoFails)
+            photoFails = false
+        }
+        XCTAssertEqual(Set(keys).count, 1)
+        XCTAssertEqual(store.markers.count, 1)
+    }
+
     @MainActor
     func testUndoSendsNothingAndTheMarkerStays() async {
         let store = FarmMarkersStore(markers: [marker("a"), marker("b")], undoWindow: .milliseconds(50))

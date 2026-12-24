@@ -2644,3 +2644,11 @@ be read outdoors fails before any parity gap matters.
 - **Custom roles:** the server sends the custom role's own export right as `canExport`, on `/me` and in the farm list. A server older than 2026-12-24 answered from the base role alone; there a hidden or a refused button could be wrong, and the refusal is a sentence that can be read.
 - **«Изтриване на профила»** ends with how to remove Agrent from one's Apple account, in the web delete screen's words. The server keeps no Apple token, so it cannot do it. Everyone sees it, as the page does not know who uses Apple.
 - **Unverified:** written without Xcode, so not compiled or run by its author: CI is the first build. No role without the right has been signed in on a phone.
+
+### Matched — a create pressed twice makes one record (2026-12-24, agri-saas #3896)
+
+- **What changed:** seven creates sent no `Idempotency-Key`, or a new one on each press: a new listing, a task saved as a template, a БАБХ notice, «Нов блок» in the import, a map marker, a machine added with its tracker, a drawn landscape feature. Each form now keeps one key while its content is unchanged (`CreateKey`), and the server answers a repeat with the record the first press made.
+- **When the key ends:** the create worked, the content changed, or the server answered `IDEMPOTENCY_KEY_REUSED`. A marker whose photo failed keeps its key, so «Запази» again reaches the same marker.
+- **Not retried by itself:** the phone still never repeats these on its own. A listing with no answer still says «Неясен резултат», and an offer typed again in a new form is a new offer.
+- **Not covered:** the tracker itself; the server does not answer that create once yet.
+- **Unverified:** no listing was sent. An older server ignores the key and behaves as before.

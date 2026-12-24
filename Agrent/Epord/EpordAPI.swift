@@ -88,8 +88,8 @@ enum EpordAPI {
         try await APIClient.shared.post(previewPath, body: input, as: Preview.self)
     }
 
-    static func create(_ input: Input) async throws -> Notice {
-        try await APIClient.shared.post(listPath, body: input, as: Notice.self)
+    static func create(_ input: Input, idempotencyKey: String) async throws -> Notice {
+        try await APIClient.shared.post(listPath, body: input, as: Notice.self, idempotencyKey: idempotencyKey)
     }
 
     static func mark(_ id: String, block: String, submitted: Bool) async throws -> Notice {

@@ -76,6 +76,7 @@ final class FarmMarkersStore {
     private(set) var pendingRemoval: FarmMarkersAPI.Marker?
     private var removal: Task<Void, Never>?
     private let undoWindow: Duration
+    private var createKey = CreateKey<FarmMarkersAPI.NewMarker>()
 
     /// Five seconds, as every «Отмени» here; a test shortens it.
     init(markers: [FarmMarkersAPI.Marker] = [], undoWindow: Duration = .seconds(5)) {
@@ -94,13 +95,33 @@ final class FarmMarkersStore {
 
     /// The marker, then its photo. A photo that fails leaves the marker made
     /// and says so, rather than losing the note with it.
-    func add(at coordinate: CLLocationCoordinate2D, note: String, photo: Data?) async throws -> String? {
-        var made = try await FarmMarkersAPI.create(.init(lat: coordinate.latitude, lon: coordinate.longitude, note: note))
-        markers.insert(made, at: 0)
-        guard let photo else { return nil }
+    func add(
+        at coordinate: CLLocationCoordinate2D, note: String, photo: Data?,
+        create: (FarmMarkersAPI.NewMarker, String) async throws -> FarmMarkersAPI.Marker = FarmMarkersAPI.create(_:idempotencyKey:),
+        attach: (String, Data) async throws -> FarmMarkersAPI.Marker = FarmMarkersAPI.attachPhoto(_:jpeg:)
+    ) async throws -> String? {
+        let marker = FarmMarkersAPI.NewMarker(lat: coordinate.latitude, lon: coordinate.longitude, note: note)
+        var made: FarmMarkersAPI.Marker
         do {
-            made = try await FarmMarkersAPI.attachPhoto(made.id, jpeg: photo)
+            made = try await create(marker, createKey.key(for: marker))
+        } catch {
+            createKey.failed(error)
+            throw error
+        }
+        // A repeat answers with the first try's marker, which a reload in
+        // between may have brought already.
+        markers.removeAll { $0.id == made.id }
+        markers.insert(made, at: 0)
+        guard let photo else {
+            createKey.succeeded()
+            return nil
+        }
+        // The key outlives a photo that failed: the sheet stays open, and
+        // «Запази» again must reach THIS marker rather than make another.
+        do {
+            made = try await attach(made.id, photo)
             replace(made)
+            createKey.succeeded()
             return nil
         } catch {
             return "Маркерът е добавен, но снимката не беше качена. " + UserMessage.text(for: error)

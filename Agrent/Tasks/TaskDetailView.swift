@@ -60,6 +60,7 @@ struct TaskDetailView: View {
     @State private var epordSetting = EpordReminderSetting()
     /// «Запази като шаблон» (#824): saving, and what to say once it answered.
     @State private var savingTemplate = false
+    @State private var templateKey = CreateKey<TaskLibraryAPI.SaveBody>()
     @State private var templateMessage = ""
     @State private var showingTemplateMessage = false
 
@@ -148,9 +149,12 @@ struct TaskDetailView: View {
         savingTemplate = true
         defer { savingTemplate = false }
         do {
-            try await TaskLibraryAPI.save(TaskLibraryAPI.saveBody(for: item))
+            let body = TaskLibraryAPI.saveBody(for: item)
+            try await TaskLibraryAPI.save(body, idempotencyKey: templateKey.key(for: body))
+            templateKey.succeeded()
             templateMessage = TaskLibraryWords.saved
         } catch {
+            templateKey.failed(error)
             templateMessage = UserMessage.text(for: error)
         }
         showingTemplateMessage = true
