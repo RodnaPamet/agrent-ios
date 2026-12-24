@@ -11,38 +11,50 @@ struct AssistantLauncher: View {
     /// The bar tab this stack belongs to: the page the assistant is told
     /// the person is on. nil in a sheet's stack, which sends no page.
     let surface: AppSurface?
+    /// On a page that has no ✨ of its own — Админ, «Машини» — only the way
+    /// back to the chat that opened it (#909).
+    var onlyAsWayBack = false
 
     @State private var open = false
-    @State private var store = AssistantStore()
+    /// The farm's one conversation, which `MainTabView` holds beside the
+    /// router (#909): asked on «Дневник», it goes on over «Склад».
+    @Environment(AssistantStore.self) private var shared: AssistantStore?
+    /// Where nothing holds one: a stack outside the app's tabs.
+    @State private var own = AssistantStore()
     /// A prepared entry chosen in the sheet, opened in «Нов запис» once the
     /// sheet has gone.
     @State private var pending: PreparedEntry?
     @State private var entry: PreparedEntry?
     @State private var flags = FeatureFlags.shared
 
+    private var store: AssistantStore { shared ?? own }
+
+    /// Kept while the chat or its form is up: they are presented from here,
+    /// and would go with the button.
+    private var isShown: Bool {
+        flags.isOn(AssistantAPI.flag) && (!onlyAsWayBack || store.isAway || open || entry != nil)
+    }
+
     var body: some View {
-        if flags.isOn(AssistantAPI.flag) {
+        if isShown {
             Button {
+                store.cameBack()
                 open = true
             } label: {
-                Label(AssistantText.title, systemImage: "sparkles")
-                    .labelStyle(.iconOnly)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Palette.onAccent)
-                    .frame(width: 52, height: 52)
-                    .background(Palette.Gold.fill, in: Circle())
-                    .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                if store.isAway { wayBack } else { sparkles }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(AssistantText.title)
-            .accessibilityInputLabels(A11y.spokenNames("Агрент", "Асистент", "Assistant"))
+            .accessibilityLabel(name)
+            .accessibilityInputLabels(store.isAway
+                ? A11y.spokenNames(AssistantText.backToChat, "Назад", "Разговор")
+                : A11y.spokenNames("Агрент", "Асистент", "Assistant"))
             .accessibilityShowsLargeContentViewer {
-                Label(AssistantText.title, systemImage: "sparkles")
+                Label(name, systemImage: "sparkles")
             }
             // Out of the way while the page scrolls down (owner,
             // 2026-11-26), back on the way up. On the BUTTON, not the
-            // launcher: hiding removes the view, and the launcher holds the
-            // conversation and both sheets, which must outlive a scroll.
+            // launcher: hiding removes the view, and the launcher presents
+            // the chat and the form, which must outlive a scroll.
             .hidesWhileScrollingDown()
             .sheet(isPresented: $open, onDismiss: {
                 if let pending {
@@ -64,6 +76,37 @@ struct AssistantLauncher: View {
                                    onWaiting: { store.markWaiting(entry.id) })
             }
         }
+    }
+
+    private var name: String { store.isAway ? AssistantText.backToChat : AssistantText.title }
+
+    private var sparkles: some View {
+        Label(AssistantText.title, systemImage: "sparkles")
+            .labelStyle(.iconOnly)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(Palette.onAccent)
+            .frame(width: AssistantSpot.diameter, height: AssistantSpot.diameter)
+            .background(Palette.Gold.fill, in: Circle())
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+    }
+
+    /// «Назад към разговора», in ✨'s place and growing from it to the left:
+    /// the frame stays the disc's, so the corner is worked out once. Chrome,
+    /// so its text stops growing where it would reach across the screen, and
+    /// a long press shows it large.
+    private var wayBack: some View {
+        Label(AssistantText.backToChat, systemImage: "sparkles")
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(Palette.onAccent)
+            .padding(.horizontal, 18)
+            .frame(height: AssistantSpot.diameter)
+            .background(Palette.Gold.fill, in: Capsule())
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .contentShape(Capsule())
+            .fixedSize()
+            .frame(width: AssistantSpot.diameter, height: AssistantSpot.diameter, alignment: .trailing)
     }
 }
 
@@ -114,14 +157,14 @@ extension View {
     /// A stack's assistant button, lower right, above its screens' bottom
     /// bars (`BottomChrome`), and staying put while the keyboard is up — or
     /// under the control a screen names with `placesAssistantBelow()`.
-    func assistantLauncher(surface: AppSurface?, chrome: BottomChrome) -> some View {
+    func assistantLauncher(surface: AppSurface?, chrome: BottomChrome, onlyAsWayBack: Bool = false) -> some View {
         environment(chrome)
             .overlayPreferenceValue(AssistantSpotKey.self) { spot in
                 GeometryReader { proxy in
                     // ONE launcher in both places, moved rather than swapped:
-                    // it holds the conversation and both sheets, and an `if`
-                    // between two copies would drop them on every navigation.
-                    AssistantLauncher(surface: surface)
+                    // it presents the chat and the form, and an `if` between
+                    // two copies would drop them on every navigation.
+                    AssistantLauncher(surface: surface, onlyAsWayBack: onlyAsWayBack)
                         .position(AssistantSpot.centre(under: spot.map { proxy[$0] },
                                                        in: proxy.size, bottomChrome: chrome.height))
                 }

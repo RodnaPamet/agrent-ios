@@ -775,7 +775,7 @@ final class RoutedStackTests: XCTestCase {
                               "\(type) is marked a sheet's root but has no RoutedStack")
             } else {
                 let file = try XCTUnwrap(sourceFile(declaring: type), "no file declares \(type)")
-                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains(".closesForRoutes()"),
+                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains(".closesForRoutes"),
                               "\(type) covers a notification the router cannot close")
             }
         }
@@ -796,7 +796,7 @@ final class RoutedStackTests: XCTestCase {
             let code = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
             guard code.contains(".floatingClose {") else { continue }
             sheets += 1
-            XCTAssertTrue(code.contains(".closesForRoutes()") || code.contains("RoutedStack {"),
+            XCTAssertTrue(code.contains(".closesForRoutes") || code.contains("RoutedStack {"),
                           "\(file.lastPathComponent): a sheet with «Затвори» the router cannot close")
         }
         XCTAssertGreaterThanOrEqual(sheets, 13, "positive control: the sheets with «Затвори» were found")

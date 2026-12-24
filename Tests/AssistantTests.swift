@@ -118,7 +118,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(body.contains("router.open(surface: surface)"))
         XCTAssertTrue(body.contains("router.open(screen)"))
         XCTAssertFalse(body.contains("dismiss()"), "the sheet closes itself before the router can")
-        XCTAssertTrue(source.contains(".closesForRoutes()"), "the router cannot close the assistant's sheet")
+        XCTAssertTrue(source.contains(".closesForRoutes {"), "the router cannot close the assistant's sheet")
     }
 
     // MARK: - What the phone sends

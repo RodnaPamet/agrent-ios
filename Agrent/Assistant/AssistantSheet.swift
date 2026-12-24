@@ -4,9 +4,9 @@ import SwiftUI
 /// half the screen at first, so the screen stays in view, as inflect's
 /// drawer leaves its page in place.
 ///
-/// It does not drive the app: no navigation and no form filling on the
-/// person's behalf in phase 1. The answer is text; a link in it is kept as
-/// text, because a web page path opens nothing here.
+/// It opens a page the person asked for (#909), and fills a form for them to
+/// check. A link INSIDE the answer's text stays text: a web page path opens
+/// nothing here.
 struct AssistantSheet: View {
     let store: AssistantStore
     let context: AssistantPageContext?
@@ -26,6 +26,10 @@ struct AssistantSheet: View {
     @State private var showingSoilGuide = false
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
     @State private var keyboardAway = 0
+    /// The router is closing the chat to show a page: the answer goes on.
+    @State private var leavingForPage = false
+    /// The turn whose page waits for a form the person has open.
+    @State private var held: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router: AppRouter?
 
@@ -56,6 +60,7 @@ struct AssistantSheet: View {
                         }
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
+                                              openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
                                               onSaved: { store.markSaved(turn.id) })
                                 .id(turn.id)
                         }
@@ -80,6 +85,13 @@ struct AssistantSheet: View {
                     guard let prepared else { return }
                     keyboardAway += 1
                     show(prepared, in: proxy)
+                }
+                // Asked for by name, so opened at once — while the chat is on
+                // screen. One the person has closed keeps the button only.
+                .onChange(of: store.pageToOpen) {
+                    guard let page = store.pageToOpen, let turn = store.turns.last else { return }
+                    store.pageTaken()
+                    openPage(page, from: turn.id)
                 }
             }
             .pageBackground()
@@ -108,11 +120,33 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .environment(ownChrome)
-        .onDisappear { store.stop() }
+        .onAppear {
+            leavingForPage = false
+            held = nil
+            store.cameBack()
+        }
+        // Put away by the person. Closed for a page, it goes on answering.
+        .onDisappear { if !leavingForPage { store.stop() } }
         // A link or a notification closes it to show where it leads (#714) —
-        // its own links too (`follow`). The conversation stays in the
-        // launcher's store, for the next time it is opened.
-        .closesForRoutes()
+        // its own links and pages too. The conversation stays in the store,
+        // and ✨ says «Назад към разговора».
+        .closesForRoutes {
+            leavingForPage = true
+            store.leftForPage()
+        }
+    }
+
+    /// A page the answer opens (#909), through the router as `follow` does.
+    /// Never over a form: the router waits for that, and the turn says so.
+    private func openPage(_ target: AssistantScreenTarget, from turn: UUID) {
+        guard let router, target.destination.unavailable(for: .current(router)) == nil,
+              let opening = target.opening else { return }
+        if router.waitsForAForm { held = turn }
+        switch opening {
+        case .surface(let surface): router.open(surface: surface)
+        case .route(let route): router.open(route)
+        case .page(let page): router.open(page: page)
+        }
     }
 
     /// A link the person tapped: its screen, or the one record it names,
@@ -208,6 +242,9 @@ private struct AssistantTurnView: View {
     let store: AssistantStore
     let follow: (AssistantLink) -> Void
     let open: (PreparedEntry) -> Void
+    let openPage: (AssistantScreenTarget) -> Void
+    /// Its page waits for a form the person has open.
+    let held: Bool
     let onSaved: () -> Void
     @State private var people = CurrentUserStore.shared
     @Environment(AppRouter.self) private var router: AppRouter?
@@ -268,6 +305,15 @@ private struct AssistantTurnView: View {
                     }
                     .accessibilityInputLabels(A11y.spokenNames(link.label))
                 }
+                // The page it opened, to go back to, or the few it asks
+                // about (#909).
+                ForEach((turn.open.map { [$0] } ?? []) + turn.choices, id: \.self, content: page)
+                if held {
+                    Label(AssistantText.waitsForAForm, systemImage: "hourglass")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 // A prepared record: the usual form, filled, for the person
                 // to check and save. Only for someone who may write, and
                 // only a draft this phone has a form for.
@@ -309,6 +355,30 @@ private struct AssistantTurnView: View {
             store.closeDelivery(for: turn.id)
         } content: { delivery in
             StockReceiptView(form: delivery.form, onSaved: onSaved)
+        }
+    }
+
+    /// A page to open, or why it cannot be: a button that did nothing would
+    /// say neither.
+    @ViewBuilder
+    private func page(_ target: AssistantScreenTarget) -> some View {
+        if let router, let why = target.destination.unavailable(for: .current(router)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target.label).font(.subheadline.weight(.medium))
+                Text(why).font(.footnote)
+            }
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        } else if router != nil, target.opening != nil {
+            Button {
+                openPage(target)
+            } label: {
+                Label(target.label, systemImage: "arrow.right.circle")
+                    .font(.subheadline.weight(.medium))
+                    .multilineTextAlignment(.leading)
+            }
+            .accessibilityInputLabels(A11y.spokenNames(target.label))
         }
     }
 

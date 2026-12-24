@@ -34,14 +34,16 @@ struct MenuPageScreen: View {
     @State private var people = CurrentUserStore.shared
     /// Админ's own store, for the pages that read from it.
     @State private var store = AdminStore()
+    /// These pages have no ✨, so the way back to the chat is put here.
+    @State private var chrome = BottomChrome()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         switch page {
         // These three carry their own stack and `closesForRoutes`.
-        case .admin: AdminView()
-        case .machines: MachinesView()
-        case .library: InspirationView()
+        case .admin: wayBack(AdminView())
+        case .machines: wayBack(MachinesView())
+        case .library: wayBack(InspirationView())
 
         // A sheet's root, as the menu presents them.
         case .channels: asRoot(ChannelsView())
@@ -68,9 +70,13 @@ struct MenuPageScreen: View {
     }
 
     private func standing(_ screen: some View) -> some View {
-        NavigationStack {
+        wayBack(NavigationStack {
             screen.floatingClose { dismiss() }
         }
-        .closesForRoutes()
+        .closesForRoutes())
+    }
+
+    private func wayBack(_ screen: some View) -> some View {
+        screen.assistantLauncher(surface: nil, chrome: chrome, onlyAsWayBack: true)
     }
 }
