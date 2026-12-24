@@ -189,4 +189,106 @@ final class EikStatusTests: XCTestCase {
         XCTAssertEqual(store.profile.value?.eikState, .verified,
                        "the status held before the save was kept over the PUT's")
     }
+
+    // MARK: - Adding one to a farm that has none (agri-saas #3874)
+
+    private final class Sent {
+        var eiks: [String] = []
+        var refusal: Error?
+        /// What the profile reads next; nil is a failed read.
+        var next: EikVerification? = .pending
+    }
+
+    private func farm(_ state: EikVerification, eik: String? = nil) -> FarmProfile {
+        FarmProfile(producerName: "Примерна ферма", eik: eik, address: nil,
+                    settlement: nil, municipality: nil,
+                    registrationPlace: nil, registrationEkatte: nil,
+                    odbhCity: nil, agricultureDirectorateCity: nil,
+                    urn: nil, sizeHa: nil, grainProduced: [], version: 1, eikVerification: state)
+    }
+
+    private func store(_ sent: Sent, _ state: EikVerification = .unclaimed, eik: String? = nil,
+                       editable: Bool = true) -> AdminStore {
+        let store = AdminStore(
+            fetchProfile: { [self] in
+                guard let next = sent.next else { throw URLError(.notConnectedToInternet) }
+                return farm(next)
+            },
+            sendEik: { eik in
+                sent.eiks.append(eik)
+                if let refusal = sent.refusal { throw refusal }
+            })
+        store.setProfileForTesting(farm(state, eik: eik), editable: editable)
+        return store
+    }
+
+    func testOfferedOnlyWithNoNumberAndNoClaim() {
+        XCTAssertTrue(self.store(Sent()).mayAddEik)
+        XCTAssertTrue(self.store(Sent(), eik: " ").mayAddEik)
+        XCTAssertFalse(self.store(Sent(), eik: "000000000").mayAddEik)
+        XCTAssertFalse(self.store(Sent(), editable: false).mayAddEik, "the stand-in after a 403")
+        for state in EikVerification.allCases where state != .unclaimed {
+            XCTAssertFalse(self.store(Sent(), state).mayAddEik, "\(state)")
+        }
+    }
+
+    /// An ЕГН is ten digits: said here, and never sent.
+    func testOnlyAWholeNumberIsSent() {
+        XCTAssertTrue(EikSubmission.isComplete("000 000 000"))
+        XCTAssertEqual(EikSubmission.cleaned(" 000 000 000 "), "000000000")
+        XCTAssertTrue(EikSubmission.isComplete("0000000000000"))
+        for wrong in ["", "00000000", "0000000000", "00000000a", "٠٠٠٠٠٠٠٠٠"] {
+            XCTAssertFalse(EikSubmission.isComplete(wrong), wrong)
+        }
+        XCTAssertEqual(EikSubmission.note("0000000000"), EikSubmission.tenDigits)
+        XCTAssertNil(EikSubmission.note("000000000"))
+    }
+
+    func testAFiledNumberReadsAsUnderReviewAndIsNotOfferedAgain() async {
+        let sent = Sent()
+        let store = self.store(sent)
+        await store.submitEik("000000000")
+        XCTAssertEqual(sent.eiks, ["000000000"])
+        XCTAssertEqual(store.profile.value?.eikState, .pending)
+        XCTAssertNil(store.eikFailure)
+        await store.submitEik("000000000")
+        XCTAssertEqual(sent.eiks.count, 1)
+
+        let unread = Sent()
+        unread.next = nil
+        let offline = self.store(unread)
+        await offline.submitEik("000000000")
+        XCTAssertFalse(offline.mayAddEik, "filed; only the reading after it failed")
+    }
+
+    /// The profile decides: PENDING after a lost answer is a filed number.
+    func testALostAnswerIsReadFromTheProfile() async {
+        let sent = Sent()
+        sent.refusal = URLError(.networkConnectionLost)
+        let filed = self.store(sent)
+        await filed.submitEik("000000000")
+        XCTAssertNil(filed.eikFailure)
+        XCTAssertFalse(filed.mayAddEik)
+
+        let lost = Sent()
+        lost.refusal = URLError(.networkConnectionLost)
+        lost.next = .unclaimed
+        let notFiled = self.store(lost)
+        await notFiled.submitEik("000000000")
+        XCTAssertNotNil(notFiled.eikFailure)
+        XCTAssertTrue(notFiled.mayAddEik)
+        XCTAssertEqual(lost.eiks.count, 1, "never sent twice by itself")
+    }
+
+    func testARefusedNumberSaysWhy() async {
+        for (code, says) in [("EIK_INVALID", "Това не е валиден ЕИК. Проверете цифрите."),
+                             ("INTERNAL", EikSubmission.failed)] {
+            let sent = Sent()
+            sent.next = .unclaimed
+            sent.refusal = APIClient.APIError.http(status: 400, code: code, message: nil)
+            let store = self.store(sent)
+            await store.submitEik("000000000")
+            XCTAssertEqual(store.eikFailure, says)
+        }
+    }
 }

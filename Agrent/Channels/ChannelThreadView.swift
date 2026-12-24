@@ -21,6 +21,8 @@ struct ChannelThreadView: View {
     @State private var reporting: ReportSubject?
     @State private var blockingAuthor: String?
     @State private var confirmingBlock = false
+    @State private var removal = ChannelPostRemoval.shared
+    @State private var deleting: ChannelPost?
     /// The conversation «Пиши» opens goes onto «Канали»'s stack as a value.
     @Environment(\.pushRoute) private var pushRoute
 
@@ -29,18 +31,21 @@ struct ChannelThreadView: View {
         _post = State(initialValue: parent)
     }
 
+    /// The post as it reads now, my own «Изтрий» included.
+    private var shown: ChannelPost { removal.shown(post) }
+
     /// Only the asker resolves their own question (`CHANNEL_NOT_THE_ASKER`).
     private var mayResolve: Bool {
-        post.isQuestion && !post.deleted && people.user?.id == post.authorUserId
+        post.isQuestion && !shown.deleted && people.user?.id == post.authorUserId
     }
 
     var body: some View {
         List {
             Section {
-                ChannelPostRow(post: post, showsMedia: true)
-                    .contextMenu { safetyItems(post) }
-                    .accessibilityActions { safetyItems(post) }
-                if let target = writeTarget(post) {
+                ChannelPostRow(post: shown, showsMedia: true)
+                    .contextMenu { safetyItems(shown) }
+                    .accessibilityActions { safetyItems(shown) }
+                if let target = writeTarget(shown) {
                     writeButton(target)
                 }
             }
@@ -67,7 +72,8 @@ struct ChannelThreadView: View {
                 } else if loaded, replies.isEmpty {
                     Text("Още няма отговори.").font(.subheadline).foregroundStyle(Palette.secondaryText)
                 }
-                ForEach(replies) { reply in
+                ForEach(replies) { held in
+                    let reply = removal.shown(held)
                     ChannelPostRow(post: reply, showsMedia: true)
                         .contextMenu {
                             if let target = writeTarget(reply) {
@@ -94,12 +100,12 @@ struct ChannelThreadView: View {
         .toolbar {
             // Not under a removed or hidden post either: the server refuses
             // that reply (agri-saas #3719).
-            if !post.deleted, !parentHidden {
+            if !shown.deleted, !parentHidden {
                 ScreenAction(title: "Отговори", systemImage: "arrowshape.turn.up.left",
                              spoken: A11y.spokenNames("Отговори", "Reply")) { replying = true }
             }
         }
-        .refreshable { await PullToRefresh.bounded { await loadFirst() } }
+        .refreshable { await PullToRefresh.bounded { await loadPost(); await loadFirst() } }
         .task { await loadFirst() }
         .onAppear { UsageEvents.shared.screen(.channelThread) }
         // A frame names the channel, not the post, so any channel frame reads
@@ -112,12 +118,14 @@ struct ChannelThreadView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockingAuthor) {
             replies.removeAll { $0.authorUserId == blockingAuthor }
         }
+        .channelPostRemoval(asking: $deleting) { await loadPost(); await loadFirst() }
         .sheet(isPresented: $replying) {
             ChannelComposer(mode: .reply(postID: post.id)) { Task { await loadFirst() } }
         }
     }
 
-    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post.
+    /// «Сигнализирай» and «Блокирай потребителя» on someone else's post,
+    /// «Изтрий» on my own.
     @ViewBuilder
     private func safetyItems(_ post: ChannelPost) -> some View {
         if post.isReportable(by: people.user?.id) {
@@ -125,6 +133,8 @@ struct ChannelThreadView: View {
                 report: { reporting = .channelPost(post.id) },
                 block: flags.isOn(SafetyAPI.blockFlag)
                     ? { blockingAuthor = post.authorUserId; confirmingBlock = true } : nil)
+        } else if post.isDeletable(by: people.user?.id) {
+            DeletePostItem { deleting = post }
         }
     }
 
@@ -161,6 +171,13 @@ struct ChannelThreadView: View {
         if let id = await opener.open(handle: target.handle) {
             pushRoute(.directConversation(id: id, title: target.farm))
         }
+    }
+
+    /// The post itself as the server has it now: `loadFirst` reads only the
+    /// replies, so a post deleted by a request whose answer was lost would go
+    /// on being drawn. Unread, the one in hand stays.
+    private func loadPost() async {
+        if let now = try? await ChannelsAPI.post(post.id).post { post = now }
     }
 
     private func loadFirst() async {

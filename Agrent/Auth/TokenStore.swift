@@ -65,6 +65,26 @@ struct Tokens: Codable, Equatable, Sendable {
     /// When the server issued this pair to the phone. Absent on a pair stored
     /// before it existed, which reads as not fresh.
     var mintedAt: Date? = nil
+    /// This sign-in CREATED the account, on an address Apple made up («Hide My
+    /// Email», agri-saas #3872). Somebody who already has an account is then in
+    /// a second, empty one, and the key and terms screens say so before they
+    /// spend anything on it. Kept with the pair, and across its refreshes, so
+    /// a relaunch on those screens still says it.
+    ///
+    /// Said ONCE per account: gone as soon as the session is let in, or has a
+    /// farm. The terms hold can come back later (agri-saas #3878 asks again
+    /// when the terms change), and its screen would otherwise tell somebody
+    /// with a real farm that this is an empty account.
+    var newRelayAccount: Bool? = nil
+
+    /// The person created or joined a farm.
+    mutating func gainedFarm() {
+        farmsStale = true
+        newRelayAccount = nil
+    }
+
+    /// No hold is left: the session is in.
+    mutating func letIn() { newRelayAccount = nil }
 
     var isExpired: Bool { Date() >= expiresAt.addingTimeInterval(-30) }
 

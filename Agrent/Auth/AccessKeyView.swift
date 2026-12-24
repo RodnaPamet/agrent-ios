@@ -23,6 +23,8 @@ struct AccessKeyView: View {
             List {
                 Section { Text(AccessKeyText.lead) }.pageRow()
 
+                RelayAccountNotice()
+
                 // Only when nobody answered: offline, the lead above may be
                 // out of date, and the person can ask again once there is
                 // signal without leaving the app.

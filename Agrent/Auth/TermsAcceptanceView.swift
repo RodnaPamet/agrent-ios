@@ -19,6 +19,8 @@ struct TermsAcceptanceView: View {
             List {
                 Section { Text(TermsText.lead) }.pageRow()
 
+                RelayAccountNotice()
+
                 switch store.state {
                 case .loading:
                     Section {

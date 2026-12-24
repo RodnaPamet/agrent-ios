@@ -158,4 +158,53 @@ final class SafetyTests: XCTestCase {
             XCTAssertFalse(text.contains("ban a user"), name)
         }
     }
+
+    // MARK: - «Моите сигнали» (agri-saas #3876)
+
+    /// A kind, a reason or a status added later leaves its own line out and
+    /// hides neither the report nor the others.
+    func testMyReportsAreReadWithWordsNotKnownYet() throws {
+        struct Row { let kind, reason, status: String }
+        func decoded(_ row: Row) throws -> MyReport {
+            let json = #"{"id":"n1","createdAt":0,"subjectKind":"\#(row.kind)","subjectId":"s1","#
+                + #""reasonCode":"\#(row.reason)","detail":null,"status":"\#(row.status)"}"#
+            return try JSONDecoder().decode(MyReport.self, from: Data(json.utf8))
+        }
+        let known = try decoded(Row(kind: "CHANNEL_POST", reason: "SPAM", status: "TRIAGED"))
+        XCTAssertEqual(known.subject, "Публикация в канал")
+        XCTAssertEqual(known.reason, ReportReason.spam.title)
+        XCTAssertEqual(known.standing, "Преглежда се")
+
+        let later = try decoded(Row(kind: "LATER", reason: "LATER", status: "LATER"))
+        XCTAssertEqual(later.subject, SafetyText.reportTitle)
+        XCTAssertNil(later.reason)
+        XCTAssertNil(later.standing, "nothing is guessed")
+    }
+
+    /// Every kind this app can report comes back with a name.
+    func testEveryKindThisAppReportsHasAName() {
+        for subject in [ReportSubject.listing("a"), .exchangeMessage("a"), .directMessage("a"), .channelPost("a"),
+                        .profile(handle: "a")] {
+            XCTAssertNotNil(SafetyText.subjects[subject.kind], subject.kind)
+        }
+        XCTAssertEqual(Set(SafetyText.statuses.keys), ["RECEIVED", "TRIAGED", "ACTIONED", "REJECTED"])
+    }
+
+    /// Never behind the blocking flag, and the sentence after a report names
+    /// the row as Профил does.
+    func testMyReportsAreAlwaysInProfile() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let profile = try String(contentsOf: root.appendingPathComponent("Agrent/Account/ProfileView.swift"),
+                                 encoding: .utf8)
+        let row = try XCTUnwrap(profile.range(of: "MyReportsView()"))
+        let flag = try XCTUnwrap(profile.range(of: "if flags.isOn(SafetyAPI.blockFlag)"), "positive control")
+        XCTAssertLessThan(row.lowerBound, flag.lowerBound)
+        XCTAssertTrue(SafetyText.sent.contains("„\(SafetyText.myReports)“"))
+    }
+
+    func testAFailedReadOfMyReportsSaysSo() async {
+        let store = MyReportsStore(read: { throw Refused() })
+        await store.load()
+        XCTAssertTrue(store.reports.isFailed)
+    }
 }

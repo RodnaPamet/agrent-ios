@@ -68,6 +68,9 @@ struct FarmProfileView: View {
                 Section { savedNotice(notes) }.pageRow()
             }
             profileSection.pageRow()
+            if store.mayAddEik {
+                EikSubmissionSection(store: store).pageRow()
+            }
         }
         .refreshable { await PullToRefresh.bounded { await store.load() } }
         .pageBackground()

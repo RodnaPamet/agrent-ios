@@ -190,6 +190,15 @@ final class FarmStore {
         farms?.map(\.slug) ?? activeFarm.map { [$0.slug] } ?? []
     }
 
+    /// Every farm of theirs has them as a MECHANISATOR. The server refuses such
+    /// a person all of `/api/social/` (`isOperatorOnly`), whichever farm is
+    /// open, and serves everybody else, so the OPEN farm's role is not the
+    /// question. False until the list has been read.
+    var isOperatorEverywhere: Bool {
+        guard let farms, !farms.isEmpty else { return false }
+        return farms.allSatisfy { $0.role == MembershipRole.mechanisator.rawValue }
+    }
+
     @ObservationIgnored private let identity: SessionIdentity
     @ObservationIgnored private let memory: FarmMemory
     @ObservationIgnored private let mirror: ActiveFarm

@@ -83,6 +83,19 @@ final class FarmStoreTests: XCTestCase {
             adoptRole: { roles?($0?.role) })
     }
 
+    /// The server refuses `/api/social/` to somebody who is a MECHANISATOR in
+    /// every farm of theirs, and to nobody else, whichever farm is open.
+    func testOnlyAnOperatorInEveryFarmIsRefusedTheSocialSide() async {
+        for (roles, expected) in [(["MECHANISATOR"], true), (["MECHANISATOR", "MECHANISATOR"], true),
+                                  (["MECHANISATOR", "OWNER"], false), (["READER"], false), ([], false)] {
+            let list = roles.enumerated().map { member("ferma-\($0.offset)", "Ферма", $0.element) }
+            let farms = store(identity: identity("usr_a"), answer: nil, list: FarmList([list]))
+            XCTAssertFalse(farms.isOperatorEverywhere, "nothing is hidden before the list is read")
+            await farms.refreshFarms()
+            XCTAssertEqual(farms.isOperatorEverywhere, expected, "\(roles)")
+        }
+    }
+
     /// #708: the farm list the server sent is what the cache keeps; a farm
     /// missing from it loses its cached responses.
     func testAReadListDropsTheCacheOfFarmsNoLongerListed() async {

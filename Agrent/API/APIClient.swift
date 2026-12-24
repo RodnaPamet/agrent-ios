@@ -1589,7 +1589,7 @@ actor APIClient {
     /// carries it. Marked rather than expired, as `termsAccepted` does: this
     /// token still opens every other farm (`Tokens.farmsStale`).
     func membershipsChanged() {
-        TokenStore.updateCurrent { $0.farmsStale = true }
+        TokenStore.updateCurrent { $0.gainedFarm() }
     }
 
     // MARK: - The suspension (agrent-ios#283)
@@ -1688,6 +1688,7 @@ actor APIClient {
         next.suspended = stored.suspended
         next.suspendedErasesAt = stored.suspendedErasesAt
         next.sessionID = stored.sessionID
+        next.newRelayAccount = stored.newRelayAccount
         return next
     }
 

@@ -11,6 +11,10 @@ final class PasskeysStore {
     private(set) var failure: String?
     /// What the server asks for before a new passkey.
     private(set) var addProof = PasskeyAPI.AddProof.nothing
+    /// The server refused a change for want of a recent sign-in (agri-saas
+    /// #3872 asks one for removing as well as for adding). Stays until they
+    /// have signed in again, which builds this store anew.
+    private(set) var mustSignIn = false
     /// «Добави passkey» was tapped and the password is being asked for.
     private(set) var askingForPassword = false
 
@@ -97,6 +101,7 @@ final class PasskeysStore {
                 said = UserMessage.text(for: error)
             case PasskeyAPI.Refusal.recentSignInRequired:
                 addProof = .signInAgain
+                mustSignIn = true
                 said = UserMessage.text(for: error)
                 onThePage = true
             default:
@@ -104,6 +109,8 @@ final class PasskeysStore {
                 if status == 429 {
                     stillAsking = askingForPassword
                     said = UserMessage.text(for: error)
+                } else if case .said(let reason) = SignInChangeRefusal(error, fallback: said) {
+                    said = reason
                 }
             }
         }
@@ -125,7 +132,17 @@ final class PasskeysStore {
             }
             AccessibilityNotification.Announcement(PasskeyText.removed).post()
         } catch {
-            failure = PasskeyText.removeFailed
+            // The server's reason where it names one: the last way in, or a
+            // sign-in that is no longer recent, which «Опитайте отново» would
+            // never get past.
+            switch SignInChangeRefusal(error, fallback: PasskeyText.removeFailed) {
+            case .signInAgain:
+                mustSignIn = true
+                AccessibilityNotification.Announcement(SignInMethodsText.recentNeeded).post()
+            case .said(let text):
+                failure = text
+                AccessibilityNotification.Announcement(text).post()
+            }
         }
     }
 

@@ -202,6 +202,9 @@ final class RouteContractTests: XCTestCase {
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
+        // Google and Apple on an existing account (agri-saas #3872) and the
+        // ЕИК added later (#3874) came off with agri-saas main 84a7251
+        // once both were live (2026-12-24).
         // The parcel map's lookup by number (#711) came off with agri-saas
         // main 4c6800a, once #3310 was live (2026-12-03).
         // «Наклон на улица» (agri-saas #3597) came off with agri-saas main
@@ -274,6 +277,10 @@ final class RouteContractTests: XCTestCase {
             ("AppleSignIn.swift", [AppleSignIn.path, AppleSignIn.codePath]),
             ("PasskeyAPI.swift", [PasskeyAPI.signInOptionsPath, PasskeyAPI.signInPath, PasskeyAPI.listPath,
                                    PasskeyAPI.addOptionsPath, PasskeyAPI.removePath("{passkeyId}")]),
+            // Google and Apple on an existing account (agri-saas #3872).
+            ("SignInMethodsAPI.swift", [SignInMethodsAPI.listPath, SignInMethodsAPI.connectPath,
+                                        SignInMethodsAPI.answerApplePath, SignInMethodsAPI.completePath,
+                                        SignInMethodsAPI.removePath("{provider}")]),
             ("TermsAcceptance.swift", [TermsAPI.currentPath, TermsAPI.acceptPath]),
             // agri-saas #3463: spending an access key, and the platform's keys.
             ("AccessKey.swift", [AccessKeyAPI.path]),
@@ -474,6 +481,7 @@ final class RouteContractTests: XCTestCase {
             ]),
             ("AdminAPI.swift", [
                 AdminAPI.membersPath, AdminAPI.invitesPath, AdminAPI.farmProfilePath,
+                AdminAPI.farmEikPath,
                 AdminAPI.invitePath,
                 AdminAPI.deactivatePath("{membershipId}"),
                 AdminAPI.reactivatePath("{membershipId}"),

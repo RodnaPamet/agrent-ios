@@ -207,7 +207,18 @@ struct ProfileView: View {
             // «Passkey» (agri-saas #3478): add one here, then sign in with
             // Face ID on the phone or the web. Not behind a flag — a server
             // without the routes answers 404 and the page says so.
+            //
+            // Above it, Google and Apple on this same account (agri-saas
+            // #3872), so «Вход с Apple» with a hidden address opens this
+            // account and not a second, empty one.
             Section {
+                NavigationLink {
+                    SignInMethodsView().floatingBack()
+                } label: {
+                    Label(SignInMethodsText.title, systemImage: "link")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(SignInMethodsText.title, "Свържи Apple", "Свържи Google",
+                                                            "Sign-in methods"))
                 NavigationLink {
                     PasskeysView().floatingBack()
                 } label: {
@@ -217,9 +228,25 @@ struct ProfileView: View {
             }
             .pageRow()
 
+            // The reports I sent and what came of them (agri-saas #3876). Not
+            // behind the blocking flag: reporting never is. Neither row for a
+            // person who is only ever a machine operator: the server refuses
+            // them both, so the rows could only fail.
+            if !farms.isOperatorEverywhere {
+                Section {
+                    NavigationLink {
+                        MyReportsView().floatingBack()
+                    } label: {
+                        Label(SafetyText.myReports, systemImage: "flag")
+                    }
+                    .accessibilityInputLabels(A11y.spokenNames(SafetyText.myReports, "Сигнали", "My reports"))
+                }
+                .pageRow()
+            }
+
             // Everyone I blocked, to unblock (agrent-ios #755). The person's,
             // across farms, like the account itself.
-            if flags.isOn(SafetyAPI.blockFlag) {
+            if flags.isOn(SafetyAPI.blockFlag), !farms.isOperatorEverywhere {
                 Section {
                     NavigationLink {
                         BlockedPeopleView().floatingBack()

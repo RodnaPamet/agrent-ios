@@ -61,6 +61,17 @@ enum UserMessage {
         }
     }
 
+    /// The sentence for a refusal somebody NAMED: a code in the table below, a
+    /// Bulgarian sentence of the server's own, or a 429. Nil when all there is
+    /// to say comes from the status, so a screen with a better sentence for
+    /// "it did not work" can say that one instead.
+    static func named(_ error: Error) -> String? {
+        guard case APIClient.APIError.http(let status, let code, let message, _, _) = error else { return nil }
+        let known = code.map { bulgarian[$0] != nil } ?? false
+        let said = message.map(isBulgarianSentence) ?? false
+        return known || said || status == 429 ? text(for: error) : nil
+    }
+
     private static var fallback: String { "Възникна неочаквана грешка." }
 
     // MARK: - Server errors
@@ -1039,6 +1050,7 @@ enum UserMessage {
         // the key (`FarmProfileText.writable`), so reaching this means an older
         // build or payload did — and the farmer needs to know the rest was not
         // saved either, and where the ЕИК is changed instead.
+        "FARM_EIK_ALREADY_SUBMITTED": "ЕИК на това стопанство вече е подаден. Ако има грешка, пишете на екипа на Agrent.",
         "FARM_PROFILE_EIK_NOT_EDITABLE":
             "ЕИК не може да се променя оттук и профилът не е записан. "
             + "ЕИК се променя само след проверка от екипа на Agrent.",
@@ -1122,11 +1134,30 @@ enum UserMessage {
         // server catalogue's words.
         "CURRENT_PASSWORD_REQUIRED": "Въведете текущата си парола, за да добавите passkey.",
         "CURRENT_PASSWORD_INCORRECT": "Текущата парола не е вярна.",
-        "RECENT_SIGN_IN_REQUIRED": "Излезте от профила и влезте отново, после добавете passkey до десет минути.",
         // Handing a farm over before deleting the account (owner,
         // 2026-12-22): agri-saas #3792's `errors.*` at its merge 4ce82cb0e.
         "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
         "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик: трябва да е активен член, който не е механизатор, не е спрян от груповата проверка на стопанството и чийто профил не е спрян или заявен за изтриване.",
+        // Changing how one signs in (agri-saas #3872): the server catalogue's
+        // `errors.*`. `RECENT_SIGN_IN_REQUIRED` is met by the two pages that
+        // make such a change, which also offer the way (`SignInChangeRefusal`).
+        "RECENT_SIGN_IN_REQUIRED": "Излезте от профила и влезте отново, за да промените начините си за вход.",
+        "ADDRESS_NOT_PROVEN": "Имейлът на профила Ви още не е потвърден. Влезте веднъж с Google или Apple със същия имейл и опитайте отново.",
+        "SIGN_IN_METHOD_UNAVAILABLE": "Този начин за вход не е наличен тук.",
+        "REDIRECT_URI_NOT_ALLOWED": "Приложението изпрати неразрешен адрес. Обновете го и опитайте отново.",
+        "CONNECT_REQUEST_INVALID": "Заявката не може да бъде прочетена. Опитайте отново.",
+        "CONNECT_ATTEMPT_INVALID": "Заявката изтече. Започнете отново.",
+        "PROVIDER_ANSWER_INVALID": "Отговорът на Apple не може да бъде потвърден. Опитайте отново.",
+        "PROVIDER_ALREADY_CONNECTED": "Към профила Ви вече има такъв вход. Първо премахнете него.",
+        "CONNECT_CONFLICT": "Нещо се промени, докато свързвахте. Започнете отново.",
+        "IDENTITY_NOT_MOVABLE": "Този вход принадлежи на профил, който не може да се променя. Свържете се с поддръжката.",
+        "IDENTITY_HAS_INVITATION": "За адреса на онзи профил чака покана от стопанство или организация. Помолете човека, който я е изпратил, да я оттегли и да покани имейла на този профил. После опитайте отново.",
+        "IDENTITY_ON_ACTIVE_ACCOUNT": "Този вход вече отваря друг профил, в който има данни, и не можем да ги обединим. Ако онзи профил е истинският, влезте в него и свържете другия си вход оттам.",
+        "IDENTITY_ON_EMPTY_ACCOUNT": "Този вход отваря друг, празен профил. Потвърдете, че искате да го преместите тук.",
+        "LAST_SIGN_IN_METHOD": "Това е единственият Ви начин за вход. Първо добавете друг.",
+        "SIGN_IN_METHOD_NOT_FOUND": "Профилът Ви няма такъв вход.",
+        "SSO_SESSION_NOT_ALLOWED": "Влезли сте през единния вход на стопанството. За това действие влезте със собствения си начин за вход.",
+        "CHANNEL_NOT_THE_AUTHOR": "Само авторът може да изтрие тази публикация.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",
         // A direct message carries the farm the person writes as (agri-saas

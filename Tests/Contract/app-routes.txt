@@ -21,6 +21,11 @@
 /api/account/passkeys
 /api/account/passkeys/options
 /api/account/passkeys/{passkeyId}
+/api/account/sign-in-methods
+/api/account/sign-in-methods/connect
+/api/account/sign-in-methods/connect/apple
+/api/account/sign-in-methods/connect/complete
+/api/account/sign-in-methods/{provider}
 /api/agro-benchmarks
 /api/agro-calendar
 /api/agro-progress
@@ -80,6 +85,7 @@
 /api/t/{tenantSlug}/admin/companies
 /api/t/{tenantSlug}/admin/companies/{id}
 /api/t/{tenantSlug}/admin/farm-profile
+/api/t/{tenantSlug}/admin/farm-profile/eik
 /api/t/{tenantSlug}/admin/integrations/google/connect
 /api/t/{tenantSlug}/admin/invites
 /api/t/{tenantSlug}/admin/market-prices/overrides

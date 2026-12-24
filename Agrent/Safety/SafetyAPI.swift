@@ -41,6 +41,12 @@ enum SafetyAPI {
         _ = try await APIClient.shared.deleteReturningData(blocksPath, body: BlockBody(blockedUserId: userID))
     }
 
+    /// Mine, newest first, each with where it stands (agri-saas #3876).
+    static func reports() async throws -> [MyReport] {
+        let data = try await APIClient.shared.data(for: reportsPath)
+        return try await APIClient.shared.decode(data, as: ReportList.self).reports
+    }
+
     static func blocks() async throws -> [PersonBlock] {
         let data = try await APIClient.shared.data(for: blocksPath)
         return try await APIClient.shared.decode(data, as: BlockList.self).blocks
@@ -55,6 +61,10 @@ enum SafetyAPI {
 
     struct BlockBody: Encodable, Equatable, Sendable {
         let blockedUserId: String
+    }
+
+    struct ReportList: Decodable, Sendable {
+        let reports: [MyReport]
     }
 
     struct BlockList: Decodable, Sendable {

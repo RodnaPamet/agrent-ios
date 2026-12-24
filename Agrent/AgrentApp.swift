@@ -495,6 +495,14 @@ struct SignInView: View {
                 .frame(height: min(appleButtonHeight, 88))
                 .accessibilityInputLabels(A11y.spokenNames(SignInText.apple, "Sign in with Apple"))
 
+                // Before the tap, not after: «Hide My Email» makes a second
+                // account the moment Apple answers (agri-saas #3872).
+                Text(RelayAccountText.beforeApple)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 // Apple's button cannot show a spinner of its own.
                 if auth.signingInVia == .apple {
                     ProgressView().accessibilityLabel(SignInText.signingIn)

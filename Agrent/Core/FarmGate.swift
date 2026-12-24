@@ -71,7 +71,7 @@ struct FarmGate: View {
                         EmptyState(
                             Self.noFarmTitle,
                             icon: "building.2",
-                            message: Self.noFarmMessage
+                            message: Self.noFarmMessage + "\n\n" + RelayAccountText.noFarmHint
                         )
                     }
                 }
