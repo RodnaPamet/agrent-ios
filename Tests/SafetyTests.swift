@@ -159,6 +159,19 @@ final class SafetyTests: XCTestCase {
         }
     }
 
+    /// App Store Connect's field for the notes takes 4000 bytes; the end of a
+    /// longer text would be lost when it is pasted.
+    func testTheReviewNotesFitTheirField() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/app-store/review-notes.md")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let start = try XCTUnwrap(text.range(of: "<!-- notes -->")).upperBound
+        let end = try XCTUnwrap(text.range(of: "<!-- /notes -->")).lowerBound
+        let notes = text[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertTrue(notes.contains("USER-GENERATED CONTENT") && notes.contains("THIRD-PARTY DATA"))
+        XCTAssertLessThanOrEqual(notes.utf8.count, 4000)
+    }
+
     // MARK: - «Моите сигнали» (agri-saas #3876)
 
     /// A kind, a reason or a status added later leaves its own line out and
