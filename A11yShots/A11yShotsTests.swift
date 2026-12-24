@@ -4352,6 +4352,15 @@ final class A11yShotsTests: XCTestCase {
         capture("51h-delivery-opened-again", app: app)
     }
 
+    /// The button the app scrolled to by itself is not under «Затвори»,
+    /// which steps aside only for a finger's scroll.
+    private func assertClearOfClose(_ element: XCUIElement, in app: XCUIApplication, line: UInt = #line) {
+        for close in app.buttons.matching(NSPredicate(format: "label == 'Затвори'")).allElementsBoundByIndex {
+            XCTAssertFalse(close.frame.intersects(element.frame),
+                           "\(element.label) \(element.frame) is under «Затвори» \(close.frame)", line: line)
+        }
+    }
+
     /// From the farmer's words to the filled form. Returns the button that
     /// opened it.
     private func openPreparedDelivery(_ app: XCUIApplication, lost: Bool) -> XCUIElement {
@@ -4382,6 +4391,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(open.isHittable && open.frame.midY < field.frame.minY - 20, "the button is out of reach")
         XCTAssertGreaterThan(open.frame.minY, app.navigationBars["Агрент"].frame.maxY - 1, "the button is above the screen")
         XCTAssertFalse(app.keyboards.element.exists, "the keyboard covers what was prepared")
+        assertClearOfClose(open, in: app)
         open.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
             .waitForExistence(timeout: 15), "the product was not chosen\n\(app.debugDescription)")

@@ -79,7 +79,6 @@ struct StockProductView: View {
             }
         }
         .formList()
-        .contentMargins(.bottom, FloatingCorner.room, for: .scrollContent)
         .pageBackground()
         .refreshable { await PullToRefresh.bounded { await store.load(showCachedFirst: false) } }
     }

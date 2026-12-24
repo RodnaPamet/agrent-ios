@@ -68,8 +68,6 @@ struct AssistantSheet: View {
                 // keyboard left two lines of an answer, and what it prepared
                 // (#905) was under it. The question being typed stays.
                 .scrollDismissesKeyboard(.immediately)
-                // «Записано», the last line, ended under «Затвори».
-                .contentMargins(.bottom, FloatingCorner.room, for: .scrollContent)
                 .onChange(of: store.turns) {
                     guard let last = store.turns.last else { return }
                     show(last.id, in: proxy)
