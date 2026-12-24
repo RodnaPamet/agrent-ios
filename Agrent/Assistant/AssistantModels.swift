@@ -77,8 +77,12 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     case answerDelta(text: String, seq: Int, restarted: Bool = false)
     /// `document` (#661, agri-saas#3158): a ДНЕВНИК PDF offered as a
     /// download. Absent, unknown or unreadable is none — never the answer.
+    /// `open` (#909, agri-saas #3897): the page the person asked for.
+    /// `choices`: up to five, when what they said fits more than one record.
+    /// A page this build does not have is left out.
     case answer(text: String, links: [AssistantLink], proposal: AssistantProposal?,
-                promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil)
+                promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil,
+                open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [])
     /// No answer, and not a fault: the reason is a CODE, and `message` the
     /// server's sentence for it in the person's language, when it sends one.
     case refusal(reason: String, message: String?)
@@ -96,6 +100,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
         case type, name, ok, truncated, text, links, proposal, code, reason, outcome, truncatedAny, partialAny, message
         case promotions
         case document
+        case open, choices
         case conversationId
         case seq, restarted
     }
@@ -135,7 +140,11 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
                            proposal: try? c.decodeIfPresent(AssistantProposal.self, forKey: .proposal),
                            promotions: ((try? c.decodeIfPresent([AssistantPromotion.Lossy].self, forKey: .promotions))
                                ?? nil)?.compactMap(\.value) ?? [],
-                           document: try? c.decodeIfPresent(AssistantDocument.self, forKey: .document))
+                           document: try? c.decodeIfPresent(AssistantDocument.self, forKey: .document),
+                           open: ((try? c.decodeIfPresent(AssistantScreenTarget.Lossy.self, forKey: .open))
+                               ?? nil)?.value,
+                           choices: ((try? c.decodeIfPresent([AssistantScreenTarget.Lossy].self, forKey: .choices))
+                               ?? nil)?.compactMap(\.value) ?? [])
         case "refusal":
             // `code` (agri-saas #2595); `reason` was the draft's name for it.
             let code = (try? c.decode(String.self, forKey: .code)) ?? (try? c.decode(String.self, forKey: .reason))

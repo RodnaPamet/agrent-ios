@@ -26,6 +26,9 @@ import SwiftUI
 /// equal routes still hash alike, which is all `Hashable` asks.
 enum AppRoute: Hashable, Sendable {
     case journalEntry(LogEntry)
+    /// A diary record named by id alone: the assistant's (#909). Its screen
+    /// reads the record first, then shows it as a row's tap would.
+    case journalEntryID(String)
     case listing(ExchangeListing)
     case conversation(threadID: String, commodity: String?)
     case task(WorkItemSummary)
@@ -78,6 +81,7 @@ enum AppRoute: Hashable, Sendable {
     func hash(into hasher: inout Hasher) {
         switch self {
         case .journalEntry(let entry): hasher.combine("journalEntry"); hasher.combine(entry.id)
+        case .journalEntryID(let id): hasher.combine("journalEntryID"); hasher.combine(id)
         case .listing(let listing): hasher.combine("listing"); hasher.combine(listing.id)
         case .conversation(let threadID, _): hasher.combine("conversation"); hasher.combine(threadID)
         case .task(let summary): hasher.combine("task"); hasher.combine(summary.id)
@@ -110,7 +114,7 @@ enum AppRoute: Hashable, Sendable {
 
     var home: AppSurface {
         switch self {
-        case .journalEntry, .treatmentMap: .journal
+        case .journalEntry, .journalEntryID, .treatmentMap: .journal
         case .listing, .listingID, .conversation, .exchangeInbox, .publicFarm, .directConversation: .exchange
         case .task, .taskID: .tasks
         case .location, .locationID: .locations
@@ -143,6 +147,7 @@ enum AppRoute: Hashable, Sendable {
     var destination: some View {
         switch self {
         case .journalEntry(let entry): JournalDetailView(entry: entry)
+        case .journalEntryID(let id): JournalEntryLinkView(entryID: id)
         case .listing(let listing): ListingDetailView(listing: listing)
         case .conversation(let threadID, let commodity):
             ConversationView(threadID: threadID, commodity: commodity)

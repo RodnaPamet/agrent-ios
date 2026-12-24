@@ -11,6 +11,11 @@ final class AssistantStore {
         let id = UUID()
         let question: String
         var phase: Phase
+        /// The page this answer opens (#909), and the few it asks about.
+        /// Beside the phase, not in it: a halt after the answer rewrites the
+        /// phase, and the page was still asked for.
+        var open: AssistantScreenTarget?
+        var choices: [AssistantScreenTarget] = []
 
         enum Phase: Equatable {
             /// Running: what it is doing, said.
@@ -228,7 +233,7 @@ final class AssistantStore {
                     if !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         turns[index].phase = .streaming(shown)
                     }
-                case .answer(let text, let links, let proposal, let promotions, let document):
+                case .answer(let text, let links, let proposal, let promotions, let document, let open, let choices):
                     answer = text
                     answerLinks = links
                     answerProposal = proposal
@@ -236,6 +241,8 @@ final class AssistantStore {
                     answerDocument = document
                     turns[index].phase = .answered(text, links: links, note: nil, proposal: proposal,
                                                    promotions: promotions, document: document)
+                    turns[index].choices = choices
+                    turns[index].open = open
                 case .refusal(let reason, let message):
                     // Any answer already shown goes: a refusal is "no answer",
                     // and an egress block discards it outright.
