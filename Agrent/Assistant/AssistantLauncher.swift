@@ -89,10 +89,12 @@ struct AssistantLauncher: View {
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
     }
 
-    /// «Назад към разговора», in ✨'s place and growing from it to the left:
-    /// the frame stays the disc's, so the corner is worked out once. Chrome,
-    /// so its text stops growing where it would reach across the screen, and
-    /// a long press shows it large.
+    /// «Назад към разговора», in ✨'s place and growing from it to the left
+    /// (`assistantLauncher` places both by their right edge). Its frame is
+    /// its own width: drawn out of a frame the disc's size, only the part
+    /// inside the disc answered a finger. Chrome, so its text stops growing
+    /// where it would reach across the screen, and a long press shows it
+    /// large.
     private var wayBack: some View {
         Label(AssistantText.backToChat, systemImage: "sparkles")
             .font(.subheadline.weight(.semibold))
@@ -105,7 +107,6 @@ struct AssistantLauncher: View {
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             .contentShape(Capsule())
             .fixedSize()
-            .frame(width: AssistantSpot.diameter, height: AssistantSpot.diameter, alignment: .trailing)
     }
 }
 
@@ -163,9 +164,14 @@ extension View {
                     // ONE launcher in both places, moved rather than swapped:
                     // it presents the chat and the form, and an `if` between
                     // two copies would drop them on every navigation.
+                    //
+                    // In a row as wide as the screen, its right edge where
+                    // the disc's is: the words grow to the left.
+                    let centre = AssistantSpot.centre(under: spot.map { proxy[$0] },
+                                                      in: proxy.size, bottomChrome: chrome.height)
                     AssistantLauncher(surface: surface, onlyAsWayBack: onlyAsWayBack)
-                        .position(AssistantSpot.centre(under: spot.map { proxy[$0] },
-                                                       in: proxy.size, bottomChrome: chrome.height))
+                        .frame(width: proxy.size.width, alignment: .trailing)
+                        .position(x: centre.x + AssistantSpot.diameter / 2 - proxy.size.width / 2, y: centre.y)
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
             }

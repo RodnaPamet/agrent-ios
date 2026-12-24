@@ -86,6 +86,12 @@ struct AssistantSheet: View {
                     keyboardAway += 1
                     show(prepared, in: proxy)
                 }
+                // Pages to choose from are a tap, not a sentence: at the
+                // largest text the keyboard covered every one of them.
+                .onChange(of: choosing) {
+                    guard choosing != nil else { return }
+                    keyboardAway += 1
+                }
                 // Asked for by name, so opened at once — while the chat is on
                 // screen. One the person has closed keeps the button only.
                 .onChange(of: store.pageToOpen) {
@@ -202,6 +208,11 @@ struct AssistantSheet: View {
             // Not there for somebody who may not write: the end stands.
             proxy.scrollTo(AssistantTurnView.preparedID(turn), anchor: .center)
         }
+    }
+
+    /// The last turn, when its answer offers pages to choose from.
+    private var choosing: UUID? {
+        store.turns.last.flatMap { $0.choices.isEmpty ? nil : $0.id }
     }
 
     /// The last turn, when its answer came with a form to open.

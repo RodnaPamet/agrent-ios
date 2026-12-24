@@ -4370,10 +4370,15 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertFalse(app.textFields["Въпрос"].exists, "the conversation still covers the page")
         Thread.sleep(forTimeInterval: 1)
         capture("52a-assistant-page", app: app)
-        guard let back = ways.allElementsBoundByIndex.last(where: \.isHittable) else {
+        // The LOWER one is the page's own: the tab's sits above its bar, under
+        // the page, and a tap there lands on whatever the page shows. By
+        // coordinate, because `isHittable` answers for the wrong one of the
+        // two; and near its left end, which was drawn and did not answer a
+        // finger while the button's frame was still the round one's.
+        guard let back = ways.allElementsBoundByIndex.max(by: { $0.frame.minY < $1.frame.minY }) else {
             return XCTFail("the way back is out of reach\n\(app.debugDescription)")
         }
-        back.tap()
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let question = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == 'Вие: Отвори задачите за тази седмица'")).firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 10), "the conversation was lost\n\(app.debugDescription)")
