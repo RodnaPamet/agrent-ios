@@ -243,6 +243,9 @@ final class RouteContractTests: XCTestCase {
         // phone matches to open its own screen (agri-saas #3251). Never
         // requested; the guide's API path in the same file is still checked.
         "SoilGuide.swift": "the web's /knowledge/soil page, not an API path",
+        // The record on screen, told to the assistant as the web names its
+        // page (#909): templates, never requested.
+        "OnScreen.swift": "the web page templates of the open record, not API paths",
         // The assistant's page context for a parcel (owner, 2026-11-07):
         // agri-saas's page TEMPLATE, never requested.
         "RiskAnalysisSheet.swift": "the web page template /t/[tenantSlug]/parcels/[parcelId], not an API path",
