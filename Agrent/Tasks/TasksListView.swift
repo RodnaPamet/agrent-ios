@@ -21,6 +21,9 @@ struct TasksListView: View {
     @State private var bulk = TaskBulkRemoval()
     /// «Нова задача» is open.
     @State private var composing = false
+    /// What the assistant opened the list with (#909); nothing otherwise.
+    @State private var filter = TaskFilter()
+    @State private var ask = ScreenAsk.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -79,6 +82,10 @@ struct TasksListView: View {
                 await store.load()
             }
             .task { if store.state.value == nil { await store.load() } }
+            .onChange(of: ask.pending, initial: true) {
+                guard let asked = ask.take(for: .tasks) else { return }
+                filter = TaskFilter(asked: asked)
+            }
             .task { _ = await people.load() }
             // Where iOS stands on notifications, for the card — again on a
             // return, as the person may have been to Settings (#272).
@@ -133,6 +140,10 @@ struct TasksListView: View {
                 // What the list shows: a row swiped away, or several deleted
                 // at once and waiting out their window, isn't counted.
                 let shown = visible(page.items)
+                if filter.isActive {
+                    TaskFilterSummary(filter: filter) { filter = TaskFilter() }
+                        .pageRow()
+                }
                 Section(titled: Plural.bg(shown.count, "задача", "задачи")) {
                 ForEach(shown) { item in
                     Group {
@@ -164,9 +175,10 @@ struct TasksListView: View {
 
 extension TasksListView {
     /// The rows on screen: the server's, less a swiped one and a ticked
-    /// batch waiting out «Отмени».
+    /// batch waiting out «Отмени», narrowed to what the assistant was asked
+    /// for (#909). «Избери всички» ticks these and nothing hidden.
     private func visible(_ items: [WorkItemSummary]) -> [WorkItemSummary] {
-        removal.visible(items).filter { !bulk.hidden.contains($0.id) }
+        removal.visible(items).filter { !bulk.hidden.contains($0.id) && filter.includes($0) }
     }
 
     /// What may be ticked (#625): what the swipe would offer.

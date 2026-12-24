@@ -143,7 +143,9 @@ struct AssistantSheet: View {
               let opening = target.opening else { return }
         if router.waitsForAForm { held = turn }
         switch opening {
-        case .surface(let surface): router.open(surface: surface)
+        case .surface(let surface):
+            ScreenAsk.shared.request(target.params, on: surface)
+            router.open(surface: surface)
         case .route(let route): router.open(route)
         case .page(let page): router.open(page: page)
         }
@@ -379,6 +381,12 @@ private struct AssistantTurnView: View {
                     .multilineTextAlignment(.leading)
             }
             .accessibilityInputLabels(A11y.spokenNames(target.label))
+            if ScreenAsk.leavesOut(target) {
+                Text(AssistantText.filterLeftOut)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

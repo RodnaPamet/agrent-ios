@@ -324,7 +324,10 @@ final class AssistantTests: XCTestCase {
     func testTheWaitNamesWhatIsBeingRead() {
         let tools = ["list_farm_tasks", "list_journal_entries", "list_blocks", "analyze_block_risk",
                      "grain_calculator", "list_cost_entries", "list_exchange_listings", "price_trends",
-                     "propose_activity", "propose_treatment"]
+                     "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry",
+                     "propose_task", "propose_field_note", "propose_weeds", "propose_crop_season",
+                     "propose_task_close", "propose_change", "open_screen", "list_promotions",
+                     "search_past_conversations", "parcel_risk_trend", "lunar_calendar", "soil_guide"]
         for tool in tools {
             XCTAssertNotEqual(AssistantText.reading(tool), AssistantText.reading, "\(tool) has no sentence of its own")
             XCTAssertTrue(AssistantText.reading(tool).hasSuffix("…"), tool)

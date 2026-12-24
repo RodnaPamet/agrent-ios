@@ -189,6 +189,8 @@ enum SessionReset {
         DashboardPreferences.shared.reset()
         // The crop a «Дом» price tile asked «Тенденции» for.
         TrendsFocus.shared.reset()
+        // The filters the assistant opened a list with (#909).
+        ScreenAsk.shared.reset()
         FeatureFlags.shared.reset()
         AccountAvatarStore.shared.reset()
         FarmLogoStore.shared.reset()

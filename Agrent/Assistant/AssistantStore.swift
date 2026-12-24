@@ -276,6 +276,8 @@ final class AssistantStore {
                     // Any answer already shown goes: a refusal is "no answer",
                     // and an egress block discards it outright.
                     turns[index].phase = .unanswered(AssistantText.said(message, else: AssistantText.refusal(reason)))
+                    turns[index].open = nil
+                    turns[index].choices = []
                     return
                 case .halt(let outcome, let message):
                     let note = AssistantText.said(message, else: AssistantText.halt(outcome))

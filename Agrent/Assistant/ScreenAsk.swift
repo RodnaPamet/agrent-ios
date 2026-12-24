@@ -1,0 +1,76 @@
+import Observation
+
+/// The filters the assistant opened a screen with (#909): «покажи
+/// просрочените задачи» opens «Задачи» on the overdue ones.
+///
+/// A list is a tab's own state, so the router cannot hand it a filter: the
+/// words wait here, are taken once by the screen they are for, and end with
+/// the farm and the session (`SessionReset`). `TrendsFocus` does the same for
+/// a crop's price.
+///
+/// What a screen cannot filter by is said beside the page's button
+/// (`leavesOut`), never dropped in silence: a list that looks filtered and is
+/// not is a wrong answer.
+@Observable
+@MainActor
+final class ScreenAsk {
+    static let shared = ScreenAsk()
+
+    struct Asked: Equatable, Sendable {
+        let surface: AppSurface
+        let params: [String: String]
+    }
+
+    private(set) var pending: Asked?
+
+    /// Kept only when there is something to filter by: «отвори дневника»
+    /// leaves the diary as the person had it.
+    func request(_ params: [String: String], on surface: AppSurface) {
+        let known = params.filter { Self.filters[surface]?.contains($0.key) == true }
+        pending = known.isEmpty ? nil : Asked(surface: surface, params: known)
+    }
+
+    /// The filters asked for on this screen, once.
+    func take(for surface: AppSurface) -> [String: String]? {
+        guard let asked = pending, asked.surface == surface else { return nil }
+        pending = nil
+        return asked.params
+    }
+
+    func reset() {
+        pending = nil
+    }
+
+    /// What each screen can filter by, in the server's names.
+    nonisolated static let filters: [AppSurface: Set<String>] = [
+        .journal: ["recordType", "crop"],
+        .tasks: ["taskStatus", "due"],
+        .calculator: ["costCategory"],
+        .exchange: ["crop", "region"],
+    ]
+
+    /// Some of the page's filters are ones this screen does not have. A
+    /// record's own page is not a list: its words found the record.
+    nonisolated static func leavesOut(_ target: AssistantScreenTarget) -> Bool {
+        guard target.id == nil, !target.params.isEmpty else { return false }
+        guard case .surface(let surface)? = target.opening else { return true }
+        return !Set(target.params.keys).isSubset(of: filters[surface] ?? [])
+    }
+}
+
+extension JournalFilter {
+    /// The diary's filter for what was asked.
+    ///
+    /// `crops` are the farm's own spellings, which is what the server
+    /// compares with: the assistant names a crop by its catalogue slug. A
+    /// crop no parcel has is asked for as it is, and finds nothing; nil
+    /// `crops` (they could not all be read) leaves the crop out instead,
+    /// because "no records" would be a guess.
+    init(asked: [String: String], crops: [Crop]?) {
+        self.init()
+        type = asked["recordType"].flatMap(LogEntryType.init(rawValue:)).flatMap { $0 == .unknown ? nil : $0 }
+        if let slug = asked["crop"], let label = CommodityName.canonical(slug), let crops {
+            crop = crops.first { $0.label == label } ?? Crop(label: label, values: [slug])
+        }
+    }
+}

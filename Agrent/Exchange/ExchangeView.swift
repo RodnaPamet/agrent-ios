@@ -27,6 +27,7 @@ struct ExchangeView: View {
     /// The farms the board's search found (owner, 2026-10-24).
     @State private var farms = BoardFarmsStore()
     @State private var posting = false
+    @State private var ask = ScreenAsk.shared
     @State private var flags = FeatureFlags.shared
     /// Whether Борса itself is what is on screen, not another tab and not a
     /// listing opened over it.
@@ -86,7 +87,10 @@ struct ExchangeView: View {
                 }
                 .onChange(of: boardIsReady, initial: true) { _, ready in listings.live.ready = ready }
                 .onChange(of: mineIsReady, initial: true) { _, ready in mine.live.ready = ready }
-                .task { await loadCurrent() }
+                .task {
+                    if await !takeAsk() { await loadCurrent() }
+                }
+                .onChange(of: ask.pending) { Task { await takeAsk() } }
                 .onChange(of: tab) { Task { await loadCurrent() } }
         }
     }
@@ -162,6 +166,19 @@ struct ExchangeView: View {
         case .mine: mine.state.freshness
         case .inquiries: inquiries.state.freshness
         }
+    }
+
+    /// The crop and oblast the assistant opened the board with (#909), over
+    /// whatever was searched before. The search field and the region line
+    /// show them, with their own ways to clear.
+    @discardableResult
+    private func takeAsk() async -> Bool {
+        guard let asked = ask.take(for: .exchange) else { return false }
+        listings.query = ExchangeQuery(text: CommodityName.canonical(asked["crop"]) ?? "",
+                                       regions: asked["region"].map { [$0] } ?? [])
+        tab = .browse
+        await listings.load()
+        return true
     }
 
     private func loadCurrent() async {

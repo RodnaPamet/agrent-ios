@@ -165,6 +165,8 @@ enum AssistantText {
     /// Beside a page this person cannot be shown, in place of its button.
     static let notYourRole = "Тази страница не е достъпна за Вашата роля."
     static let pageSwitchedOff = "Тази страница не е включена за Вас или за стопанството."
+    /// A filter asked for that the page does not have (#909).
+    static let filterLeftOut = "Тази страница няма всички филтри, които поискахте. Част от списъка може да е извън въпроса Ви."
     /// A form is open under the chat. It is never closed for the person.
     static let waitsForAForm = "Имате отворена форма. Ще отворя страницата, след като я запишете или затворите."
 
