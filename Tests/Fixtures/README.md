@@ -574,3 +574,17 @@ and `00000.9.9` is not. Answered for exactly those two numbers, the ones the
 A11yShots search types besides SYNTH-1's own `00000.1.1`: any other set is
 `NO_FIXTURE`, which the screen says as the cadastre not being reached, never
 as a number that does not exist. ЕКАТТЕ 00000 names no settlement.
+
+## «Склад» (#905)
+
+`inventory-lots.json` is one page of `GET …/inventory/lots?limit=100` in the
+shape of agri-saas's `InventoryLotDTO`: five invented products in six lots,
+with one product under its minimum, one below zero and past its date, one lot
+without a price and one that was free. The same products are the last five of
+`items.json`, with units stock is kept in (the first five carry dose rates).
+`units.json` is the seeded unit catalogue, with invented ids.
+
+`assistant-stream-delivery.txt` is the assistant's answer with a prepared
+delivery (`kind: "stock_receipt"`), and `inventory-receipt.json` the 201 of
+`POST …/inventory/receipts`: 120 kg before, 220 kg after. Both are answered
+only under `UITestSeam.deliveryArgument`.

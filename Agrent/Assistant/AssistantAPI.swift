@@ -14,7 +14,8 @@ enum AssistantAPI {
     /// One turn, as its events arrive. Refusals decided before the stream
     /// opens (204 off, 400, 403 budget, 429) are thrown as `APIError`s.
     static func ask(_ request: AssistantRequest) async throws -> AsyncThrowingStream<AssistantEvent, Error> {
-        let payloads = try await APIClient.shared.eventStream(streamPath, body: request)
+        let payloads = try await APIClient.shared.eventStream(
+            streamPath, body: request, headers: AssistantProposal.requestHeader)
         return AsyncThrowingStream { continuation in
             let decoding = Task {
                 do {

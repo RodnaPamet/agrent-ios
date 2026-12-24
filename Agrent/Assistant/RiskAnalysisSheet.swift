@@ -35,7 +35,7 @@ struct RiskAnalysisSheet: View {
     let parcelID: String
     let question: String
     /// A prepared entry chosen in the sheet, as the assistant's button has.
-    var open: (TreatmentDraft) -> Void = { _ in }
+    var open: (PreparedEntry) -> Void = { _ in }
 
     @State private var store = AssistantStore()
     @State private var asked = false

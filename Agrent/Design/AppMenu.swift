@@ -486,7 +486,7 @@ extension AppSurface {
     /// bar (owner, 2026-11-16: four groups).
     var menuGroup: MenuGroup {
         switch self {
-        case .journal, .tasks, .locations, .farmRisk, .dashboard, .calculator, .documents: .farm
+        case .journal, .tasks, .locations, .farmRisk, .dashboard, .calculator, .documents, .inventory: .farm
         case .exchange, .trends, .promotions: .market
         case .news, .notifications: .contact
         }

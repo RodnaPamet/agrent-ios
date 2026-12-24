@@ -1,0 +1,122 @@
+{
+  "items": [
+    {
+      "id": "lot_fixture_1",
+      "lotCode": "L-2026-01",
+      "item": {
+        "id": "itm_fixture_6",
+        "name": "Белите",
+        "category": "SEED"
+      },
+      "unit": {
+        "id": "unt_kg",
+        "symbol": "kg"
+      },
+      "location": null,
+      "quantityOnHand": 120,
+      "expiresAt": "2027-09-30T00:00:00.000Z",
+      "receivedAt": "2026-09-14T00:00:00.000Z",
+      "unitCostAmount": null,
+      "lowStock": false
+    },
+    {
+      "id": "lot_fixture_2",
+      "lotCode": "AN-118",
+      "item": {
+        "id": "itm_fixture_7",
+        "name": "Амониева селитра, синтетична",
+        "category": "FERTILIZER"
+      },
+      "unit": {
+        "id": "unt_kg",
+        "symbol": "kg"
+      },
+      "location": null,
+      "quantityOnHand": 900,
+      "expiresAt": null,
+      "receivedAt": "2026-02-10T00:00:00.000Z",
+      "unitCostAmount": 0.41,
+      "lowStock": true
+    },
+    {
+      "id": "lot_fixture_3",
+      "lotCode": "AN-204",
+      "item": {
+        "id": "itm_fixture_7",
+        "name": "Амониева селитра, синтетична",
+        "category": "FERTILIZER"
+      },
+      "unit": {
+        "id": "unt_kg",
+        "symbol": "kg"
+      },
+      "location": null,
+      "quantityOnHand": 650.5,
+      "expiresAt": null,
+      "receivedAt": "2026-08-03T00:00:00.000Z",
+      "unitCostAmount": null,
+      "lowStock": true
+    },
+    {
+      "id": "lot_fixture_4",
+      "lotCode": "H-7",
+      "item": {
+        "id": "itm_fixture_8",
+        "name": "Хербицид „Проба“",
+        "category": "PESTICIDE"
+      },
+      "unit": {
+        "id": "unt_l",
+        "symbol": "L"
+      },
+      "location": null,
+      "quantityOnHand": -3.5,
+      "expiresAt": "2026-08-31T00:00:00.000Z",
+      "receivedAt": "2025-03-20T00:00:00.000Z",
+      "unitCostAmount": 12.5,
+      "lowStock": false
+    },
+    {
+      "id": "lot_fixture_5",
+      "lotCode": "D-31",
+      "item": {
+        "id": "itm_fixture_9",
+        "name": "Дизелово гориво, синтетичен запис",
+        "category": "FUEL"
+      },
+      "unit": {
+        "id": "unt_l",
+        "symbol": "L"
+      },
+      "location": null,
+      "quantityOnHand": 1250,
+      "expiresAt": null,
+      "receivedAt": "2026-10-02T00:00:00.000Z",
+      "unitCostAmount": 1.12,
+      "lowStock": false
+    },
+    {
+      "id": "lot_fixture_6",
+      "lotCode": "T-1",
+      "item": {
+        "id": "itm_fixture_10",
+        "name": "Торби за проби",
+        "category": "OTHER"
+      },
+      "unit": {
+        "id": "unt_each",
+        "symbol": "ea"
+      },
+      "location": null,
+      "quantityOnHand": 4,
+      "expiresAt": null,
+      "receivedAt": "2026-05-05T00:00:00.000Z",
+      "unitCostAmount": 0,
+      "lowStock": true
+    }
+  ],
+  "pageInfo": {
+    "nextCursor": null,
+    "hasNextPage": false
+  }
+}

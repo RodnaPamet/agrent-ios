@@ -111,7 +111,7 @@ final class BottomTabsTests: XCTestCase {
     func testAnOrderOfOnlyStartAndTasksDrawsStartAlone() {
         XCTAssertEqual(store(["/dashboard"]).bottomTabs, [.dashboard])
         XCTAssertEqual(store(["/farm-tasks"]).bottomTabs, [.dashboard])
-        XCTAssertEqual(store(["/farm-tasks", "/inventory"]).bottomTabs, [.dashboard])
+        XCTAssertEqual(store(["/farm-tasks", "/schemes"]).bottomTabs, [.dashboard])
     }
 
     /// What the editor offers to arrange: neither «Дом» nor «Задачи».
@@ -131,14 +131,14 @@ final class BottomTabsTests: XCTestCase {
     /// that had closed. The web still offers twenty-two surfaces to this app's
     /// nine, so there is no shortage of genuinely undrawable suffixes.
     func testUnknownSurfacesFromTheWebAreIgnored() {
-        let tabs = store(["/inventory", "/journal", "/rent", "/exchange"]).bottomTabs
+        let tabs = store(["/schemes", "/journal", "/rent", "/exchange"]).bottomTabs
         XCTAssertEqual(tabs, [.journal, .dashboard, .exchange])
     }
 
     /// …but an order containing ONLY surfaces this app lacks would leave
     /// an empty tab bar, which is not a preference anyone expressed.
     func testAnOrderThisAppCannotDrawFallsBack() {
-        XCTAssertEqual(store(["/inventory", "/rent", "/schemes"]).bottomTabs,
+        XCTAssertEqual(store(["/audits", "/rent", "/schemes"]).bottomTabs,
                        AppSurface.fallback(isOperator: false))
     }
 
@@ -175,7 +175,7 @@ final class BottomTabsTests: XCTestCase {
     func testEverySurfaceIsReachable() {
         for isOperator in [false, true] {
             for order in [nil, ["/trends"], ["/journal", "/news"],
-                          ["/dashboard"], ["/inventory"], []] as [[String]?] {
+                          ["/dashboard"], ["/schemes"], []] as [[String]?] {
                 let s = store(order, isOperator: isOperator)
                 let reachable = Set(s.bottomTabs.map(\.id)).union(s.overflow.map(\.id))
                 XCTAssertEqual(reachable, Set(s.permitted.map(\.id)),
@@ -190,7 +190,7 @@ final class BottomTabsTests: XCTestCase {
         XCTAssertEqual(Set(s.overflow.map(\.id)),
                        Set([AppSurface.calculator, .exchange, .locations, .tasks,
                             .trends, .farmRisk, .notifications, .documents,
-                            .promotions].map(\.id)))
+                            .promotions, .inventory].map(\.id)))
         XCTAssertFalse(s.overflow.contains(.dashboard), "«Дом» is on the bar, so not in the menu")
     }
 
@@ -247,9 +247,9 @@ final class BottomTabsSaveTests: XCTestCase {
 
     /// An id this app does not know is the web's, at its own index.
     func testAnIDThePhoneDoesNotKnowKeepsItsPlace() {
-        let s = store(["/journal", "/inventory", "/exchange"])
+        let s = store(["/journal", "/schemes", "/exchange"])
         XCTAssertEqual(s.savedOrder(for: [.dashboard, .exchange, .journal]),
-                       ["/exchange", "/inventory", "/journal"])
+                       ["/exchange", "/schemes", "/journal"])
     }
 
     /// Never arranged: the web draws its default, so that is what the

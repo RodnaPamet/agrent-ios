@@ -22,6 +22,13 @@ final class SoftHyphensTests: XCTestCase {
         XCTAssertEqual(SoftHyphens.display("Напишете коментар…"), "На\(shy)пи\(shy)ше\(shy)те коментар…")
     }
 
+    /// The assistant (#905): its prompt and the button of what it prepared.
+    func testTheAssistantsWordsBreakAtASyllable() {
+        XCTAssertEqual(SoftHyphens.display(AssistantText.openDelivery),
+                       "Отвори дос\(shy)тав\(shy)ка\(shy)та")
+        XCTAssertTrue(SoftHyphens.display(AssistantText.prompt).hasPrefix("По\(shy)пи\(shy)тай\(shy)те"))
+    }
+
     /// «Дневник (PDF)»'s footer (#246), broken mid-word at AX5 — and given
     /// back whole once the hyphens come out.
     func testTheFarmRecordNoteBreaksAtASyllable() {

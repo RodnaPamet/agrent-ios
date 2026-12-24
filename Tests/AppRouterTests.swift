@@ -566,6 +566,7 @@ final class RoutedStackTests: XCTestCase {
         .notifications: "Agrent/Notifications/NotificationsView.swift",
         .documents: "Agrent/Documents/DocumentsView.swift",
         .promotions: "Agrent/Promotions/PromotionsView.swift",
+        .inventory: "Agrent/Inventory/InventoryView.swift",
         .trends: "Agrent/Trends/TrendsView.swift",
         .news: "Agrent/Trends/NewsView.swift",
         .farmRisk: "Agrent/FarmRisk/FarmRiskView.swift",

@@ -118,6 +118,15 @@ enum UITestSeam {
     static let isAssistant: Bool =
         isActive && ProcessInfo.processInfo.arguments.contains(assistantArgument)
 
+    /// Beside `launchArgument` and `assistantArgument`: the assistant
+    /// answers with a prepared delivery (#905), and saving a delivery is
+    /// answered with a recorded 120 → 220 кг, so a run photographs the form
+    /// it fills and «Записано». `A11yShotsTests.deliveryArgument` points back.
+    static let deliveryArgument = "AGRENT_UITEST_DELIVERY"
+
+    static let isDelivery: Bool =
+        isActive && ProcessInfo.processInfo.arguments.contains(deliveryArgument)
+
     /// Beside `launchArgument`: a notification's link, opened as a tapped
     /// notification opens it each time the app comes BACK to the foreground
     /// (#714). So a UI test can tap one over whatever it opened first —

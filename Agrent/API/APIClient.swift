@@ -1259,22 +1259,28 @@ actor APIClient {
     /// the payload's own `type` names the event, so an event this build does
     /// not know arrives as data and is ignored by its decoder rather than by
     /// a subscription it never made.
-    func eventStream<B: Encodable>(_ path: String, body: B) async throws -> AsyncThrowingStream<Data, Error> {
+    ///
+    /// `headers` are the call's own, over the ones every request carries.
+    func eventStream<B: Encodable>(
+        _ path: String, body: B, headers: [String: String] = [:]
+    ) async throws -> AsyncThrowingStream<Data, Error> {
         guard !FarmPath.isUnscoped(path) else { throw APIError.noFarmOpen }
-        return try await eventStream(path, payload: try encoder.encode(body))
+        return try await eventStream(path, payload: try encoder.encode(body), headers: headers)
     }
 
     /// A GET stream — the person's live updates (`/api/me/stream`, #605).
     func eventStream(_ path: String) async throws -> AsyncThrowingStream<Data, Error> {
-        try await eventStream(path, payload: nil)
+        try await eventStream(path, payload: nil, headers: [:])
     }
 
-    private func eventStream(_ path: String, payload: Data?) async throws -> AsyncThrowingStream<Data, Error> {
+    private func eventStream(
+        _ path: String, payload: Data?, headers: [String: String]
+    ) async throws -> AsyncThrowingStream<Data, Error> {
         var tokens = try await usableTokens()
-        var (bytes, http) = try await openEventStream(path, payload, tokens)
+        var (bytes, http) = try await openEventStream(path, payload, headers, tokens)
         if http.statusCode == 401 {
             tokens = try await refresh(tokens)
-            (bytes, http) = try await openEventStream(path, payload, tokens)
+            (bytes, http) = try await openEventStream(path, payload, headers, tokens)
         }
         // 204: the route is switched off for this person (agri-saas #2578
         // answers it rather than a 403, so nothing reconnects). A status,
@@ -1316,21 +1322,31 @@ actor APIClient {
     }
 
     private func openEventStream(
-        _ path: String, _ body: Data?, _ tokens: Tokens
+        _ path: String, _ body: Data?, _ headers: [String: String], _ tokens: Tokens
     ) async throws -> (URLSession.AsyncBytes, HTTPURLResponse) {
         let method = body == nil ? "GET" : "POST"
-        var req = try Self.request(for: path, method: method, accessToken: tokens.accessToken)
-        if let body {
-            req.httpBody = body
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
-        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        let req = try Self.streamRequest(for: path, body: body, headers: headers, accessToken: tokens.accessToken)
         let loggable = LoggablePath(path)
         Log.request(method, loggable)
         let (bytes, response) = try await streamSession.bytes(for: req)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         Log.response(method, loggable, status: http.statusCode, bytes: 0, ms: 0)
         return (bytes, http)
+    }
+
+    /// A stream's request. Pure, so a test can see what the assistant's
+    /// question carries.
+    static func streamRequest(
+        for path: String, body: Data?, headers: [String: String], accessToken: String
+    ) throws -> URLRequest {
+        var req = try request(for: path, method: body == nil ? "GET" : "POST", accessToken: accessToken)
+        if let body {
+            req.httpBody = body
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        for (field, value) in headers { req.setValue(value, forHTTPHeaderField: field) }
+        return req
     }
 
     /// The request every `APIClient` call starts from: the API host, the

@@ -62,6 +62,9 @@ import Foundation
 ///     · `AccountAvatarStore.shared` — A's picture on the account card.
 ///                                      In memory only (#136), so the reset is
 ///                                      the whole of it; B's Админ asks for B's.
+///     · `FarmModules.shared`        — which modules A's farm has switched on
+///                                      (#905). In memory only; «Дом» says it
+///                                      again for B's farm.
 ///     · `FarmStore.shared`          — which farm A had open (#179), and with
 ///                                      it `ActiveFarm.shared`, the mirror it
 ///                                      alone writes. B's sign-in settles B's
@@ -193,6 +196,7 @@ enum SessionReset {
         // ЕПОРД's session in the in-app web view (#780): the farmer's, on
         // this phone, and not the next person's.
         Task { await EpordWebView.forget() }
+        FarmModules.shared.reset()
         FarmStore.shared.reset()
         PushRegistrar.shared.reset()
         PushInbox.shared.reset()

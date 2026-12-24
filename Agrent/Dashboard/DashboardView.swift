@@ -898,7 +898,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var lowStockSection: some View {
         if let stock = store.ag.value?.lowStock, !stock.isEmpty {
-            blockSection("Ниски наличности", opens: nil) {
+            blockSection("Ниски наличности", opens: opening(.inventory)) {
                 ForEach(stock) { item in
                     HStack {
                         Text(item.name).font(.subheadline)
@@ -909,6 +909,7 @@ struct DashboardView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(A11y.sentence([item.name, item.quantityText]))
+                    .opens(opening(.inventory))
                     .leadsBlock(item.id == stock.first?.id)
                     .pageRow()
                 }

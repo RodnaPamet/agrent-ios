@@ -133,6 +133,7 @@ enum A11y {
         /// (`ScreenAction`).
         static let newEntry = spokenNames("Нов запис", "Запис", "New entry")
         static let newCost = spokenNames("Нов разход", "Разход", "New expense")
+        static let newDelivery = spokenNames("Нова доставка", "Доставка", "New delivery")
         /// The calculator's «Нулирай» (#610): every cost of the farm, and
         /// its question's answer, «Изтрий всички».
         static let resetCosts = spokenNames("Нулирай", "Reset")

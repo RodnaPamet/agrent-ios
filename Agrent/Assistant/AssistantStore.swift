@@ -47,6 +47,12 @@ final class AssistantStore {
     /// A past conversation opened with its oldest turns left out (#525):
     /// the sheet says so above the first one shown.
     private(set) var earlierLeftOut = false
+    /// The turns whose prepared record the person has SAVED: «Записано»
+    /// stands where the button was, so closing and opening the conversation
+    /// does not offer the same delivery twice (#905). The turn's id and
+    /// nothing of what was saved. Not in `Turn`: a change to `turns` scrolls
+    /// the sheet to its end.
+    private(set) var saved: Set<UUID> = []
     private var running: Task<Void, Never>?
     private let asker: Asker
     /// The connection kept up while the person steps out of the app.
@@ -75,11 +81,14 @@ final class AssistantStore {
         running = Task { await run(request, at: index) }
     }
 
+    func markSaved(_ turn: UUID) { saved.insert(turn) }
+
     /// «Нов разговор»: the next question starts a fresh conversation, and the
     /// screen clears. Nothing is deleted: the server keeps every exchange.
     func newConversation() {
         stop()
         turns = []
+        saved = []
         conversationId = nil
         earlierLeftOut = false
     }
@@ -89,7 +98,10 @@ final class AssistantStore {
     /// agri-saas #2694), as a follow-up in the same sheet would.
     func resume(_ past: AssistantMemoryAPI.PastConversation) {
         stop()
+        // Words only: a past conversation carries no prepared record, so it
+        // has no button to offer and nothing to mark as saved.
         turns = Self.turns(from: past.items)
+        saved = []
         conversationId = past.id
         earlierLeftOut = past.truncated
     }

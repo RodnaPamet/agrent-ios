@@ -40,7 +40,7 @@ import Foundation
 ///     YieldRecord.moisturePct  Decimal(5,2)
 ///     YieldRecord.areaHa       Decimal(12,4)
 ///
-struct WireDecimal: Decodable, Equatable, Sendable {
+struct WireDecimal: Decodable, Hashable, Sendable {
     let value: Decimal
 
     /// The digits as the server sent them, kept for diagnosis. NOT for

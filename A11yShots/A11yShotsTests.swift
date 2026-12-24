@@ -74,6 +74,9 @@ final class A11yShotsTests: XCTestCase {
     /// `UITestSeam.operatorArgument`, copied for the same reason: the
     /// fixture person is a MECHANISATOR (#465).
     private static let operatorArgument = "AGRENT_UITEST_OPERATOR"
+    /// `UITestSeam.deliveryArgument`: the assistant's answer prepares a
+    /// delivery, and the delivery saves (#905).
+    private static let deliveryArgument = "AGRENT_UITEST_DELIVERY"
     /// `UITestSeam.linkOnReturnPrefix`, copied for the same reason: a
     /// notification's link, opened as the app comes back from Home (#714).
     private static let linkOnReturnPrefix = "AGRENT_UITEST_LINK_ON_RETURN="
@@ -1195,6 +1198,7 @@ final class A11yShotsTests: XCTestCase {
     private static let menuGroup: [String: String] = [
         "Дневник": "Стопанство", "Задачи": "Стопанство", "Карта": "Стопанство", "Риск": "Стопанство",
         "Дом": "Стопанство", "Калкулатор": "Стопанство", "Документи": "Стопанство", "Машини": "Стопанство",
+        "Склад": "Стопанство",
         "Борса": "Пазар", "Тенденции": "Пазар", "Промоции": "Пазар",
         "Новини": "Връзка", "Известия": "Връзка", "Канали": "Връзка",
         "Календари": "Знания", "Вдъхновение": "Знания",
@@ -4192,6 +4196,127 @@ final class A11yShotsTests: XCTestCase {
         app.buttons["Попитай"].tap()
         Thread.sleep(forTimeInterval: 2)
         capture("23d-assistant-turn", app: app)
+    }
+
+    /// «Склад» (#905) from the menu: the products, one with its lots, the
+    /// count's difference, a price, and the empty «Нова доставка». Nothing is
+    /// saved: without `deliveryArgument` the seam refuses the write.
+    func testWarehouse() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» on the root")
+        XCTAssertTrue(tapMenuRow("Склад", in: app), "«Склад» is not in the menu")
+        let nitrate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Амониева селитра'")).firstMatch
+        XCTAssertTrue(nitrate.waitForExistence(timeout: 15), "no fixture product\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50a-warehouse", app: app)
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        capture("50a2-warehouse-end", app: app)
+        app.swipeDown()
+        app.swipeDown()
+
+        XCTAssertTrue(reveal(nitrate, in: app, what: "the fixture product"), "the product went out of reach")
+        nitrate.tap()
+        XCTAssertTrue(app.navigationBars["Продукт"].waitForExistence(timeout: 10), "the product did not open")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50b-warehouse-product", app: app)
+        let count = app.buttons["Преброй"].firstMatch
+        XCTAssertTrue(reveal(count, in: app, what: "«Преброй»"), "a lot offers no count")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50b2-warehouse-lot", app: app)
+        count.tap()
+        let counted = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Има'")).firstMatch
+        XCTAssertTrue(reveal(counted, in: app, what: "the counted figure"), "no field for what was counted")
+        counted.tap()
+        counted.typeText("880")
+        let difference = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'по-малко от записаното'")).firstMatch
+        XCTAssertTrue(difference.waitForExistence(timeout: 5), "the difference is not said\n\(app.debugDescription)")
+        capture("50c-warehouse-count", app: app)
+        app.buttons["Отказ"].tap()
+
+        let price = app.buttons["Въведи цена"].firstMatch
+        XCTAssertTrue(reveal(price, in: app, what: "«Въведи цена»"), "a lot without a price offers none")
+        price.tap()
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Цена за 1'")).firstMatch
+            .waitForExistence(timeout: 5), "no price field")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50d-warehouse-price", app: app)
+        app.buttons["Отказ"].tap()
+
+        revealCornerButtons(app)
+        goBack(app, to: "Склад")
+        let add = app.buttons["Нова доставка"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no «Нова доставка» at the top right")
+        add.tap()
+        XCTAssertTrue(app.textFields["Име"].waitForExistence(timeout: 10)
+                      || app.textViews["Име"].waitForExistence(timeout: 2), "no product search\n\(app.debugDescription)")
+        XCTAssertFalse(app.buttons["Запиши"].isEnabled, "an empty delivery can be saved")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50e-delivery-empty", app: app)
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        capture("50e2-delivery-empty-end", app: app)
+    }
+
+    /// The farmer's own request, end to end (#905): the assistant prepares
+    /// the delivery, the form opens over the conversation filled in, saving
+    /// says 120 → 220, and the conversation then says «Записано».
+    func testAssistantDelivery() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", Self.deliveryArgument]
+        app.launch()
+        assertSeamActive(app)
+        let calculator = labelled("Калкулатор", in: app.tabBars.buttons)
+        XCTAssertTrue(calculator.waitForExistence(timeout: 10), "no «Калкулатор» tab")
+        calculator.tap()
+        let button = app.buttons["Агрент"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "no assistant button\n\(app.debugDescription)")
+        button.tap()
+        let field = app.textFields["Въпрос"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the sheet has no question field")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51a-assistant-intro", app: app)
+        field.tap()
+        field.typeText("Можеш ли да добавиш в наличности 100 кг белите")
+        app.buttons["Попитай"].tap()
+        let open = app.buttons["Отвори доставката"]
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "the prepared delivery has no button\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51b-assistant-delivery", app: app)
+
+        // At the largest sizes the end of the answer is shown and the button
+        // is just above it: back up, in the strip over the keyboard. The
+        // first drag also puts the keyboard away.
+        // `isHittable` alone said yes to a button under the question field.
+        for _ in 0..<6 where !open.isHittable || open.frame.midY > field.frame.minY - 20 || open.frame.midY < 130 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.18))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.28)))
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(reveal(open, in: app, what: "«Отвори доставката»"), "the button is out of reach")
+        capture("51b2-assistant-button", app: app)
+        open.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Белите'")).firstMatch
+            .waitForExistence(timeout: 15), "the product was not chosen\n\(app.debugDescription)")
+        let save = app.buttons["Запиши"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled, "the filled delivery cannot be saved")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51c-delivery-filled", app: app)
+        save.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '220 кг'")).firstMatch
+            .waitForExistence(timeout: 10), "the new stock is not said\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51d-delivery-saved", app: app)
+        app.buttons["Готово"].tap()
+
+        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Записано'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "the conversation does not say it is saved")
+        XCTAssertFalse(open.exists, "a saved delivery is offered again")
+        Thread.sleep(forTimeInterval: 1)
+        capture("51e-assistant-saved", app: app)
     }
 
     /// The superuser's «Промоции» console (#529), from Админ on the platform

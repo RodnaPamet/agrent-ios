@@ -108,6 +108,8 @@ final class FixtureSeamTests: XCTestCase {
             (LocationsAPI.parcelsPath(FixtureCatalogue.fixtureLocationID), "locations-parcels"),
             (LocationsAPI.itemsPath, "items"),
             (LocationsAPI.rateUnitsPath, "units-rate"),
+            (InventoryAPI.unitsPath, "units"),
+            (InventoryAPI.lotsPath(), "inventory-lots"),
             (WorkItemAPI.listPath, "tasks-list"),
             (NotificationsAPI.listPath, "notifications-list"),
             (AssistantMemoryAPI.path, "assistant-memory"),
@@ -217,14 +219,14 @@ final class FixtureSeamTests: XCTestCase {
     /// `/units` is every unit and `/units?measure=RATE` is the four dose
     /// rates. Serving the first for the second would put `kg`, `ha`, `t` and
     /// `%` in a dose picker, which is a screenshot that looks fine and is
-    /// wrong. The app asks only for the rates since the product form that
-    /// wanted every unit went (#237), so the bare path is served NOTHING —
-    /// never the rates by a path match that ignored the query.
+    /// wrong. «Нова доставка» asks for every unit (#905), and the bare path has
+    /// a file of its own — never the rates, by a path match that ignored the
+    /// query.
     func testTheUnitsRouteIsAnsweredByItsQuery() {
         let rate = FixtureCatalogue.split(LocationsAPI.rateUnitsPath)
         XCTAssertEqual(rate.query, "measure=RATE")
         XCTAssertEqual(FixtureCatalogue.fixtureName(path: rate.path, query: rate.query), "units-rate")
-        XCTAssertNil(FixtureCatalogue.fixtureName(path: rate.path, query: nil))
+        XCTAssertEqual(FixtureCatalogue.fixtureName(path: rate.path, query: nil), "units")
     }
 
     /// A second page of the journal is the SAME recorded page.
@@ -490,6 +492,9 @@ final class FixtureSeamTests: XCTestCase {
         ("locations-parcels", { _ = try await LocationsAPI.decodeParcels(from: $0) }),
         ("items", { _ = try await LocationsAPI.decodeItems(from: $0) }),
         ("units-rate", { _ = try await LocationsAPI.decodeUnits(from: $0) }),
+        // #905: «Склад» and «Нова доставка».
+        ("units", { _ = try await LocationsAPI.decodeUnits(from: $0) }),
+        ("inventory-lots", { _ = try await InventoryAPI.decodeLots(from: $0) }),
         // #384: «Ново мероприятие»'s crops, and the one crop's parcels.
         ("parcels-by-crop", { _ = try await ParcelsByCropAPI.decodeTotals(from: $0) }),
         ("parcels-by-crop-wheat", { _ = try await ParcelsByCropAPI.decodeParcels(from: $0) }),

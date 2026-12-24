@@ -834,6 +834,22 @@ enum UserMessage {
         "PRODUCT_DOSE_REQUIRED": "Въведете дозата на препарата.",
         "FERTILIZER_DOSE_REQUIRED": "Въведете дозата на тора.",
         "PRODUCT_NOT_FOUND": "Препаратът не е намерен. Може да е изтрит.",
+
+        // «Нова доставка» and a lot in «Склад» (#905).
+        "DELIVERY_COST_OUT_OF_RANGE":
+            "Цената е твърде малка или твърде голяма за мярката, в която водите продукта.",
+        "DELIVERY_QUANTITY_OUT_OF_RANGE":
+            "Количеството е твърде малко или твърде голямо за мярката, в която водите продукта.",
+        "DELIVERY_UNIT_NOT_CONVERTIBLE":
+            "Тази мярка не може да се превърне в мярката, в която водите продукта.",
+        // The phone's own wording: a farmer has never seen the key.
+        "IDEMPOTENCY_KEY_REUSED":
+            "Този запис вече е направен с други данни. Проверете го, преди да запишете пак.",
+        "LOT_CODE_ALREADY_EXISTS": "Вече има партида с този номер за продукта. Въведете друг номер.",
+        "LOT_NOT_FOUND": "Партидата не беше намерена.",
+        "PURCHASE_NEEDS_PRICE": "За да запишем покупката в „Разходи“, въведете цена над нула.",
+        "STORAGE_LOCATION_NOT_FOUND": "Мястото за съхранение не беше намерено.",
+        "STORAGE_LOCATION_REQUIRED": "Изберете склад, силоз или друго място за съхранение, а не нива.",
         "FERTILIZER_NOT_FOUND": "Торът не е намерен. Може да е изтрит.",
         // «Изтегли PDF» on a saved treatment (agri-saas #1822): the server
         // holds no recorded line under the handle, so there are no ДНЕВНИК

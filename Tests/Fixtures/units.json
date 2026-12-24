@@ -1,0 +1,93 @@
+[
+  {
+    "id": "unt_ha",
+    "key": "ha",
+    "name": "Hectare",
+    "symbol": "ha",
+    "measure": "AREA"
+  },
+  {
+    "id": "unt_m2",
+    "key": "m2",
+    "name": "Square metre",
+    "symbol": "m²",
+    "measure": "AREA"
+  },
+  {
+    "id": "unt_ac",
+    "key": "ac",
+    "name": "Acre",
+    "symbol": "ac",
+    "measure": "AREA"
+  },
+  {
+    "id": "unt_each",
+    "key": "each",
+    "name": "Each",
+    "symbol": "ea",
+    "measure": "COUNT"
+  },
+  {
+    "id": "unt_m",
+    "key": "m",
+    "name": "Metre",
+    "symbol": "m",
+    "measure": "LENGTH"
+  },
+  {
+    "id": "unt_km",
+    "key": "km",
+    "name": "Kilometre",
+    "symbol": "km",
+    "measure": "LENGTH"
+  },
+  {
+    "id": "unt_kg_per_dca",
+    "key": "kg-per-dca",
+    "name": "Kilogram per decare",
+    "symbol": "kg/dca",
+    "measure": "RATE"
+  },
+  {
+    "id": "unt_l",
+    "key": "l",
+    "name": "Litre",
+    "symbol": "L",
+    "measure": "VOLUME"
+  },
+  {
+    "id": "unt_ml",
+    "key": "ml",
+    "name": "Millilitre",
+    "symbol": "mL",
+    "measure": "VOLUME"
+  },
+  {
+    "id": "unt_kg",
+    "key": "kg",
+    "name": "Kilogram",
+    "symbol": "kg",
+    "measure": "WEIGHT"
+  },
+  {
+    "id": "unt_g",
+    "key": "g",
+    "name": "Gram",
+    "symbol": "g",
+    "measure": "WEIGHT"
+  },
+  {
+    "id": "unt_t",
+    "key": "t",
+    "name": "Tonne",
+    "symbol": "t",
+    "measure": "WEIGHT"
+  },
+  {
+    "id": "unt_pct",
+    "key": "pct",
+    "name": "Percent",
+    "symbol": "%",
+    "measure": "CONCENTRATION"
+  }
+]

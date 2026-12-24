@@ -65,7 +65,11 @@ final class UsageEventsTests: XCTestCase {
                            "/channels", "/channels/for-you", "channel_feed", "channel_thread",
                            "/exchange/threads", "exchange_conversation", "dm_conversation",
                            "/admin/public-profile", "public_farm",
-                           "mechanisator_home", "profile", "menu"]
+                           "mechanisator_home", "profile", "menu",
+                           // NOT the server's yet (#905): it drops a surface it
+                           // does not know, so «Склад» is uncounted until
+                           // `usage-events.ts` has it. Harmless until then.
+                           "/inventory"]
         var sent = AppSurface.allCases.map { UsageEvents.Surface.app($0).wire }
         sent += UsageEvents.Surface.screens.map(\.wire)
         // The list is complete: a case added to `Surface` and left out of

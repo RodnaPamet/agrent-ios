@@ -12,7 +12,7 @@ struct PastConversationSheet: View {
     let conversation: AssistantMemoryAPI.Conversation
     /// A prepared entry chosen in the sheet, for the screen behind it to
     /// open in «Нов запис», as the assistant's button does.
-    var open: (TreatmentDraft) -> Void = { _ in }
+    var open: (PreparedEntry) -> Void = { _ in }
 
     @State private var store = AssistantStore()
     @State private var phase: Phase = .loading
