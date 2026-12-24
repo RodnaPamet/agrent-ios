@@ -202,15 +202,9 @@ final class RouteContractTests: XCTestCase {
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
-        // Google and Apple on an existing account, built against agri-saas
-        // #3872 before it merged (2026-12-23). Off this list by the refresh
-        // that brings them in; the app's own change merges only after that.
-        "/api/t/{tenantSlug}/admin/farm-profile/eik": "agri-saas #3874: the ЕИК of a farm that has none",
-        "/api/account/sign-in-methods": "agri-saas #3872: how the caller signs in",
-        "/api/account/sign-in-methods/connect": "agri-saas #3872: starting to connect one",
-        "/api/account/sign-in-methods/connect/apple": "agri-saas #3872: Apple's answer from the phone",
-        "/api/account/sign-in-methods/connect/complete": "agri-saas #3872: spending the one-time code",
-        "/api/account/sign-in-methods/{provider}": "agri-saas #3872: removing one",
+        // Google and Apple on an existing account (agri-saas #3872) and the
+        // ЕИК added later (#3874) came off with agri-saas main 84a7251
+        // once both were live (2026-12-24).
         // The parcel map's lookup by number (#711) came off with agri-saas
         // main 4c6800a, once #3310 was live (2026-12-03).
         // «Наклон на улица» (agri-saas #3597) came off with agri-saas main
