@@ -400,6 +400,12 @@ final class FarmBrandTests: XCTestCase {
         }
     }
 
+    /// agri-saas #3910: every owner is suspended or being deleted.
+    func testAFarmWithoutAnActiveOwnerIsToldWhyItCannotPublish() {
+        let text = UserMessage.httpText(status: 409, code: "FARM_BRAND_NO_ACTIVE_OWNER", message: "No active owner.")
+        XCTAssertTrue(text.contains("активен собственик"), text)
+    }
+
     /// No runtime hook reaches a section's contents, so the source is read:
     /// the taken-down section shares, prints and opens nothing, and offers no
     /// «Публикувай». The published section beside it is the positive control.
