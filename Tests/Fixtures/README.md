@@ -593,4 +593,4 @@ only under `UITestSeam.deliveryArgument`.
 
 `assistant-stream-page.txt` and `assistant-stream-choices.txt` are the
 assistant opening «Задачи» by itself, and offering three pages: one that
-opens, one with a filter the phone lacks, one this person may not open (#909).
+opens, one with a filter the phone lacks, one switched off for this farm (#909).

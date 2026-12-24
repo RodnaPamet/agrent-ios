@@ -119,6 +119,12 @@ struct TasksListView: View {
 
         case .loaded(let page, _):
             List {
+                // First: the page was opened FOR this, and at the largest
+                // text sizes the invitation below fills the whole screen.
+                if filter.isActive {
+                    TaskFilterSummary(filter: filter) { filter = TaskFilter() }
+                        .pageRow()
+                }
                 // The ask for notifications, beside the tasks they would be
                 // about (owner, 2026-10-14). Gone once answered or closed —
                 // decided HERE, as a row that draws nothing can still leave
@@ -141,10 +147,6 @@ struct TasksListView: View {
                 // What the list shows: a row swiped away, or several deleted
                 // at once and waiting out their window, isn't counted.
                 let shown = visible(page.items)
-                if filter.isActive {
-                    TaskFilterSummary(filter: filter) { filter = TaskFilter() }
-                        .pageRow()
-                }
                 Section(titled: Plural.bg(shown.count, "задача", "задачи")) {
                 ForEach(shown) { item in
                     Group {

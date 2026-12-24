@@ -4364,13 +4364,15 @@ final class A11yShotsTests: XCTestCase {
         let filter = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Следващите 7 дни'")).firstMatch
         XCTAssertTrue(filter.waitForExistence(timeout: 20), "the tasks did not open\n\(app.debugDescription)")
-        let back = app.buttons["Назад към разговора"]
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "no way back\n\(app.debugDescription)")
+        // Two of them: the tab underneath keeps its own, under the page.
+        let ways = app.buttons.matching(NSPredicate(format: "label == 'Назад към разговора'"))
+        XCTAssertTrue(ways.firstMatch.waitForExistence(timeout: 10), "no way back\n\(app.debugDescription)")
         XCTAssertFalse(app.textFields["Въпрос"].exists, "the conversation still covers the page")
         Thread.sleep(forTimeInterval: 1)
         capture("52a-assistant-page", app: app)
-        XCTAssertTrue(back.isHittable, "the way back is out of reach")
-
+        guard let back = ways.allElementsBoundByIndex.last(where: \.isHittable) else {
+            return XCTFail("the way back is out of reach\n\(app.debugDescription)")
+        }
         back.tap()
         let question = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == 'Вие: Отвори задачите за тази седмица'")).firstMatch
@@ -4380,13 +4382,16 @@ final class A11yShotsTests: XCTestCase {
     }
 
     /// A few pages to choose from: one opens on a tap, one says which filter
-    /// the phone lacks, and one this person may not open says why.
+    /// the phone lacks, and one switched off for the farm says why.
     func testAssistantOffersPages() {
         let app = XCUIApplication()
         ask("Отвори записите", in: app, answeredBy: Self.assistantChoicesArgument)
         let trends = app.buttons["Тенденции"]
         XCTAssertTrue(trends.waitForExistence(timeout: 20), "no page is offered\n\(app.debugDescription)")
-        XCTAssertFalse(app.buttons["Ключове за достъп"].exists, "a page out of reach is offered as a button")
+        XCTAssertFalse(app.buttons["Покана за фермер"].exists, "a page out of reach is offered as a button")
+        let switchedOff = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'не е включена за Вас'")).firstMatch
+        XCTAssertTrue(switchedOff.exists, "a page out of reach does not say why\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("52c-assistant-choices", app: app)
         trends.tap()
