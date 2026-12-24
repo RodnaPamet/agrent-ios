@@ -630,6 +630,11 @@ enum UserMessage {
         "IDEMPOTENCY_KEY_INVALID":
             "Запитването не беше изпратено заради техническа грешка. "
             + "Опитайте пак.",
+        // The record this key made is gone, or the key was sent with other
+        // content. The form drops the key (`CreateKey`), so the next press
+        // is a create of its own.
+        "IDEMPOTENCY_KEY_REUSED":
+            "Записът не беше запазен заради техническа грешка. Опитайте пак.",
 
         // The bottom-row editor. `codedBadRequest` gives this refusal a
         // real identity rather than the shared category code 152 other

@@ -83,9 +83,9 @@ enum ExchangeAPI {
     /// NOT EXERCISED: a listing is published to every tenant in the
     /// platform. Built, wired,
     /// and the first real send is the owner's.
-    static func createListing(_ draft: CreateExchangeListing) async throws -> Data {
+    static func createListing(_ draft: CreateExchangeListing, idempotencyKey: String) async throws -> Data {
         let data = try await APIClient.shared.postReturningData(
-            "\(base)/listings", body: draft, idempotencyKey: nil
+            "\(base)/listings", body: draft, idempotencyKey: idempotencyKey
         )
         UsageEvents.note(.listingCreated)
         return data
@@ -376,11 +376,13 @@ enum ExchangeAPI {
 
 /// Post an offer to the board.
 ///
-/// ── NEVER RETRIED ──
+/// ── NEVER RETRIED BY ITSELF ──
 ///
-/// The route honours no idempotency and there is no natural key, so a
-/// replay puts a SECOND OFFER on a board every tenant in the platform can
-/// see, under this farm's name. Withdrawing it is a public act.
+/// A second offer lands on a board every tenant in the platform can see,
+/// under this farm's name, and withdrawing it is a public act. The form's
+/// `Idempotency-Key` (agri-saas #3896) covers a second press on the SAME
+/// form; an offer typed again is a new one, and there is no natural key to
+/// catch it.
 ///
 /// Same shape as the cost row and worse: a duplicated cost is wrong on
 /// one farm's books, a duplicated offer is wrong in front of everyone
@@ -388,7 +390,7 @@ enum ExchangeAPI {
 /// twice, and a TIMEOUT is reported as UNKNOWN rather than as failure —
 /// after a lost response the app does not know whether the listing
 /// exists, and "it failed" invites the one action that makes it worse.
-struct CreateExchangeListing: Encodable, Sendable {
+struct CreateExchangeListing: Encodable, Equatable, Sendable {
     let side: String
     let kind: String
 

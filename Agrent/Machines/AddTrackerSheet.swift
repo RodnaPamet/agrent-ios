@@ -23,6 +23,7 @@ struct AddTrackerSheet: View {
     @State private var label = ""
     @State private var driversInformed = false
     @State private var saving = false
+    @State private var machineKey = CreateKey<MachinesAPI.NewAsset>()
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -135,9 +136,11 @@ struct AddTrackerSheet: View {
         do {
             var machine = assetID
             if creatingMachine {
-                machine = try await MachinesAPI.createAsset(.init(
+                let new = MachinesAPI.NewAsset(
                     name: name.trimmingCharacters(in: .whitespaces), type: kind.rawValue,
-                    manufacturer: nil, model: nil))
+                    manufacturer: nil, model: nil)
+                machine = try await MachinesAPI.createAsset(new, idempotencyKey: machineKey.key(for: new))
+                machineKey.succeeded()
                 // A retry after a failed tracker reuses the machine just made.
                 assetID = machine
                 assets.append(MachineAsset(id: machine, name: name, type: kind.rawValue))
@@ -149,6 +152,7 @@ struct AddTrackerSheet: View {
             onSaved()
             dismiss()
         } catch {
+            machineKey.failed(error)
             failure = UserMessage.text(for: error)
         }
     }

@@ -42,8 +42,8 @@ enum FarmMarkersAPI {
         try await APIClient.shared.get(listPath, as: List.self).markers
     }
 
-    static func create(_ marker: NewMarker) async throws -> Marker {
-        try await APIClient.shared.post(listPath, body: marker, as: Marker.self)
+    static func create(_ marker: NewMarker, idempotencyKey: String) async throws -> Marker {
+        try await APIClient.shared.post(listPath, body: marker, as: Marker.self, idempotencyKey: idempotencyKey)
     }
 
     static func updateNote(_ id: String, note: String) async throws -> Marker {

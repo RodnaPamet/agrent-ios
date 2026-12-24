@@ -155,6 +155,7 @@ struct EpordNewNoticeView: View {
     @State private var treatedText: [String: String] = [:]
     @State private var path: [Step] = []
     @State private var working = false
+    @State private var createKey = CreateKey<EpordAPI.Input>()
     @State private var failure: String?
 
     /// The preview TRAVELS WITH ITS STEP. It was a separate `@State` read by
@@ -293,10 +294,12 @@ struct EpordNewNoticeView: View {
         failure = nil
         defer { working = false }
         do {
-            let notice = try await EpordAPI.create(input)
+            let notice = try await EpordAPI.create(input, idempotencyKey: createKey.key(for: input))
+            createKey.succeeded()
             onSaved(notice)
             dismiss()
         } catch {
+            createKey.failed(error)
             failure = UserMessage.text(for: error)
         }
     }

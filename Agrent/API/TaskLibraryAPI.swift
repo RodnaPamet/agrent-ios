@@ -50,8 +50,8 @@ enum TaskLibraryAPI {
         try await APIClient.shared.get(listPath, as: Library.self)
     }
 
-    static func save(_ body: SaveBody) async throws {
-        _ = try await APIClient.shared.postReturningData(listPath, body: body, idempotencyKey: nil)
+    static func save(_ body: SaveBody, idempotencyKey: String) async throws {
+        _ = try await APIClient.shared.postReturningData(listPath, body: body, idempotencyKey: idempotencyKey)
     }
 
     /// «Запази като шаблон» from a task on the phone: its stored type when

@@ -93,15 +93,15 @@ enum MachinesAPI {
 
     // MARK: - Writes (admins; never sent from tests, CI or A11yShots)
 
-    struct NewAsset: Encodable, Sendable {
+    struct NewAsset: Encodable, Equatable, Sendable {
         let name: String
         let type: String
         let manufacturer: String?
         let model: String?
     }
 
-    static func createAsset(_ asset: NewAsset) async throws -> String {
-        let data = try await APIClient.shared.postReturningData(assetsPath, body: asset, idempotencyKey: UUID().uuidString)
+    static func createAsset(_ asset: NewAsset, idempotencyKey: String) async throws -> String {
+        let data = try await APIClient.shared.postReturningData(assetsPath, body: asset, idempotencyKey: idempotencyKey)
         return try await APIClient.shared.decode(data, as: Created.self).id
     }
 

@@ -35,8 +35,8 @@ enum LandscapeFeaturesAPI {
     struct DecideBody: Encodable { let status: Decision }
 
     /// A feature the farmer drew: CONFIRMED and theirs from the start.
-    static func create(parcelID: String, kind: LandscapeFeature.Kind, ring: [LonLat]) async throws {
-        _ = try await APIClient.shared.postReturningData(path(parcelID), body: CreateBody(kind: kind.rawValue, geometry: .init(ring: ring)), idempotencyKey: nil)
+    static func create(parcelID: String, _ body: CreateBody, idempotencyKey: String) async throws {
+        _ = try await APIClient.shared.postReturningData(path(parcelID), body: body, idempotencyKey: idempotencyKey)
     }
 
     /// A new outline for a feature; it becomes the farmer's, confirmed.
@@ -53,7 +53,7 @@ enum LandscapeFeaturesAPI {
     typealias LonLat = [Double]
 
     /// One ring, closed here (the first corner again at the end), as GeoJSON wants it.
-    struct Polygon: Encodable, Equatable {
+    struct Polygon: Encodable, Equatable, Sendable {
         let type = "Polygon"
         let coordinates: [[LonLat]]
         init(ring: [LonLat]) {
@@ -62,7 +62,7 @@ enum LandscapeFeaturesAPI {
             coordinates = [closed]
         }
     }
-    struct CreateBody: Encodable { let kind: String; let geometry: Polygon }
+    struct CreateBody: Encodable, Equatable, Sendable { let kind: String; let geometry: Polygon }
     struct ReshapeBody: Encodable { let geometry: Polygon }
     struct KindBody: Encodable { let kind: String }
 }

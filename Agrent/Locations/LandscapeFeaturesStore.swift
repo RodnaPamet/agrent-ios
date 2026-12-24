@@ -14,6 +14,7 @@ final class LandscapeFeaturesStore {
     var failure: String?
     let list: ForgettableList<LandscapeFeature>
     private let parcelID: String
+    private var createKey = CreateKey<LandscapeFeaturesAPI.CreateBody>()
 
     init(parcelID: String, window: Duration = TreatmentRemoval.window,
          api: ForgettableList<LandscapeFeature>.API? = nil) {
@@ -55,7 +56,15 @@ final class LandscapeFeaturesStore {
     /// A feature the farmer drew (#778). Throws, so the editor can say why
     /// and keep the drawing; reloads on success.
     func create(kind: LandscapeFeature.Kind, ring: [LandscapeFeaturesAPI.LonLat]) async throws {
-        try await LandscapeFeaturesAPI.create(parcelID: parcelID, kind: kind, ring: ring)
+        let body = LandscapeFeaturesAPI.CreateBody(kind: kind.rawValue, geometry: .init(ring: ring))
+        do {
+            try await LandscapeFeaturesAPI.create(
+                parcelID: parcelID, body, idempotencyKey: createKey.key(for: body))
+            createKey.succeeded()
+        } catch {
+            createKey.failed(error)
+            throw error
+        }
         await list.load()
     }
 
