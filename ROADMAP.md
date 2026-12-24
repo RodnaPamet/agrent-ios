@@ -762,6 +762,12 @@ NOT honouring it: **inventory**, insurance, and `grain/contracts` — the
 third grain create, which is why "grain" is never the right unit for this
 answer.
 
+**Inventory, corrected 2026-12-24 (#905)**, read in the route files: its
+writes that move stock honour the header, `inventory/receipts` (a delivery;
+the same key with another body is 409 `IDEMPOTENCY_KEY_REUSED`) and
+`inventory/lots` with its `adjust` and `receive`. The phone sends one on the
+two it uses, the delivery and `adjust` (a count).
+
 **Exchange moved after this list was written.** `POST
 /exchange/threads/[id]/messages` honours the header and returns an explicit
 `replayed: true`, so the line above is no longer true of exchange as a whole.

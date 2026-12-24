@@ -689,7 +689,8 @@ agri-saas #1985.
   every row read «FIELD». The line now shows only the parcel count.
 - **Wording:** pickers, empty states and the two refusals of the phone's own
   that said «локация» (`INVALID_LOCATION`, `PARCEL_LOCATION_MISMATCH`) now
-  say «блок». Silos and warehouses don't appear on the phone.
+  say «блок». Silos and warehouses don't appear on the phone as places;
+  what is IN the warehouse does, since #905 («Склад», below).
 
 ### Gap 4 — read-only — CLOSED 2026-09-22 as a DECISION
 
@@ -2652,3 +2653,20 @@ be read outdoors fails before any parity gap matters.
 - **Not retried by itself:** the phone still never repeats these on its own. A listing with no answer still says «Неясен резултат», and an offer typed again in a new form is a new offer.
 - **Not covered:** the tracker itself; the server does not answer that create once yet.
 - **Unverified:** no listing was sent. An older server ignores the key and behaves as before.
+
+### Built, held for the server — «Склад» and a delivery by the assistant (2026-12-24, #905)
+
+The owner asked the assistant «Можеш ли да добавиш в наличности 100 кг белите» and was told it could not, and the phone had no warehouse to do it in either.
+
+- **«Склад» in the menu,** under «Стопанство»: products (lots of one product added up), name, kind, total, «под минимума» or «под нулата», a search. For every role but a mechanisator's, on a farm with the INVENTORY module; until «Дом» has said which modules a farm has, the row shows and the server decides. «Ниски наличности» on «Дом» opens it.
+  - **Never a total across units.** A product with lots in kilograms and in litres says both.
+  - **Every page is read** before anything is added up. If a later page fails, the screen says the quantities may be incomplete.
+- **A product:** its lots, each with what is left, when it came, its expiry and price («без цена» when there is none, never 0). «Преброй» takes what the person counted and sends the difference with a reason; the lot is read again first, and if it moved meanwhile nothing goes until they have seen the new figure. «Въведи цена» sets or corrects a price.
+- **«Нова доставка»,** the «+»: product (searched among the farm's, or «Нов продукт» in place), quantity in the units of its measure, price per unit or in total, day, supplier, batch and expiry, and «Запиши и в „Разходи“» when there is a price. One request, `POST /inventory/receipts`, with one key per content: a retry after a lost answer is the same delivery. It then says what the stock was and is.
+- **The assistant** prepares a delivery (`kind: "stock_receipt"`), and «Отвори доставката» opens that form over the conversation, filled in. The same name, whatever its case and spaces, is chosen; near names are only offered; an unknown one becomes a new product. A unit the product cannot be kept in is shown, never converted.
+  - The question carries `X-Agrent-Proposals`: the kinds this phone opens, from the one list the decoder uses. An older phone sends none and is prepared no delivery.
+- **Saved is saved, for every kind:** the button becomes «Записано» for the rest of the conversation. Before, a saved entry or expense was still offered, and a second tap opened it again. Kept in memory under the turn, with none of its words.
+- **The conversation at the accessibility text sizes** opens full height and puts the keyboard away when scrolled. At half height there was room for one line of an answer, and the button of what it prepared was out of sight.
+- **A risk analysis' prepared entry** now opens «Нов запис» too. Its button did nothing.
+- **Differs from the web:** a count is typed as what is there, not as a change; the mechanisator's screen has none of it.
+- **Waiting on the server:** `POST /inventory/receipts`, the proposal and the header are on agri-saas `stock-receive`, not live. `Tests/Contract/agri-saas-routes.txt` was taken from that branch and is to be taken again from `main` once it lands. The usage event for `/inventory` is dropped until the server lists the screen.
