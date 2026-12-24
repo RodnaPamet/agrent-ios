@@ -217,10 +217,13 @@ struct ParcelMapView: View {
         }
         .toolbar {
             // Behind one ⋯ (owner, 2026-12-21, #846): this block's
-            // «Файлове за СЕУ и GPS» (#782); «Времето» (#551), only once there
-            // is a centre to ask about; and the next map mode.
+            // «Файлове за СЕУ и GPS» (#782), not to a role the server refuses
+            // every export; «Времето» (#551), only once there is a centre to
+            // ask about; and the next map mode.
             BarActions([
-                BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true },
+                offersExport
+                    ? BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true }
+                    : nil,
                 weatherCentre != nil
                     ? BarAction("Времето", systemImage: "cloud.sun",
                                 spoken: A11y.spokenNames("Времето", "Вятър", "Weather")) { weatherAt = weatherPoint() }
@@ -245,15 +248,17 @@ struct ParcelMapView: View {
                     // The way into select mode without holding the map — for
                     // VoiceOver, Switch Control, or anyone who did not know.
                     .safeAreaInset(edge: .bottom) {
-                        Button {
-                            blockShown = nil
-                            startSelection(with: block)
-                        } label: {
-                            Label(FbSelectionWords.start, systemImage: "square.dashed").frame(maxWidth: .infinity)
+                        if offersExport {
+                            Button {
+                                blockShown = nil
+                                startSelection(with: block)
+                            } label: {
+                                Label(FbSelectionWords.start, systemImage: "square.dashed").frame(maxWidth: .infinity)
+                            }
+                            .prominentButton()
+                            .accessibilityHint(FbSelectionWords.startHint)
+                            .padding()
                         }
-                        .prominentButton()
-                        .accessibilityHint(FbSelectionWords.startHint)
-                        .padding()
                     }
             }
         }
@@ -454,8 +459,7 @@ struct ParcelMapView: View {
                     } : nil,
                 // Holding a ФБ starts select mode for a СЕУ pack (#796);
                 // `onPointLongPress` below decides first, since markers (#805).
-                onBlockLongPress: mode == .orthophoto && !(people.user?.isOperator ?? false)
-                    ? { startSelection(with: $0) } : nil,
+                onBlockLongPress: offersBlockSelection ? { startSelection(with: $0) } : nil,
                 selectedBlocks: fbSelection?.ids ?? [],
                 blocksFirst: fbSelection != nil,
                 showsDeviceLocation: deviceLocation.access == .allowed,
@@ -1000,11 +1004,20 @@ struct ParcelMapView: View {
     /// ends with.
     // MARK: - ФБ select mode (#796)
 
+    /// The farm's files, for whoever may download them (agri-saas #3877).
+    private var offersExport: Bool { people.user?.mayExport ?? true }
+
+    /// Selecting ФБ leads only to the СЕУ pack, so without the export there is
+    /// nothing to select them for. On the orthophoto, and never for a
+    /// MECHANISATOR.
+    private var offersBlockSelection: Bool {
+        mode == .orthophoto && !(people.user?.isOperator ?? false) && offersExport
+    }
+
     /// A hold on the map (#805): a marker, the ФБ selection, or the question
     /// between them — `MarkerHold` decides.
     private func held(_ coordinate: CLLocationCoordinate2D, on block: OrthoBlock?) {
-        let blocksOffered = mode == .orthophoto && !(people.user?.isOperator ?? false)
-        let onBlock = blocksOffered && block != nil
+        let onBlock = offersBlockSelection && block != nil
         switch MarkerHold.outcome(onBlock: onBlock, mayAdd: people.user?.mayWrite ?? true, remembered: holdChoice) {
         case .addMarker: newMarkerAt = MarkerPoint(coordinate: coordinate)
         case .pickBlock: if let block { startSelection(with: block) }

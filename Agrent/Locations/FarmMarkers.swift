@@ -51,7 +51,8 @@ enum MarkerHold {
 
     /// - Parameters:
     ///   - onBlock: a ФБ is under the finger and ФБ selection is offered here
-    ///     (the orthophoto, for anyone but a MECHANISATOR).
+    ///     (the orthophoto, for whoever may download the СЕУ pack it makes,
+    ///     never a MECHANISATOR).
     ///   - mayAdd: this person may add markers (writers).
     ///   - remembered: the answer given earlier this visit, if any.
     static func outcome(onBlock: Bool, mayAdd: Bool, remembered: MarkerHoldChoice?) -> Outcome {

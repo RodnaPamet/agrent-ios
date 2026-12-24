@@ -2,7 +2,7 @@ import SwiftUI
 
 struct LocationsView: View {
     @State private var store = LocationsStore()
-    /// Who is offered the import (`SpatialImportAccess`).
+    /// Who is offered the import (`SpatialImportAccess`) and the packs.
     @State private var people = CurrentUserStore.shared
     /// «Импорт на граници» is open (#712).
     @State private var importing = false
@@ -20,6 +20,8 @@ struct LocationsView: View {
     enum LocationsMode: Hashable { case blocks, districts }
 
     private var offersImport: Bool { SpatialImportAccess.offered(to: people.user) }
+    /// «Файлове за СЕУ и GPS», for whoever may download the farm's files.
+    private var offersExport: Bool { people.user?.mayExport ?? true }
 
     var body: some View {
         RoutedStack {
@@ -54,7 +56,8 @@ struct LocationsView: View {
             .toolbar {
                 // Behind one ⋯ (owner, 2026-12-21, #846: «+» stays a button,
                 // other actions behind ⋯; a single one stays a button):
-                // - the whole farm's packs, «Файлове за СЕУ и GPS» (#782);
+                // - the whole farm's packs, «Файлове за СЕУ и GPS» (#782), not
+                //   to a role the server refuses every export (agri-saas #3877);
                 // - «Наклон на улица» (agri-saas #3597), the platform farm's
                 //   only for now (owner 2026-12-19);
                 // - «Импорт на граници» (#712), not a «+», so in the menu too:
@@ -62,7 +65,9 @@ struct LocationsView: View {
                 //   (`SpatialImportAccess`), and only once the blocks are known
                 //   — the window's first choice is made from them.
                 BarActions([
-                    BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true },
+                    offersExport
+                        ? BarAction(ExportsWords.title, systemImage: "square.and.arrow.up.on.square") { exporting = true }
+                        : nil,
                     farms.activeFarm?.offersStreetSlope == true
                         ? BarAction(StreetSlopeWords.title, systemImage: "mountain.2",
                                     spoken: A11y.Spoken.streetSlope) { streetSlope = true }

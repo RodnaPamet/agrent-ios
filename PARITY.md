@@ -2635,3 +2635,12 @@ be read outdoors fails before any parity gap matters.
 - **After it:** the profile is read again and shows «В процес на проверка». It never says the number was accepted. A lost answer is never sent again by itself: the profile says whether it was filed.
 - **Differs from the web:** the question before sending, and the note about ten digits.
 - **Unverified:** no number has been submitted to the real server.
+
+### Matched — no download for a role without the export right, and leaving Sign in with Apple (2026-12-24, agri-saas #3877)
+
+- **The right:** the server refuses every export and generated file to a role whose `reports.export` is off. The phone reads `permissions.canExport` for the open farm (`CurrentUser.mayExport`). Not told, as from an older server or a farm remembered before the field, still offers it.
+- **Hidden without it:** «Дневник (PDF)» over the journal; «Изтегли PDF» and «Дневник на стопанството» on an entry; the same button, and the note that promises it, after recording; «Файлове за СЕУ и GPS» on «Карта» and on a block's map; the whole ФБ selection, since it leads only to «Изтегли за СЕУ»; and the ДНЕВНИК the assistant offers. Holding a ФБ then adds a marker, or does nothing for a person who may not add one. A screen left with no action has no button in the bar.
+- **Not hidden:** documents and photos somebody uploaded, reading an invoice, a public page's share kit and its printed card. The server does not gate them by this right.
+- **Custom roles:** the server sends the custom role's own export right as `canExport`, on `/me` and in the farm list. A server older than 2026-12-24 answered from the base role alone; there a hidden or a refused button could be wrong, and the refusal is a sentence that can be read.
+- **«Изтриване на профила»** ends with how to remove Agrent from one's Apple account, in the web delete screen's words. The server keeps no Apple token, so it cannot do it. Everyone sees it, as the page does not know who uses Apple.
+- **Unverified:** written without Xcode, so not compiled or run by its author: CI is the first build. No role without the right has been signed in on a phone.

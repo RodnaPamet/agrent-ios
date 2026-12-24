@@ -72,6 +72,20 @@ final class AccountDeletionTests: XCTestCase {
         }
     }
 
+    /// The server keeps no Apple token, so the page tells the person how to
+    /// remove Agrent from their Apple account: the web's sentence, word for word.
+    func testThePageSaysHowToLeaveSignInWithApple() throws {
+        XCTAssertEqual(AccountDeletionText.explanation.last,
+                       "Ако влизате с Apple, премахнете и връзката с Agrent от своя Apple акаунт: "
+                       + "«Настройки» → Вашето име → «Вход с Apple» → Agrent. Това можете да направите само Вие.")
+        XCTAssertEqual(AccountDeletionText.explanation.count, 5, "the notice's paragraphs stay")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let view = try String(contentsOf: root.appendingPathComponent("Agrent/Account/DeleteAccountView.swift"),
+                              encoding: .utf8)
+        XCTAssertTrue(SignOutHygieneTests.code(view).contains("ForEach(Words.explanation, id: \\.self)"),
+                      "every paragraph is drawn")
+    }
+
     /// Past the grace period there is nothing to cancel, and the app says so.
     func testAnErasedAccountIsSaidInBulgarian() {
         let text = UserMessage.httpText(status: 404, code: "ACCOUNT_ALREADY_ERASED",

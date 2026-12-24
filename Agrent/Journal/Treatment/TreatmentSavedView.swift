@@ -56,6 +56,8 @@ struct TreatmentSavedView: View {
     @State private var generating = false
     @State private var failure: String?
     @State private var document: URL?
+    /// Whose right decides whether the ДНЕВНИК is offered.
+    @State private var people = CurrentUserStore.shared
     @AccessibilityFocusState private var focus: Landing?
 
     /// Where VoiceOver lands: the title, or the note when a change was lost
@@ -65,6 +67,10 @@ struct TreatmentSavedView: View {
     private var total: TreatmentPlace.Total {
         TreatmentPlace.total(saved.fields, treated: saved.record.treatedAreas)
     }
+
+    /// The ДНЕВНИК, for whoever may download the farm's files (agri-saas
+    /// #3877): neither the button nor the note that promises it otherwise.
+    private var offersExport: Bool { people.user?.mayExport ?? true }
 
     /// The area is never presented as complete when it is not.
     private var withoutAreaNote: String {
@@ -120,7 +126,7 @@ struct TreatmentSavedView: View {
             // of its own (#439), and prints in the farm's diary instead.
             // A sowing has none either: it is in neither БАБХ table (owner,
             // 2026-10-25), and the route refuses it (`NOT_IN_BABH_REGISTER`).
-            if saved.record.activity != nil || !saved.record.kind.isInBabhRegister {
+            if saved.record.activity != nil || !saved.record.kind.isInBabhRegister || !offersExport {
                 EmptyView()
             } else if saved.waiting != nil {
                 Section {

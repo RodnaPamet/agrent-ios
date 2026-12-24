@@ -261,9 +261,9 @@ private struct AssistantTurnView: View {
                     }
                 }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
-                // made when tapped, from what is recorded. Reading it needs
-                // no write right.
-                if let document {
+                // made when tapped, from what is recorded. It needs no write
+                // right but the export's (agri-saas #3877).
+                if let document, people.user?.mayExport ?? true {
                     AssistantDocumentButton(document: document)
                 }
                 if let note {
