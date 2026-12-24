@@ -2654,7 +2654,7 @@ be read outdoors fails before any parity gap matters.
 - **Not covered:** the tracker itself; the server does not answer that create once yet.
 - **Unverified:** no listing was sent. An older server ignores the key and behaves as before.
 
-### Built, held for the server — «Склад» and a delivery by the assistant (2026-12-24, #905)
+### Matched — «Склад» and a delivery by the assistant (2026-12-24, #905)
 
 The owner asked the assistant «Можеш ли да добавиш в наличности 100 кг белите» and was told it could not, and the phone had no warehouse to do it in either.
 
@@ -2675,4 +2675,4 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A locked menu is not gold** (`MenuPicker`, for every form): the unit of a delivery whose outcome is not known cannot be changed, and gold said that it could.
 - **A risk analysis' prepared entry** now opens «Нов запис» too. Its button did nothing.
 - **Differs from the web:** a count is typed as what is there, not as a change; the mechanisator's screen has none of it.
-- **Waiting on the server:** `POST /inventory/receipts`, the proposal and the header are on agri-saas `stock-receive`, not live. `Tests/Contract/agri-saas-routes.txt` was taken from that branch and is to be taken again from `main` once it lands. The usage event for `/inventory` is dropped until the server lists the screen.
+- **On the server:** `POST /inventory/receipts` is live since 2026-12-25 (agri-saas #3918). The proposal and the header are agri-saas #3929: until it is live the assistant prepares no delivery, and the form is opened by hand. The usage event for `/inventory` is dropped until the server lists the screen.
