@@ -153,6 +153,7 @@ enum AssistantText {
     /// Under its button after a save whose answer was lost: the form it
     /// opens is the same one, still able to ask again.
     static let deliveryUnknown = "Може вече да е записана. Отворете я и натиснете „Опитай пак“ или проверете в „Склад“."
+    static let costUnknown = "Може вече да е записан. Отворете го и натиснете „Опитай пак“ или проверете в „Разходи“."
     /// In the button's place once the person has saved what it opened.
     static let saved = "Записано"
     /// The same, when the answer prepared several and each says which it is.

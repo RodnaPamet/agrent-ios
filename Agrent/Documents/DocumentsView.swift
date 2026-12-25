@@ -44,7 +44,7 @@ private struct DocumentsScreen: View {
     @State private var confirming = false
     @State private var showsMessage = false
     /// A document read into expenses (#482): «От фактура» once it has lines.
-    @State private var invoice: InvoiceReview?
+    @State private var invoice: InvoiceForm?
     /// «Към разходи» before the person has agreed to AI processing (#852):
     /// the question first, as «Нов разход» asks before its scan, and the
     /// document is read once they have.
@@ -98,7 +98,7 @@ private struct DocumentsScreen: View {
                 }
             }
             .sheet(item: $invoice) { review in
-                InvoiceReviewView(review: review, crops: []) {}
+                InvoiceReviewView(form: review, crops: []) {}
             }
             // After the sheet has gone; «Не сега» leaves the document
             // waiting, and the next «Към разходи» replaces it.
@@ -328,6 +328,11 @@ private struct DocumentsScreen: View {
             return
         }
         guard opening == nil else { return }
+        // One whose answer was lost is settled first (#918).
+        if let unanswered = InvoiceForms.shared.unanswered() {
+            invoice = unanswered
+            return
+        }
         opening = document.id
         defer { opening = nil }
         do {
@@ -335,7 +340,7 @@ private struct DocumentsScreen: View {
             if scan.lines.isEmpty {
                 store.message = UserMessage.bulgarian["INVOICE_NO_USABLE_LINES"]
             } else {
-                invoice = InvoiceReview(scan, crops: [])
+                invoice = InvoiceForm(InvoiceReview(scan, crops: []))
             }
         } catch {
             store.message = UserMessage.text(for: error)

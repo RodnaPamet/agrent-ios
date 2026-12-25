@@ -7,27 +7,18 @@ import SwiftUI
 struct InvoiceReviewView: View {
     let onSaved: () -> Void
 
-    @State private var review: InvoiceReview
+    @State private var form: InvoiceForm
     @State private var crops: [CropChoice]
-    @State private var nonce: String
-    @State private var saving = false
-    @State private var failure: String?
-    /// The last save's answer was lost: it may be in the books, so it is not
-    /// sent again from here (the owner's rule for a cost, 2026-09-25).
-    @State private var answerLost = false
 
     @Environment(\.dismiss) private var dismiss
 
-    /// - Parameter nonce: what a retry of the same lines is recognised by.
-    ///   The conversation passes the turn's own, so an expense whose answer
-    ///   was lost, opened again from the same button, is not booked twice.
-    init(review: InvoiceReview, crops: [CropChoice], nonce: String = UUID().uuidString,
-         onSaved: @escaping () -> Void) {
-        _nonce = State(initialValue: nonce)
-        _review = State(initialValue: review)
+    init(form: InvoiceForm, crops: [CropChoice], onSaved: @escaping () -> Void) {
+        _form = State(initialValue: form)
         _crops = State(initialValue: crops)
         self.onSaved = onSaved
     }
+
+    private var review: InvoiceReview { form.review }
 
     var body: some View {
         NavigationStack {
@@ -43,11 +34,9 @@ struct InvoiceReviewView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if let failure {
-                    Section {
-                        Text(failure)
-                            .foregroundStyle(Palette.error)
-                            .fixedSize(horizontal: false, vertical: true)
+                if let failure = form.failure {
+                    Section(titled: failure.isUnknown ? "Неясен резултат" : "Не е записано") {
+                        StockWriteFailureRow(failure: failure)
                     }
                 }
                 ForEach(Array(review.rows.indices), id: \.self) { index in
@@ -58,27 +47,32 @@ struct InvoiceReviewView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отказ") { dismiss() }
-                        .disabled(saving)
+                        .disabled(form.saving)
                         .accessibilityInputLabels(A11y.Spoken.cancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving {
+                    if form.saving {
                         ProgressView()
+                    } else if form.isUnknown {
+                        Button("Опитай пак") { Task { await save() } }
+                            .accessibilityInputLabels(A11y.spokenNames("Опитай пак", "Опитай", "Retry"))
                     } else {
                         Button("Запиши") { Task { await save() } }
-                            .disabled(review.sheet == nil || answerLost)
+                            .disabled(!form.maySave)
                             .accessibilityInputLabels(A11y.Spoken.save)
                     }
                 }
             }
-            .interactiveDismissDisabled(saving)
+            .interactiveDismissDisabled(form.saving)
             .task { if crops.isEmpty { await loadCrops() } }
+            // With its answer lost it is kept, and opened again as it is.
+            .onDisappear { InvoiceForms.shared.putAway(form) }
         }
     }
 
     @ViewBuilder
     private func rowSection(_ index: Int) -> some View {
-        let row = $review.rows[index]
+        let row = $form.review.rows[index]
         Section(titled: "Ред \(index + 1)") {
             MenuPicker("Вид", selection: row.category, value: row.wrappedValue.category.label) {
                 ForEach(CostCategory.selectable, id: \.self) { Text($0.label).tag($0) }
@@ -105,13 +99,13 @@ struct InvoiceReviewView: View {
             }
             if review.rows.count > 1 {
                 Button("Премахни реда", role: .destructive) {
-                    review.rows.remove(at: index)
+                    form.review.rows.remove(at: index)
                 }
-                .disabled(saving || answerLost)
+                .disabled(form.locked)
                 .accessibilityInputLabels(A11y.spokenNames("Премахни реда", "Премахни"))
             }
         }
-        .disabled(saving || answerLost)
+        .disabled(form.locked)
     }
 
     static func row(of problem: InvoiceReview.Problem) -> Int? {
@@ -130,27 +124,8 @@ struct InvoiceReviewView: View {
     }
 
     private func save() async {
-        guard let sheet = review.sheet, !saving, !answerLost else { return }
-        saving = true
-        failure = nil
-        defer { saving = false }
-        do {
-            _ = try await CostsAPI.createSheet(
-                sheet, idempotencyKey: CostIdempotencyKey.mint(nonce: nonce, draft: sheet))
-            onSaved()
-            dismiss()
-        } catch let error as URLError {
-            answerLost = true
-            failure = UserMessage.text(for: error)
-                + " Разходите може да са записани. Проверете «Разходи» в Калкулатора, преди да ги въведете отново."
-        } catch {
-            failure = UserMessage.text(for: error)
-        }
+        guard await form.save() else { return }
+        onSaved()
+        dismiss()
     }
-}
-
-extension InvoiceReview: Identifiable {
-    /// The invoice's file, or for a prepared expense its one row's id —
-    /// stable for as long as the review is on screen.
-    var id: String { invoiceFileId ?? "proposed-\(rows.first?.id.uuidString ?? "")" }
 }
