@@ -110,6 +110,7 @@ final class FixtureSeamTests: XCTestCase {
             (LocationsAPI.rateUnitsPath, "units-rate"),
             (InventoryAPI.unitsPath, "units"),
             (InventoryAPI.lotsPath(), "inventory-lots"),
+            (InventoryAPI.countPath, "inventory-count"),
             (InventoryAPI.lotPath("lot_fixture_2"), "inventory-lot"),
             (WorkItemAPI.listPath, "tasks-list"),
             (NotificationsAPI.listPath, "notifications-list"),
@@ -495,6 +496,7 @@ final class FixtureSeamTests: XCTestCase {
         ("units-rate", { _ = try await LocationsAPI.decodeUnits(from: $0) }),
         // #905: «Склад» and «Нова доставка».
         ("units", { _ = try await LocationsAPI.decodeUnits(from: $0) }),
+        ("inventory-count", { _ = try await APIClient.shared.decode($0, as: StockCountView.self) }),
         ("inventory-lots", { _ = try await InventoryAPI.decodeLots(from: $0) }),
         ("inventory-lot", { _ = try await APIClient.shared.decode($0, as: InventoryLot.self) }),
         // #384: «Ново мероприятие»'s crops, and the one crop's parcels.

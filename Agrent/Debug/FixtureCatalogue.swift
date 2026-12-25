@@ -214,6 +214,8 @@ enum FixtureCatalogue {
         // One of them alone: a count reads its lot again before it is sent.
         (InventoryAPI.lotPath("lot_fixture_2"), "inventory-lot"),
         (InventoryAPI.unitsPath, "units"),
+        // #906: a farm that has never counted. Saving one is a write: 501.
+        (InventoryAPI.countPath, "inventory-count"),
         // agrent-ios#384: the farm's crops for «Ново мероприятие». ONE crop,
         // so the flow chooses it as it would on a one-crop farm.
         (ParcelsByCropAPI.path, "parcels-by-crop"),

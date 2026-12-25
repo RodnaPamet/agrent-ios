@@ -25,8 +25,14 @@ private struct InventoryScreen: View {
     @State private var query = ""
     @State private var receiving = false
     @State private var changes = StockChanges.shared
+    @State private var flags = FeatureFlags.shared
+    @State private var counting = false
+    /// When the diary started deducting (#906); nil until it is read.
+    @State private var use: StockCountView?
+    @State private var counted: String?
 
     private var mayWrite: Bool { people.user?.mayWrite == true }
+    private var mayCount: Bool { mayWrite && flags.isOn(InventoryAPI.countFlag) }
 
     var body: some View {
         content
@@ -39,11 +45,27 @@ private struct InventoryScreen: View {
                 if mayWrite {
                     ScreenAction(title: "Нова доставка", spoken: A11y.Spoken.newDelivery) { receiving = true }
                 }
+                if mayCount {
+                    BarActions([
+                        BarAction("Преброяване", systemImage: "checklist",
+                                  spoken: A11y.spokenNames("Преброяване", "Преброй", "Count")) { counting = true },
+                    ])
+                }
             }
             .navigationDestination(for: StockProductRoute.self) { route in
                 StockProductView(id: route.id, store: store).floatingBack()
             }
             .sheet(isPresented: $receiving) { StockReceiptView() }
+            .sheet(isPresented: $counting) { FirstCountView { counted = $0 } }
+            .alert("Преброяването е записано", isPresented: Binding(get: { counted != nil }, set: { if !$0 { counted = nil } }),
+                   presenting: counted) { _ in
+                Button("Затвори", role: .cancel) {}
+            } message: { Text($0) }
+            // Again after every write: the count is one of them.
+            .task(id: UseKey(offered: mayCount, revision: changes.revision)) {
+                guard mayCount else { return use = nil }
+                if let read = try? await InventoryAPI.countView() { use = read }
+            }
             .task { if store.stock.value == nil { await store.load() } }
             // Saved or not known, from here, from a product or from the
             // conversation: either way the shelves are read again.
@@ -73,8 +95,9 @@ private struct InventoryScreen: View {
         EmptyState(
             "Складът е празен",
             icon: "shippingbox",
-            message: mayWrite
-                ? "Запишете първата доставка: какво е дошло и колко."
+            message: mayCount
+                ? "Пребройте какво имате, или запишете първата доставка."
+                : mayWrite ? "Запишете първата доставка: какво е дошло и колко."
                 : "Тук ще са продуктите, когато някой запише доставка."
         ) {
             if mayWrite {
@@ -83,7 +106,18 @@ private struct InventoryScreen: View {
                     .controlSize(.large)
                     .accessibilityInputLabels(A11y.Spoken.newDelivery)
             }
+            if mayCount {
+                Button("Преброяване") { counting = true }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityInputLabels(A11y.spokenNames("Преброяване", "Преброй", "Count"))
+            }
         }
+    }
+
+    private struct UseKey: Hashable {
+        let offered: Bool
+        let revision: Int
     }
 
     private func list(_ products: [StockProduct], incomplete: Bool) -> some View {
@@ -92,6 +126,7 @@ private struct InventoryScreen: View {
             Group {
                 SearchField(text: $query, prompt: "Име на продукт", title: "Търсене в склада") {}
                     .listRowSeparator(.hidden)
+                if let use, query.isEmpty { StockUseNotice(from: use.stockUseFrom) { counting = true } }
                 if incomplete {
                     RefusalNote(
                         text: "Не всички партиди се заредиха. Количествата може да са непълни.",
