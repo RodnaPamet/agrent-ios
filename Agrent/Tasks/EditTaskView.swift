@@ -18,12 +18,18 @@ struct EditTaskView: View {
     @State private var saving = false
     @State private var failure: String?
 
-    init(item: WorkItem, onSaved: @escaping @MainActor () async -> Void) {
+    /// The assistant's changes (#907), read over the fields they went into.
+    private let proposedLines: [ProposedLines.Line]
+
+    init(item: WorkItem, proposed: [AssistantProposal.FieldChange] = [],
+         onSaved: @escaping @MainActor () async -> Void) {
         self.item = item
         self.onSaved = onSaved
         let draft = TaskEdit.draft(from: item)
         _original = State(initialValue: draft)
-        _draft = State(initialValue: draft)
+        let edit = ProposedTaskEdit(proposed, to: draft)
+        proposedLines = edit.lines
+        _draft = State(initialValue: edit.draft)
     }
 
     private var changes: TaskEdit.Changes { TaskEdit.changes(from: original, to: draft) }
@@ -36,6 +42,11 @@ struct EditTaskView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !proposedLines.isEmpty {
+                    FormListSection(AssistantText.changesHeading) {
+                        ProposedLineRows(lines: proposedLines)
+                    }
+                }
                 TaskFormFields(
                     draft: $draft,
                     choices: TaskEdit.choices(AssignableUsersStore.choices(people.state.value, me: me),

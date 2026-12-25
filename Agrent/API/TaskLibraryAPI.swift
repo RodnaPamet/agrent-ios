@@ -86,6 +86,19 @@ struct TaskSeed: Equatable, Sendable {
     /// `metadataJson` as the web's form stores it, so the task keeps its
     /// type — and can itself be saved as a template.
     var farmTaskType: String?
+    /// What the assistant heard (#907): the day, the person and the fields.
+    /// The library has none of these; there they are the farmer's, every time.
+    var due: Date?
+    var assigneeID: String?
+    /// The person as they were named in the chat, shown until the farm's
+    /// people load. nil with an id is the asker themself.
+    var assigneeName: String?
+    var parcels: [Parcel] = []
+
+    struct Parcel: Equatable, Sendable {
+        let id: String
+        let label: String
+    }
 
     /// Computed, not stored: nothing here outlives a sign-out (`SessionReset`).
     static var blank: TaskSeed { TaskSeed() }

@@ -140,12 +140,16 @@ enum UITestSeam {
     static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
     static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
 
+    /// And with three forms in one answer, one a correction (#907).
+    static let assistantFormsArgument = "AGRENT_UITEST_ASSISTANT_FORMS"
+
     /// The canned answer the assistant gives in this run.
     static let assistantStream: String = {
         let arguments = ProcessInfo.processInfo.arguments
         if isDelivery { return "assistant-stream-delivery" }
         if arguments.contains(assistantPageArgument) { return "assistant-stream-page" }
         if arguments.contains(assistantChoicesArgument) { return "assistant-stream-choices" }
+        if arguments.contains(assistantFormsArgument) { return "assistant-stream-forms" }
         return "assistant-stream-answer"
     }()
 

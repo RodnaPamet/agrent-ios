@@ -15,9 +15,20 @@ struct CloseTaskSheet: View {
     let submit: (TaskCloseAnswers) async -> String?
     let cancel: () -> Void
 
-    @State private var answers = TaskCloseAnswers()
+    @State private var answers: TaskCloseAnswers
     @State private var sending = false
     @State private var refusal: String?
+
+    /// `starting` is what the assistant heard (#907). It answers the
+    /// questions that were answered in the chat and leaves the others open;
+    /// «Завърши» stays off until all of them are.
+    init(asksWeeds: Bool, starting: TaskCloseAnswers = TaskCloseAnswers(),
+         submit: @escaping (TaskCloseAnswers) async -> String?, cancel: @escaping () -> Void) {
+        self.asksWeeds = asksWeeds
+        self.submit = submit
+        self.cancel = cancel
+        _answers = State(initialValue: starting)
+    }
 
     private var tooLong: Bool { TaskCloseRules.isTooLong(answers, asksWeeds: asksWeeds) }
     private var ready: Bool { TaskCloseRules.isComplete(answers, asksWeeds: asksWeeds) && !tooLong }

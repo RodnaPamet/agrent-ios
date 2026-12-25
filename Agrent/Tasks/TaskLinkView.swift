@@ -6,13 +6,23 @@ import SwiftUI
 /// task's id. So the task is read first and its screen is shown from it.
 /// The read is cache-first, so the screen's own read of the same task
 /// answers at once.
+///
+/// The assistant opens it too (#907), to close a task: with `closing` the
+/// three questions open by themselves over the task, answered as far as the
+/// chat went.
 struct TaskLinkView: View {
     let id: String
 
     @State private var store: TaskDetailStore
 
-    init(id: String) {
+    /// The answers the assistant heard, and what to do once the task closed.
+    private let closing: TaskCloseAnswers?
+    private let onClosed: () -> Void
+
+    init(id: String, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {}) {
         self.id = id
+        self.closing = closing
+        self.onClosed = onClosed
         _store = State(initialValue: TaskDetailStore(id: id))
     }
 
@@ -26,7 +36,7 @@ struct TaskLinkView: View {
             case .failed(let message):
                 ErrorState(message: message) { await store.load() }
             case .loaded(let item, _):
-                TaskDetailView(summary: WorkItemSummary(item: item))
+                TaskDetailView(summary: WorkItemSummary(item: item), closing: closing, onClosed: onClosed)
             }
         }
         .task { if store.state.value == nil { await store.load() } }

@@ -61,7 +61,7 @@ struct AssistantSheet: View {
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
-                                              onSaved: { store.markSaved(turn.id) })
+                                              onSaved: { store.markSaved($0) })
                                 .id(turn.id)
                         }
                     }
@@ -75,16 +75,16 @@ struct AssistantSheet: View {
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: store.turns) {
                     guard let last = store.turns.last else { return }
-                    show(last.id, in: proxy)
+                    show(last, in: proxy)
                 }
                 // What it prepared is what comes next, so the keyboard goes
                 // out of its way. Watched on its own: an answer changes the
                 // turns several times in one frame, and SwiftUI does not call
                 // `onChange` for every one. The one it left out was this one.
                 .onChange(of: prepared) {
-                    guard let prepared else { return }
+                    guard prepared != nil, let last = store.turns.last else { return }
                     keyboardAway += 1
-                    show(prepared, in: proxy)
+                    show(last, in: proxy)
                 }
                 // Pages to choose from are a tap, not a sentence: at the
                 // largest text the keyboard covered every one of them.
@@ -198,15 +198,17 @@ struct AssistantSheet: View {
         }
     }
 
-    /// The end of a turn, or the button to what it prepared. The button in
+    /// The end of a turn, or the first button to what it prepared. The button in
     /// the middle, with some of the answer over it and the note under it: at
     /// the largest sizes the note alone fills the screen, and a promotion or
     /// a warning can stand under it at any size.
-    private func show(_ turn: UUID, in proxy: ScrollViewProxy) {
+    private func show(_ turn: AssistantStore.Turn, in proxy: ScrollViewProxy) {
         withAnimation {
-            proxy.scrollTo(turn, anchor: .bottom)
+            proxy.scrollTo(turn.id, anchor: .bottom)
             // Not there for somebody who may not write: the end stands.
-            proxy.scrollTo(AssistantTurnView.preparedID(turn), anchor: .center)
+            if let first = turn.prepared.first {
+                proxy.scrollTo(AssistantTurnView.preparedID(first.id), anchor: .center)
+            }
         }
     }
 
@@ -215,10 +217,8 @@ struct AssistantSheet: View {
         store.turns.last.flatMap { $0.choices.isEmpty ? nil : $0.id }
     }
 
-    /// The last turn, when its answer came with a form to open.
-    private var prepared: UUID? {
-        store.turns.last.flatMap { $0.opensForm ? $0.id : nil }
-    }
+    /// The first form of the last turn, when its answer came with any.
+    private var prepared: UUID? { store.turns.last?.prepared.first?.id }
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -258,18 +258,23 @@ private struct AssistantTurnView: View {
     let openPage: (AssistantScreenTarget) -> Void
     /// Its page waits for a form the person has open.
     let held: Bool
-    let onSaved: () -> Void
+    /// The form that was saved, by its own id: an answer can hold several.
+    let onSaved: (UUID) -> Void
     @State private var people = CurrentUserStore.shared
     @Environment(AppRouter.self) private var router: AppRouter?
     /// A prepared expense the person chose to open. Over the conversation,
     /// not instead of it: unlike «Нов запис» it belongs to no tab, and the
     /// person may want to ask the next thing once it is saved.
-    @State private var costReview: InvoiceReview?
+    @State private var costReview: PreparedCost?
     /// A prepared delivery, over the conversation too (#905).
     @State private var delivery: PreparedDelivery?
+    /// Whose delivery is up, for when it goes: by then `delivery` is nil.
+    @State private var openedDelivery: UUID?
+    /// One of the daily forms (#907), over the conversation as well.
+    @State private var opened: PreparedForm?
 
-    /// The button to the prepared record inside a turn, to scroll to.
-    static func preparedID(_ turn: UUID) -> String { "prepared-\(turn.uuidString)" }
+    /// The button to a prepared record inside a turn, to scroll to.
+    static func preparedID(_ form: UUID) -> String { "prepared-\(form.uuidString)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -302,7 +307,7 @@ private struct AssistantTurnView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AssistantText.writing)
-            case .answered(let text, let links, let note, let proposal, let promotions, let document):
+            case .answered(let text, let links, let note, _, let promotions, let document):
                 // Paragraphs, lists and tables as blocks (owner, 2026-11-01:
                 // tables reached the screen as rows of «|»). VoiceOver hears
                 // the words, never the Markdown marks.
@@ -327,11 +332,12 @@ private struct AssistantTurnView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // A prepared record: the usual form, filled, for the person
-                // to check and save. Only for someone who may write, and
-                // only a draft this phone has a form for.
-                if let proposal, people.user?.mayWrite ?? false {
-                    prepared(proposal)
+                // The prepared records: the usual forms, filled, for the
+                // person to check and save, each with its own button and its
+                // own «Записано» (#907). Only for someone who may write, and
+                // only drafts this phone has a form for.
+                if people.user?.mayWrite ?? false {
+                    ForEach(turn.prepared) { prepared($0) }
                 }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
@@ -361,13 +367,17 @@ private struct AssistantTurnView: View {
         // The review saves through the ordinary batch with its own
         // idempotency key, so a retry after a lost answer is not a second
         // cost. With no crops passed it reads them itself, as from «Документи».
-        .sheet(item: $costReview) { review in
-            InvoiceReviewView(review: review, crops: [], nonce: turn.id.uuidString, onSaved: onSaved)
+        .sheet(item: $costReview) { cost in
+            InvoiceReviewView(review: cost.review, crops: [], nonce: cost.id.uuidString,
+                              onSaved: { CostChanges.shared.changed(); onSaved(cost.id) })
         }
         .sheet(item: $delivery) {
-            store.closeDelivery(for: turn.id)
+            if let openedDelivery { store.closeDelivery(for: openedDelivery) }
         } content: { delivery in
-            StockReceiptView(form: delivery.form, onSaved: onSaved)
+            StockReceiptView(form: delivery.form, onSaved: { onSaved(delivery.id) })
+        }
+        .sheet(item: $opened) { form in
+            PreparedFormSheet(proposal: form.proposal) { onSaved(form.id) }
         }
     }
 
@@ -401,45 +411,59 @@ private struct AssistantTurnView: View {
         }
     }
 
-    /// What the answer prepared: «Нов запис» (owner, 2026-10-31), an expense
-    /// (owner, 2026-11-20) or a delivery (#905) — or, once it is saved, that
-    /// it is.
+    /// One thing the answer prepared: «Нов запис» (owner, 2026-10-31), an
+    /// expense (owner, 2026-11-20), a delivery (#905) or a daily form (#907)
+    /// — or, once it is saved, that it is.
     @ViewBuilder
-    private func prepared(_ proposal: AssistantProposal) -> some View {
-        let entry = proposal.entry()
-        let cost = proposal.costReview()
-        let receipt = proposal.delivery
-        if store.waiting.contains(turn.id), entry != nil {
+    private func prepared(_ form: PreparedForm) -> some View {
+        let entry = form.proposal.entry()
+        let cost = form.proposal.costReview()
+        if store.waiting.contains(form.id), entry != nil {
             Label(AssistantText.waiting, systemImage: "tray.and.arrow.up")
                 .font(.subheadline)
                 .foregroundStyle(Palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-        } else if store.saved.contains(turn.id), entry != nil || cost != nil || receipt != nil {
-            Label(AssistantText.saved, systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.success)
-                .accessibilityElement(children: .combine)
+        } else if store.saved.contains(form.id) {
+            saved(form)
         } else if let entry {
-            preparedButton(AssistantText.openEntry, icon: "square.and.pencil", spoken: "Нов запис",
+            preparedButton(form.id, AssistantText.openEntry, icon: "square.and.pencil", spoken: "Нов запис",
                            note: AssistantText.preparedNote) {
-                open(PreparedEntry(id: turn.id, draft: entry))
+                open(PreparedEntry(id: form.id, draft: entry))
             }
         } else if let cost {
-            preparedButton(AssistantText.openCost, icon: "eurosign.circle", spoken: "Разход",
-                           note: AssistantText.preparedCostNote) { costReview = cost }
-        } else if let receipt {
-            let unknown = store.deliveryIsUnknown(turn.id)
-            preparedButton(AssistantText.openDelivery, icon: AppSurface.inventory.icon, spoken: "Доставка",
+            preparedButton(form.id, AssistantText.openCost, icon: "eurosign.circle", spoken: "Разход",
+                           note: AssistantText.preparedCostNote) {
+                costReview = PreparedCost(id: form.id, review: cost)
+            }
+        } else if let receipt = form.proposal.delivery {
+            let unknown = store.deliveryIsUnknown(form.id)
+            preparedButton(form.id, AssistantText.openDelivery, icon: AppSurface.inventory.icon, spoken: "Доставка",
                            note: unknown ? AssistantText.deliveryUnknown : AssistantText.preparedDeliveryNote,
                            warns: unknown) {
-                delivery = PreparedDelivery(id: turn.id, form: store.deliveryForm(for: turn.id, fields: receipt))
+                openedDelivery = form.id
+                delivery = PreparedDelivery(id: form.id, form: store.deliveryForm(for: form.id, fields: receipt))
+            }
+        } else if let card = PreparedFormCard(form.proposal) {
+            preparedButton(form.id, card.title, icon: card.icon, spoken: card.spoken, note: card.note) {
+                opened = form
             }
         }
     }
 
-    private func preparedButton(_ title: String, icon: String, spoken: String, note: String, warns: Bool = false,
-                                action: @escaping () -> Void) -> some View {
+    /// «Записано» — and which one, when the answer prepared several: three
+    /// lines saying the same word would not tell what is still to be saved.
+    private func saved(_ form: PreparedForm) -> some View {
+        let name = turn.prepared.count > 1 ? PreparedFormCard.name(form.proposal) : nil
+        return Label(name.map(AssistantText.saved(_:)) ?? AssistantText.saved, systemImage: "checkmark.circle.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Palette.success)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+    }
+
+    private func preparedButton(_ id: UUID, _ title: String, icon: String, spoken: String, note: String,
+                                warns: Bool = false, action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(action: action) {
                 // Hyphenated where AX5 has to break it; spoken as written.
@@ -448,7 +472,7 @@ private struct AssistantTurnView: View {
             }
             .accessibilityLabel(title)
             .accessibilityInputLabels(A11y.spokenNames(title, spoken))
-            .id(Self.preparedID(turn.id))
+            .id(Self.preparedID(id))
             Text(note)
                 .font(.footnote)
                 .foregroundStyle(warns ? Palette.warning : Palette.secondaryText)
@@ -457,19 +481,16 @@ private struct AssistantTurnView: View {
     }
 }
 
-extension AssistantStore.Turn {
-    /// The answer came with a record this phone has a form for.
-    var opensForm: Bool {
-        guard case .answered(_, _, _, let proposal?, _, _) = phase else { return false }
-        return proposal.entry() != nil || proposal.costReview() != nil || proposal.delivery != nil
-    }
-}
-
-/// A prepared entry on its way into «Нов запис», under the id of the turn
-/// that prepared it: saved, that turn says «Записано», or that it waits.
+/// A prepared entry on its way into «Нов запис», under the id of the form
+/// it is: saved, its place says «Записано», or that it waits.
 struct PreparedEntry: Identifiable {
     let id: UUID
     let draft: TreatmentDraft
+}
+
+private struct PreparedCost: Identifiable {
+    let id: UUID
+    let review: InvoiceReview
 }
 
 private struct PreparedDelivery: Identifiable {

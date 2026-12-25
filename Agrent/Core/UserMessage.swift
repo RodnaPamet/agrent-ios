@@ -844,6 +844,10 @@ enum UserMessage {
             "Тази мярка не може да се превърне в мярката, в която водите продукта.",
         "LOT_CODE_ALREADY_EXISTS": "Вече има партида с този номер за продукта. Въведете друг номер.",
         "LOT_NOT_FOUND": "Партидата не беше намерена.",
+        // A correction the assistant prepared (#907) opens on the record as it
+        // is now, so it can be gone since the answer was written.
+        "COST_ENTRY_NOT_FOUND": "Разходът не е намерен. Може да е изтрит.",
+        "TASK_NOT_FOUND": "Задачата не е намерена. Може да е изтрита.",
         "PURCHASE_NEEDS_PRICE": "За да запишем покупката в „Разходи“, въведете цена над нула.",
         "STORAGE_LOCATION_NOT_FOUND": "Мястото за съхранение не беше намерено.",
         "STORAGE_LOCATION_REQUIRED": "Изберете склад, силоз или друго място за съхранение, а не нива.",

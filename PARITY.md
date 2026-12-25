@@ -2654,7 +2654,7 @@ be read outdoors fails before any parity gap matters.
 - **Not covered:** the tracker itself; the server does not answer that create once yet.
 - **Unverified:** no listing was sent. An older server ignores the key and behaves as before.
 
-### Built, held for the server — the assistant opens any screen (2026-12-24, #909)
+### Matched — the assistant opens any screen (2026-12-24, #909)
 
 - **44 screens by name** (`AssistantDestination`): every surface, every «Меню»
   and «Админ» page, and a diary record, task, block, parcel, channel or
@@ -2679,7 +2679,8 @@ be read outdoors fails before any parity gap matters.
 - **Not yet**: an expense, a document, a stock item and a ЕПОРД notice by id
   (no server screen for them, agri-saas #3897 follow-up); pages only the web
   has (#910); undo for a switch such as «Тема».
-- **Unverified**: a real answer from the server, which is not live yet.
+- **On the server:** live since 2026-12-25 (agri-saas #3937).
+- **Unverified**: a real answer from it on a phone.
 
 ### Matched — «Склад» and a delivery by the assistant (2026-12-24, #905)
 
@@ -2703,3 +2704,21 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A risk analysis' prepared entry** now opens «Нов запис» too. Its button did nothing.
 - **Differs from the web:** a count is typed as what is there, not as a change; the mechanisator's screen has none of it.
 - **On the server:** `POST /inventory/receipts` is live since 2026-12-25 (agri-saas #3918). The proposal and the header are agri-saas #3929: until it is live the assistant prepares no delivery, and the form is opened by hand. The usage event for `/inventory` is dropped until the server lists the screen.
+
+### Matched — the assistant fills in the app's forms (2026-12-25, #907)
+
+- **Several forms in one answer,** each under its own button and each with its own «Записано». A day told in one go («орах, пръсках, намерих плевели») is several records, and saving one leaves the others to be saved.
+- **New forms it fills:** a task (type, term, parcels, person), a note on a parcel, weeds (with day and note), a crop or its yield, and closing a task with its three questions answered.
+  - **A yield goes to the crop already recorded for the year.** The seasons are read before the form opens; if they do not load, it says so and offers to try again. The form also says the yield already recorded.
+- **Corrections of a saved record:** a task, a diary record (a treatment or other work), an expense, a product (name, minimum, quarantine) and a stock count.
+  - **The record is read again first,** and its own edit form opens with the changes in. Each change is listed on top with a pencil.
+  - **A value that meanwhile became something else** is a warning, not a silent overwrite.
+  - **The right to edit is the record's own.** A task the person may not edit says so. A record that is gone says that, with a retry.
+  - **A count is what was counted,** and the difference is still worked out by «Преброй».
+- **Nothing is saved without the person's tap,** in their form, through the same request as by hand.
+- **`X-Agrent-Proposals` names every form this phone has,** corrections one by one (`change.task`, …) and `several`. The server prepares nothing outside the list.
+- **Differs from the web:** the web has no assistant. The edit forms for an expense and a product are new here and open only from the assistant so far (#921).
+- **The water rate of a treatment** is said on a line and not changed: the correction form has no field for it.
+- **Not yet:** a listing, an insurer's request, an offer request and a message (agri-saas #3939); the forms only the web has (#910).
+- **On the server:** live since 2026-12-25 (agri-saas #3937).
+- **Unverified:** a real answer from it on a phone, and a save from one of these forms.

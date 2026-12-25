@@ -11,6 +11,8 @@ import SwiftUI
 /// register prints a table per block; an activity isn't in that register.
 struct ActivityCorrectionForm: View {
     @Binding var draft: ActivityCorrection.Draft
+    /// What the assistant changed in the form, empty when a person opened it.
+    let lines: [ProposedLines.Line]
     let blocks: TreatmentBlocks
     let onNext: () -> Void
     let onCancel: () -> Void
@@ -22,6 +24,7 @@ struct ActivityCorrectionForm: View {
 
     var body: some View {
         PageForm {
+            ProposedLinesSection(lines: lines)
             Section {
                 ValueRow("Вид") { Text(draft.activity?.label ?? "—") }
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)

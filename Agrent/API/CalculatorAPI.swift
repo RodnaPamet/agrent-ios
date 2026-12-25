@@ -34,6 +34,17 @@ enum CostsAPI {
         UsageEvents.note(.costDeleted)
     }
 
+    static func entry(_ id: String) async throws -> CostEntry {
+        try await APIClient.shared.decode(try await APIClient.shared.data(for: entryPath(id)), as: CostEntry.self)
+    }
+
+    /// Only what changed is sent, so the crop, the parcels and the invoice an
+    /// expense is tied to stay as they are. The same change twice is the same
+    /// expense, so no key. NOT EXERCISED from dev, CI or A11yShots.
+    static func update(_ id: String, _ patch: CostEdit.Patch) async throws {
+        _ = try await APIClient.shared.patchReturningData(entryPath(id), body: patch)
+    }
+
     /// Already gone: deleted from the web or another phone.
     static func isGone(_ error: Error) -> Bool {
         if case APIClient.APIError.http(404, "COST_ENTRY_NOT_FOUND"?, _, _, _) = error { return true }

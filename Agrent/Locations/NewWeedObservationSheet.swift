@@ -30,15 +30,26 @@ import SwiftUI
 /// Opened on a ПЛЕВЕЛИ row (`editing`), the same form, its weeds ticked and
 /// the rest in «Друго»; «Запази» sends the list only when it changed. The
 /// day it was seen is kept.
+///
+/// ── Prepared by the assistant (#907) ──
+///
+/// `starting` ticks the weeds that were named and shows the field, the day
+/// and the note, because all three were said in the chat and go with the
+/// record. The form from the «+» still has neither day nor note: there the
+/// person is standing in the field.
 struct NewWeedObservationSheet: View {
     let parcelID: String
     /// The observation being corrected; nil for a new one.
     var editing: WeedObservation? = nil
+    /// What the assistant prepared; nil for the «+» and for a correction.
+    var starting: Starting? = nil
     /// After the write: the history reads itself again.
     let onSaved: () -> Void
 
     @State private var picked: Set<String> = []
     @State private var other = ""
+    @State private var day = Date()
+    @State private var note = ""
     @State private var started = false
     @State private var saving = false
     /// The create's key and its moment, kept while the weeds are unchanged:
@@ -47,6 +58,29 @@ struct NewWeedObservationSheet: View {
     @State private var attempt: KeyedAttempt<NewWeedObservation>?
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
+
+    struct Starting: Equatable {
+        var weeds: [String] = []
+        var notes = ""
+        /// nil is today, now.
+        var observedOn: Date?
+        var parcelName: String?
+    }
+
+    /// The server's bound for the note (`CreateWeedObservationSchema`).
+    private static var maxNote: Int { 2000 }
+
+    /// What is sent, apart from the moment: a retry of the same answers
+    /// keeps the first try's time and key.
+    private var noteToSend: String? {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Now, unless the assistant's form shows another day.
+    private var observedAt: Date {
+        starting == nil || Calendar.current.isDateInToday(day) ? .now : BgDate.midday(day)
+    }
 
     /// The catalogue's ticked, in its order, then «Друго»'s.
     private var weeds: [String] {
@@ -57,6 +91,20 @@ struct NewWeedObservationSheet: View {
     var body: some View {
         NavigationStack {
             PageForm {
+                if let name = starting?.parcelName { PreparedPlace(name: name) }
+                if starting != nil {
+                    Section {
+                        DatePicker("Забелязани на", selection: $day, in: ...Date(), displayedComponents: .date)
+                            .tint(Palette.DatePill.tint)
+                        TextField("Бележка", text: $note, prompt: .fieldPrompt("Бележка (по избор)"), axis: .vertical)
+                            .lineLimit(1...6)
+                            .onChange(of: note) { _, now in
+                                if now.count > Self.maxNote { note = String(now.prefix(Self.maxNote)) }
+                            }
+                    } header: {
+                        SectionHeader("Кога")
+                    }
+                }
                 group("Житен плевел", WeedCatalogue.binomials.filter(WeedCatalogue.grasses.contains))
                 group("Широколистен плевел", WeedCatalogue.binomials.filter { !WeedCatalogue.grasses.contains($0) })
                 Section {
@@ -90,8 +138,16 @@ struct NewWeedObservationSheet: View {
             }
             .interactiveDismissDisabled(saving || (editing == nil && !weeds.isEmpty))
             .onAppear {
-                guard !started, let editing else { return }
+                guard !started else { return }
                 started = true
+                if let starting {
+                    let split = WeedCatalogue.split(starting.weeds)
+                    picked = split.known
+                    other = split.other
+                    note = starting.notes
+                    day = min(starting.observedOn ?? .now, .now)
+                }
+                guard let editing else { return }
                 let catalogue = Set(WeedCatalogue.binomials)
                 picked = Set(editing.weedKeys.filter(catalogue.contains))
                 other = (editing.weedKeys.filter { !catalogue.contains($0) } + editing.otherWeeds)
@@ -125,8 +181,12 @@ struct NewWeedObservationSheet: View {
                 try await ParcelHistoryAPI.updateWeedObservation(
                     parcelID: parcelID, observationID: editing.id, change)
             } else {
-                let next = attempt.flatMap { $0.body.weeds == weeds ? $0 : nil }
-                    ?? KeyedAttempt.next(for: NewWeedObservation(observedAt: .now, weeds: weeds), after: nil)
+                let next = attempt.flatMap {
+                    $0.body.weeds == weeds && $0.body.notes == noteToSend
+                        && (starting == nil || Calendar.current.isDate($0.body.observedAt, inSameDayAs: day))
+                        ? $0 : nil
+                } ?? KeyedAttempt.next(for: NewWeedObservation(observedAt: observedAt, weeds: weeds,
+                                                               notes: noteToSend), after: nil)
                 attempt = next
                 _ = try await ParcelHistoryAPI.createWeedObservation(
                     parcelID: parcelID, next.body, idempotencyKey: next.key)

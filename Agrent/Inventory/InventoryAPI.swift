@@ -27,6 +27,19 @@ enum InventoryAPI {
 
     /// One lot as it stands now, never from the cache: a count is a
     /// difference, and a difference from yesterday's figure is wrong.
+    static func productPath(_ id: String) -> String { "\(FarmPath.root)/items/\(URLEscape.segment(id))" }
+
+    static func product(_ id: String) async throws -> ProductDetail {
+        try await APIClient.shared.decode(
+            try await APIClient.shared.data(for: productPath(id)), as: ProductDetail.self)
+    }
+
+    /// Only what changed is sent. The same change twice is the same product,
+    /// so no key.
+    static func update(product id: String, _ patch: ProductEdit.Patch) async throws {
+        _ = try await APIClient.shared.patchReturningData(productPath(id), body: patch)
+    }
+
     static func lot(_ id: String) async throws -> InventoryLot {
         try await APIClient.shared.decode(try await APIClient.shared.data(for: lotPath(id)), as: InventoryLot.self)
     }

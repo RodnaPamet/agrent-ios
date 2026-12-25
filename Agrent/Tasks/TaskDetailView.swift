@@ -64,8 +64,17 @@ struct TaskDetailView: View {
     @State private var templateMessage = ""
     @State private var showingTemplateMessage = false
 
-    init(summary: WorkItemSummary) {
+    /// The assistant's answers for «Завършване» (#907): the form opens with
+    /// them once the task can be closed here, ONCE. Closed by «Отказ», it is
+    /// the tick's again, blank. nil on every other way in.
+    @State private var prepared: TaskCloseAnswers?
+    @State private var closeStart = TaskCloseAnswers()
+    private let onClosed: () -> Void
+
+    init(summary: WorkItemSummary, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {}) {
         self.summary = summary
+        self.onClosed = onClosed
+        _prepared = State(initialValue: closing)
         _store = State(initialValue: TaskDetailStore(id: summary.id))
         let isFieldOperation = summary.type == .fieldOperation
         _lines = State(initialValue: isFieldOperation
@@ -106,6 +115,7 @@ struct TaskDetailView: View {
                     TaskCloseRules.mayClose(item, me: people.user)
                         ? BarAction("Завърши задачата", systemImage: "checkmark",
                                     spoken: A11y.Spoken.completeTask, disabled: store.saving) {
+                            closeStart = TaskCloseAnswers()
                             closeAsksWeeds = weedParcelIDs != []
                             closing = true
                         }
@@ -125,11 +135,26 @@ struct TaskDetailView: View {
             EditTaskView(item: item) { await store.load() }
         }
         .sheet(isPresented: $closing) {
-            CloseTaskSheet(asksWeeds: closeAsksWeeds) { answers in
+            CloseTaskSheet(asksWeeds: closeAsksWeeds, starting: closeStart) { answers in
                 await close(with: answers)
             } cancel: {
                 closing = false
             }
+        }
+        // Said rather than nothing happening: the person tapped «Завърши
+        // задачата» and would wait for a form that is never coming.
+        .onChange(of: cannotClosePrepared, initial: true) { _, why in
+            guard let why else { return }
+            prepared = nil
+            templateMessage = why
+            showingTemplateMessage = true
+        }
+        .onChange(of: opensPrepared, initial: true) { _, ready in
+            guard ready, let answers = prepared else { return }
+            prepared = nil
+            closeStart = answers
+            closeAsksWeeds = weedParcelIDs != []
+            closing = true
         }
         .writeFeedback(store.writeFeedback)
         .task { if store.state.value == nil { await store.load() } }
@@ -175,6 +200,23 @@ struct TaskDetailView: View {
         return parcels?.state.value?.map(\.id)
     }
 
+    /// The prepared form waits for what decides its questions: the task, who
+    /// is asking, and the parcels, which say whether weeds are asked about.
+    /// Parcels that failed to load don't hold it: the question is then asked.
+    private var opensPrepared: Bool {
+        guard prepared != nil, let item = store.state.value,
+              TaskCloseRules.mayClose(item, me: people.user) else { return false }
+        return weedParcelIDs != nil || lines?.state.isFailed == true || parcels?.state.isFailed == true
+    }
+
+    /// Why the prepared form cannot open on this task: closed meanwhile, or
+    /// somebody else's. nil while either is still being read.
+    private var cannotClosePrepared: String? {
+        guard prepared != nil, let item = store.state.value, let me = people.user,
+              !TaskCloseRules.mayClose(item, me: me) else { return nil }
+        return item.status.allowedNext.contains(.closed) ? TaskCloseText.notYours : TaskCloseText.alreadyClosed
+    }
+
     /// The form's answers, sent. nil when the task closed — the sheet goes —
     /// or the refusal, which the sheet shows with the answers kept.
     private func close(with answers: TaskCloseAnswers) async -> String? {
@@ -190,6 +232,7 @@ struct TaskDetailView: View {
             return message
         case .closed, .closedWithoutWeeds:
             closing = false
+            onClosed()
             return nil
         }
     }

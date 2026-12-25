@@ -16,6 +16,11 @@ final class AssistantStore {
         /// phase, and the page was still asked for.
         var open: AssistantScreenTarget?
         var choices: [AssistantScreenTarget] = []
+        /// The forms this answer filled that this phone can open (#907), in
+        /// the order they were asked for. Beside the phase for the same
+        /// reason, and each with its own id: one can be saved while the next
+        /// still waits.
+        var prepared: [PreparedForm] = []
 
         enum Phase: Equatable {
             /// Running: what it is doing, said.
@@ -53,17 +58,17 @@ final class AssistantStore {
     /// A past conversation opened with its oldest turns left out (#525):
     /// the sheet says so above the first one shown.
     private(set) var earlierLeftOut = false
-    /// The turns whose prepared record the person has SAVED: «Записано»
-    /// stands where the button was, so closing and opening the conversation
-    /// does not offer the same delivery twice (#905). The turn's id and
+    /// The prepared forms the person has SAVED: «Записано» stands where the
+    /// button was, so closing and opening the conversation does not offer
+    /// the same delivery twice (#905). The form's id (`PreparedForm`) and
     /// nothing of what was saved. Not in `Turn`: a change to `turns` scrolls
     /// the sheet to its end.
     private(set) var saved: Set<UUID> = []
-    /// The turns whose entry is kept on the phone and waits to be sent
+    /// The forms whose entry is kept on the phone and waits to be sent
     /// (#324). The button does not come back, for a second one would be a
     /// second treatment, but it is not «Записано» either.
     private(set) var waiting: Set<UUID> = []
-    /// Deliveries opened from the conversation, by turn (#905): see
+    /// Deliveries opened from the conversation, by form (#905): see
     /// `deliveryForm`.
     private(set) var deliveries: [UUID: StockReceiptForm] = [:]
     /// The chat was closed to show a page, and the person has not come back
@@ -104,33 +109,33 @@ final class AssistantStore {
         running = Task { await run(request, at: index) }
     }
 
-    func markSaved(_ turn: UUID) {
-        saved.insert(turn)
-        waiting.remove(turn)
-        deliveries[turn] = nil
+    func markSaved(_ form: UUID) {
+        saved.insert(form)
+        waiting.remove(form)
+        deliveries[form] = nil
     }
 
-    func markWaiting(_ turn: UUID) { waiting.insert(turn) }
+    func markWaiting(_ form: UUID) { waiting.insert(form) }
 
-    /// The form behind a turn's «Отвори доставката»: the SAME one while a
+    /// The form behind an «Отвори доставката»: the SAME one while a
     /// save of it is on its way or has lost its answer. A form filled in
     /// anew is another request to the server, and booked the delivery twice
     /// once the first had landed after all: it matches the product, the unit
     /// or a corrected figure differently, so its key differs too.
-    func deliveryForm(for turn: UUID, fields: AssistantProposal.StockReceiptFields) -> StockReceiptForm {
-        if let kept = deliveries[turn] { return kept }
-        let form = makeDelivery(fields, turn.uuidString)
-        deliveries[turn] = form
-        return form
+    func deliveryForm(for form: UUID, fields: AssistantProposal.StockReceiptFields) -> StockReceiptForm {
+        if let kept = deliveries[form] { return kept }
+        let made = makeDelivery(fields, form.uuidString)
+        deliveries[form] = made
+        return made
     }
 
     /// The form was put away. One that may be in the books already is kept.
-    func closeDelivery(for turn: UUID) {
-        if deliveries[turn]?.pending == false { deliveries[turn] = nil }
+    func closeDelivery(for form: UUID) {
+        if deliveries[form]?.pending == false { deliveries[form] = nil }
     }
 
-    /// That turn's delivery was sent and nobody knows whether it was saved.
-    func deliveryIsUnknown(_ turn: UUID) -> Bool { deliveries[turn]?.failure?.isUnknown == true }
+    /// That delivery was sent and nobody knows whether it was saved.
+    func deliveryIsUnknown(_ form: UUID) -> Bool { deliveries[form]?.failure?.isUnknown == true }
 
     /// The router closed the chat to show something else.
     func leftForPage() { isAway = !turns.isEmpty }
@@ -262,7 +267,8 @@ final class AssistantStore {
                     if !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         turns[index].phase = .streaming(shown)
                     }
-                case .answer(let text, let links, let proposal, let promotions, let document, let open, let choices):
+                case .answer(let text, let links, let proposal, let promotions, let document, let open, let choices,
+                             let proposals):
                     answer = text
                     answerLinks = links
                     answerProposal = proposal
@@ -271,6 +277,7 @@ final class AssistantStore {
                     turns[index].phase = .answered(text, links: links, note: nil, proposal: proposal,
                                                    promotions: promotions, document: document)
                     turns[index].choices = choices
+                    turns[index].prepared = Self.prepared(proposals, or: proposal, turn: turns[index].id)
                     turns[index].open = open
                 case .refusal(let reason, let message):
                     // Any answer already shown goes: a refusal is "no answer",
@@ -278,6 +285,7 @@ final class AssistantStore {
                     turns[index].phase = .unanswered(AssistantText.said(message, else: AssistantText.refusal(reason)))
                     turns[index].open = nil
                     turns[index].choices = []
+                    turns[index].prepared = []
                     return
                 case .halt(let outcome, let message):
                     let note = AssistantText.said(message, else: AssistantText.halt(outcome))
@@ -323,6 +331,16 @@ final class AssistantStore {
             turns[index].phase = .unanswered(
                 opened && Self.isLostConnection(error) ? AssistantText.lostMidAnswer : Self.sentence(for: error))
         }
+    }
+
+    /// The forms of an answer this phone can open. The server names them all
+    /// under `proposals`; one from before that names its one form alone, and
+    /// it goes under the turn's id. Never both: the single one is the last of
+    /// the many, and the person would save it twice.
+    nonisolated static func prepared(_ forms: [PreparedForm], or proposal: AssistantProposal?,
+                                     turn: UUID) -> [PreparedForm] {
+        let all = forms.isEmpty ? proposal.map { [PreparedForm(id: turn, proposal: $0)] } ?? [] : forms
+        return all.filter(\.proposal.opensForm)
     }
 
     /// A refusal before the stream opened: 404 (agri-saas #2599: the flag

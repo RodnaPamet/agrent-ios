@@ -11,6 +11,8 @@ import SwiftUI
 /// water rate, which the phone's form never records.
 struct TreatmentCorrectionForm: View {
     @Binding var draft: TreatmentCorrection.Draft
+    /// What the assistant changed in the form, empty when a person opened it.
+    let lines: [ProposedLines.Line]
     let reference: OperationReferenceStore
     let blocks: TreatmentBlocks
     let onNext: () -> Void
@@ -26,6 +28,7 @@ struct TreatmentCorrectionForm: View {
 
     var body: some View {
         PageForm {
+            ProposedLinesSection(lines: lines)
             Section {
                 ValueRow("Вид") { Text(draft.kind.label) }
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)

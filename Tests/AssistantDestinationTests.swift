@@ -11,7 +11,7 @@ final class AssistantDestinationTests: XCTestCase {
     private func answer(_ rest: String) throws -> (open: AssistantScreenTarget?, choices: [AssistantScreenTarget]) {
         let json = #"{"type":"answer","text":"Ето."\#(rest)}"#
         let event = try JSONDecoder().decode(AssistantEvent.self, from: Data(json.utf8))
-        guard case .answer(let text, _, _, _, _, let open, let choices) = event else {
+        guard case .answer(let text, _, _, _, _, let open, let choices, _) = event else {
             XCTFail("not an answer: \(event)")
             return (nil, [])
         }

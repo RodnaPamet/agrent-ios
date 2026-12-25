@@ -51,8 +51,15 @@ struct StockCountSheet: View {
     @State private var count: StockCount
     @Environment(\.dismiss) private var dismiss
 
-    init(lot: InventoryLot) {
-        _count = State(initialValue: StockCount(lot: lot))
+    private let onSaved: () -> Void
+
+    /// `counted` is a figure already said, to the assistant: typed in, and
+    /// still the person's to check against the stock above it.
+    init(lot: InventoryLot, counted: Decimal? = nil, onSaved: @escaping () -> Void = {}) {
+        let count = StockCount(lot: lot)
+        if let counted { count.countedText = NewListingView.fieldText(counted) }
+        _count = State(initialValue: count)
+        self.onSaved = onSaved
     }
 
     private var isUnknown: Bool { count.failure?.isUnknown == true }
@@ -116,7 +123,9 @@ struct StockCountSheet: View {
     }
 
     private func save() async {
-        if await count.save() { dismiss() }
+        guard await count.save() else { return }
+        onSaved()
+        dismiss()
     }
 }
 

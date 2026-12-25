@@ -289,6 +289,13 @@ enum BgDate {
         isoDay(date) + "T00:00:00.000Z"
     }
 
+    /// A picked day for a field the server keeps as an instant: its own noon,
+    /// which is that day in the farm's zone and in UTC alike. Midnight would
+    /// be stored, and read back on the web, as the evening before.
+    static func midday(_ day: Date) -> Date {
+        Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+    }
+
     /// An instant as the server reads one: `2026-10-09T20:59:59.999Z`, in UTC,
     /// with milliseconds. It writes the journal filter's `occurredFrom` and
     /// `occurredTo`, which the server hands straight to `new Date(…)`.

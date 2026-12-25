@@ -15,7 +15,11 @@ struct TreatmentCorrectionFlow: View {
     let handle: String
     /// The journal row, for the dose unit's symbol: the definition names the
     /// unit by id.
-    let row: JournalTreatment
+    /// The dose's unit as the diary row writes it, for a record read before
+    /// the definition carried it.
+    var unitSymbol: String?
+    /// The assistant's changes, laid over the form once the record is read.
+    var proposed: [AssistantProposal.FieldChange] = []
     /// The corrected treatment, for the screen underneath to show at once.
     ///
     /// No haptic either way (`WriteFeedback`'s sites): the sheet closes onto
@@ -28,6 +32,7 @@ struct TreatmentCorrectionFlow: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: TreatmentCorrection.Draft?
     /// The farm's products and dose units, as «Ново мероприятие» reads them.
+    @State private var lines: [ProposedLines.Line] = []
     @State private var reference = OperationReferenceStore()
     /// The treatment's blocks and their parcels, read once the definition
     /// names them.
@@ -46,7 +51,7 @@ struct TreatmentCorrectionFlow: View {
         NavigationStack(path: $path) {
             Group {
                 if let draft = Binding($draft) {
-                    TreatmentCorrectionForm(draft: draft, reference: reference, blocks: blocks,
+                    TreatmentCorrectionForm(draft: draft, lines: lines, reference: reference, blocks: blocks,
                                             onNext: { failure = nil; path = [.check] },
                                             onCancel: { dismiss() })
                 } else if let loadFailure {
@@ -88,14 +93,21 @@ struct TreatmentCorrectionFlow: View {
     private func load() async {
         loadFailure = nil
         do {
-            draft = TreatmentCorrection.Draft(try await TreatmentCorrectionAPI.definition(handle),
-                                              unitSymbol: row.doseUnit?.recorded)
-            // The form is up by now; the blocks' other parcels join the list
-            // when they come, unticked.
-            if let ids = draft?.blockIDs {
-                await blocks.load(blockIDs: ids)
-                draft?.offer(blocks.blocks)
+            var read = TreatmentCorrection.Draft(try await TreatmentCorrectionAPI.definition(handle),
+                                                 unitSymbol: unitSymbol)
+            // The changes name units, products and parcels: all three are in
+            // hand before they are laid over the form.
+            if !proposed.isEmpty {
+                await reference.load()
+                await blocks.load(blockIDs: read.blockIDs)
+                read.offer(blocks.blocks)
+                lines = read.apply(proposed, units: reference.units.value ?? [], catalogue: reference.items.value).all
+                draft = read
+                return
             }
+            draft = read
+            await blocks.load(blockIDs: read.blockIDs)
+            draft?.offer(blocks.blocks)
         } catch {
             loadFailure = UserMessage.text(for: error)
         }

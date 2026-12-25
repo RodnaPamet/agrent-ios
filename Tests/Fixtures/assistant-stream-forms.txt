@@ -1,0 +1,18 @@
+data: {"type": "thinking"}
+
+data: {"type": "tool_call", "name": "propose_task"}
+
+data: {"type": "tool_result", "name": "propose_task", "ok": true, "truncated": false}
+
+data: {"type": "tool_call", "name": "propose_crop_season"}
+
+data: {"type": "tool_result", "name": "propose_crop_season", "ok": true, "truncated": false}
+
+data: {"type": "tool_call", "name": "propose_change"}
+
+data: {"type": "tool_result", "name": "propose_change", "ok": true, "truncated": false}
+
+data: {"type": "answer", "text": "Подготвих три неща: задача, добив и промяна. Проверете ги едно по едно.", "links": [], "proposal": {"kind": "change", "draft": {"subject": "task", "recordId": "tsk_fixture_2", "label": "Заявка за анализ на почвата", "changes": [{"field": "newName", "from": "Заявка за анализ на почвата", "to": "Проби от почвата"}, {"field": "dueOn", "from": "2026-10-07", "to": "2026-12-31"}]}}, "proposals": [{"id": "11111111-1111-4111-8111-111111111111", "kind": "task", "draft": {"title": "Оран на SYNTH-1", "farmTaskType": "TILLAGE", "dueOn": "2026-12-30", "chosenParcels": [{"id": "par_holes", "label": "SYNTH-1"}]}}, {"id": "22222222-2222-4222-8222-222222222222", "kind": "crop_season", "draft": {"chosenParcel": {"id": "par_holes", "label": "SYNTH-1"}, "year": 2025, "cropType": "sunflower", "yieldKgPerDca": 240}}, {"id": "33333333-3333-4333-8333-333333333333", "kind": "change", "draft": {"subject": "task", "recordId": "tsk_fixture_2", "label": "Заявка за анализ на почвата", "changes": [{"field": "newName", "from": "Заявка за анализ на почвата", "to": "Проби от почвата"}, {"field": "dueOn", "from": "2026-10-07", "to": "2026-12-31"}]}}]}
+
+data: {"type": "done", "truncatedAny": false, "partialAny": false}
+

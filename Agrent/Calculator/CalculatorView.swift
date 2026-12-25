@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CalculatorView: View {
     @State private var store = CalculatorStore()
+    @State private var changes = CostChanges.shared
     @State private var costs = CostsStore()
     @State private var addingCost = false
     /// Whose role decides whether «Нов разход» is offered.
@@ -98,6 +99,13 @@ struct CalculatorView: View {
             .task {
                 if store.state.value == nil { await store.load() }
                 if costs.state.value == nil { await costs.load() }
+            }
+            // An expense saved in the conversation, which opens over this page.
+            .onChange(of: changes.revision) {
+                Task {
+                    await store.load()
+                    await costs.load()
+                }
             }
         }
     }

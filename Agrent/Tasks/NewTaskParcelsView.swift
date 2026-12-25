@@ -101,11 +101,20 @@ struct NewTaskParcelsView: View {
                 if let block {
                     blockSection(block)
                 } else {
-                    Section { note(Self.chooseBlock).pageRow() }
+                    Section {
+                        note(chosen.isEmpty ? Self.chooseBlock : Self.alreadyChosen(chosen.count)).pageRow()
+                    }
                 }
             }
         }
         .pageBackground()
+    }
+
+    /// The assistant's fields (#907) come without their block, so the list
+    /// opens on none: they are chosen all the same, and this says so.
+    nonisolated static func alreadyChosen(_ count: Int) -> String {
+        "Вече \(count == 1 ? "е избран" : "са избрани") \(Plural.bg(count, "парцел", "парцела")). "
+            + "За промяна изберете блок горе вдясно."
     }
 
     static let chooseBlock = "Изберете блок горе вдясно. Парцелите са по избор: задачата може да е и без тях."
