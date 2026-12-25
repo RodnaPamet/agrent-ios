@@ -36,7 +36,7 @@ struct PreparedWebForm: Equatable, Sendable {
             case .variety: "Сорт"
             case .lease: "Аренда"
             case .landOwner: "Собственик на земя"
-            case .landProperty: "Имот"
+            case .landProperty: "Парцел от регистъра"
             case .rentPayment: "Плащане на рента"
             case .block: "Блок"
             case .farmDetails: "Данни за стопанството"

@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 @testable import Agrent
 
@@ -149,6 +150,61 @@ final class AttachmentTests: XCTestCase {
         await store.take(try file("dogovor.pdf", Data(count: FileKindAPI.maxBytes + 1)), words: "", person: farmer)
         XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .document]))
         XCTAssertNil(store.opened)
+    }
+
+    // MARK: - From another app
+
+    private func inbox(_ name: String, _ bytes: Data) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString)/Documents/Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try bytes.write(to: url)
+        return url
+    }
+
+    /// Read once, and the copy iOS made is not left behind.
+    func testAFileFromAnotherAppIsReadOnceAndItsCopyDeleted() throws {
+        let url = try inbox("dogovor.pdf", Data("x".utf8))
+        let incoming = IncomingFiles()
+        incoming.receive(url)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(try incoming.take()?.get().name, "dogovor.pdf")
+        XCTAssertNil(incoming.take())
+    }
+
+    /// The person's own file is never touched, and a link is not a file.
+    func testOnlyTheCopyIsDeleted() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        try Data("x".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let incoming = IncomingFiles()
+        incoming.receive(url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        incoming.forget()
+        incoming.receive(try XCTUnwrap(URL(string: "https://app.agrent.bg/f/test")))
+        XCTAssertNil(incoming.waiting)
+    }
+
+    /// Left at the sign-in screen, it is not there for whoever comes later.
+    func testAFileDoesNotWaitForLong() throws {
+        nonisolated(unsafe) var clock = Date(timeIntervalSince1970: 0)
+        let incoming = IncomingFiles(now: { clock })
+        incoming.receive(try inbox("dogovor.pdf", Data("x".utf8)))
+        clock += IncomingFiles.lasts + 1
+        XCTAssertNil(incoming.take())
+    }
+
+    /// What the app says it opens is what the paperclip has a place for.
+    func testEveryTypeTheAppOffersToOpenIsDeclared() throws {
+        let types = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]])
+        let ids = types.flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
+        XCTAssertTrue(ids.contains("com.adobe.pdf"))
+        for ext in ["kml", "kmz", "geojson"] {
+            let type = try XCTUnwrap(UTType(filenameExtension: ext))
+            XCTAssertTrue(ids.contains(type.identifier), "\(ext): \(type.identifier)")
+        }
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "LSSupportsOpeningDocumentsInPlace") as? Bool, false)
     }
 
     // MARK: - Who may do what

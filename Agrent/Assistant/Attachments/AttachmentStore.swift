@@ -97,6 +97,8 @@ enum AttachmentText {
     static let nothingToDo = "С Вашата роля файлове не се добавят в стопанството."
     static let unreadablePhoto = "Снимката не може да бъде прочетена."
     static let readingInvoice = "Фактурата се чете…"
+    static let fileFromElsewhere = "Файл от друго приложение"
+    static let noAssistant = "Файлът не може да бъде отворен тук. Агрент не е включен за Вас."
     static let loadingBlocks = "Зареждат се блоковете…"
 
     static func taken(for form: AttachedForm) -> String {

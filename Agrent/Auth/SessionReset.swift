@@ -184,6 +184,8 @@ enum SessionReset {
         ChannelPostRemoval.shared.reset()
         LiveUpdates.shared.reset()
         NotificationsStore.shared.reset()
+        // A file sent from another app, still waiting (#911).
+        IncomingFiles.shared.forget()
         OutboxStore.shared.reset()
         RateLimitPause.messages.reset()
         DashboardPreferences.shared.reset()
