@@ -7,18 +7,23 @@ import Observation
 struct DeliveryNoteScan: Decodable, Equatable, Sendable {
     let lines: [AssistantProposal.StockReceiptFields]
     let warnings: [InvoiceWarning]
+    /// The positions of the lines whose purchase is in «Разходи» already, as
+    /// when the invoice was read first. None from an older server.
+    let inCosts: Set<Int>
 
-    private enum CodingKeys: String, CodingKey { case lines, warnings }
+    private enum CodingKeys: String, CodingKey { case lines, warnings, inCosts }
 
-    init(lines: [AssistantProposal.StockReceiptFields], warnings: [InvoiceWarning] = []) {
+    init(lines: [AssistantProposal.StockReceiptFields], warnings: [InvoiceWarning] = [], inCosts: Set<Int> = []) {
         self.lines = lines
         self.warnings = warnings
+        self.inCosts = inCosts
     }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         lines = try c.decode([AssistantProposal.StockReceiptFields].self, forKey: .lines)
         warnings = (try? c.decodeIfPresent([InvoiceWarning].self, forKey: .warnings)) ?? []
+        inCosts = (try? c.decodeIfPresent(Set<Int>.self, forKey: .inCosts)) ?? []
     }
 
     static func text(_ warning: InvoiceWarning) -> String {
@@ -72,8 +77,10 @@ final class DeliveryNote {
 
     init(_ scan: DeliveryNoteScan, form: (AssistantProposal.StockReceiptFields) -> StockReceiptForm = { StockReceiptForm(proposed: $0) }) {
         warnings = scan.warnings
-        lines = scan.lines.map { fields in
-            Line(form: form(fields), name: fields.productName ?? "Продукт",
+        lines = scan.lines.enumerated().map { index, fields in
+            let form = form(fields)
+            form.draft.purchaseIsRecorded = scan.inCosts.contains(index)
+            return Line(form: form, name: fields.productName ?? "Продукт",
                  amount: [fields.quantity.map { StockText.number($0.value) }, fields.unitLabel.map(StockUnits.word)]
                     .compactMap { $0 }.joined(separator: StockText.space))
         }

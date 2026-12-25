@@ -205,6 +205,10 @@ struct StockReceiptView: View {
             if form.draft.offersPurchase(costsAvailable: costsAvailable) {
                 Toggle("Запиши и в „Разходи“", isOn: $form.draft.recordsPurchase)
                     .accessibilityInputLabels(A11y.spokenNames("Запиши и в Разходи", "Разходи", "Expenses"))
+                if form.draft.purchaseIsRecorded {
+                    StockFormNote("В „Разходи“ вече има разход за същата сума на същия ден. "
+                        + "Включете го само ако това е друга покупка.")
+                }
             }
             missing(.price)
         }
