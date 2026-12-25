@@ -2757,3 +2757,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **«Отвори с Agrent»** (#911): a file sent from Mail, Viber or «Файлове» opens
   the conversation with it attached. A form that is open is finished first.
 - **Not yet:** a share extension (#911), which needs an identifier of its own.
+
+### Matched — an expense and a product changed by hand (2026-12-25, #921)
+
+- **«Промени»** beside «Изтрий» on an expense's row, and at the top of a
+  product's page, for a person who may write. The same two forms the assistant
+  fills (#907), each reading its record first.
+- **Open:** an expense worked out per decare keeps its stored figure when its
+  total changes, so the next «Нов разход» starts from the old one (#921).

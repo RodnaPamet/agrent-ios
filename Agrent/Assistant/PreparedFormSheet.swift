@@ -34,7 +34,7 @@ struct PreparedFormSheet: View {
         case .change(let fields):
             switch fields.subject {
             case .task: PreparedTaskEdit(fields: fields, onSaved: onSaved)
-            case .expense: PreparedCostEdit(fields: fields, onSaved: onSaved)
+            case .expense: PreparedCostEdit(recordID: fields.recordID, changes: fields.changes, onSaved: onSaved)
             case .product: PreparedProductEdit(fields: fields, onSaved: onSaved)
             case .stockCount: PreparedStockCount(fields: fields, onSaved: onSaved)
             case .diaryRecord: PreparedDiaryEdit(fields: fields, onSaved: onSaved)

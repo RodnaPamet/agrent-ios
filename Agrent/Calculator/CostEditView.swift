@@ -50,16 +50,18 @@ struct CostEditView: View {
     }
 }
 
-/// The expense read first, then its form with the assistant's changes in it.
+/// The expense read first, then its form, with the assistant's changes in it
+/// when there are any. Read by hand too (#921): the list leaves out the note.
 struct PreparedCostEdit: View {
-    let fields: AssistantProposal.ChangeFields
+    let recordID: String
+    var changes: [AssistantProposal.FieldChange] = []
     let onSaved: () -> Void
 
     var body: some View {
         PreparedRecord(title: CostEditView.title) {
-            try await CostsAPI.entry(fields.recordID)
+            try await CostsAPI.entry(recordID)
         } form: { cost in
-            CostEditView(cost: cost, proposed: fields.changes, onSaved: onSaved)
+            CostEditView(cost: cost, proposed: changes, onSaved: onSaved)
         }
     }
 }

@@ -9,6 +9,8 @@ struct CalculatorView: View {
     @State private var people = CurrentUserStore.shared
     /// A «Разходи» row swiped away (#481), and the one being asked about.
     @State private var removal = CostRemoval()
+    /// The expense being changed by hand (#921).
+    @State private var editing: CostEntry?
     @State private var askingCost: CostEntry?
     @State private var confirmingCost = false
     /// «Нулирай» (#610): every cost of the farm.
@@ -38,6 +40,9 @@ struct CalculatorView: View {
             VStack(spacing: 0) {
                 content
             }
+                .sheet(item: $editing) { cost in
+                    PreparedCostEdit(recordID: cost.id, onSaved: {})
+                }
                 // The five seconds of «Отмени», at the bottom, over the
                 // list they belong to.
                 .costRemoval(removal, asking: $askingCost, confirming: $confirmingCost) {
@@ -284,9 +289,11 @@ struct CalculatorView: View {
             lead
             ForEach(removal.visible(page.items).sorted { $0.incurredOn > $1.incurredOn }) { cost in
                 CostRow(cost: cost)
-                    .costRemovalSwipe(me: people.user) {
+                    .costRowSwipe(me: people.user) {
                         askingCost = cost
                         confirmingCost = true
+                    } edit: {
+                        editing = cost
                     }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -319,9 +326,11 @@ struct CalculatorView: View {
                     DisclosureGroup(isExpanded: openBinding(group.category)) {
                         ForEach(group.entries) { cost in
                             CostRow(cost: cost)
-                                .costRemovalSwipe(me: people.user) {
+                                .costRowSwipe(me: people.user) {
                                     askingCost = cost
                                     confirmingCost = true
+                                } edit: {
+                                    editing = cost
                                 }
                         }
                         // The totals count every one; the list holds

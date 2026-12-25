@@ -4422,10 +4422,13 @@ final class A11yShotsTests: XCTestCase {
         for (index, form) in forms.enumerated() {
             let open = app.buttons[form.0]
             XCTAssertTrue(open.waitForExistence(timeout: 10), "no «\(form.0)»\n\(app.debugDescription)")
-            for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+            scrollAboveTheField(open, in: app)
             open.tap()
             let filled = app.textFields.matching(NSPredicate(format: "value CONTAINS %@", form.1)).firstMatch
-            XCTAssertTrue(filled.waitForExistence(timeout: 15), "«\(form.0)» is not filled\n\(app.debugDescription)")
+            // At the largest text the field is further down, and a list makes
+            // no row it does not show.
+            for _ in 0..<6 where !filled.waitForExistence(timeout: 4) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(filled.exists, "«\(form.0)» is not filled\n\(app.debugDescription)")
             Thread.sleep(forTimeInterval: 1)
             capture("53\(["b", "c", "d"][index])-assistant-form", app: app)
             app.buttons["Отказ"].firstMatch.tap()
@@ -4453,12 +4456,30 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Прикачи файл"].isHittable, "the paperclip is covered")
         XCTAssertTrue(app.textFields["Въпрос"].isHittable, "the question's field is covered")
         let keep = app.buttons["Запази в „Документи“"]
-        for _ in 0..<6 where !keep.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        scrollAboveTheField(keep, in: app)
         capture("54c-assistant-attachment-choices", app: app)
         keep.tap()
         XCTAssertTrue(app.navigationBars["Нов документ"].waitForExistence(timeout: 10), "no form\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("54b-assistant-attachment-document", app: app)
+    }
+
+    /// Scrolls the conversation until `button` is between the title and the
+    /// question's field: XCUITest calls one behind the bar hittable, and the
+    /// tap goes to the field. Whole swipes: a short drag only pulls the
+    /// half-height sheet, which springs back.
+    private func scrollAboveTheField(_ button: XCUIElement, in app: XCUIApplication) {
+        let field = app.textFields["Въпрос"]
+        for _ in 0..<10 {
+            if button.frame.maxY > field.frame.minY {
+                app.swipeUp(velocity: .slow)
+            } else if button.frame.minY < app.navigationBars["Агрент"].frame.maxY {
+                app.swipeDown(velocity: .slow)
+            } else {
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
     }
 
     private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String) {
