@@ -2771,7 +2771,9 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **«Използвано от склада»** in the box «Разходи», folded: by kind, what no crop
   carries, what a typed cost replaced, and which products have no price. For the
   farm, and for one crop. Never added to what was paid.
-- **Open:** the diary record's own line, and «Преброй какво имаш» on the first day.
+- **A diary record** has «Склад»: what came off which lot, and why less did or
+  nothing. Nothing is said on a farm that does not deduct.
+- **Open:** «Преброй какво имаш» on the first day.
 
 ### Matched — a delivery note into the store (2026-12-25, agri-saas #3899)
 

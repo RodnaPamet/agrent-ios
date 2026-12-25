@@ -303,6 +303,9 @@ struct TreatmentProgress: Decodable, Equatable, Sendable {
     let completedCount: Int
     /// Every line done. Only an incomplete treatment can be abandoned.
     let complete: Bool
+    /// What the store did for it (#906). nil when it has no part in it, and
+    /// from a server before it.
+    var stock: RecordStock? = nil
 }
 
 /// The recorder «Нов запис» opens with: the server, through `TreatmentAPI`.
