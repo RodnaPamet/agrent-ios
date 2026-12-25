@@ -2738,3 +2738,20 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   keeps its button and does not say «Записано».
 - **Not verified on a phone:** signing in with 2FA, a session that ends while a
   page is up, and photos picked inside a page.
+
+### Matched — a file attached in the conversation (2026-12-25, #911)
+
+- **The paperclip** beside the question: camera, scanner, photos, files. The
+  AI says which form the file belongs to, and that form opens (owner,
+  2026-12-25): an invoice becomes expenses, a sick plant a hint, a paper goes
+  to «Документи». Boundaries (KML, KMZ, GeoJSON, a zipped shapefile) open the
+  import, known by their name.
+- **When it is not sure, the person is asked,** and so on any failure. The
+  other forms stay under the file after one has opened, so a wrong guess is
+  one tap to put right.
+- **Nothing is saved by attaching.** Each form keeps its own rules and button.
+- **On the server:** `POST /assistant/file-kind`, agri-saas #3953. Before it is
+  live every photo and PDF is asked about.
+- **Unverified:** how often the AI is right, on real papers; the camera and the
+  scanner from inside the conversation, on a phone.
+- **Not yet:** «Отвори с Agrent» and a share extension (#911).

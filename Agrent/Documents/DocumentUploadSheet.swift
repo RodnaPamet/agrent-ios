@@ -14,12 +14,15 @@ struct DocumentUploadSheet: View {
     let file: DocumentUpload
     let settings: DocumentSettings?
     let store: DocumentsStore
+    let onUploaded: () -> Void
 
     @State private var name: String
     @FocusState private var naming: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(file: DocumentUpload, settings: DocumentSettings?, store: DocumentsStore) {
+    init(file: DocumentUpload, settings: DocumentSettings?, store: DocumentsStore,
+         onUploaded: @escaping () -> Void = {}) {
+        self.onUploaded = onUploaded
         self.file = file
         self.settings = settings
         self.store = store
@@ -66,7 +69,11 @@ struct DocumentUploadSheet: View {
                         ProgressView()
                     } else {
                         Button("Качи") {
-                            Task { if await store.upload(file, as: name) { dismiss() } }
+                            Task {
+                                guard await store.upload(file, as: name) else { return }
+                                onUploaded()
+                                dismiss()
+                            }
                         }
                         .fontWeight(.semibold)
                         .accessibilityInputLabels(A11y.Spoken.upload)

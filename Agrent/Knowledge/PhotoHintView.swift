@@ -10,6 +10,10 @@ import SwiftUI
 /// is on for this person. The photo is held in memory for the one request
 /// and goes when this sheet does.
 struct PhotoHintView: View {
+    /// A photo the person has chosen already, from the conversation's
+    /// paperclip (#911): read as soon as the sheet is up.
+    var starting: UIImage? = nil
+
     @State private var hint: PhotoHintAPI.Hint?
     /// nil until the server has said; `false` is an installation with no
     /// vision backend, said as itself rather than as a failure.
@@ -71,7 +75,9 @@ struct PhotoHintView: View {
             .task {
                 // A failed read leaves the choice open: the POST answers for
                 // itself, and an unknown is not a «not set up».
-                if available == nil { available = try? await PhotoHintAPI.availability() }
+                guard available == nil else { return }
+                available = try? await PhotoHintAPI.availability()
+                if let starting, available != false { send(starting) }
             }
         }
         // A link or a notification closes it to show where it leads (#714).
