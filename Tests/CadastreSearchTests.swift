@@ -1218,6 +1218,17 @@ final class CadastreAreaSearchTests: XCTestCase {
         XCTAssertTrue(notes.contains { $0.hasPrefix("Картата показва голяма площ") })
     }
 
+    /// Over a town there is no field to name the settlement by (agri-saas
+    /// #3948). It is full of имоти, so «няма имоти» would be false.
+    func testAPlaceThatCannotBeNamedIsNeverNothingThere() async throws {
+        let store = CadastreSearchStore(areaSearch: { _ in CadastrePrefixAnswer(state: .noSettlement) })
+        await store.searchArea(CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.01), cut: false)
+        let outcome = try XCTUnwrap(store.outcome)
+        XCTAssertFalse(outcome.areaEmpty)
+        XCTAssertEqual(CadastreSearchWords.notes(outcome),
+                       ["Не може да се определи в кое землище е тази част от картата. Преместете картата над ниви."])
+    }
+
     func testAFailureIsNeverNothingThere() async throws {
         let store = CadastreSearchStore(areaSearch: { _ in throw URLError(.notConnectedToInternet) })
         await store.searchArea(CadastreArea(centre: 42.5, 25.1, latitudeSpan: 0.01, longitudeSpan: 0.01), cut: false)
