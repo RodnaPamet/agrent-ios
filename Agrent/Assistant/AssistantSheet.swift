@@ -293,7 +293,7 @@ struct AssistantSheet: View {
     /// What decides which forms an attached file can go to.
     private var person: AttachedFile.Person {
         let surfaces = (router?.bar ?? []) + (router?.menu ?? [])
-        return .init(mayWrite: people.user?.mayWrite ?? false, hasCosts: surfaces.contains(.calculator),
+        return .init(mayWrite: people.user?.mayWrite ?? false, hasCosts: surfaces.contains(.calculator), hasStock: surfaces.contains(.inventory),
                      hasPlantHints: FeatureFlags.shared.isOn(PhotoHintAPI.flag))
     }
 

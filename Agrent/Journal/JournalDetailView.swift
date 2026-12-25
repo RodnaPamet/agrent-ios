@@ -131,6 +131,7 @@ struct JournalDetailView: View {
                         }
                     }
                 }
+                if let stock = progress?.stock, stock.saysSomething { RecordStockSection(stock: stock) }
                 if let trail, !trail.corrections.isEmpty {
                     // Under the facts it qualifies (#392): what they said
                     // before, and who changed them when.
@@ -229,7 +230,8 @@ struct JournalDetailView: View {
         .task(id: TrailKey(handle: treatment?.treatmentGroupId?.recorded, revision: trailRevision)) {
             await readTrail()
         }
-        .task(id: treatment?.treatmentGroupId?.recorded) {
+        // Again after a correction, which moves the stock (#906).
+        .task(id: TrailKey(handle: treatment?.treatmentGroupId?.recorded, revision: trailRevision)) {
             guard let handle = treatment?.treatmentGroupId?.recorded else { return }
             progress = await UnfinishedTreatmentSection.read(handle)
         }

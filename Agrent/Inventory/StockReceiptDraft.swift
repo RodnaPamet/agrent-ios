@@ -32,6 +32,11 @@ struct StockReceiptDraft: Equatable, Sendable {
     var priceKind: PriceKind = .each
     /// «Запиши и в „Разходи“»: on until the person says otherwise.
     var recordsPurchase = true
+    /// «Разходи» already has this amount on this day (agri-saas #3899): the
+    /// form starts with the purchase off and says why.
+    var purchaseIsRecorded = false {
+        didSet { if purchaseIsRecorded { recordsPurchase = false } }
+    }
 
     var supplier = ""
     var day: Date

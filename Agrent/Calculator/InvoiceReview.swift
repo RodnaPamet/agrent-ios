@@ -174,6 +174,11 @@ struct InvoiceReview: Equatable {
                 return "\(Plural.bg(count, "ред", "реда")) от фактурата не бяха разчетени и не са тук. Въведете ги отделно."
             }
             return "Някои редове от фактурата не бяха разчетени и не са тук. Въведете ги отделно."
+        case "INVOICE_LINES_ALREADY_RECORDED":
+            // One purchase on two papers (agri-saas #3899): a hint, nothing
+            // is left out.
+            return "\(Plural.bg(count ?? 1, "ред е", "реда са")) със сума и ден на вече записан разход. "
+                + "Проверете дали не е същата покупка."
         case "INVOICE_LINE_FOREIGN_CURRENCY":
             if let count {
                 return "\(Plural.bg(count, "ред е", "реда са")) в чужда валута и не са тук. Въведете ги отделно в евро."

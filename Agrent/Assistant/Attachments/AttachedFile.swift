@@ -53,6 +53,7 @@ struct AttachedFile: Equatable, Sendable {
         var forms: [AttachedForm] = []
         if boundaries != nil, person.mayWrite { forms.append(.boundaries) }
         if isPhoto || isPDF, person.mayWrite, person.hasCosts { forms.append(.invoice) }
+        if isPhoto || isPDF, person.mayWrite, person.hasStock { forms.append(.delivery) }
         if isPhoto, person.hasPlantHints { forms.append(.plant) }
         if person.mayWrite { forms.append(.document) }
         return forms
@@ -62,6 +63,7 @@ struct AttachedFile: Equatable, Sendable {
     struct Person: Equatable, Sendable {
         var mayWrite: Bool
         var hasCosts: Bool
+        var hasStock: Bool
         var hasPlantHints: Bool
     }
 }

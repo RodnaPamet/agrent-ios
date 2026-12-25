@@ -10,6 +10,7 @@ struct AttachedFormSheet: View {
     var body: some View {
         switch form {
         case .invoice: AttachedInvoice(file: file, onSaved: onSaved)
+        case .delivery: AttachedDelivery(file: file, onSaved: onSaved)
         case .plant: PhotoHintView(starting: UIImage(data: file.upload.data))
         case .document: AttachedDocument(file: file, onSaved: onSaved)
         case .boundaries: AttachedBoundaries(file: file, onSaved: onSaved)
