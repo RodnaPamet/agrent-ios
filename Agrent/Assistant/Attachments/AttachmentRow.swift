@@ -24,25 +24,14 @@ struct AttachmentRow: View {
                 }
                 switch attached.phase {
                 case .recognising:
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text(AttachmentText.recognising)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.secondaryText)
-                    .accessibilityElement(children: .combine)
+                    AssistantStatus(text: AttachmentText.recognising)
                 case .known(let form, let forms):
                     Text(form.map(AttachmentText.taken(for:)) ?? AttachmentText.ask)
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(forms) { form in
-                        Button { store.opened = form } label: {
-                            Label(form.title, systemImage: form.icon)
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityInputLabels(A11y.spokenNames(form.title, form.english))
+                        AssistantActionRow(title: form.title, icon: form.icon,
+                                           spoken: A11y.spokenNames(form.title, form.english)) { store.opened = form }
                     }
                 }
                 if attached.file.needsRecognising {

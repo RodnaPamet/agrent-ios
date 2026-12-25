@@ -62,10 +62,14 @@ struct AssistantActionRow: View {
     var trailing = "chevron.right"
     var spoken: [String]?
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Beside words this large a mark leaves them a syllable wide.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         Button(action: action) {
-            HStack(alignment: .center, spacing: 12) {
+            layout {
                 Image(systemName: icon)
                     .font(.body.weight(.medium))
                     .foregroundStyle(Palette.Gold.text)
@@ -84,9 +88,11 @@ struct AssistantActionRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: trailing)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.secondaryText)
+                if !large {
+                    Image(systemName: trailing)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)

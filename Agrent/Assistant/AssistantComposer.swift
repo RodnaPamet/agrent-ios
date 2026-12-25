@@ -52,7 +52,7 @@ struct AssistantComposer: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(focused ? Palette.accent : Palette.Surface.edge, lineWidth: 1)
+                .strokeBorder(focused ? Palette.accent : Palette.Field.edge, lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .animation(.easeOut(duration: 0.15), value: focused)

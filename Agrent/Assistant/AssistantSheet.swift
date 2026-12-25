@@ -60,7 +60,7 @@ struct AssistantSheet: View {
                         }
                         if store.turns.isEmpty, asksFarmData {
                             AssistantFarmDataAsk(checkAgain: checkAgain)
-                        } else if store.turns.isEmpty {
+                        } else if store.turns.isEmpty, attachment.attached == nil {
                             AssistantWelcome(hasCosts: person.hasCosts, ask: Self.maySend(consent) ? { question in
                                 store.draft = question
                                 ask()
