@@ -190,6 +190,7 @@
 /api/t/{tenantSlug}/inventory/lots
 /api/t/{tenantSlug}/inventory/lots/{lotId}
 /api/t/{tenantSlug}/inventory/lots/{lotId}/adjust
+/api/t/{tenantSlug}/inventory/note-scan
 /api/t/{tenantSlug}/inventory/receipts
 /api/t/{tenantSlug}/items
 /api/t/{tenantSlug}/items/{itemId}

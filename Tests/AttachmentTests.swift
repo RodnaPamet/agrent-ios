@@ -7,7 +7,7 @@ import XCTest
 /// which form it belongs to, and the person is asked when it is not sure.
 @MainActor
 final class AttachmentTests: XCTestCase {
-    private let farmer = AttachedFile.Person(mayWrite: true, hasCosts: true, hasPlantHints: true)
+    private let farmer = AttachedFile.Person(mayWrite: true, hasCosts: true, hasStock: true, hasPlantHints: true)
 
     private func image(_ side: CGFloat = 40) -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
@@ -92,7 +92,7 @@ final class AttachmentTests: XCTestCase {
     func testAFailureIsAQuestionToo() async throws {
         let store = AttachmentStore { _, _ in throw URLError(.notConnectedToInternet) }
         await store.take(try photo(), words: "", person: farmer)
-        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .plant, .document]))
+        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .plant, .document]))
         XCTAssertNil(store.refusal)
     }
 
@@ -148,7 +148,7 @@ final class AttachmentTests: XCTestCase {
     func testAHugePDFIsAskedAbout() async throws {
         let store = neverAsking()
         await store.take(try file("dogovor.pdf", Data(count: FileKindAPI.maxBytes + 1)), words: "", person: farmer)
-        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .document]))
+        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .document]))
         XCTAssertNil(store.opened)
     }
 
@@ -210,7 +210,7 @@ final class AttachmentTests: XCTestCase {
     // MARK: - Who may do what
 
     func testSomebodyWhoMayOnlyLookIsOfferedNothingToSave() async throws {
-        let reader = AttachedFile.Person(mayWrite: false, hasCosts: true, hasPlantHints: true)
+        let reader = AttachedFile.Person(mayWrite: false, hasCosts: true, hasStock: true, hasPlantHints: true)
         XCTAssertEqual(try photo().possible(for: reader), [.plant])
         XCTAssertEqual(try file("poleta.kml").possible(for: reader), [])
 
@@ -221,7 +221,7 @@ final class AttachmentTests: XCTestCase {
     }
 
     func testAFarmWithoutTheCalculatorIsNotOfferedAnInvoice() throws {
-        let person = AttachedFile.Person(mayWrite: true, hasCosts: false, hasPlantHints: false)
+        let person = AttachedFile.Person(mayWrite: true, hasCosts: false, hasStock: false, hasPlantHints: false)
         XCTAssertEqual(try photo().possible(for: person), [.document])
     }
 

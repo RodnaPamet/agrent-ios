@@ -2772,3 +2772,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   carries, what a typed cost replaced, and which products have no price. For the
   farm, and for one crop. Never added to what was paid.
 - **Open:** the diary record's own line, and «Преброй какво имаш» on the first day.
+
+### Matched — a delivery note into the store (2026-12-25, agri-saas #3899)
+
+- **«Стокова разписка»** on the paperclip: a photo or a PDF is read into its
+  goods, each opens «Нова доставка» filled and is ticked once saved. Packs of a
+  printed size arrive as the kilograms they are.
+- **A lost answer** keeps the note: it is shown before another paper is read,
+  so no delivery is booked twice.
+- **Unverified:** how well real notes are read.

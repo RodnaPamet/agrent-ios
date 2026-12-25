@@ -202,6 +202,7 @@ final class RouteContractTests: XCTestCase {
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
+        "/api/t/{tenantSlug}/inventory/note-scan": "agri-saas #3899: a delivery note into deliveries",
         // Google and Apple on an existing account (agri-saas #3872) and the
         // ЕИК added later (#3874) came off with agri-saas main 84a7251
         // once both were live (2026-12-24).
@@ -362,6 +363,7 @@ final class RouteContractTests: XCTestCase {
             ("UsageEvents.swift", [UsageEvents.path(farm: "{tenantSlug}")]),
             ("AssistantAPI.swift", [AssistantAPI.streamPath]),
             ("FileKindAPI.swift", [FileKindAPI.path]),
+            ("DeliveryNote.swift", [DeliveryNoteAPI.path]),
             // «Промоции» (#528): the list, a farm's request, and a picture
             // from the server's own route.
             // The superuser's console (#529): promotions, a picture, a

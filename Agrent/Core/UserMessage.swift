@@ -1385,6 +1385,10 @@ enum UserMessage {
         // server sends a `bg` one these itself.
         "INVOICE_SCAN_INPUT_AMBIGUOUS": "Изпратете или файла с фактурата, или номера на вече качен файл, но не и двете.",
         // Not read as an invoice: a better photo helps.
+        // A delivery note read into deliveries (agri-saas #3899).
+        "DELIVERY_NOTE_NOT_RECOGNISED": "Не намерих доставени стоки. Опитайте с по-ясна снимка на цялата страница.",
+        "DELIVERY_NOTE_TOO_MANY_PAGES": "Този PDF има твърде много страници. Качете само страниците на разписката.",
+        "DELIVERY_NOTE_UNAVAILABLE": "Четенето на стокови разписки не е настроено.",
         "INVOICE_NOT_RECOGNISED": "Това не изглежда като фактура, която можем да разчетем. Опитайте с по-ясна снимка на цялата страница.",
         // Read, and nothing on it can be a cost: another photo does not help.
         // A parcel's own note (owner, 2026-11-06).
