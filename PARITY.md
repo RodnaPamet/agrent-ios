@@ -2798,3 +2798,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   that corner belongs to the conversation.
 - **Its voice** is the server's (agri-saas #3969): the answer first, briefly.
 
+### Matched — a table into the farm (2026-12-26, #934)
+
+- **«От таблица»**: a .xlsx or .csv on the paperclip, or opened with Agrent,
+  becomes stock, costs or field details after a check. Each row says what is
+  wrong with it; the kind, the columns, the order of the dates and a missing
+  category can be put right. 25 rows at a time, the same again after a lost
+  answer.
+- **On the server:** agri-saas #3970. An old .xls goes to «Документи».
+

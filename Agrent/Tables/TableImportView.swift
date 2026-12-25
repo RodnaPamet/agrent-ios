@@ -142,26 +142,30 @@ struct TableImportView: View {
         let result = form.result(of: row)
         let canSwitch = row.save != nil && result?.isDone != true
         let isOn = canSwitch && !form.off.contains(row.line)
-        return Button { form.toggle(row) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: result?.isDone == true ? "checkmark.circle.fill"
-                    : isOn ? "checkmark.circle.fill" : canSwitch ? "circle" : "exclamationmark.circle")
-                    .foregroundStyle(result?.isDone == true ? AnyShapeStyle(Palette.success)
-                        : isOn ? Palette.Gold.text : AnyShapeStyle(canSwitch ? Palette.secondaryText : Palette.warning))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.body.weight(.semibold))
-                    if !rest.isEmpty { Text(rest).font(.footnote).foregroundStyle(Palette.secondaryText) }
-                    state(row, result)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let label = HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: result?.isDone == true ? "checkmark.circle.fill"
+                : isOn ? "checkmark.circle.fill" : canSwitch ? "circle" : "exclamationmark.circle")
+                .foregroundStyle(result?.isDone == true ? AnyShapeStyle(Palette.success)
+                    : isOn ? Palette.Gold.text : AnyShapeStyle(canSwitch ? Palette.secondaryText : Palette.warning))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.body.weight(.semibold))
+                if !rest.isEmpty { Text(rest).font(.footnote).foregroundStyle(Palette.secondaryText) }
+                state(row, result)
             }
-            .contentShape(Rectangle())
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .disabled(!canSwitch || form.busy != nil)
+        .contentShape(Rectangle())
+        return Group {
+            // Not a dimmed button: what is wrong with a row is there to be read.
+            if canSwitch, form.busy == nil {
+                Button { form.toggle(row) } label: { label }.buttonStyle(.plain)
+            } else {
+                label
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityValue(result?.isDone == true ? "Записан" : canSwitch ? (isOn ? "Ще се запише" : "Няма да се запише") : "С проблем")
         .accessibilityInputLabels(A11y.spokenNames(title, "Ред \(row.line)", "Row \(row.line)"))

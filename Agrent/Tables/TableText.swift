@@ -5,7 +5,7 @@ enum TableText {
     static let title = "От таблица"
     static let reading = "Таблицата се чете…"
     static let stopped = "Записът прекъсна. Натиснете „Запиши“ отново. Нищо няма да се запише два пъти."
-    static let noColumn = "Няма такава колона"
+    static let noColumn = "Няма"
     static let askDayOrder = "Как са написани датите, например 05/06?"
     static let personal = "ЕГН не се четат и не се записват."
 
