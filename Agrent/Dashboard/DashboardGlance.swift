@@ -158,12 +158,28 @@ struct CropPriceTiles: View {
     /// A tile opens «Тенденции» on its crop (owner, 2026-12-03).
     var onOpen: ((ChartableCommodity) -> Void)? = nil
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    /// The tiles two by two, in their order; the last row may hold one.
+    static func rows(_ tiles: [CropPriceTile]) -> [[CropPriceTile]] {
+        stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) }
+    }
 
+    /// PLAIN STACKS, NEVER A LAZY GRID. This is one row of «Дом»'s `List`,
+    /// and a lazy grid draws only the cells it takes to be on screen. Inside
+    /// a list's row it can take that wrong: the grid kept the height of four
+    /// tiles and drew two, with a hole over them (owner, 2026-12-25). There
+    /// are four tiles at most, so there is nothing to save by being lazy.
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(tiles) { tile in
-                CropPriceTileView(tile: tile, onOpen: onOpen.map { open in { open(tile.commodity) } })
+        VStack(spacing: 12) {
+            ForEach(Self.rows(tiles), id: \.first?.id) { row in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(row) { tile in
+                        CropPriceTileView(tile: tile, onOpen: onOpen.map { open in { open(tile.commodity) } })
+                    }
+                    // A tile alone in its row keeps half the width.
+                    if row.count == 1 {
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                    }
+                }
             }
         }
     }
