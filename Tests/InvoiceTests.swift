@@ -167,4 +167,81 @@ final class InvoiceTests: XCTestCase {
         XCTAssertNil(keys?["invoiceFileId"])
         XCTAssertTrue(CostsAPI.invoiceScanPath.hasSuffix("/grain/costs/invoice-scan"))
     }
+
+    // MARK: - An answer that was lost (#918)
+
+    /// What each attempt sent, and how it ended.
+    private actor Server {
+        private(set) var sent: [(sheet: CostsAPI.Sheet, key: String)] = []
+        private var endings: [Result<Void, any Error>]
+        init(_ endings: [Result<Void, any Error>]) { self.endings = endings }
+        func take(_ sheet: CostsAPI.Sheet, _ key: String) throws {
+            sent.append((sheet, key))
+            try endings.removeFirst().get()
+        }
+    }
+
+    private func form(_ server: Server) async throws -> InvoiceForm {
+        InvoiceForm(InvoiceReview(try await scan(), crops: [wheat], today: today), delays: [], changed: {},
+                    send: { try await server.take($0, $1) })
+    }
+
+    /// Lost, put away, opened again, one field changed: the same request goes.
+    func testALostAnswerIsAskedForAgainAndNeverBookedTwice() async throws {
+        let server = Server([.failure(URLError(.timedOut)), .success(())])
+        let forms = InvoiceForms()
+        let first = try await form(server)
+        await first.save()
+        XCTAssertTrue(first.isUnknown)
+        XCTAssertTrue(first.locked)
+        forms.putAway(first)
+
+        let again = try XCTUnwrap(forms.unanswered())
+        // Locked on the screen; and if a field did change, it is not sent.
+        again.review.rows[0].amountText = "999"
+        let saved = await again.save()
+        XCTAssertTrue(saved)
+        let sent = await server.sent
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertEqual(sent[0].key, sent[1].key)
+        XCTAssertEqual(try JSONEncoder().encode(sent[0].sheet.lines.map(\.amount)),
+                       try JSONEncoder().encode(sent[1].sheet.lines.map(\.amount)))
+        forms.putAway(again)
+        XCTAssertNil(forms.unanswered())
+    }
+
+    /// A refusal is an answer: the lines can be corrected and sent anew.
+    func testARefusedInvoiceCanBeCorrected() async throws {
+        let refusal = APIClient.APIError.http(status: 400, code: "INVALID_BODY", message: nil)
+        let server = Server([.failure(refusal), .success(())])
+        let form = try await form(server)
+        await form.save()
+        XCTAssertFalse(form.isUnknown)
+        XCTAssertFalse(form.locked)
+        form.review.rows[0].amountText = "130"
+        await form.save()
+        let sent = await server.sent
+        XCTAssertNotEqual(sent[0].key, sent[1].key)
+        XCTAssertTrue(form.saved)
+    }
+
+    /// One that never left the phone is not kept, and one of the
+    /// conversation's own does not stand in the way of an invoice.
+    func testOnlyAnUnansweredFormIsKept() async throws {
+        let offline = try await form(Server([.failure(URLError(.notConnectedToInternet))]))
+        await offline.save()
+        let forms = InvoiceForms()
+        forms.putAway(offline)
+        XCTAssertNil(forms.unanswered())
+
+        let server = Server([.failure(URLError(.timedOut))])
+        let said = InvoiceForm(InvoiceReview(try await scan(), crops: [wheat], today: today), source: "turn-1",
+                               delays: [], changed: {}, send: { try await server.take($0, $1) })
+        await said.save()
+        forms.putAway(said)
+        XCTAssertNil(forms.unanswered())
+        XCTAssertTrue(forms.unanswered(from: "turn-1") === said)
+        forms.reset()
+        XCTAssertNil(forms.unanswered(from: "turn-1"))
+    }
 }

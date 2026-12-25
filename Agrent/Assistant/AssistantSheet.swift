@@ -443,12 +443,9 @@ private struct AssistantTurnView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        // The review saves through the ordinary batch with its own
-        // idempotency key, so a retry after a lost answer is not a second
-        // cost. With no crops passed it reads them itself, as from «Документи».
+        // With no crops passed it reads them itself, as from «Документи».
         .sheet(item: $costReview) { cost in
-            InvoiceReviewView(review: cost.review, crops: [], nonce: cost.id.uuidString,
-                              onSaved: { CostChanges.shared.changed(); onSaved(cost.id) })
+            InvoiceReviewView(form: cost.form, crops: [], onSaved: { onSaved(cost.id) })
         }
         .sheet(item: $delivery) {
             if let openedDelivery { store.closeDelivery(for: openedDelivery) }
@@ -511,9 +508,13 @@ private struct AssistantTurnView: View {
                 open(PreparedEntry(id: form.id, draft: entry))
             }
         } else if let cost {
+            let source = form.id.uuidString
+            let unanswered = InvoiceForms.shared.unanswered(from: source)
             preparedButton(form.id, AssistantText.openCost, icon: "eurosign.circle", spoken: "Разход",
-                           note: AssistantText.preparedCostNote) {
-                costReview = PreparedCost(id: form.id, review: cost)
+                           note: unanswered == nil ? AssistantText.preparedCostNote : AssistantText.costUnknown,
+                           warns: unanswered != nil) {
+                costReview = PreparedCost(id: form.id, form: unanswered
+                    ?? InvoiceForm(cost, source: source, nonce: source))
             }
         } else if let receipt = form.proposal.delivery {
             let unknown = store.deliveryIsUnknown(form.id)
@@ -576,7 +577,7 @@ private struct OpenedWebPage: Identifiable {
 
 private struct PreparedCost: Identifiable {
     let id: UUID
-    let review: InvoiceReview
+    let form: InvoiceForm
 }
 
 private struct PreparedDelivery: Identifiable {

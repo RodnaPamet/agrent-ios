@@ -66,7 +66,7 @@ struct NewCostView: View {
     @State private var photographingInvoice = false
     @State private var readingInvoice = false
     @State private var invoiceFailure: String?
-    @State private var invoice: InvoiceReview?
+    @State private var invoice: InvoiceForm?
     @State private var invoiceSaved = false
 
     /// «Култура» or «Общи», chosen first (owner, 2026-10-09, #245). «Общи»
@@ -283,7 +283,7 @@ struct NewCostView: View {
                     dismiss()
                 }
             }) { review in
-                InvoiceReviewView(review: review, crops: crops) { invoiceSaved = true }
+                InvoiceReviewView(form: review, crops: crops) { invoiceSaved = true }
             }
             .task(id: scope) { if scope == .overhead { await prefillOverheads() } }
             .task(id: commodity) { await prefillCrop() }
@@ -495,6 +495,12 @@ struct NewCostView: View {
     /// retried: a read spends the farm's AI budget, and another is the
     /// person's choice.
     private func readInvoice(_ file: Data, fileName: String, mimeType: String) async {
+        // One whose answer was lost is settled first (#918).
+        if let unanswered = InvoiceForms.shared.unanswered() {
+            invoiceSaved = false
+            invoice = unanswered
+            return
+        }
         readingInvoice = true
         defer { readingInvoice = false }
         do {
@@ -503,7 +509,7 @@ struct NewCostView: View {
                 invoiceFailure = UserMessage.bulgarian["INVOICE_NO_USABLE_LINES"]
             } else {
                 invoiceSaved = false
-                invoice = InvoiceReview(scan, crops: crops)
+                invoice = InvoiceForm(InvoiceReview(scan, crops: crops))
             }
         } catch {
             invoiceFailure = UserMessage.text(for: error)

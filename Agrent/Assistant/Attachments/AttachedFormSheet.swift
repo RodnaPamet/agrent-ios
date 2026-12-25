@@ -22,16 +22,13 @@ struct AttachedFormSheet: View {
 private struct AttachedInvoice: View {
     let file: AttachedFile
     let onSaved: () -> Void
-    @State private var review: InvoiceReview?
+    @State private var form: InvoiceForm?
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        if let review {
-            InvoiceReviewView(review: review, crops: []) {
-                CostChanges.shared.changed()
-                onSaved()
-            }
+        if let form {
+            InvoiceReviewView(form: form, crops: [], onSaved: onSaved)
         } else {
             NavigationStack {
                 Group {
@@ -54,13 +51,18 @@ private struct AttachedInvoice: View {
 
     private func read() async {
         failure = nil
+        // One whose answer was lost is settled first (#918).
+        if let unanswered = InvoiceForms.shared.unanswered() {
+            form = unanswered
+            return
+        }
         do {
             let scan = try await InvoiceScanAPI.scan(file.upload.data, fileName: file.upload.fileName,
                                                      mimeType: file.upload.mimeType)
             if scan.lines.isEmpty {
                 failure = UserMessage.bulgarian["INVOICE_NO_USABLE_LINES"]
             } else {
-                review = InvoiceReview(scan, crops: [])
+                form = InvoiceForm(InvoiceReview(scan, crops: []))
             }
         } catch {
             guard !Task.isCancelled else { return }
