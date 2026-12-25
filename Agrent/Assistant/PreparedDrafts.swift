@@ -130,7 +130,8 @@ extension AssistantProposal {
     struct CropSeasonFields: Decodable, Equatable, Sendable {
         var year: Int?
         /// The catalogue's word when the server knew the crop, else the
-        /// person's own.
+        /// person's own. Only carried here: the crop form shows it through
+        /// `CommodityName`.
         var cropType: String?
         var yieldKgPerDca: WireDecimal?
         var notes: String?
