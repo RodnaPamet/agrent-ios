@@ -208,7 +208,7 @@ struct JournalDetailView: View {
                         didCorrect()
                     }
                 } else {
-                    TreatmentCorrectionFlow(handle: handle, row: treatment) { saved in
+                    TreatmentCorrectionFlow(handle: handle, unitSymbol: treatment.doseUnit?.recorded) { saved in
                         corrected = saved
                         didCorrect()
                     }

@@ -38,6 +38,14 @@ import SwiftUI
 /// as the parcel's total in tonnes, the other worked out from its area
 /// (owner: "Either one"); stored as kg/дка, so a re-measured parcel keeps
 /// its rate.
+///
+/// ── Prepared by the assistant (#907) ──
+///
+/// `starting` fills it in from the chat. With a yield it opens as «Добив»
+/// does, on the year's own row; and only on a row of the crop that was said,
+/// because «ечемик, 520 кг» must not turn the year's wheat into barley. The
+/// dates and the note have no place in the form from the «+», and are shown
+/// here when they were said: nothing goes out that wasn't seen.
 struct NewCropSeasonSheet: View {
     let parcelID: String
     /// The season being corrected; nil for a new one.
@@ -48,6 +56,8 @@ struct NewCropSeasonSheet: View {
     var seasons: [CropSeason] = []
     /// The parcel's area in HECTARES, for a total typed in tonnes.
     var areaHa: Double? = nil
+    /// What the assistant prepared; nil for the «+» and for a correction.
+    var starting: Starting? = nil
     /// After the write: the history reads itself again.
     let onSaved: () -> Void
 
@@ -55,6 +65,11 @@ struct NewCropSeasonSheet: View {
     @State private var crop: String?
     @State private var perDcaText = ""
     @State private var totalText = ""
+    @State private var sown = false
+    @State private var sownOn = Date()
+    @State private var harvested = false
+    @State private var harvestedOn = Date()
+    @State private var note = ""
     @State private var started = false
     @State private var saving = false
     @State private var failure: String?
@@ -62,6 +77,18 @@ struct NewCropSeasonSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private enum YieldField { case perDca, total }
+
+    struct Starting: Equatable {
+        var year: Int?
+        var crop: String?
+        var yieldKgPerDca: Decimal?
+        var sownOn: Date?
+        var harvestedOn: Date?
+        var notes = ""
+        var parcelName: String?
+    }
+
+    private static var maxNote: Int { 2000 }
 
     /// The harvest year now. The server bounds it by its UTC year, which
     /// differs from the phone's only in the hours around New Year, and only
@@ -77,7 +104,21 @@ struct NewCropSeasonSheet: View {
     /// The row this form writes to: the one being corrected, or for
     /// «Добив» the chosen year's own; nil makes a new one.
     private var target: CropSeason? {
-        editing ?? (forYield ? seasons.first { $0.year == year } : nil)
+        editing ?? (forYield ? Self.row(in: seasons, year: year, crop: starting?.crop) : nil)
+    }
+
+    /// The year's row «Добив» writes to: its first, or, when a crop was
+    /// said, the one of that crop. None means a row of its own.
+    nonisolated static func row(in seasons: [CropSeason], year: Int, crop: String?) -> CropSeason? {
+        seasons.first { $0.year == year && (crop == nil || $0.cropType == crop) }
+    }
+
+    /// A crop to offer that the catalogue lacks: the row's own, or the word
+    /// that was said to the assistant.
+    private var ownCrop: String? {
+        [target?.cropType, starting?.crop].compactMap { $0 }.first { word in
+            !CommodityName.cropCatalogue.contains { $0.values.contains(word) }
+        }
     }
 
     private var showsYield: Bool { editing != nil || forYield }
@@ -100,6 +141,7 @@ struct NewCropSeasonSheet: View {
     var body: some View {
         NavigationStack {
             PageForm {
+                if let name = starting?.parcelName { PreparedPlace(name: name) }
                 Section {
                     Picker(ParcelHistoryCopy.fieldYear, selection: $year) {
                         ForEach(Self.years, id: \.self) { year in
@@ -113,15 +155,16 @@ struct NewCropSeasonSheet: View {
                     SectionFooter { Text(ParcelHistoryCopy.fieldYearHint) }
                 }
                 if showsYield { yieldSection }
+                if let starting { said(starting) }
                 // A crop recorded outside the catalogue (free text, from the
                 // web or an import) stays choosable when it is corrected.
-                if let stored = target?.cropType, !CommodityName.cropCatalogue.contains(where: { $0.values.contains(stored) }) {
+                if let stored = ownCrop {
                     Section {
                         ChoiceRow(title: CommodityName.freeText(stored) ?? stored, chosen: crop == stored) {
                             crop = stored
                         }
                     } header: {
-                        SectionHeader("Записана")
+                        SectionHeader(target?.cropType == stored ? "Записана" : "Казана")
                     }
                 }
                 ForEach(CommodityName.cropCatalogue, id: \.season) { group in
@@ -161,11 +204,17 @@ struct NewCropSeasonSheet: View {
                 guard !started else { return }
                 started = true
                 if let editing { year = editing.year }
+                if let said = starting?.year, Self.years.contains(said) { year = said }
                 load(target)
+                if let starting { fill(starting) }
             }
             // «Добив»: another year is another row, its crop and yield.
             .onChange(of: year) {
-                if forYield && editing == nil { load(target) }
+                guard forYield && editing == nil else { return }
+                load(target)
+                // Also called for the year `onAppear` set above, after it has
+                // filled the rest: what the person said must survive that.
+                if let starting, year == starting.year { fillCropAndYield(starting) }
             }
         }
     }
@@ -197,9 +246,10 @@ struct NewCropSeasonSheet: View {
         } footer: {
             SectionFooter {
                 if let decares {
-                    Text("Въведете килограма на декар или общо за парцела (\(Self.text(decares)) дка); другото се изчислява.")
+                    Text(Self.recorded(target, against: starting)
+                         + "Въведете килограма на декар или общо за парцела (\(Self.text(decares)) дка); другото се изчислява.")
                 } else {
-                    Text("Килограма на декар.")
+                    Text(Self.recorded(target, against: starting) + "Килограма на декар.")
                 }
             }
         }
@@ -209,6 +259,69 @@ struct NewCropSeasonSheet: View {
         }
     }
 
+    /// The dates and the note that were said, to check or take out.
+    @ViewBuilder
+    private func said(_ starting: Starting) -> some View {
+        if starting.sownOn != nil || starting.harvestedOn != nil {
+            Section {
+                if starting.sownOn != nil {
+                    Toggle("Дата на сеитба", isOn: $sown)
+                    if sown {
+                        DatePicker("Засята на", selection: $sownOn, displayedComponents: .date)
+                            .tint(Palette.DatePill.tint)
+                    }
+                }
+                if starting.harvestedOn != nil {
+                    Toggle("Дата на жътва", isOn: $harvested)
+                    if harvested {
+                        DatePicker("Прибрана на", selection: $harvestedOn, displayedComponents: .date)
+                            .tint(Palette.DatePill.tint)
+                    }
+                }
+            } header: {
+                SectionHeader("Кога")
+            }
+        }
+        if !starting.notes.isEmpty {
+            Section {
+                TextField("Бележка", text: $note, prompt: .fieldPrompt("Бележка (по избор)"), axis: .vertical)
+                    .lineLimit(1...6)
+                    .onChange(of: note) { _, now in
+                        if now.count > Self.maxNote { note = String(now.prefix(Self.maxNote)) }
+                    }
+            } header: {
+                SectionHeader("Бележка")
+            }
+        }
+    }
+
+    /// Over what the year's row holds: what was said, and only that.
+    private func fill(_ starting: Starting) {
+        fillCropAndYield(starting)
+        if let day = starting.sownOn { (sown, sownOn) = (true, day) }
+        if let day = starting.harvestedOn { (harvested, harvestedOn) = (true, day) }
+        note = starting.notes
+    }
+
+    private func fillCropAndYield(_ starting: Starting) {
+        if let said = starting.crop { crop = said }
+        if let said = starting.yieldKgPerDca {
+            perDcaText = Self.text(said)
+            if let decares { totalText = Self.text(said * decares / 1000) }
+        }
+    }
+
+    /// The yield already recorded for that year, said before it is replaced.
+    nonisolated static func recorded(_ row: CropSeason?, against starting: Starting?) -> String {
+        guard let starting, let stored = row?.yieldKgPerDca?.value, stored != starting.yieldKgPerDca else { return "" }
+        return "Досега е записан добив \(text(stored)) кг/дка. "
+    }
+
+    private var noteToSend: String? {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// The parcel's area in decares (1 ha = 10 дка), when known.
     private var decares: Decimal? {
         guard let areaHa, areaHa > 0 else { return nil }
@@ -216,7 +329,7 @@ struct NewCropSeasonSheet: View {
     }
 
     /// Up to two places, the comma, no grouping: as a farmer types it.
-    private static func text(_ value: Decimal) -> String {
+    nonisolated private static func text(_ value: Decimal) -> String {
         var exact = value, rounded = Decimal()
         NSDecimalRound(&rounded, &exact, 2, .plain)
         return OverheadSheet.fieldText(rounded)
@@ -236,8 +349,11 @@ struct NewCropSeasonSheet: View {
         defer { saving = false }
         do {
             if let target {
-                let change = CropSeasonChange(from: target, year: year, crop: crop,
+                var change = CropSeasonChange(from: target, year: year, crop: crop,
                                               yield: yieldValue, keepsYield: !showsYield)
+                if sown { change.sownAt = BgDate.midday(sownOn) }
+                if harvested { change.harvestedAt = BgDate.midday(harvestedOn) }
+                change.notes = noteToSend
                 // Nothing changed: nothing sent (the server refuses an empty
                 // correction, and would audit one that happened).
                 guard !change.isEmpty else { return dismiss() }
@@ -245,7 +361,11 @@ struct NewCropSeasonSheet: View {
             } else {
                 _ = try await ParcelHistoryAPI.createCropSeason(
                     parcelID: parcelID,
-                    NewCropSeason(year: year, cropType: crop, yieldKgPerDca: showsYield ? yieldValue : nil))
+                    NewCropSeason(year: year, cropType: crop,
+                                  sownAt: sown ? BgDate.midday(sownOn) : nil,
+                                  harvestedAt: harvested ? BgDate.midday(harvestedOn) : nil,
+                                  notes: noteToSend,
+                                  yieldKgPerDca: showsYield ? yieldValue : nil))
             }
             onSaved()
             dismiss()

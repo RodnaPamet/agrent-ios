@@ -20,9 +20,19 @@ struct NewTaskView: View {
     init(preset: ParcelInBlock? = nil, seed: TaskSeed = .blank, onCreated: @escaping (String?) -> Void) {
         self.onCreated = onCreated
         _blockID = State(initialValue: preset?.locationID)
-        _chosen = State(initialValue: preset.map { [$0.parcel.id] } ?? [])
+        said = seed.parcels
+        saidAssignee = seed.assigneeID == nil ? nil : seed.assigneeName ?? Self.askerSaid
+        _chosen = State(initialValue: Set(seed.parcels.map(\.id) + (preset.map { [$0.parcel.id] } ?? [])))
         _draft = State(initialValue: NewTaskDraft(seed: seed))
     }
+
+    /// The fields and the person the assistant heard (#907), by name. The
+    /// chosen parcels are ids, and a form filled by someone else has to say
+    /// which fields those are without opening each block.
+    private let said: [TaskSeed.Parcel]
+    private let saidAssignee: String?
+
+    nonisolated static let askerSaid = "Вие"
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: NewTaskDraft
@@ -54,8 +64,18 @@ struct NewTaskView: View {
             List {
                 TaskFormFields(draft: $draft,
                                choices: AssignableUsersStore.choices(people.state.value, me: me),
-                               peopleFailed: people.state.isFailed) {
-                    FormListSection(TaskDetailWords.whereTitle) { parcelsRow }
+                               peopleFailed: people.state.isFailed,
+                               saidAssignee: saidAssignee) {
+                    FormListSection(TaskDetailWords.whereTitle) {
+                        parcelsRow
+                        if let names = Self.names(said, chosen: chosen) {
+                            Text(names)
+                                .font(.footnote)
+                                .foregroundStyle(Palette.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("newTask.saidParcels")
+                        }
+                    }
                 }
             }
             .formList()
@@ -128,6 +148,12 @@ struct NewTaskView: View {
     }
 
     /// The task, if it doesn't exist yet, then the parcels not linked yet.
+    /// The said fields still chosen, by name; nil when there are none.
+    nonisolated static func names(_ said: [TaskSeed.Parcel], chosen: Set<String>) -> String? {
+        let names = said.filter { chosen.contains($0.id) }.map(\.label)
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
     private func save() async {
         guard !saving, draft.problem == nil else { return }
         saving = true

@@ -83,9 +83,13 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     /// `open` (#909, agri-saas #3897): the page the person asked for.
     /// `choices`: up to five, when what they said fits more than one record.
     /// A page this build does not have is left out.
+    /// `proposals` (#907, agri-saas #3890): every form of the answer, in the
+    /// order they were said. `proposal` stays the last of them, for the
+    /// builds from before; a server that sends no list has only that one.
     case answer(text: String, links: [AssistantLink], proposal: AssistantProposal?,
                 promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil,
-                open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [])
+                open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [],
+                proposals: [PreparedForm] = [])
     /// No answer, and not a fault: the reason is a CODE, and `message` the
     /// server's sentence for it in the person's language, when it sends one.
     case refusal(reason: String, message: String?)
@@ -104,6 +108,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
         case promotions
         case document
         case open, choices
+        case proposals
         case conversationId
         case seq, restarted
     }
@@ -147,6 +152,8 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
                            open: ((try? c.decodeIfPresent(AssistantScreenTarget.Lossy.self, forKey: .open))
                                ?? nil)?.value,
                            choices: ((try? c.decodeIfPresent([AssistantScreenTarget.Lossy].self, forKey: .choices))
+                               ?? nil)?.compactMap(\.value) ?? [],
+                           proposals: ((try? c.decodeIfPresent([PreparedForm.Lossy].self, forKey: .proposals))
                                ?? nil)?.compactMap(\.value) ?? [])
         case "refusal":
             // `code` (agri-saas #2595); `reason` was the draft's name for it.

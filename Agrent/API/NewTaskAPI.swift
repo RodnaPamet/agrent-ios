@@ -90,12 +90,18 @@ struct NewTaskDraft: Equatable, Sendable {
     init(due: Date = Date()) { self.due = due }
 
     /// A draft filled from the task library: its name, description and type.
-    /// The day, the assignee and the parcels are the farmer's, every time.
+    /// The library leaves the day and the assignee to the farmer; the
+    /// assistant's form (#907) fills in the ones that were said.
     init(seed: TaskSeed, due: Date = Date()) {
         self.init(due: due)
         title = seed.title
         details = seed.details
         farmTaskType = seed.farmTaskType
+        if let day = seed.due {
+            hasDue = true
+            self.due = day
+        }
+        assigneeID = seed.assigneeID
     }
 
     /// The first thing in the way of «Създай», or nil.

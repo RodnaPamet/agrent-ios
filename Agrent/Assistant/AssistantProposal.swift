@@ -6,13 +6,15 @@ import Foundation
 /// (owner, 2026-10-31: "it opens the usual form, filled"). Nothing is stored
 /// before that; the assistant never posts.
 ///
-/// ── Four kinds, each a form the phone has ──
+/// ── Each kind is a form the phone has ──
 ///
 /// `treatment` is `POST /journal/treatments`' human-readable fields; `activity`
 /// is `POST /journal/activities`'; `cost` is one expense and `stock_receipt`
-/// one delivery to the warehouse (#905). Never an id: the parcels, the product
-/// from the catalogue and the dose's unit are the person's, picked in the
-/// form where they can see them. A kind this build does not know is shown
+/// one delivery to the warehouse (#905). The daily ones (#907) are in
+/// `PreparedDrafts.swift`. An id comes only for a field, a task or a person
+/// the server resolved inside the farm, and always with the name the form
+/// shows for it; the product from the catalogue and the dose's unit are
+/// picked in the form. A kind this build does not know is shown
 /// as text only, never opened. The proposal is `{kind, draft}` and nothing
 /// else: a draft the server refuses arrives as no proposal at all.
 struct AssistantProposal: Decodable, Equatable, Sendable {
@@ -24,13 +26,29 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case treatment, activity, cost
         case stockReceipt = "stock_receipt"
+        case task
+        case fieldNote = "field_note"
+        case weeds
+        case cropSeason = "crop_season"
+        case taskClose = "task_close"
+        case change
+
+        /// The names the server knows it by. A correction is named record by
+        /// record: the phone gets their forms one at a time.
+        var headerNames: [String] {
+            self == .change ? ChangeSubject.allCases.map { "change.\($0.rawValue)" } : [rawValue]
+        }
     }
 
-    /// `X-Agrent-Proposals: treatment, activity, cost, stock_receipt`, on
-    /// every question. A header, not a body field: an older server refuses a
+    /// `X-Agrent-Proposals: treatment, …, task_close, several`, on every
+    /// question. A header, not a body field: an older server refuses a
     /// body with a field it does not know.
+    ///
+    /// `several` is no kind: it says the app shows EVERY form of an answer,
+    /// not only the last («Наторих и купих семена» is two), so the server
+    /// may prepare more than one (agri-saas #3890).
     static let requestHeader = [
-        "X-Agrent-Proposals": Kind.allCases.map(\.rawValue).joined(separator: ", "),
+        "X-Agrent-Proposals": (Kind.allCases.flatMap(\.headerNames) + ["several"]).joined(separator: ", "),
     ]
 
     let kind: String
@@ -41,6 +59,12 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case activity(ActivityFields)
         case cost(CostFields)
         case stockReceipt(StockReceiptFields)
+        case task(TaskFields)
+        case fieldNote(FieldNoteFields)
+        case weeds(WeedsFields)
+        case cropSeason(CropSeasonFields)
+        case taskClose(TaskCloseFields)
+        case change(ChangeFields)
     }
 
     struct TreatmentFields: Decodable, Equatable, Sendable {
@@ -212,6 +236,18 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             draft = (try? c.decode(CostFields.self, forKey: .draft)).map(Draft.cost)
         case .stockReceipt:
             draft = (try? c.decode(StockReceiptFields.self, forKey: .draft)).map(Draft.stockReceipt)
+        case .task:
+            draft = (try? c.decode(TaskFields.self, forKey: .draft)).map(Draft.task)
+        case .fieldNote:
+            draft = (try? c.decode(FieldNoteFields.self, forKey: .draft)).map(Draft.fieldNote)
+        case .weeds:
+            draft = (try? c.decode(WeedsFields.self, forKey: .draft)).map(Draft.weeds)
+        case .cropSeason:
+            draft = (try? c.decode(CropSeasonFields.self, forKey: .draft)).map(Draft.cropSeason)
+        case .taskClose:
+            draft = (try? c.decode(TaskCloseFields.self, forKey: .draft)).map(Draft.taskClose)
+        case .change:
+            draft = (try? c.decode(ChangeFields.self, forKey: .draft)).map(Draft.change)
         case nil:
             draft = nil
         }
@@ -247,8 +283,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             entry.activity = work
             entry.date = Self.day(fields.occurredOn, today: today)
             entry.harvestText = fields.harvestKg.map { NewListingView.fieldText($0.value) } ?? ""
-        case .cost, .stockReceipt:
-            // Not journal records: they open `costReview` and `delivery`.
+        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .change:
+            // Not journal records: each opens a form of its own.
             return nil
         }
         return entry
@@ -259,6 +295,23 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     func costReview(crops: [CropChoice] = [], today: Date = Date()) -> InvoiceReview? {
         guard case .cost(let fields)? = draft else { return nil }
         return InvoiceReview(proposed: fields, crops: crops, today: today)
+    }
+
+    /// Whether there is a form to open. A daily form needs what it is opened
+    /// ON: a note without its field, or a closing without its task, is a
+    /// button that could open nothing.
+    var opensForm: Bool {
+        switch draft {
+        case nil: false
+        case .treatment, .cost, .stockReceipt: true
+        case .activity(let fields): fields.kind.flatMap(ActivityKind.init(rawValue:)) != nil
+        case .task(let fields): !(fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .fieldNote(let fields): fields.parcel != nil
+        case .weeds(let fields): fields.parcel != nil
+        case .cropSeason(let fields): fields.parcel != nil
+        case .taskClose(let fields): fields.task != nil
+        case .change(let fields): !fields.changes.isEmpty
+        }
     }
 
     /// A delivery's words for «Нова доставка», or nil when this proposal is

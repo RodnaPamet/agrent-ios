@@ -7,7 +7,8 @@ enum AssistantText {
     static let title = "Агрент"
     static let prompt = "Попитайте за стопанството…"
     static let intro = "Питайте за задачите, Дневника, разходите, склада, Калкулатора, Риска, Борсата и цените. "
-        + "Агрент може и да подготви запис, разход или доставка в склада. Вие проверявате и записвате."
+        + "Агрент отваря страници и подготвя записи, задачи, бележки, плевели, култури, разходи и доставки. "
+        + "Вие проверявате и записвате."
 
     // MARK: - While a turn runs
 
@@ -154,9 +155,46 @@ enum AssistantText {
     static let deliveryUnknown = "Може вече да е записана. Отворете я и натиснете „Опитай пак“ или проверете в „Склад“."
     /// In the button's place once the person has saved what it opened.
     static let saved = "Записано"
+    /// The same, when the answer prepared several and each says which it is.
+    static func saved(_ what: String) -> String { "Записано: \(what)" }
     /// In its place when the entry is kept on the phone and not sent yet
     /// (#324). True after it has gone too: nothing here hears when it does.
     static let waiting = "Запазено на телефона. В „Дневник“ се вижда дали е изпратено."
+
+    // ── The daily forms it fills (#907) ──
+    //
+    // Each note names the field or the task, because it is chosen from the
+    // person's words: the wrong one must be seen before the tap.
+
+    static let openTask = "Отвори задачата"
+    static func preparedTaskNote(_ title: String) -> String {
+        "Агрент попълни задача „\(title)“. Проверете я и я запишете."
+    }
+    static let openFieldNote = "Отвори бележката"
+    static func preparedFieldNoteNote(_ parcel: String) -> String {
+        "Агрент попълни бележка за „\(parcel)“. Проверете я и я запишете."
+    }
+    static let openWeeds = "Отвори плевелите"
+    static func preparedWeedsNote(_ parcel: String) -> String {
+        "Агрент попълни плевелите за „\(parcel)“. Проверете ги и ги запишете."
+    }
+    static let openCropSeason = "Отвори културата"
+    static func preparedCropSeasonNote(_ parcel: String) -> String {
+        "Агрент попълни културата за „\(parcel)“. Проверете годината и културата и я запишете."
+    }
+    static let openTaskClose = "Завърши задачата"
+    static func preparedTaskCloseNote(_ task: String) -> String {
+        "Агрент попълни отговорите за „\(task)“. Проверете ги и завършете задачата."
+    }
+
+    static let openChange = "Отвори промените"
+    static func preparedChangeNote(_ record: String) -> String {
+        "Агрент попълни промените за „\(record)“. Проверете ги и ги запишете."
+    }
+    /// Over the changed fields in the form itself.
+    static let changesHeading = "Промени от Агрент"
+    static let taskNotYours = "Само създателят и администраторите могат да редактират тази задача."
+    static let recordNotRead = "Записът не можа да се зареди. Опитайте отново."
 
     // ── A page it opens (#909) ──
 

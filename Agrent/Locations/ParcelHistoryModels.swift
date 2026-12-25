@@ -477,6 +477,23 @@ enum WeedCatalogue {
     /// So: offer these, accept anything.
     static var binomials: [String] { entries.map(\.key) }
 
+    /// A mixed list as a form holds it: the catalogue's to tick, the rest
+    /// for «Друго», comma-separated. The Bulgarian name of a catalogue weed
+    /// ticks it too: the assistant may repeat the person's own word (#907).
+    static func split(_ weeds: [String]) -> (known: Set<String>, other: String) {
+        var known = Set<String>(), other: [String] = []
+        for weed in weeds {
+            let word = weed.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !word.isEmpty else { continue }
+            let match = entries.first {
+                $0.key.caseInsensitiveCompare(word) == .orderedSame
+                    || $0.value.caseInsensitiveCompare(word) == .orderedSame
+            }
+            if let match { known.insert(match.key) } else { other.append(word) }
+        }
+        return (known, other.joined(separator: ", "))
+    }
+
     /// The grasses among them — the first five, as agri-saas's
     /// `weed-options.ts` groups them («Житен плевел»; the rest are
     /// «Широколистен плевел»). The division that decides the herbicide, so
@@ -576,8 +593,16 @@ struct CropSeasonChange: Encodable, Equatable, Sendable {
     var cropType: String?
     /// `.some(nil)` CLEARS the yield; nil leaves it alone.
     var yieldKgPerDca: Decimal??
+    /// Only from a form the assistant prepared (#907), and only what was
+    /// said: nil leaves the row's own alone.
+    var sownAt: Date?
+    var harvestedAt: Date?
+    var notes: String?
 
-    var isEmpty: Bool { year == nil && cropType == nil && yieldKgPerDca == nil }
+    var isEmpty: Bool {
+        year == nil && cropType == nil && yieldKgPerDca == nil
+            && sownAt == nil && harvestedAt == nil && notes == nil
+    }
 
     /// What `year`, `crop` and `yield` change on `season`; nil where they
     /// don't. A yield is compared by value: «520» and «520,00» are one.
@@ -599,9 +624,12 @@ struct CropSeasonChange: Encodable, Equatable, Sendable {
         if case .some(let value) = yieldKgPerDca {
             if let value { try c.encode(value, forKey: .yieldKgPerDca) } else { try c.encodeNil(forKey: .yieldKgPerDca) }
         }
+        try c.encodeIfPresent(sownAt, forKey: .sownAt)
+        try c.encodeIfPresent(harvestedAt, forKey: .harvestedAt)
+        try c.encodeIfPresent(notes, forKey: .notes)
     }
 
-    private enum CodingKeys: String, CodingKey { case year, cropType, yieldKgPerDca }
+    private enum CodingKeys: String, CodingKey { case year, cropType, yieldKgPerDca, sownAt, harvestedAt, notes }
 }
 
 /// An observation corrected in place: `PATCH …/weed-observations/{id}`.

@@ -11,6 +11,8 @@ import SwiftUI
 /// `STALE_DATA`), and reads its changes back on the same «Проверка».
 struct ActivityCorrectionFlow: View {
     let handle: String
+    /// The assistant's changes, laid over the form once the record is read.
+    var proposed: [AssistantProposal.FieldChange] = []
     /// The corrected activity, for the screen underneath to show at once.
     /// No haptic, as on a treatment: the entry showing the new values is the
     /// confirmation, and a refusal stays on «Проверка», said and in red.
@@ -20,6 +22,7 @@ struct ActivityCorrectionFlow: View {
     @State private var draft: ActivityCorrection.Draft?
     /// The activity's blocks and their parcels, read once the definition
     /// names them, and any other block the person adds.
+    @State private var lines: [ProposedLines.Line] = []
     @State private var blocks = TreatmentBlocks()
     @State private var loadFailure: String?
     @State private var path: [Step] = []
@@ -33,7 +36,7 @@ struct ActivityCorrectionFlow: View {
         NavigationStack(path: $path) {
             Group {
                 if let draft = Binding($draft) {
-                    ActivityCorrectionForm(draft: draft, blocks: blocks,
+                    ActivityCorrectionForm(draft: draft, lines: lines, blocks: blocks,
                                            onNext: { failure = nil; path = [.check] },
                                            onCancel: { dismiss() })
                 } else if let loadFailure {
@@ -75,13 +78,18 @@ struct ActivityCorrectionFlow: View {
     private func load() async {
         loadFailure = nil
         do {
-            draft = ActivityCorrection.Draft(try await ActivityCorrectionAPI.definition(handle))
-            // The form is up by now; the blocks' other parcels join the list
-            // when they come, unticked.
-            if let ids = draft?.blockIDs {
-                await blocks.load(blockIDs: ids)
-                draft?.offer(blocks.blocks)
+            var read = ActivityCorrection.Draft(try await ActivityCorrectionAPI.definition(handle))
+            // The changes may name parcels, so the blocks are read first.
+            if !proposed.isEmpty {
+                await blocks.load(blockIDs: read.blockIDs)
+                read.offer(blocks.blocks)
+                lines = read.apply(proposed).all
+                draft = read
+                return
             }
+            draft = read
+            await blocks.load(blockIDs: read.blockIDs)
+            draft?.offer(blocks.blocks)
         } catch {
             loadFailure = UserMessage.text(for: error)
         }

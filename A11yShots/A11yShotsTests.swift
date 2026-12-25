@@ -81,6 +81,8 @@ final class A11yShotsTests: XCTestCase {
     /// the assistant opens a page, or offers a few (#909).
     private static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
     private static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
+    /// `UITestSeam.assistantFormsArgument`: three prepared forms (#907).
+    private static let assistantFormsArgument = "AGRENT_UITEST_ASSISTANT_FORMS"
     /// `UITestSeam.deliveryLostArgument`: its answer never comes.
     private static let deliveryLostArgument = "AGRENT_UITEST_DELIVERY_LOST"
     /// `UITestSeam.emptyStockArgument`: nothing in «Склад» yet.
@@ -4404,6 +4406,31 @@ final class A11yShotsTests: XCTestCase {
                       "«Тенденции» did not open\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("52d-assistant-chosen", app: app)
+    }
+
+    /// Three forms in one answer (#907), each under its own button and each
+    /// filled: a task, a yield on last year's crop, a corrected task with the
+    /// changes said on top. Nothing is saved: the seam refuses every write.
+    func testAssistantPreparesSeveralForms() {
+        let app = XCUIApplication()
+        ask("Направи задача за оран, запиши добива и смени срока", in: app, answeredBy: Self.assistantFormsArgument)
+        let forms = [("Отвори задачата", "Оран на SYNTH-1"), ("Отвори културата", "240"),
+                     ("Отвори промените", "Проби от почвата")]
+        XCTAssertTrue(app.buttons[forms[0].0].waitForExistence(timeout: 20), "nothing was prepared\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("53a-assistant-forms", app: app)
+        for (index, form) in forms.enumerated() {
+            let open = app.buttons[form.0]
+            XCTAssertTrue(open.waitForExistence(timeout: 10), "no «\(form.0)»\n\(app.debugDescription)")
+            for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+            open.tap()
+            let filled = app.textFields.matching(NSPredicate(format: "value CONTAINS %@", form.1)).firstMatch
+            XCTAssertTrue(filled.waitForExistence(timeout: 15), "«\(form.0)» is not filled\n\(app.debugDescription)")
+            Thread.sleep(forTimeInterval: 1)
+            capture("53\(["b", "c", "d"][index])-assistant-form", app: app)
+            app.buttons["Отказ"].firstMatch.tap()
+            if app.buttons["Откажи промените"].waitForExistence(timeout: 1) { app.buttons["Откажи промените"].tap() }
+        }
     }
 
     private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String) {

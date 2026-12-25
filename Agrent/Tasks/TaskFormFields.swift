@@ -12,13 +12,17 @@ struct TaskFormFields<Place: View>: View {
     let choices: [AssignableUsersStore.Choice]
     /// The farm's people didn't load: the note says what that leaves.
     let peopleFailed: Bool
+    /// The name an assignee was said by (#907), shown until the farm's
+    /// people load or when they don't: «Никой» over a person who will get
+    /// the task is wrong.
+    var saidAssignee: String? = nil
     @ViewBuilder var place: Place
 
     private static var titleExample: String { "напр. Почистване на канала" }
 
     private var assigneeLabel: String {
         guard let id = draft.assigneeID else { return TaskDetailWords.nobody }
-        return choices.first { $0.id == id }?.label ?? TaskDetailWords.nobody
+        return choices.first { $0.id == id }?.label ?? saidAssignee ?? TaskDetailWords.nobody
     }
 
     var body: some View {

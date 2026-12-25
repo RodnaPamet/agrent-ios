@@ -101,6 +101,9 @@ enum TaskCloseRules {
 /// What the close says, in Bulgarian, ending with a full stop as `UserMessage` does.
 enum TaskCloseText {
     static let inProgress = "Задачата вече се завършва."
+    /// A prepared closing (#907) opened on a task that cannot be closed.
+    static let alreadyClosed = "Тази задача вече е приключена."
+    static let notYours = "Нямате право да завършите тази задача."
 
     /// The close landed, the weeds did not reach every parcel — said under
     /// the task, with the server's reason, because the note has them and

@@ -9,12 +9,21 @@ import SwiftUI
 /// tapped again after a lost answer returns the same note rather than a
 /// second one. No edit and no delete: the server has neither, and whether a
 /// note may be removed is with the owner.
+///
+/// Prepared by the assistant (#907), it opens with the words written and the
+/// field named: from the chat there is no parcel page behind it to say which
+/// field this is.
 struct NewParcelNoteSheet: View {
     let parcelID: String
+    /// The assistant's words, to check and change; empty for the «+».
+    var starting = ""
+    /// The field, when the sheet isn't opened from its own page.
+    var parcelName: String?
     /// After the 201: the list reads itself again.
     let onSaved: () -> Void
 
     @State private var text = ""
+    @State private var started = false
     @State private var key = UUID().uuidString
     @State private var saving = false
     @State private var failure: String?
@@ -25,6 +34,7 @@ struct NewParcelNoteSheet: View {
     var body: some View {
         NavigationStack {
             PageForm {
+                if let parcelName { PreparedPlace(name: parcelName) }
                 Section {
                     TextField("Коментар", text: $text, prompt: .fieldPrompt("Какво има да се знае за този парцел"),
                               axis: .vertical)
@@ -61,6 +71,11 @@ struct NewParcelNoteSheet: View {
                 }
             }
             .interactiveDismissDisabled(saving || !trimmed.isEmpty)
+            .onAppear {
+                guard !started else { return }
+                started = true
+                text = String(starting.prefix(ParcelCommentsAPI.maxNote))
+            }
         }
     }
 

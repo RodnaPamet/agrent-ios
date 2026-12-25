@@ -56,8 +56,10 @@ final class StockReceiptProposalTests: XCTestCase {
     /// nobody sees, or a proposal nobody is sent.
     func testTheHeaderSaysExactlyWhatTheDecoderOpens() throws {
         let header = try XCTUnwrap(AssistantProposal.requestHeader["X-Agrent-Proposals"])
-        XCTAssertEqual(header, "treatment, activity, cost, stock_receipt")
-        for kind in header.components(separatedBy: ", ") {
+        XCTAssertEqual(header, "treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, several")
+        // `several` is no kind: it promises every form of an answer is shown.
+        // `change.…` names a record, not a kind: `PreparedChangeTests`.
+        for kind in header.components(separatedBy: ", ") where kind != "several" && !kind.contains(".") {
             let read = try proposal(#"{"kind":"\#(kind)","draft":{}}"#)
             XCTAssertNotNil(read.draft, "\(kind) is promised and not opened")
         }
@@ -70,7 +72,7 @@ final class StockReceiptProposalTests: XCTestCase {
         let request = try APIClient.streamRequest(for: "/api/t/x/assistant/stream", body: Data("{}".utf8),
                                                   headers: AssistantProposal.requestHeader, accessToken: "a")
         XCTAssertEqual(request.value(forHTTPHeaderField: "X-Agrent-Proposals"),
-                       "treatment, activity, cost, stock_receipt")
+                       "treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, several")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
         XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
         let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
