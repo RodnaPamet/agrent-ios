@@ -412,7 +412,7 @@ extension CadastreOutcome {
             outcome.areaTruncated = result.truncated
             outcome.areaEmpty = result.parcels.isEmpty
         case .noSettlement:
-            outcome.areaEmpty = true
+            outcome.areaUnknown = true
         case .pending:
             outcome.areaProblem = .stillLoading
         case .unavailable:
@@ -452,6 +452,10 @@ struct CadastreOutcome: Equatable, Sendable {
     var localityNoSettlement: String?
     /// «Имоти тук» (#806): the cadastre has none in the piece of the map…
     var areaEmpty = false
+    /// …which settlement it lies in cannot be told: no fields there, so no
+    /// blocks to name it (agri-saas #3948). Never «няма имоти»: a town is
+    /// full of them…
+    var areaUnknown = false
     /// …the piece on screen was wider than one search, so its middle was
     /// searched…
     var areaCut = false
@@ -986,6 +990,9 @@ enum CadastreSearchWords {
         }
         if outcome.areaEmpty {
             notes.append("Кадастърът няма имоти в тази част от картата.")
+        }
+        if outcome.areaUnknown {
+            notes.append("Не може да се определи в кое землище е тази част от картата. Преместете картата над ниви.")
         }
         if let problem = outcome.areaProblem {
             notes.append(reason(problem))
