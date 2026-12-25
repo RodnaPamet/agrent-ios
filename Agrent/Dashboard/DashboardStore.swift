@@ -354,19 +354,11 @@ final class DashboardStore {
     /// chart. Wheat when the farm records none, so the block is never empty.
     private func loadCropTiles(if wanted: Set<DashboardBlock>) async {
         guard wanted.contains(.grainPrice) else { return }
-        var commodities: [ChartableCommodity] = []
-        if let data = try? await APIClient.shared.data(for: ParcelsByCropAPI.path),
-           let totals = try? await ParcelsByCropAPI.decodeTotals(from: data) {
-            let ranked = totals.crops.sorted { ($0.areaHaTotal ?? 0) > ($1.areaHaTotal ?? 0) }
-            for crop in ranked {
-                guard let slug = CommodityName.slug(freeText: crop.cropType),
-                      let commodity = ChartableCommodity(rawValue: slug),
-                      !commodities.contains(commodity) else { continue }
-                commodities.append(commodity)
-                if commodities.count == 4 { break }
-            }
+        var totals: ParcelsByCropAPI.CropTotals?
+        if let data = try? await APIClient.shared.data(for: ParcelsByCropAPI.path) {
+            totals = try? await ParcelsByCropAPI.decodeTotals(from: data)
         }
-        if commodities.isEmpty { commodities = [.wheat] }
+        let commodities = Self.tileCrops(totals, shown: cropTiles.map(\.commodity))
         if cropTiles.map(\.commodity) != commodities {
             cropTiles = commodities.map { CropPriceTile(commodity: $0, state: .loading) }
         }
@@ -380,6 +372,24 @@ final class DashboardStore {
                 self.cropTiles[index].state = state
             }
         }
+    }
+
+    /// Which crops the tiles show. `totals` is nil when the farm's crops could
+    /// not be read: the tiles on screen stay then, because a refresh without
+    /// signal would otherwise put wheat alone in the place of all of them.
+    static func tileCrops(
+        _ totals: ParcelsByCropAPI.CropTotals?, shown: [ChartableCommodity]
+    ) -> [ChartableCommodity] {
+        guard let totals else { return shown.isEmpty ? [.wheat] : shown }
+        var crops: [ChartableCommodity] = []
+        for crop in totals.crops.sorted(by: { ($0.areaHaTotal ?? 0) > ($1.areaHaTotal ?? 0) }) {
+            guard let slug = CommodityName.slug(freeText: crop.cropType),
+                  let commodity = ChartableCommodity(rawValue: slug),
+                  !crops.contains(commodity) else { continue }
+            crops.append(commodity)
+            if crops.count == 4 { break }
+        }
+        return crops.isEmpty ? [.wheat] : crops
     }
 
     /// National figures, the same for every farm, so cached like any other.

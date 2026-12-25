@@ -562,6 +562,10 @@ struct DashboardView: View {
                 // No tap on the card itself (#733): the curve and the title
                 // open the weather; the days under the curve scroll.
                 WeatherCard(report: report, place: store.place, onTap: openWeather)
+                    // The line under the row starts at the card's edge. Left
+                    // to itself it takes a text inside the card for the start,
+                    // and only a stub was drawn at the far right.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     .leadsBlock()
                     .pageRow()
             }
