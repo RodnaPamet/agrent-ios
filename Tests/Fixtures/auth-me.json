@@ -19,6 +19,7 @@
     "agro.orthophoto": true,
     "social.channels": true,
     "social.direct-messages": true,
-    "library.enabled": true
+    "library.enabled": true,
+    "stock.opening-count": true
   }
 }

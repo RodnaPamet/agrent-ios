@@ -187,6 +187,7 @@
 /api/t/{tenantSlug}/grain/costs/{costEntryId}
 /api/t/{tenantSlug}/insurance/leads
 /api/t/{tenantSlug}/insurance/products
+/api/t/{tenantSlug}/inventory/count
 /api/t/{tenantSlug}/inventory/lots
 /api/t/{tenantSlug}/inventory/lots/{lotId}
 /api/t/{tenantSlug}/inventory/lots/{lotId}/adjust

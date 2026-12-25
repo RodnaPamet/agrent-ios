@@ -1,0 +1,46 @@
+{
+  "stockUseFrom": null,
+  "days": [
+    "2026-12-25",
+    "2026-12-26"
+  ],
+  "usedToday": false,
+  "products": [
+    {
+      "itemId": "itm_fixture_7",
+      "name": "Амониева селитра, синтетична",
+      "category": "FERTILIZER",
+      "unit": {
+        "id": "unt_kg",
+        "key": "kg",
+        "symbol": "kg"
+      },
+      "onHand": 1550.5,
+      "hasLots": true
+    },
+    {
+      "itemId": "itm_fixture_6",
+      "name": "Белите",
+      "category": "SEED",
+      "unit": {
+        "id": "unt_kg",
+        "key": "kg",
+        "symbol": "kg"
+      },
+      "onHand": 120,
+      "hasLots": true
+    },
+    {
+      "itemId": "itm_fixture_1",
+      "name": "Препарат без партида, синтетичен",
+      "category": "PESTICIDE",
+      "unit": {
+        "id": "unt_l",
+        "key": "l",
+        "symbol": "L"
+      },
+      "onHand": 0,
+      "hasLots": false
+    }
+  ]
+}

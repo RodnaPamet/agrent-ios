@@ -166,8 +166,8 @@ struct StockPriceSheet: View {
                     .disabled(saving)
                     if let note { StockFormNote(note).id(StockSheetRow.note) }
                     StockFormNote(lot.unitCostAmount == nil
-                        ? "Важи за това, което вземете оттук нататък."
-                        : "Важи за това, което вземете оттук нататък. Изтрийте я, ако не знаете цената.")
+                        ? "Важи и за вече използваното от партидата."
+                        : "Важи и за вече използваното от партидата. Изтрийте я, ако не знаете цената.")
                 }
             }
             // One short word: «Въведи цена» was cut between «Отказ» and

@@ -2773,7 +2773,9 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   farm, and for one crop. Never added to what was paid.
 - **A diary record** has «Склад»: what came off which lot, and why less did or
   nothing. Nothing is said on a farm that does not deduct.
-- **Open:** «Преброй какво имаш» on the first day.
+- **«Преброяване»** in «Склад» (`stock.opening-count`, on for everyone since
+  2026-12-25): what is on the shelf, and from today or tomorrow the diary
+  deducts. An empty field leaves its product as it is.
 
 ### Matched — a delivery note into the store (2026-12-25, agri-saas #3899)
 

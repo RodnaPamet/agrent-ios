@@ -4305,6 +4305,36 @@ final class A11yShotsTests: XCTestCase {
         }
     }
 
+    /// «Преброяване» (#906), from the notice over the shelves. Never saved:
+    /// the seam refuses the write.
+    func testFirstCount() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» on the root")
+        XCTAssertTrue(tapMenuRow("Склад", in: app), "«Склад» is not in the menu")
+        let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Дневникът още не приспада'")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 15), "the notice is missing\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50g-count-notice", app: app)
+        notice.tap()
+        XCTAssertTrue(app.navigationBars["Преброяване"].waitForExistence(timeout: 10), "the count did not open")
+        XCTAssertFalse(app.buttons["Запиши"].isEnabled, "nothing is counted, and it can be saved")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50h-count", app: app)
+        let bare = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Препарат без партида'")).firstMatch
+        XCTAssertTrue(reveal(bare, in: app, what: "the product without a lot"), app.debugDescription)
+        bare.tap()
+        bare.typeText("2,5")
+        let price = app.textFields.matching(NSPredicate(format: "label CONTAINS 'цена за 1'")).firstMatch
+        XCTAssertTrue(price.waitForExistence(timeout: 5), "a first lot asks no price")
+        XCTAssertTrue(app.buttons["Запиши"].isEnabled, "one counted product cannot be saved")
+        Thread.sleep(forTimeInterval: 1)
+        capture("50i-count-typed", app: app)
+        app.buttons["Отказ"].firstMatch.tap()
+    }
+
     /// «Склад» before the first delivery (#905).
     func testWarehouseEmpty() {
         let app = XCUIApplication()
