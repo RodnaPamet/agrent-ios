@@ -2785,3 +2785,16 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A lost answer** keeps the note: it is shown before another paper is read,
   so no delivery is booked twice.
 - **Unverified:** how well real notes are read.
+
+### The assistant's conversation, redrawn (owner, 2026-12-26)
+
+- **The whole height**, on the page's own colour. On half the screen iOS 27 left
+  the question's bar under the title once the keyboard had gone.
+- **One rounded bar** for the question, a line high, with the paperclip and the
+  send button inside; while it answers, the button stops it.
+- **Four questions to start with**, one tap each, once both AI answers are given.
+- Pages, prepared forms and an attached file's choices are one kind of row.
+- **The close button is in the header here**, not lower left as on other sheets:
+  that corner belongs to the conversation.
+- **Its voice** is the server's (agri-saas #3969): the answer first, briefly.
+

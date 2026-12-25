@@ -227,6 +227,16 @@ final class AssistantStore {
         }
     }
 
+    /// «Спри отговора»: what is written stays, as an answer that says it was
+    /// stopped. It is not a lost connection.
+    func stopByPerson() {
+        guard asking, let last = turns.indices.last else { return }
+        let written: String? = if case .streaming(let text) = turns[last].phase { text } else { nil }
+        stop()
+        guard case .unanswered = turns[last].phase else { return }
+        turns[last].phase = written.map { .answered($0, note: AssistantText.stopped) } ?? .unanswered(AssistantText.stopped)
+    }
+
     func run(_ request: AssistantRequest, at index: Int) async {
         keepAlive.begin()
         defer {
