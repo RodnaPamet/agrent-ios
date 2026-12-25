@@ -68,6 +68,29 @@ struct PreparedProductEdit: View {
     }
 }
 
+/// «Промени» on a product's own page (#921). Its unit is read with it: a
+/// minimum of 500 means nothing without one.
+struct ProductEditByHand: View {
+    let recordID: String
+
+    var body: some View {
+        PreparedRecord(title: ProductEditView.title) {
+            async let units = LocationsAPI.decodeUnits(from: APIClient.shared.data(for: InventoryAPI.unitsPath))
+            let product = try await InventoryAPI.product(recordID)
+            // Without the units the form still opens, and names none.
+            let unit = (try? await units)?.first { $0.id == product.defaultUnitID }
+            return Opened(product: product, unitSymbol: unit?.symbol)
+        } form: { opened in
+            ProductEditView(product: opened.product, unitSymbol: opened.unitSymbol, onSaved: {})
+        }
+    }
+
+    private struct Opened: Sendable {
+        let product: ProductDetail
+        let unitSymbol: String?
+    }
+}
+
 /// «Преброй» with the figure already said in it, over the lot as it is now.
 struct PreparedStockCount: View {
     let fields: AssistantProposal.ChangeFields

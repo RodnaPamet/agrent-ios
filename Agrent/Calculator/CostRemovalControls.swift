@@ -41,15 +41,20 @@ extension View {
         }
     }
 
-    /// A row's «Изтрий», for a person who may write. Not a full swipe:
-    /// «Изтрий», then the question, then five seconds of «Отмени».
-    func costRemovalSwipe(me: CurrentUser?, ask: @escaping () -> Void) -> some View {
+    /// A row's «Изтрий» and «Промени» (#921), for a person who may write. Not
+    /// a full swipe: «Изтрий», then the question, then five seconds of «Отмени».
+    func costRowSwipe(me: CurrentUser?, ask: @escaping () -> Void, edit: @escaping () -> Void) -> some View {
         swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if CostRemoval.offered(to: me) {
                 Button(role: .destructive, action: ask) {
                     Label(TreatmentRemoval.actionTitle, systemImage: "trash")
                 }
                 .accessibilityInputLabels(A11y.Spoken.deleteTreatment)
+                Button(action: edit) {
+                    Label("Промени", systemImage: "pencil")
+                }
+                .tint(Palette.accent)
+                .accessibilityInputLabels(A11y.spokenNames("Промени", "Edit"))
             }
         }
     }

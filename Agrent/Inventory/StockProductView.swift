@@ -13,12 +13,14 @@ struct StockProductView: View {
         case delivery
         case count(InventoryLot)
         case price(InventoryLot)
+        case edit
 
         var id: String {
             switch self {
             case .delivery: "delivery"
             case .count(let lot): "count-\(lot.id)"
             case .price(let lot): "price-\(lot.id)"
+            case .edit: "edit"
             }
         }
     }
@@ -40,6 +42,10 @@ struct StockProductView: View {
         .toolbar {
             if mayWrite, store.product(id) != nil {
                 ScreenAction(title: "Нова доставка", spoken: A11y.Spoken.newDelivery) { sheet = .delivery }
+                BarActions([
+                    BarAction(ProductEditView.title, systemImage: "pencil",
+                              spoken: A11y.spokenNames(ProductEditView.title, "Промени", "Edit")) { sheet = .edit },
+                ])
             }
         }
         .sheet(item: $sheet) { sheet in
@@ -50,6 +56,8 @@ struct StockProductView: View {
                 StockCountSheet(lot: lot)
             case .price(let lot):
                 StockPriceSheet(lot: lot)
+            case .edit:
+                ProductEditByHand(recordID: id)
             }
         }
     }

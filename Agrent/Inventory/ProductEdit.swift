@@ -8,6 +8,13 @@ struct ProductDetail: Decodable, Equatable, Sendable {
     /// In the product's own unit. nil: nobody asked to be warned.
     let reorderLevel: WireDecimal?
     let quarantinePeriodDays: Int?
+    /// The unit its stock and its minimum are in.
+    var defaultUnitID: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, category, reorderLevel, quarantinePeriodDays
+        case defaultUnitID = "defaultUnitId"
+    }
 }
 
 /// What a product's edit form holds, with the assistant's changes laid over
