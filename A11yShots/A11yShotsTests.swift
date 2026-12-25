@@ -4166,6 +4166,42 @@ final class A11yShotsTests: XCTestCase {
     /// #714 — and its sheet over the screen. A question asked under the seam never leaves the device: the
     /// fixture protocol has no stream to answer with, so the turn ends in its
     /// Bulgarian refusal, which is photographed too.
+    func testAssistantLook() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT"]
+        app.launch()
+        assertSeamActive(app)
+        let button = app.buttons["Агрент"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "no assistant button\n\(app.debugDescription)")
+        button.tap()
+        let field = app.textFields["Въпрос"].exists ? app.textFields["Въпрос"] : app.textViews["Въпрос"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no question field\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("60a-assistant-empty", app: app)
+        field.tap()
+        Thread.sleep(forTimeInterval: 1)
+        capture("60b-assistant-keyboard", app: app)
+        field.typeText("Какво може да правиш?")
+        capture("60c-assistant-typed", app: app)
+        app.buttons["Попитай"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard stays over the answer")
+        capture("60d-assistant-answer", app: app)
+        app.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 2)
+        capture("60e-assistant-scrolled", app: app)
+        app.swipeDown(velocity: .slow)
+        Thread.sleep(forTimeInterval: 2)
+        capture("60f-assistant-back", app: app)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        Thread.sleep(forTimeInterval: 2)
+        capture("60g-assistant-returned", app: app)
+        let bar = app.buttons["Попитай"].frame
+        XCTAssertGreaterThan(bar.minY, app.frame.height * 0.75, "the prompt bar is not at the bottom: \(bar)")
+    }
+
     func testAssistantButtonAndSheet() {
         let app = XCUIApplication()
         app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT"]

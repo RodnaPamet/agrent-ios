@@ -531,4 +531,31 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(AssistantAPI.flag, "assistant.enabled")
         XCTAssertTrue(AssistantAPI.streamPath.hasSuffix("/assistant/stream"))
     }
+
+    /// «Спри отговора» (2026-12-26): what was written stays, and it is not
+    /// called a lost connection.
+    func testStoppingKeepsWhatWasWritten() async {
+        let (events, continuation) = AsyncThrowingStream<AssistantEvent, Error>.makeStream()
+        continuation.yield(.answerDelta(text: "Три задачи са спешни. Първата е за днес. ", seq: 0))
+        let store = AssistantStore(ask: { _ in events })
+        store.draft = "Какво е спешно?"
+        store.send(context: nil)
+        for _ in 0..<200 {
+            if case .streaming = store.turns[0].phase { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        store.stopByPerson()
+        XCTAssertFalse(store.asking)
+        guard case .answered(_, _, let note, _, _, _) = store.turns[0].phase else {
+            return XCTFail("the written part went: \(store.turns[0].phase)")
+        }
+        XCTAssertEqual(note, AssistantText.stopped)
+    }
+
+    func testTheSuggestionsAreQuestionsInBulgarian() {
+        let all = AssistantWelcome.suggestions(hasCosts: true)
+        XCTAssertEqual(all.count, 4)
+        XCTAssertEqual(AssistantWelcome.suggestions(hasCosts: false).count, 3)
+        XCTAssertTrue(all.allSatisfy { $0.question.hasSuffix("?") && UserMessage.isBulgarianSentence($0.question) })
+    }
 }

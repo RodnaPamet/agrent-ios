@@ -1,8 +1,12 @@
 import SwiftUI
 
-/// The assistant's conversation (#483), over the screen it was opened from:
-/// half the screen at first, so the screen stays in view, as inflect's
-/// drawer leaves its page in place.
+/// The assistant's conversation (#483), over the screen it was opened from.
+///
+/// ── The whole height (owner, 2026-12-26) ──
+///
+/// It opened on half the screen. There the keyboard moved the sheet, and once
+/// it had gone the bar with the question stood under the title, cut in half,
+/// with the page behind showing through. A conversation needs the room.
 ///
 /// It opens a page the person asked for (#909), and fills a form for them to
 /// check. A link INSIDE the answer's text stays text: a web page path opens
@@ -22,14 +26,12 @@ struct AssistantSheet: View {
     var incoming: IncomingFiles? = nil
 
     @Environment(\.dismiss) private var dismiss
-    /// The sheet's own bars: the composer's must not lift the button on the
-    /// screen behind it.
-    @State private var ownChrome = BottomChrome()
     @State private var showingSoilGuide = false
     @State private var webPage: OpenedWebPage?
     /// The file on the paperclip (#911).
     @State private var attachment = AttachmentStore()
     @State private var people = CurrentUserStore.shared
+    @State private var consent = AIConsent.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
     @State private var keyboardAway = 0
     /// The router is closing the chat to show a page: the answer goes on.
@@ -59,15 +61,16 @@ struct AssistantSheet: View {
                         if store.turns.isEmpty, asksFarmData {
                             AssistantFarmDataAsk(checkAgain: checkAgain)
                         } else if store.turns.isEmpty {
-                            Text(AssistantText.intro)
-                                .font(.subheadline)
-                                .foregroundStyle(Palette.secondaryText)
-                                .fixedSize(horizontal: false, vertical: true)
+                            AssistantWelcome(hasCosts: person.hasCosts, ask: Self.maySend(consent) ? { question in
+                                store.draft = question
+                                ask()
+                            } : nil)
                         }
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
                                               onSaved: { store.markSaved($0) })
+                                .padding(.top, 12)
                                 .id(turn.id)
                         }
                         if attachment.attached != nil || attachment.refusal != nil {
@@ -76,7 +79,7 @@ struct AssistantSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                    .padding(.bottom, 16)
                 }
                 // Scrolling is reading: at the largest text sizes the
                 // keyboard left two lines of an answer, and what it prepared
@@ -136,8 +139,14 @@ struct AssistantSheet: View {
                 }
             }
             .inlineTitle(AssistantText.title)
-            .floatingClose { dismiss() }
             .toolbar {
+                // In the header, not the lower left as elsewhere: that corner
+                // is the conversation's, and the disc stood on its words.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(FloatingCornerButton.close, systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .accessibilityInputLabels(A11y.spokenNames(FloatingCornerButton.close, "Close"))
+                }
                 // A fresh conversation: the next question no longer follows
                 // the ones on screen (#507). The server keeps them all.
                 if !store.turns.isEmpty {
@@ -150,16 +159,15 @@ struct AssistantSheet: View {
                 }
             }
         }
-        // Half the screen holds one line of an answer at the accessibility
-        // sizes, and the button for what it prepared (#905) is below that.
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.Surface.page)
         .sheet(isPresented: $showingSoilGuide) {
             // A sheet's root to the router (#714): a notification tapped while
             // the guide is up opens on it.
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
-        .environment(ownChrome)
         .onAppear {
             leavingForPage = false
             held = nil
@@ -237,14 +245,16 @@ struct AssistantSheet: View {
         }
     }
 
-    /// The end of a turn, or the first button to what it prepared. The button in
+    /// The question at the top with its answer under it, so an answer is read
+    /// from its beginning and does not run away while it is written; or the
+    /// first button to what it prepared. The button in
     /// the middle, with some of the answer over it and the note under it: at
     /// the largest sizes the note alone fills the screen, and a promotion or
     /// a warning can stand under it at any size.
     private func show(_ turn: AssistantStore.Turn, in proxy: ScrollViewProxy) {
         withAnimation {
-            proxy.scrollTo(turn.id, anchor: .bottom)
-            // Not there for somebody who may not write: the end stands.
+            proxy.scrollTo(turn.id, anchor: .top)
+            // Not there for somebody who may not write: the question stands.
             if let first = turn.prepared.first {
                 proxy.scrollTo(AssistantTurnView.preparedID(first.id), anchor: .center)
             }
@@ -259,28 +269,21 @@ struct AssistantSheet: View {
     /// The first form of the last turn, when its answer came with any.
     private var prepared: UUID? { store.turns.last?.prepared.first?.id }
 
-    private var composer: some View {
-        // At the largest text sizes two buttons beside the field leave it a
-        // word wide: there they go under it.
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
-        return layout {
-            if !typeSize.isAccessibilitySize { attach }
-            ComposerField(title: "Въпрос", prompt: AssistantText.prompt,
-                          text: Bindable(store).draft, letsGo: keyboardAway)
-            HStack {
-                if typeSize.isAccessibilitySize {
-                    attach
-                    Spacer()
-                }
-                send
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .solidBar(hairline: .top)
+    /// Sent, and the keyboard goes: what comes next is to be read.
+    private func ask() {
+        store.send(context: context)
+        keyboardAway += 1
     }
+
+    private var composer: some View {
+        AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
+                          letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
+                          attach: attach)
+    }
+
+    /// The suggested questions are the app's own words and are answered from
+    /// the farm's records, so they wait for both answers.
+    static func maySend(_ consent: AIConsent) -> Bool { !consent.needsConsent && consent.farmDataOn }
 
     private static let attachmentID = "attachment"
 
@@ -297,34 +300,13 @@ struct AssistantSheet: View {
                      hasPlantHints: FeatureFlags.shared.isOn(PhotoHintAPI.flag))
     }
 
-    private var attach: some View {
+    private var attach: AttachmentButton {
         AttachmentButton { file in
             keyboardAway += 1
             Task { await attachment.take(file, words: store.draft, person: person) }
         } refuse: {
             attachment.refuse($0)
         }
-    }
-
-    private var send: some View {
-        Button {
-            store.send(context: context)
-        } label: {
-            Group {
-                if store.asking {
-                    ProgressView()
-                } else {
-                    Label("Попитай", systemImage: "arrow.up.circle.fill")
-                        .labelStyle(.iconOnly)
-                        .font(.title)
-                }
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .disabled(!store.canSend)
-        .accessibilityLabel("Попитай")
-        .accessibilityInputLabels(A11y.spokenNames("Попитай", "Изпрати", "Ask"))
     }
 }
 
@@ -356,33 +338,28 @@ private struct AssistantTurnView: View {
     static func preparedID(_ form: UUID) -> String { "prepared-\(form.uuidString)" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             // The question, on the right, as a sent message is.
             Text(turn.question)
                 .font(.body)
-                .foregroundStyle(Palette.onAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Palette.Gold.fill, in: RoundedRectangle(cornerRadius: 16))
+                .background(Palette.Chip.neutralFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.leading, 48)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Вие: \(turn.question)")
 
             switch turn.phase {
             case .working(let status):
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(status).foregroundStyle(Palette.secondaryText)
-                }
-                .font(.subheadline)
-                .accessibilityElement(children: .combine)
+                AssistantStatus(text: status)
             case .streaming(let text):
                 // Provisional (#587): drawn as it arrives, replaced by the
                 // whole answer. VoiceOver hears that it is being written and
                 // reads the answer once, when it is whole, not each sentence.
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
                     AssistantAnswerView(text: text)
-                    ProgressView()
+                    AssistantStatus(text: nil)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AssistantText.writing)
@@ -394,13 +371,7 @@ private struct AssistantTurnView: View {
                 ForEach(AssistantSheet.followable(links, bar: router?.bar ?? [], menu: router?.menu ?? [],
                                                   farm: FarmPath.openSlug),
                         id: \.self) { link in
-                    Button {
-                        follow(link)
-                    } label: {
-                        Label(link.label, systemImage: "arrow.right.circle")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .accessibilityInputLabels(A11y.spokenNames(link.label))
+                    AssistantActionRow(title: link.label, icon: link.surface?.icon ?? "arrow.up.forward.square") { follow(link) }
                 }
                 // The page it opened, to go back to, or the few it asks
                 // about (#909).
@@ -470,14 +441,7 @@ private struct AssistantTurnView: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
         } else if router != nil, target.opening != nil || target.web != nil {
-            Button {
-                openPage(target)
-            } label: {
-                Label(target.label, systemImage: "arrow.right.circle")
-                    .font(.subheadline.weight(.medium))
-                    .multilineTextAlignment(.leading)
-            }
-            .accessibilityInputLabels(A11y.spokenNames(target.label))
+            AssistantActionRow(title: target.label, icon: "arrow.up.forward.square") { openPage(target) }
             if ScreenAsk.leavesOut(target) {
                 Text(AssistantText.filterLeftOut)
                     .font(.footnote)
@@ -544,20 +508,9 @@ private struct AssistantTurnView: View {
 
     private func preparedButton(_ id: UUID, _ title: String, icon: String, spoken: String, note: String,
                                 warns: Bool = false, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(action: action) {
-                // Hyphenated where AX5 has to break it; spoken as written.
-                Label(SoftHyphens.display(title), systemImage: icon)
-                    .font(.subheadline.weight(.semibold))
-            }
-            .accessibilityLabel(title)
-            .accessibilityInputLabels(A11y.spokenNames(title, spoken))
+        AssistantActionRow(title: title, icon: icon, note: note, warns: warns,
+                           spoken: A11y.spokenNames(title, spoken), action: action)
             .id(Self.preparedID(id))
-            Text(note)
-                .font(.footnote)
-                .foregroundStyle(warns ? Palette.warning : Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 

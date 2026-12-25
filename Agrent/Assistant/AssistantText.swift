@@ -5,10 +5,14 @@ import Foundation
 /// refusals and stops, never prose, so each has its sentence here.
 enum AssistantText {
     static let title = "Агрент"
-    static let prompt = "Попитайте за стопанството…"
-    static let intro = "Питайте за задачите, Дневника, разходите, склада, Калкулатора, Риска, Борсата и цените. "
-        + "Агрент отваря страници и подготвя записи, задачи, бележки, плевели, култури, разходи и доставки. "
-        + "Вие проверявате и записвате."
+    static let prompt = "Попитайте Агрент"
+    static let ask = "Попитай"
+    static let stop = "Спри отговора"
+    /// Where the answer was stopped by the person.
+    static let stopped = "Спряхте отговора."
+    static let welcome = "Какво проверяваме?"
+    static let intro = "Отговарям от записите на стопанството: задачи, дневник, склад, разходи, риск и цени. "
+        + "Подготвям и формите. Вие проверявате и записвате."
 
     // MARK: - While a turn runs
 
