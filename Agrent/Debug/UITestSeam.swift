@@ -142,6 +142,10 @@ enum UITestSeam {
 
     /// And with three forms in one answer, one a correction (#907).
     static let assistantFormsArgument = "AGRENT_UITEST_ASSISTANT_FORMS"
+    /// A photo on the conversation's paperclip (#911): the pickers belong to
+    /// the system, and a runner has no photos to pick.
+    static let attachmentArgument = "AGRENT_UITEST_ATTACHMENT"
+    static var attachesAPhoto: Bool { isActive && ProcessInfo.processInfo.arguments.contains(attachmentArgument) }
 
     /// The canned answer the assistant gives in this run.
     static let assistantStream: String = {

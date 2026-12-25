@@ -361,6 +361,7 @@ final class RouteContractTests: XCTestCase {
             // The usage page's events (#493), to the farm they happened in.
             ("UsageEvents.swift", [UsageEvents.path(farm: "{tenantSlug}")]),
             ("AssistantAPI.swift", [AssistantAPI.streamPath]),
+            ("FileKindAPI.swift", [FileKindAPI.path]),
             // «Промоции» (#528): the list, a farm's request, and a picture
             // from the server's own route.
             // The superuser's console (#529): promotions, a picture, a

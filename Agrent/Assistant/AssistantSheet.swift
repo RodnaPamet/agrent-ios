@@ -25,6 +25,9 @@ struct AssistantSheet: View {
     @State private var ownChrome = BottomChrome()
     @State private var showingSoilGuide = false
     @State private var webPage: OpenedWebPage?
+    /// The file on the paperclip (#911).
+    @State private var attachment = AttachmentStore()
+    @State private var people = CurrentUserStore.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
     @State private var keyboardAway = 0
     /// The router is closing the chat to show a page: the answer goes on.
@@ -65,6 +68,9 @@ struct AssistantSheet: View {
                                               onSaved: { store.markSaved($0) })
                                 .id(turn.id)
                         }
+                        if attachment.attached != nil || attachment.refusal != nil {
+                            AttachmentRow(store: attachment).id(Self.attachmentID)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
@@ -87,6 +93,8 @@ struct AssistantSheet: View {
                     keyboardAway += 1
                     show(last, in: proxy)
                 }
+                .onChange(of: attachment.attached?.phase) { showAttachment(in: proxy) }
+                .onChange(of: attachment.refusal) { showAttachment(in: proxy) }
                 // Pages to choose from are a tap, not a sentence: at the
                 // largest text the keyboard covered every one of them.
                 .onChange(of: choosing) {
@@ -103,6 +111,21 @@ struct AssistantSheet: View {
             }
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            #if DEBUG
+            .task {
+                guard UITestSeam.attachesAPhoto, attachment.attached == nil else { return }
+                let paper = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 80)).image { context in
+                    UIColor.white.setFill()
+                    context.fill(CGRect(x: 0, y: 0, width: 60, height: 80))
+                }
+                if let file = AttachedFile.photo(paper) { await attachment.take(file, words: "", person: person) }
+            }
+            #endif
+            .sheet(item: Bindable(attachment).opened, onDismiss: attachment.formClosed) { form in
+                if let file = attachment.attached?.file {
+                    AttachedFormSheet(form: form, file: file, onSaved: attachment.markSaved)
+                }
+            }
             .inlineTitle(AssistantText.title)
             .floatingClose { dismiss() }
             .toolbar {
@@ -228,31 +251,71 @@ struct AssistantSheet: View {
     private var prepared: UUID? { store.turns.last?.prepared.first?.id }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        // At the largest text sizes two buttons beside the field leave it a
+        // word wide: there they go under it.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
+        return layout {
+            if !typeSize.isAccessibilitySize { attach }
             ComposerField(title: "Въпрос", prompt: AssistantText.prompt,
                           text: Bindable(store).draft, letsGo: keyboardAway)
-            Button {
-                store.send(context: context)
-            } label: {
-                Group {
-                    if store.asking {
-                        ProgressView()
-                    } else {
-                        Label("Попитай", systemImage: "arrow.up.circle.fill")
-                            .labelStyle(.iconOnly)
-                            .font(.title)
-                    }
+            HStack {
+                if typeSize.isAccessibilitySize {
+                    attach
+                    Spacer()
                 }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                send
             }
-            .disabled(!store.canSend)
-            .accessibilityLabel("Попитай")
-            .accessibilityInputLabels(A11y.spokenNames("Попитай", "Изпрати", "Ask"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .solidBar(hairline: .top)
+    }
+
+    private static let attachmentID = "attachment"
+
+    /// The file's own row, once there is something to say about it.
+    private func showAttachment(in proxy: ScrollViewProxy) {
+        guard attachment.attached != nil || attachment.refusal != nil else { return }
+        withAnimation { proxy.scrollTo(Self.attachmentID, anchor: .top) }
+    }
+
+    /// What decides which forms an attached file can go to.
+    private var person: AttachedFile.Person {
+        let surfaces = (router?.bar ?? []) + (router?.menu ?? [])
+        return .init(mayWrite: people.user?.mayWrite ?? false, hasCosts: surfaces.contains(.calculator),
+                     hasPlantHints: FeatureFlags.shared.isOn(PhotoHintAPI.flag))
+    }
+
+    private var attach: some View {
+        AttachmentButton { file in
+            keyboardAway += 1
+            Task { await attachment.take(file, words: store.draft, person: person) }
+        } refuse: {
+            attachment.refuse($0)
+        }
+    }
+
+    private var send: some View {
+        Button {
+            store.send(context: context)
+        } label: {
+            Group {
+                if store.asking {
+                    ProgressView()
+                } else {
+                    Label("Попитай", systemImage: "arrow.up.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.title)
+                }
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(!store.canSend)
+        .accessibilityLabel("Попитай")
+        .accessibilityInputLabels(A11y.spokenNames("Попитай", "Изпрати", "Ask"))
     }
 }
 

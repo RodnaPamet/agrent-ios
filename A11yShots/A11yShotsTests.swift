@@ -4433,6 +4433,34 @@ final class A11yShotsTests: XCTestCase {
         }
     }
 
+    /// A photo on the paperclip (#911). The seam refuses the write that would
+    /// recognise it, so the person is asked, and the form they choose opens.
+    func testAssistantAttachment() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", "AGRENT_UITEST_ATTACHMENT"]
+        app.launch()
+        assertSeamActive(app)
+        let calculator = labelled("Калкулатор", in: app.tabBars.buttons)
+        XCTAssertTrue(calculator.waitForExistence(timeout: 10), "no «Калкулатор» tab")
+        calculator.tap()
+        let button = app.buttons["Агрент"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "no assistant button\n\(app.debugDescription)")
+        button.tap()
+        let invoice = app.buttons["Фактура"]
+        XCTAssertTrue(invoice.waitForExistence(timeout: 15), "the person was not asked\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("54a-assistant-attachment", app: app)
+        XCTAssertTrue(app.buttons["Прикачи файл"].isHittable, "the paperclip is covered")
+        XCTAssertTrue(app.textFields["Въпрос"].isHittable, "the question's field is covered")
+        let keep = app.buttons["Запази в „Документи“"]
+        for _ in 0..<6 where !keep.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        capture("54c-assistant-attachment-choices", app: app)
+        keep.tap()
+        XCTAssertTrue(app.navigationBars["Нов документ"].waitForExistence(timeout: 10), "no form\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("54b-assistant-attachment-document", app: app)
+    }
+
     private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String) {
         app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", argument]
         app.launch()
@@ -4856,7 +4884,12 @@ final class A11yShotsTests: XCTestCase {
             let bar = inBar || node.elementType == .tabBar
             // A `Menu` in the bar is a button holding a nameless button of the
             // same size (⋯ «Още», measured on a block's page): one control.
-            let isShell = inButton == node.frame && node.label.isEmpty && node.identifier.isEmpty
+            // The same size to a hair: in a scaled sheet the two are computed
+            // apart and differ in the last decimals (the paperclip, #911).
+            let isShell = node.label.isEmpty && node.identifier.isEmpty && inButton.map {
+                abs($0.minX - node.frame.minX) < 0.01 && abs($0.minY - node.frame.minY) < 0.01
+                    && abs($0.width - node.frame.width) < 0.01 && abs($0.height - node.frame.height) < 0.01
+            } ?? false
             if node.elementType == .button, !bar, node.isEnabled, !isShell,
                OverlapCheck.isIconSized(node.frame), window.intersects(node.frame) {
                 controls.append(OverlapCheck.Control(name: node.label.isEmpty ? node.identifier : node.label,

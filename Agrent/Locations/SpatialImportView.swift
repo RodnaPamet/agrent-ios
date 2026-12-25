@@ -39,6 +39,7 @@ struct SpatialImportView: View {
 
     let target: Target
     let onFinished: () -> Void
+    private var onImported: () -> Void = {}
 
     /// From a block's map. `existingParcelCount` is what is on the map right
     /// now, so the warning names a real number rather than "your parcels".
@@ -49,9 +50,22 @@ struct SpatialImportView: View {
     }
 
     /// From «Карта», with the farm's blocks as its list shows them.
-    init(blocks: [Location], onFinished: @escaping () -> Void) {
+    /// `starting` is a file chosen already, from the conversation's paperclip
+    /// (#911); `onImported` is called once, when its parcels are in.
+    init(blocks: [Location], starting: SpatialImportFile? = nil, onImported: @escaping () -> Void = {},
+         onFinished: @escaping () -> Void) {
         target = .choose(blocks)
         self.onFinished = onFinished
+        self.onImported = onImported
+        guard let starting else { return }
+        if let stop = SpatialImportFormat.refusal(forFile: starting.name, bytes: starting.bytes.count) {
+            _refusal = State(initialValue: stop)
+            return
+        }
+        let named = SpatialImportDestination.name(afterPicking: starting.name, current: "", lastFilled: nil)
+        _chosen = State(initialValue: starting)
+        _newName = State(initialValue: named.name)
+        _filledName = State(initialValue: named.filled)
     }
 
     @State private var picking = false
@@ -111,6 +125,7 @@ struct SpatialImportView: View {
                 allowedContentTypes: Self.allowedTypes,
                 allowsMultipleSelection: false
             ) { result in choose(result) }
+            .onChange(of: isDone) { _, done in if done { onImported() } }
             // Said aloud as well: «Импортирай» left the bar while the block
             // was asked for, and the choices came back under VoiceOver's
             // finger with the reason as one row among them.
