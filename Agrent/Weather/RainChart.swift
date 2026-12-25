@@ -30,7 +30,7 @@ struct RainChart: View {
     private var chart: some View {
         Chart(hours) { hour in
             BarMark(x: .value("Дата", hour.date, unit: .hour), y: .value("мм", hour.precipitationMM))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(Palette.Gold.fill)
         }
         .chartYScale(domain: WeatherWords.rainDomain(hours))
         .chartXAxis {
