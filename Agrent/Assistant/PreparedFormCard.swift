@@ -46,6 +46,11 @@ struct PreparedFormCard: Equatable {
             icon = "pencil"
             spoken = "Редактирай"
             note = AssistantText.preparedChangeNote(fields.label)
+        case .webForm(let prepared):
+            title = AssistantText.openWebForm
+            icon = "doc.text"
+            spoken = prepared.form.title
+            note = AssistantText.preparedWebFormNote(prepared.form.title)
         case nil, .treatment, .activity, .cost, .stockReceipt:
             return nil
         }
@@ -66,6 +71,7 @@ struct PreparedFormCard: Equatable {
         case .cropSeason(let fields): "култура" + place(fields.parcel)
         case .taskClose(let fields): fields.task?.label ?? "задача"
         case .change(let fields): fields.label
+        case .webForm(let prepared): prepared.form.title
         }
     }
 

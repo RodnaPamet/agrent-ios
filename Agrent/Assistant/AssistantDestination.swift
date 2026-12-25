@@ -4,8 +4,9 @@ import Foundation
 /// server knows it by (agri-saas `src/lib/assistant/screens.ts`).
 ///
 /// The names are the server's and permanent. A screen that exists only on
-/// the website is not here: the phone says in `header` what it can open, and
-/// the server answers with the website's address for the rest.
+/// the website is in `AssistantWebScreen`, which also says in its `header`
+/// what this build can open; the server answers with the website's address
+/// for the rest.
 enum AssistantDestination: String, CaseIterable, Sendable {
     case dashboard = "farm.dashboard"
     case diary = "diary.open"
@@ -57,10 +58,6 @@ enum AssistantDestination: String, CaseIterable, Sendable {
         case route(AppRoute)
         case page(MenuPage)
     }
-
-    /// Sent with every question: what this build can open. Without it the
-    /// server offers to open nothing.
-    static let header = ["X-Agrent-Actions": allCases.map(\.rawValue).joined(separator: ", ")]
 
     /// The screen for this destination, or nil when it is one record's page
     /// and the answer named no record.

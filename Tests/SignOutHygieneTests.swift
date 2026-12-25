@@ -264,8 +264,11 @@ final class SignOutHygieneTests: XCTestCase {
         XCTAssertTrue(web.contains("modifiedSince: .distantPast"))
         XCTAssertFalse(web.contains("displayName"), "sign-out clears only some hosts")
         XCTAssertTrue(Self.code(read("Agrent/Auth/SessionReset.swift")).contains("EpordWebView.forget()"))
-        // «The only web view», as the clearing assumes.
-        XCTAssertEqual(appSources().filter { Self.code($0.text).contains("WKWebView(") }.count, 1)
+        // The only web view that keeps anything, as the clearing assumes. The
+        // farm's own pages (#910) have a store in memory that goes with them.
+        let others = appSources().map { Self.code($0.text) }.filter { $0.contains("WKWebView(") && $0 != web }
+        XCTAssertEqual(others.count, 1)
+        XCTAssertTrue(others.allSatisfy { $0.contains("websiteDataStore = .nonPersistent()") })
     }
 
     // MARK: - the outbox's ownership rule

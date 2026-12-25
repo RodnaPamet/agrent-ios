@@ -187,6 +187,11 @@ enum AssistantText {
         "Агрент попълни отговорите за „\(task)“. Проверете ги и завършете задачата."
     }
 
+    static let openWebForm = "Отвори формата"
+    static func preparedWebFormNote(_ form: String) -> String {
+        "Агрент попълни „\(form)“. Проверете данните и ги запишете."
+    }
+
     static let openChange = "Отвори промените"
     static func preparedChangeNote(_ record: String) -> String {
         "Агрент попълни промените за „\(record)“. Проверете ги и ги запишете."

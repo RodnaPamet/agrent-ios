@@ -2719,6 +2719,22 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **`X-Agrent-Proposals` names every form this phone has,** corrections one by one (`change.task`, …) and `several`. The server prepares nothing outside the list.
 - **Differs from the web:** the web has no assistant. The edit forms for an expense and a product are new here and open only from the assistant so far (#921).
 - **The water rate of a treatment** is said on a line and not changed: the correction form has no field for it.
-- **Not yet:** a listing, an insurer's request, an offer request and a message (agri-saas #3939); the forms only the web has (#910).
+- **Not yet:** a listing, an insurer's request, an offer request and a message (agri-saas #3939).
 - **On the server:** live since 2026-12-25 (agri-saas #3937).
 - **Unverified:** a real answer from it on a phone, and a save from one of these forms.
+
+### Matched — the web's own pages, inside the app (2026-12-25, #910)
+
+- **What opens:** the pages only the website has («Аренда», contracts, silos,
+  yields, planning, the farm's settings), by asking the assistant, and every
+  form the assistant prepares for them (`page_form`, 27 forms). The page signs
+  itself in with this app's session (`/api/auth/native/adopt`) and leaves out
+  the site's menu.
+- **What stays out:** the subscription's pages (App Store rule 3.1.1), signing
+  in, two-step verification and connections to other systems. Somebody else's
+  address opens in the browser; a file is not downloaded.
+- **Nothing is kept:** each page has a store in memory that goes with it.
+- **Not known to the phone:** whether a form was saved on the page. The answer
+  keeps its button and does not say «Записано».
+- **Not verified on a phone:** signing in with 2FA, a session that ends while a
+  page is up, and photos picked inside a page.

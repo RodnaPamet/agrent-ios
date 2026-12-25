@@ -1362,6 +1362,13 @@ actor APIClient {
         return req
     }
 
+    /// The first request of a web page shown in the app (#910): the token goes
+    /// once, to our own server, which answers with the page's own session. The
+    /// web view sends it, not this client, and drops the header at the redirect.
+    func webSessionRequest(for path: String) async throws -> URLRequest {
+        try Self.request(for: path, method: "GET", accessToken: await usableTokens().accessToken)
+    }
+
     private func perform(
         _ path: String, _ method: String, _ body: Data?, _ key: String?,
         _ ifMatch: String?, _ tokens: Tokens, _ contentType: String? = nil,

@@ -24,6 +24,7 @@ struct AssistantSheet: View {
     /// screen behind it.
     @State private var ownChrome = BottomChrome()
     @State private var showingSoilGuide = false
+    @State private var webPage: OpenedWebPage?
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
     @State private var keyboardAway = 0
     /// The router is closing the chat to show a page: the answer goes on.
@@ -125,6 +126,7 @@ struct AssistantSheet: View {
             // the guide is up opens on it.
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
+        .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .environment(ownChrome)
         .onAppear {
             leavingForPage = false
@@ -145,7 +147,12 @@ struct AssistantSheet: View {
     /// A page the answer opens (#909), through the router as `follow` does.
     /// Never over a form: the router waits for that, and the turn says so.
     private func openPage(_ target: AssistantScreenTarget, from turn: UUID) {
-        guard let router, target.destination.unavailable(for: .current(router)) == nil,
+        if let web = target.web, let page = FarmWebAddress.page(web, farm: FarmPath.openSlug) {
+            // Over the conversation: it belongs to no tab of the app.
+            webPage = OpenedWebPage(title: target.label, page: page)
+            return
+        }
+        guard let router, target.unavailable(for: .current(router)) == nil,
               let opening = target.opening else { return }
         if router.waitsForAForm { held = turn }
         switch opening {
@@ -385,7 +392,7 @@ private struct AssistantTurnView: View {
     /// say neither.
     @ViewBuilder
     private func page(_ target: AssistantScreenTarget) -> some View {
-        if let router, let why = target.destination.unavailable(for: .current(router)) {
+        if let router, let why = target.unavailable(for: .current(router)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(target.label).font(.subheadline.weight(.medium))
                 Text(why).font(.footnote)
@@ -393,7 +400,7 @@ private struct AssistantTurnView: View {
             .foregroundStyle(Palette.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-        } else if router != nil, target.opening != nil {
+        } else if router != nil, target.opening != nil || target.web != nil {
             Button {
                 openPage(target)
             } label: {
@@ -486,6 +493,13 @@ private struct AssistantTurnView: View {
 struct PreparedEntry: Identifiable {
     let id: UUID
     let draft: TreatmentDraft
+}
+
+/// A page of the website, over the conversation (#910).
+private struct OpenedWebPage: Identifiable {
+    let title: String
+    let page: String
+    var id: String { page }
 }
 
 private struct PreparedCost: Identifiable {

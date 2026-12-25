@@ -32,23 +32,30 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case cropSeason = "crop_season"
         case taskClose = "task_close"
         case change
+        case webForm = "page_form"
 
         /// The names the server knows it by. A correction is named record by
         /// record: the phone gets their forms one at a time.
         var headerNames: [String] {
-            self == .change ? ChangeSubject.allCases.map { "change.\($0.rawValue)" } : [rawValue]
+            switch self {
+            case .change: ChangeSubject.allCases.map { "change.\($0.rawValue)" }
+            // The bare word as well: the forms are named one by one under it.
+            case .webForm: [rawValue] + PreparedWebForm.Form.allCases.map { "\(rawValue).\($0.rawValue)" }
+            default: [rawValue]
+            }
         }
     }
 
-    /// `X-Agrent-Proposals: treatment, …, task_close, several`, on every
+    /// `X-Agrent-Proposals: several, treatment, …, task_close, …`, on every
     /// question. A header, not a body field: an older server refuses a
     /// body with a field it does not know.
     ///
     /// `several` is no kind: it says the app shows EVERY form of an answer,
     /// not only the last («Наторих и купих семена» is two), so the server
-    /// may prepare more than one (agri-saas #3890).
+    /// may prepare more than one (agri-saas #3890). First, because a server
+    /// reads only so much of the header, and the web forms' names are last.
     static let requestHeader = [
-        "X-Agrent-Proposals": (Kind.allCases.flatMap(\.headerNames) + ["several"]).joined(separator: ", "),
+        "X-Agrent-Proposals": (["several"] + Kind.allCases.flatMap(\.headerNames)).joined(separator: ", "),
     ]
 
     let kind: String
@@ -65,6 +72,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case cropSeason(CropSeasonFields)
         case taskClose(TaskCloseFields)
         case change(ChangeFields)
+        case webForm(PreparedWebForm)
     }
 
     struct TreatmentFields: Decodable, Equatable, Sendable {
@@ -248,6 +256,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             draft = (try? c.decode(TaskCloseFields.self, forKey: .draft)).map(Draft.taskClose)
         case .change:
             draft = (try? c.decode(ChangeFields.self, forKey: .draft)).map(Draft.change)
+        case .webForm:
+            draft = (try? c.decode(PreparedWebForm.self, forKey: .draft)).map(Draft.webForm)
         case nil:
             draft = nil
         }
@@ -283,7 +293,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             entry.activity = work
             entry.date = Self.day(fields.occurredOn, today: today)
             entry.harvestText = fields.harvestKg.map { NewListingView.fieldText($0.value) } ?? ""
-        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .change:
+        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .change, .webForm:
             // Not journal records: each opens a form of its own.
             return nil
         }
@@ -303,7 +313,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     var opensForm: Bool {
         switch draft {
         case nil: false
-        case .treatment, .cost, .stockReceipt: true
+        case .treatment, .cost, .stockReceipt, .webForm: true
         case .activity(let fields): fields.kind.flatMap(ActivityKind.init(rawValue:)) != nil
         case .task(let fields): !(fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .fieldNote(let fields): fields.parcel != nil
