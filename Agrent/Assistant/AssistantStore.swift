@@ -11,6 +11,11 @@ final class AssistantStore {
         let id = UUID()
         let question: String
         var phase: Phase
+        /// The page this answer opens (#909), and the few it asks about.
+        /// Beside the phase, not in it: a halt after the answer rewrites the
+        /// phase, and the page was still asked for.
+        var open: AssistantScreenTarget?
+        var choices: [AssistantScreenTarget] = []
 
         enum Phase: Equatable {
             /// Running: what it is doing, said.
@@ -61,6 +66,13 @@ final class AssistantStore {
     /// Deliveries opened from the conversation, by turn (#905): see
     /// `deliveryForm`.
     private(set) var deliveries: [UUID: StockReceiptForm] = [:]
+    /// The chat was closed to show a page, and the person has not come back
+    /// (#909): the assistant's button says «Назад към разговора» until they
+    /// do, or until they press the bar and go on their own way.
+    private(set) var isAway = false
+    /// The turns whose page has opened by itself. Once each: a chat opened
+    /// again must not send the person off again.
+    private var openedPages: Set<UUID> = []
     private var running: Task<Void, Never>?
     private let asker: Asker
     private let makeDelivery: DeliveryMaker
@@ -120,7 +132,28 @@ final class AssistantStore {
     /// That turn's delivery was sent and nobody knows whether it was saved.
     func deliveryIsUnknown(_ turn: UUID) -> Bool { deliveries[turn]?.failure?.isUnknown == true }
 
+    /// The router closed the chat to show something else.
+    func leftForPage() { isAway = !turns.isEmpty }
+
+    /// Back in the chat, or somewhere of their own choosing.
+    func cameBack() { isAway = false }
+
+    /// The newest answer's page, when the server said to open it and it has
+    /// not opened yet.
+    var pageToOpen: AssistantScreenTarget? {
+        guard let turn = turns.last, let open = turn.open, open.mode == .now,
+              !openedPages.contains(turn.id) else { return nil }
+        return open
+    }
+
+    /// That page is opened, or cannot be: not tried a second time.
+    func pageTaken() {
+        if let last = turns.last { openedPages.insert(last.id) }
+    }
+
     private func forgetPrepared() {
+        isAway = false
+        openedPages = []
         saved = []
         waiting = []
         deliveries = [:]
@@ -176,8 +209,9 @@ final class AssistantStore {
         await running?.value
     }
 
-    /// The sheet closed or the person stopped it: nothing more arrives, and
-    /// a turn cut short says so.
+    /// The person closed the sheet, or stopped it: nothing more arrives, and
+    /// a turn cut short says so. A page the assistant opens closes the sheet
+    /// too, and does not stop it (`AssistantSheet`).
     func stop() {
         running?.cancel()
         running = nil
@@ -228,7 +262,7 @@ final class AssistantStore {
                     if !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         turns[index].phase = .streaming(shown)
                     }
-                case .answer(let text, let links, let proposal, let promotions, let document):
+                case .answer(let text, let links, let proposal, let promotions, let document, let open, let choices):
                     answer = text
                     answerLinks = links
                     answerProposal = proposal
@@ -236,10 +270,14 @@ final class AssistantStore {
                     answerDocument = document
                     turns[index].phase = .answered(text, links: links, note: nil, proposal: proposal,
                                                    promotions: promotions, document: document)
+                    turns[index].choices = choices
+                    turns[index].open = open
                 case .refusal(let reason, let message):
                     // Any answer already shown goes: a refusal is "no answer",
                     // and an egress block discards it outright.
                     turns[index].phase = .unanswered(AssistantText.said(message, else: AssistantText.refusal(reason)))
+                    turns[index].open = nil
+                    turns[index].choices = []
                     return
                 case .halt(let outcome, let message):
                     let note = AssistantText.said(message, else: AssistantText.halt(outcome))

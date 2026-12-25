@@ -113,8 +113,7 @@ final class FixtureURLProtocol: URLProtocol {
         // answer's drawing (a table, a list) can be photographed. It is a
         // read of the farm, not a write, and here nothing leaves the process.
         if method == "POST", UITestSeam.isAssistant, path == AssistantAPI.streamPath,
-           let file = Self.bundle.url(forResource: UITestSeam.isDelivery ? "assistant-stream-delivery" : "assistant-stream-answer",
-                                              withExtension: "txt"),
+           let file = Self.bundle.url(forResource: UITestSeam.assistantStream, withExtension: "txt"),
            let data = try? Data(contentsOf: file) {
             finish(status: 200, body: data, contentType: "text/event-stream")
             return

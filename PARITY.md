@@ -2654,6 +2654,33 @@ be read outdoors fails before any parity gap matters.
 - **Not covered:** the tracker itself; the server does not answer that create once yet.
 - **Unverified:** no listing was sent. An older server ignores the key and behaves as before.
 
+### Built, held for the server — the assistant opens any screen (2026-12-24, #909)
+
+- **44 screens by name** (`AssistantDestination`): every surface, every «Меню»
+  and «Админ» page, and a diary record, task, block, parcel, channel or
+  machine by its id. The names are the server's
+  (`Tests/Contract/assistant-actions.txt`, refreshed by
+  `scripts/refresh-assistant-actions.sh`), and they go out in
+  `X-Agrent-Actions`, so the server never offers one this build lacks.
+- **By itself only when the server says so** (`mode: now`: a clear request,
+  one match, no strangers' text read); otherwise a button, and up to five when
+  several fit. Never over an unsaved form: then the button waits and says why.
+  A page out of reach says why (role, switched off) and is not a button.
+- **«Назад към разговора»** stands where ✨ was until the conversation is
+  opened again.
+- **Filters**: diary type and crop, task status and term, cost category,
+  exchange crop and oblast. What a screen cannot filter by (a diary status, a
+  period, bought or sold) is said under the button.
+- **What is open is sent with the question** (`OnScreen`): the task, the diary
+  record or the parcel by id, a list's filters as codes. The server reads the
+  record as the person; the AI provider is told only that one is open.
+- **A mechanisator has no ✨** (#915), nor the analysis under «Риск»: the
+  server refuses their role, so every answer was an error.
+- **Not yet**: an expense, a document, a stock item and a ЕПОРД notice by id
+  (no server screen for them, agri-saas #3897 follow-up); pages only the web
+  has (#910); undo for a switch such as «Тема».
+- **Unverified**: a real answer from the server, which is not live yet.
+
 ### Matched — «Склад» and a delivery by the assistant (2026-12-24, #905)
 
 The owner asked the assistant «Можеш ли да добавиш в наличности 100 кг белите» and was told it could not, and the phone had no warehouse to do it in either.

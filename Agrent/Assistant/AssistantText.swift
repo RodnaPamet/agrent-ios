@@ -28,7 +28,15 @@ enum AssistantText {
         case "list_cost_entries": "Чета разходите…"
         case "list_exchange_listings": "Чета обявите в Борса…"
         case "price_trends": "Проверявам цените…"
-        case "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry": "Подготвям записа…"
+        case "list_promotions": "Чета офертите…"
+        case "search_past_conversations": "Търся в предишните разговори…"
+        case "parcel_risk_trend": "Проверявам риска по парцелите…"
+        case "lunar_calendar": "Проверявам лунния календар…"
+        case "soil_guide": "Чета за почвите…"
+        case "open_screen": "Търся страницата…"
+        case "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry",
+             "propose_task", "propose_field_note", "propose_weeds", "propose_crop_season", "propose_task_close",
+             "propose_change": "Подготвям записа…"
         default: reading
         }
     }
@@ -149,6 +157,18 @@ enum AssistantText {
     /// In its place when the entry is kept on the phone and not sent yet
     /// (#324). True after it has gone too: nothing here hears when it does.
     static let waiting = "Запазено на телефона. В „Дневник“ се вижда дали е изпратено."
+
+    // ── A page it opens (#909) ──
+
+    /// On the button that leads back to the chat after a page opened.
+    static let backToChat = "Назад към разговора"
+    /// Beside a page this person cannot be shown, in place of its button.
+    static let notYourRole = "Тази страница не е достъпна за Вашата роля."
+    static let pageSwitchedOff = "Тази страница не е включена за Вас или за стопанството."
+    /// A filter asked for that the page does not have (#909).
+    static let filterLeftOut = "Тази страница няма всички филтри, които поискахте. Част от списъка може да е извън въпроса Ви."
+    /// A form is open under the chat. It is never closed for the person.
+    static let waitsForAForm = "Имате отворена форма. Ще отворя страницата, след като я запишете или затворите."
 
     /// `done` with no answer before it.
     static let noAnswer = "Агрент няма отговор на този въпрос."

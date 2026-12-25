@@ -14,6 +14,11 @@ enum JournalAPI {
     /// (`TreatmentAPI.abandon`).
     static func entryPath(_ id: String) -> String { "\(base)/\(URLEscape.segment(id))" }
 
+    /// The one diary row an entry folds into, by the id of any of its entries
+    /// (#909). An entry that is gone is an empty page, not a 404. Asked for
+    /// only by a server that knows `entry`: the one that names the record.
+    static func recordPath(_ id: String) -> String { "\(base)?limit=1&entry=\(URLEscape.queryValue(id))" }
+
     static func deleteEntry(_ id: String) async throws {
         _ = try await APIClient.shared.deleteReturningData(entryPath(id))
     }

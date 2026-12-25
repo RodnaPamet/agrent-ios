@@ -25,14 +25,17 @@ struct AssistantRequest: Encodable, Sendable {
 
 /// What the person is looking at, as IDENTIFIERS only: the web PAGE
 /// TEMPLATE the screen corresponds to, brackets intact
-/// (`/t/[tenantSlug]/journal`), never a concrete URL — so no slug and no
-/// record id ride in it (agri-saas #2591 checks it against a generated set
-/// of page templates). Never a title, a label, or anything typed, a search
+/// (`/t/[tenantSlug]/journal`), never a concrete URL (agri-saas #2591 checks it
+/// against a generated set of page templates). An open record's id goes beside
+/// it, and a list's filters as the server's own codes (`OnScreen`). Never a title, a label, or anything typed, a search
 /// term included — the server reads this into the prompt, so it is an
 /// injection surface, and it answers 400 to a field it does not know.
 struct AssistantPageContext: Encodable, Equatable, Sendable {
     let route: String
     var selectedIds: [String]? = nil
+    /// The server takes codes only (letters, digits and `_,:.-`, up to 64),
+    /// so a crop's or a block's name is never one of these.
+    var filters: [String: String]? = nil
 
     /// A bar or menu surface: its web page's template, or nothing for a
     /// surface the web has no page for — a route outside the server's set
@@ -77,8 +80,12 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     case answerDelta(text: String, seq: Int, restarted: Bool = false)
     /// `document` (#661, agri-saas#3158): a ДНЕВНИК PDF offered as a
     /// download. Absent, unknown or unreadable is none — never the answer.
+    /// `open` (#909, agri-saas #3897): the page the person asked for.
+    /// `choices`: up to five, when what they said fits more than one record.
+    /// A page this build does not have is left out.
     case answer(text: String, links: [AssistantLink], proposal: AssistantProposal?,
-                promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil)
+                promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil,
+                open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [])
     /// No answer, and not a fault: the reason is a CODE, and `message` the
     /// server's sentence for it in the person's language, when it sends one.
     case refusal(reason: String, message: String?)
@@ -96,6 +103,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
         case type, name, ok, truncated, text, links, proposal, code, reason, outcome, truncatedAny, partialAny, message
         case promotions
         case document
+        case open, choices
         case conversationId
         case seq, restarted
     }
@@ -135,7 +143,11 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
                            proposal: try? c.decodeIfPresent(AssistantProposal.self, forKey: .proposal),
                            promotions: ((try? c.decodeIfPresent([AssistantPromotion.Lossy].self, forKey: .promotions))
                                ?? nil)?.compactMap(\.value) ?? [],
-                           document: try? c.decodeIfPresent(AssistantDocument.self, forKey: .document))
+                           document: try? c.decodeIfPresent(AssistantDocument.self, forKey: .document),
+                           open: ((try? c.decodeIfPresent(AssistantScreenTarget.Lossy.self, forKey: .open))
+                               ?? nil)?.value,
+                           choices: ((try? c.decodeIfPresent([AssistantScreenTarget.Lossy].self, forKey: .choices))
+                               ?? nil)?.compactMap(\.value) ?? [])
         case "refusal":
             // `code` (agri-saas #2595); `reason` was the draft's name for it.
             let code = (try? c.decode(String.self, forKey: .code)) ?? (try? c.decode(String.self, forKey: .reason))

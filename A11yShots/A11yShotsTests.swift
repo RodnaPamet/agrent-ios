@@ -77,6 +77,10 @@ final class A11yShotsTests: XCTestCase {
     /// `UITestSeam.deliveryArgument`: the assistant's answer prepares a
     /// delivery, and the delivery saves (#905).
     private static let deliveryArgument = "AGRENT_UITEST_DELIVERY"
+    /// `UITestSeam.assistantPageArgument` and `assistantChoicesArgument`:
+    /// the assistant opens a page, or offers a few (#909).
+    private static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
+    private static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
     /// `UITestSeam.deliveryLostArgument`: its answer never comes.
     private static let deliveryLostArgument = "AGRENT_UITEST_DELIVERY_LOST"
     /// `UITestSeam.emptyStockArgument`: nothing in «Склад» yet.
@@ -4350,6 +4354,73 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Опитай пак"].waitForExistence(timeout: 10), "opened again it is another delivery")
         Thread.sleep(forTimeInterval: 1)
         capture("51h-delivery-opened-again", app: app)
+    }
+
+    /// «Отвори задачите за тази седмица» (#909): the page opens by itself with
+    /// its filter on, and the conversation is one tap away.
+    func testAssistantOpensAPage() {
+        let app = XCUIApplication()
+        ask("Отвори задачите за тази седмица", in: app, answeredBy: Self.assistantPageArgument)
+        let filter = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Следващите 7 дни'")).firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 20), "the tasks did not open\n\(app.debugDescription)")
+        // Two of them: the tab underneath keeps its own, under the page.
+        let ways = app.buttons.matching(NSPredicate(format: "label == 'Назад към разговора'"))
+        XCTAssertTrue(ways.firstMatch.waitForExistence(timeout: 10), "no way back\n\(app.debugDescription)")
+        XCTAssertFalse(app.textFields["Въпрос"].exists, "the conversation still covers the page")
+        Thread.sleep(forTimeInterval: 1)
+        capture("52a-assistant-page", app: app)
+        // The LOWER one is the page's own: the tab's sits above its bar, under
+        // the page, and a tap there lands on whatever the page shows. By
+        // coordinate, because `isHittable` answers for the wrong one of the
+        // two; and near its left end, which was drawn and did not answer a
+        // finger while the button's frame was still the round one's.
+        guard let back = ways.allElementsBoundByIndex.max(by: { $0.frame.minY < $1.frame.minY }) else {
+            return XCTFail("the way back is out of reach\n\(app.debugDescription)")
+        }
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        let question = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Вие: Отвори задачите за тази седмица'")).firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "the conversation was lost\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("52b-assistant-back", app: app)
+    }
+
+    /// A few pages to choose from: one opens on a tap, one says which filter
+    /// the phone lacks, and one switched off for the farm says why.
+    func testAssistantOffersPages() {
+        let app = XCUIApplication()
+        ask("Отвори записите", in: app, answeredBy: Self.assistantChoicesArgument)
+        let trends = app.buttons["Тенденции"]
+        XCTAssertTrue(trends.waitForExistence(timeout: 20), "no page is offered\n\(app.debugDescription)")
+        XCTAssertFalse(app.buttons["Покана за фермер"].exists, "a page out of reach is offered as a button")
+        let switchedOff = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'не е включена за Вас'")).firstMatch
+        XCTAssertTrue(switchedOff.exists, "a page out of reach does not say why\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("52c-assistant-choices", app: app)
+        trends.tap()
+        XCTAssertTrue(app.buttons["Назад към разговора"].waitForExistence(timeout: 15),
+                      "«Тенденции» did not open\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("52d-assistant-chosen", app: app)
+    }
+
+    private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String) {
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", argument]
+        app.launch()
+        assertSeamActive(app)
+        let calculator = labelled("Калкулатор", in: app.tabBars.buttons)
+        XCTAssertTrue(calculator.waitForExistence(timeout: 10), "no «Калкулатор» tab")
+        calculator.tap()
+        let button = app.buttons["Агрент"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "no assistant button\n\(app.debugDescription)")
+        button.tap()
+        let field = app.textFields["Въпрос"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the sheet has no question field")
+        field.tap()
+        field.typeText(question)
+        app.buttons["Попитай"].tap()
     }
 
     /// The button the app scrolled to by itself is not under «Затвори»,

@@ -171,6 +171,10 @@ struct MainTabView: View {
     /// Here, not shared: `FarmGate` rebuilds this view per farm, so every
     /// farm's tabs start at their roots, on «Дом» (see `AppRouter`).
     @State private var router = AppRouter(tabs: BottomTabsStore.shared)
+    /// The farm's one conversation with the assistant (#909), here for the
+    /// same reason as the router: every farm's starts empty, and nobody
+    /// reads the last person's.
+    @State private var assistant = AssistantStore()
     /// A tapped notification, opened once these are its farm's tabs (#368).
     @State private var inbox = PushInbox.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -233,7 +237,10 @@ struct MainTabView: View {
         // 2026-12-19), when «Функции» has it on.
         .overlay { SeedBurstOverlay() }
         .onAppear {
-            router.onBarPress = { [tabs] surface in SeedBurst.shared.press(surface, on: tabs.bottomTabs) }
+            router.onBarPress = { [tabs, assistant] surface in
+                SeedBurst.shared.press(surface, on: tabs.bottomTabs)
+                assistant.cameBack()
+            }
         }
     }
 
@@ -266,7 +273,15 @@ struct MainTabView: View {
         .sheet(item: $router.menuSheet) { sheet in
             sheet.surface.menuScreen(opening: sheet.route)
         }
+        // And a page that is on no tab (#909), which the assistant opens by
+        // name: Админ, «Машини», «Потребители».
+        .sheet(item: $router.menuPage) { sheet in
+            MenuPageScreen(page: sheet.page)
+        }
         .environment(router)
+        .environment(assistant)
+        // Another farm, or signed out: an answer on its way is not wanted.
+        .onDisappear { assistant.stop() }
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on
         // the owner's word); a link this phone has no screen for is not

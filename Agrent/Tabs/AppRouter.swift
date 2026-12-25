@@ -78,6 +78,10 @@ final class AppRouter {
     /// `MainTabView` presents as the menu presents its own.
     var menuSheet: MenuSheet?
 
+    /// A page of the menu or of Админ the router opened by name (#909), which
+    /// `MainTabView` presents as a sheet of its own.
+    var menuPage: MenuPageSheet?
+
     private var selected: AppSurface
 
     /// A tab was chosen since this router was built — a press, or a link
@@ -226,6 +230,17 @@ final class AppRouter {
         reveal(.surface(surface))
     }
 
+    /// Show a page that is on no tab (#909) — Админ, «Машини», «Потребители» —
+    /// by the same rules as `open(_:)`.
+    func open(page: MenuPage) {
+        reveal(.page(page))
+    }
+
+    /// Something is up that the router may not close: a form, a question, a
+    /// picker. Whatever is asked for now waits for it, so whoever asks can say
+    /// so instead of seeming to do nothing.
+    var waitsForAForm: Bool { presented() > covers.count }
+
     /// A sheet whose way out is «Затвори» is up (#714): `close` is what that
     /// «Затвори» does, and `stack` is the `RoutedStack` at its root, if it
     /// has one. Again on a second appearance, which moves it to the front.
@@ -262,7 +277,8 @@ final class AppRouter {
         // what the person typed, so it is never closed for a route — the
         // route waits for the person to be done there.
         guard up <= covers.count else { return lookAgain() }
-        if let own = covers.lastIndex(where: { $0.stack?.surface == destination.home }),
+        if let home = destination.home,
+           let own = covers.lastIndex(where: { $0.stack?.surface == home }),
            let stack = covers[own].stack {
             // Its own screen is up: open it there, with what is over it
             // closed — the sheet just above, and UIKit takes the rest.
@@ -309,7 +325,10 @@ final class AppRouter {
     /// With nothing over the bar: on its tab, its menu screen, or a
     /// mechanisator's one screen.
     private func show(_ destination: Destination) {
-        let home = destination.home
+        guard let home = destination.home else {
+            if case .page(let page) = destination { menuPage = MenuPageSheet(page: page) }
+            return
+        }
         if bar.contains(home) {
             tabChosen = true
             selected = home
@@ -343,11 +362,15 @@ final class AppRouter {
     private enum Destination {
         case route(AppRoute)
         case surface(AppSurface)
+        case page(MenuPage)
 
-        var home: AppSurface {
+        /// The screen it belongs on; none for a page, which is a sheet of its
+        /// own wherever the person is.
+        var home: AppSurface? {
             switch self {
             case .route(let route): route.home
             case .surface(let surface): surface
+            case .page: nil
             }
         }
 

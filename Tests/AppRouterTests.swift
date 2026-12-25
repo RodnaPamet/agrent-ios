@@ -652,13 +652,14 @@ final class RoutedStackTests: XCTestCase {
             SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8))
                 .range(of: #"(?<![A-Za-z])ProfileView\(\)"#, options: .regularExpression) != nil
         }.map(\.lastPathComponent).sorted()
-        XCTAssertEqual(profileHosts, ["AdminView.swift", "FarmGate.swift"],
+        // `MenuPage.swift` puts each in a stack of its own too (#909).
+        XCTAssertEqual(profileHosts, ["AdminView.swift", "FarmGate.swift", "MenuPage.swift"],
                        "ProfileView is now built somewhere else; its exemption above no longer holds")
 
         let consoleHosts = try files.filter {
             SignOutHygieneTests.code(try String(contentsOf: $0, encoding: .utf8)).contains("AdminPromotionsView()")
         }.map(\.lastPathComponent).sorted()
-        XCTAssertEqual(consoleHosts, ["AdminView.swift"],
+        XCTAssertEqual(consoleHosts, ["AdminView.swift", "MenuPage.swift"],
                        "AdminPromotionsView is now built somewhere else; its exemption above no longer holds")
 
         // Positive control: the pattern does find the view-pushing links in
@@ -774,7 +775,7 @@ final class RoutedStackTests: XCTestCase {
                               "\(type) is marked a sheet's root but has no RoutedStack")
             } else {
                 let file = try XCTUnwrap(sourceFile(declaring: type), "no file declares \(type)")
-                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains(".closesForRoutes()"),
+                XCTAssertTrue(SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8)).contains(".closesForRoutes"),
                               "\(type) covers a notification the router cannot close")
             }
         }
@@ -795,7 +796,7 @@ final class RoutedStackTests: XCTestCase {
             let code = SignOutHygieneTests.code(try String(contentsOf: file, encoding: .utf8))
             guard code.contains(".floatingClose {") else { continue }
             sheets += 1
-            XCTAssertTrue(code.contains(".closesForRoutes()") || code.contains("RoutedStack {"),
+            XCTAssertTrue(code.contains(".closesForRoutes") || code.contains("RoutedStack {"),
                           "\(file.lastPathComponent): a sheet with «Затвори» the router cannot close")
         }
         XCTAssertGreaterThanOrEqual(sheets, 13, "positive control: the sheets with «Затвори» were found")
@@ -806,7 +807,7 @@ final class RoutedStackTests: XCTestCase {
         // And the modifier itself: up while the sheet is, closed by its own
         // `dismiss`.
         let covers = SignOutHygieneTests.code(try source("Agrent/Tabs/RouteCovers.swift"))
-        XCTAssertTrue(covers.contains(".onAppear { router?.coverAppeared(id, close: { dismiss() }) }"))
+        XCTAssertTrue(covers.contains(".onAppear { router?.coverAppeared(id, close: { willClose(); dismiss() }) }"))
         XCTAssertTrue(covers.contains(".onDisappear { router?.coverGone(id) }"))
     }
 

@@ -76,7 +76,7 @@ final class AssistantTests: XCTestCase {
     /// is offered only where it leads to a bar tab on this phone.
     func testLinksAreAFieldAndOnlyFollowableOnesAreOffered() throws {
         let answer = try event(#"{"type":"answer","text":"Имате 3 задачи.","links":[{"route":"/farm-tasks","label":"Задачи"},{"route":"/trends","label":"Тенденции"},{"route":"/reports/x","label":"Отчет"}]}"#)
-        guard case .answer(_, let links, _, _, _) = answer else { return XCTFail("not an answer") }
+        guard case .answer(_, let links, _, _, _, _, _) = answer else { return XCTFail("not an answer") }
         XCTAssertEqual(links.map(\.route), ["/farm-tasks", "/trends", "/reports/x"])
         XCTAssertEqual(links[0].surface, .tasks)
         XCTAssertNil(links[2].surface)
@@ -118,7 +118,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(body.contains("router.open(surface: surface)"))
         XCTAssertTrue(body.contains("router.open(screen)"))
         XCTAssertFalse(body.contains("dismiss()"), "the sheet closes itself before the router can")
-        XCTAssertTrue(source.contains(".closesForRoutes()"), "the router cannot close the assistant's sheet")
+        XCTAssertTrue(source.contains(".closesForRoutes {"), "the router cannot close the assistant's sheet")
     }
 
     // MARK: - What the phone sends
@@ -324,7 +324,10 @@ final class AssistantTests: XCTestCase {
     func testTheWaitNamesWhatIsBeingRead() {
         let tools = ["list_farm_tasks", "list_journal_entries", "list_blocks", "analyze_block_risk",
                      "grain_calculator", "list_cost_entries", "list_exchange_listings", "price_trends",
-                     "propose_activity", "propose_treatment"]
+                     "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry",
+                     "propose_task", "propose_field_note", "propose_weeds", "propose_crop_season",
+                     "propose_task_close", "propose_change", "open_screen", "list_promotions",
+                     "search_past_conversations", "parcel_risk_trend", "lunar_calendar", "soil_guide"]
         for tool in tools {
             XCTAssertNotEqual(AssistantText.reading(tool), AssistantText.reading, "\(tool) has no sentence of its own")
             XCTAssertTrue(AssistantText.reading(tool).hasSuffix("…"), tool)
@@ -515,6 +518,13 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(chrome.height, 76)
         chrome.report(gold, 80)
         XCTAssertEqual(chrome.height, 80, "a bar that grew is reported once, not twice")
+    }
+
+    /// The server refuses a mechanisator here (#915).
+    func testAMechanisatorIsNotOfferedTheAssistant() {
+        XCTAssertTrue(AssistantAPI.offered(flag: true, isOperator: false))
+        XCTAssertFalse(AssistantAPI.offered(flag: true, isOperator: true))
+        XCTAssertFalse(AssistantAPI.offered(flag: false, isOperator: false))
     }
 
     func testTheFlagIsTheServers() {

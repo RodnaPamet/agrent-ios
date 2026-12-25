@@ -114,7 +114,7 @@ struct RiskAnalysisSheet: View {
     }
 
     nonisolated static func context(_ parcelID: String) -> AssistantPageContext {
-        AssistantPageContext(route: "/t/[tenantSlug]/parcels/[parcelId]", selectedIds: [parcelID])
+        .parcel(parcelID)
     }
 }
 

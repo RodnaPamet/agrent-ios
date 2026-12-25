@@ -12,7 +12,7 @@ final class AssistantDocumentTests: XCTestCase {
     }
 
     private func document(of event: AssistantEvent) -> AssistantDocument? {
-        if case .answer(_, _, _, _, let document) = event { return document }
+        if case .answer(_, _, _, _, let document, _, _) = event { return document }
         return nil
     }
 
@@ -44,7 +44,7 @@ final class AssistantDocumentTests: XCTestCase {
             #"{"kind":"treatment","label":"Х","treatmentGroupId":""}"#,
         ] {
             let event = try answer(#"{"type":"answer","text":"Да.","document":"# + broken + "}")
-            guard case .answer(let text, _, _, _, let document) = event else { return XCTFail(broken) }
+            guard case .answer(let text, _, _, _, let document, _, _) = event else { return XCTFail(broken) }
             XCTAssertEqual(text, "Да.", broken)
             XCTAssertNil(document, broken)
         }

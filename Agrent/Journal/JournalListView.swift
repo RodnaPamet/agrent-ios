@@ -15,6 +15,8 @@ struct JournalListView: View {
     @State private var flags = FeatureFlags.shared
     /// The blocks and crops the filter offers, read once for this screen.
     @State private var filterOptions = JournalFilterOptions()
+    /// What the assistant opened the diary with (#909).
+    @State private var ask = ScreenAsk.shared
     /// Whose role decides whether «Нов запис» and «Дневник (PDF)» are offered.
     @State private var people = CurrentUserStore.shared
     /// Treatments kept on the phone, shown above the entries (#324).
@@ -30,6 +32,18 @@ struct JournalListView: View {
     @State private var confirming = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+
+    /// The type and crop the assistant opened the diary with (#909). The
+    /// crop waits for the farm's own spellings, which the server compares
+    /// with; while they are read the ask stays, so leaving the screen loses
+    /// nothing.
+    private func takeAsk() async {
+        guard let waiting = ask.pending, waiting.surface == .journal else { return }
+        if waiting.params["crop"] != nil { await filterOptions.load() }
+        guard !Task.isCancelled, let asked = ask.take(for: .journal) else { return }
+        let known = filterOptions.blocks.value != nil && !filterOptions.cropsIncomplete
+        await store.apply(JournalFilter(asked: asked, crops: known ? filterOptions.crops : nil))
+    }
 
     /// The rows the list shows: the server's, less what was swiped away.
     private func visible(_ entries: [LogEntry]) -> [LogEntry] {
@@ -160,7 +174,12 @@ struct JournalListView: View {
                     Task { await store.apply(chosen) }
                 }
             }
-            .task { if store.state.value == nil { await store.load() } }
+            .asksAbout(.list(.journal, ["recordType": store.filter.type?.rawValue]))
+            .task {
+                await takeAsk()
+                if store.state.value == nil { await store.load() }
+            }
+            .onChange(of: ask.pending) { Task { await takeAsk() } }
             .onChange(of: queuedTreatments) { before, after in
                 guard !before.subtracting(after).isEmpty else { return }
                 Task { await store.load() }

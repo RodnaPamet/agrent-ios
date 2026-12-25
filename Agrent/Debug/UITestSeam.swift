@@ -135,6 +135,20 @@ enum UITestSeam {
     static let losesDelivery: Bool =
         isDelivery && ProcessInfo.processInfo.arguments.contains(deliveryLostArgument)
 
+    /// Beside `launchArgument` and `assistantArgument`: the assistant opens
+    /// a page by itself, or offers a few to choose from (#909).
+    static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
+    static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
+
+    /// The canned answer the assistant gives in this run.
+    static let assistantStream: String = {
+        let arguments = ProcessInfo.processInfo.arguments
+        if isDelivery { return "assistant-stream-delivery" }
+        if arguments.contains(assistantPageArgument) { return "assistant-stream-page" }
+        if arguments.contains(assistantChoicesArgument) { return "assistant-stream-choices" }
+        return "assistant-stream-answer"
+    }()
+
     /// Beside `launchArgument`: a farm with nothing in «Склад» yet.
     static let emptyStockArgument = "AGRENT_UITEST_EMPTY_STOCK"
 

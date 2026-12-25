@@ -26,21 +26,26 @@ extension View {
     /// disappearance would tell the router the sheet had gone. A
     /// `RoutedStack` at a sheet's root registers itself instead
     /// (`sheetStack`).
-    func closesForRoutes() -> some View {
-        modifier(RouteCloses())
+    ///
+    /// `willClose` runs just before the router closes it, and not when the
+    /// person does: the assistant's answer goes on being written while its
+    /// page opens, and stops when the person puts the chat away (#909).
+    func closesForRoutes(willClose: @escaping @MainActor () -> Void = {}) -> some View {
+        modifier(RouteCloses(willClose: willClose))
     }
 }
 
 /// `closesForRoutes`: up while the sheet is, closed by the sheet's own
 /// `dismiss` — what its «Затвори» calls.
 private struct RouteCloses: ViewModifier {
+    let willClose: @MainActor () -> Void
     @Environment(AppRouter.self) private var router: AppRouter?
     @Environment(\.dismiss) private var dismiss
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onAppear { router?.coverAppeared(id, close: { dismiss() }) }
+            .onAppear { router?.coverAppeared(id, close: { willClose(); dismiss() }) }
             .onDisappear { router?.coverGone(id) }
     }
 }

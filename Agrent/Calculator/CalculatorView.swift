@@ -16,6 +16,7 @@ struct CalculatorView: View {
     /// types unfolded.
     @State private var chosenTypes: Set<CostCategory> = []
     @State private var openTypes: Set<CostCategory> = []
+    @State private var ask = ScreenAsk.shared
     /// «Общо» unfolded to its types; folded when the screen opens.
     @State private var totalOpen = false
     /// The crops unfolded under «Всички» (owner, 2026-11-06: "folded by
@@ -85,6 +86,15 @@ struct CalculatorView: View {
                 }
             }
             .task { await benchmarks.load() }
+            // One type of expense, as the assistant was asked (#909): the
+            // dropdown says which, and clears it.
+            .onChange(of: ask.pending, initial: true) {
+                guard let asked = ask.take(for: .calculator),
+                      let category = asked["costCategory"].flatMap(CostCategory.init(rawValue:)),
+                      category != .unknown else { return }
+                chosenTypes = [category]
+                totalOpen = true
+            }
             .task {
                 if store.state.value == nil { await store.load() }
                 if costs.state.value == nil { await costs.load() }
@@ -284,8 +294,11 @@ struct CalculatorView: View {
     private func foldedCosts<Lead: View>(_ breakdown: CostBreakdown, lead: Lead) -> some View {
         FormListSection(CalculatorWords.costs) {
             lead
-            if breakdown.available.count > 1 {
-                CostTypeFilter(available: breakdown.available, chosen: $chosenTypes)
+            // A type asked for that has no expense stays in the dropdown,
+            // or there would be nothing to clear it with.
+            let offered = breakdown.available + chosenTypes.subtracting(breakdown.available)
+            if offered.count > 1 || !chosenTypes.isEmpty {
+                CostTypeFilter(available: offered, chosen: $chosenTypes)
             }
             // «Общо» folds the types (owner, 2026-11-01: "folded into the
             // General row with an expander"), and each type folds its

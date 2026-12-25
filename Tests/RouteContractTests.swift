@@ -243,6 +243,9 @@ final class RouteContractTests: XCTestCase {
         // phone matches to open its own screen (agri-saas #3251). Never
         // requested; the guide's API path in the same file is still checked.
         "SoilGuide.swift": "the web's /knowledge/soil page, not an API path",
+        // The record on screen, told to the assistant as the web names its
+        // page (#909): templates, never requested.
+        "OnScreen.swift": "the web page templates of the open record, not API paths",
         // The assistant's page context for a parcel (owner, 2026-11-07):
         // agri-saas's page TEMPLATE, never requested.
         "RiskAnalysisSheet.swift": "the web page template /t/[tenantSlug]/parcels/[parcelId], not an API path",
@@ -383,7 +386,8 @@ final class RouteContractTests: XCTestCase {
             // «Редактирай» on a task: the fields, then the assignee (#382).
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
-            ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id)]),
+            ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id),
+                                    JournalAPI.recordPath(id)]),
             // «Подсказка по снимка» (agri-saas P10.8, #3652).
             ("PhotoHintAPI.swift", [PhotoHintAPI.path]),
             // «Ново мероприятие»'s save and its read by handle (#293).

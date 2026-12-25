@@ -21,6 +21,9 @@ struct TasksListView: View {
     @State private var bulk = TaskBulkRemoval()
     /// «Нова задача» is open.
     @State private var composing = false
+    /// What the assistant opened the list with (#909); nothing otherwise.
+    @State private var filter = TaskFilter()
+    @State private var ask = ScreenAsk.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -78,7 +81,12 @@ struct TasksListView: View {
             .taskRemoval(removal, asking: $confirmingRemoval, confirming: $confirming) {
                 await store.load()
             }
+            .asksAbout(.list(.tasks, ["taskStatus": filter.status?.rawValue, "due": filter.due?.rawValue]))
             .task { if store.state.value == nil { await store.load() } }
+            .onChange(of: ask.pending, initial: true) {
+                guard let asked = ask.take(for: .tasks) else { return }
+                filter = TaskFilter(asked: asked)
+            }
             .task { _ = await people.load() }
             // Where iOS stands on notifications, for the card — again on a
             // return, as the person may have been to Settings (#272).
@@ -111,6 +119,12 @@ struct TasksListView: View {
 
         case .loaded(let page, _):
             List {
+                // First: the page was opened FOR this, and at the largest
+                // text sizes the invitation below fills the whole screen.
+                if filter.isActive {
+                    TaskFilterSummary(filter: filter) { filter = TaskFilter() }
+                        .pageRow()
+                }
                 // The ask for notifications, beside the tasks they would be
                 // about (owner, 2026-10-14). Gone once answered or closed —
                 // decided HERE, as a row that draws nothing can still leave
@@ -164,9 +178,10 @@ struct TasksListView: View {
 
 extension TasksListView {
     /// The rows on screen: the server's, less a swiped one and a ticked
-    /// batch waiting out «Отмени».
+    /// batch waiting out «Отмени», narrowed to what the assistant was asked
+    /// for (#909). «Избери всички» ticks these and nothing hidden.
     private func visible(_ items: [WorkItemSummary]) -> [WorkItemSummary] {
-        removal.visible(items).filter { !bulk.hidden.contains($0.id) }
+        removal.visible(items).filter { !bulk.hidden.contains($0.id) && filter.includes($0) }
     }
 
     /// What may be ticked (#625): what the swipe would offer.
