@@ -14,7 +14,7 @@ import SwiftUI
 ///
 /// ── Unknown ids are ignored, not errors ──
 ///
-/// The web offers twenty-two surfaces and this app has nine of them. An
+/// The web offers more surfaces than this app has. An
 /// order saved from a laptop will contain suffixes iOS cannot draw — that is
 /// normal and must degrade to "not shown", never to a failed load or a refused
 /// save.
@@ -55,6 +55,11 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
     /// in the menu by default, choosable for the bar. `/offers` is the
     /// web's page, and its word is «Промоции» there too (owner's choice).
     case promotions = "/offers"
+    /// «Склад» (#905): the products on hand, by batch, and «Нова доставка».
+    /// In the menu by default, choosable for the bar. The web's page is
+    /// `/inventory`. Only where the farm has the INVENTORY module
+    /// (`BottomTabsStore.permitted`).
+    case inventory = "/inventory"
 
     var id: String { rawValue }
 
@@ -75,6 +80,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "Известия"
         case .documents: "Документи"
         case .promotions: "Промоции"
+        case .inventory: "Склад"
         }
     }
 
@@ -94,6 +100,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: "bell"
         case .documents: "doc.on.doc"
         case .promotions: "tag"
+        case .inventory: "shippingbox"
         }
     }
 
@@ -152,6 +159,9 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         // Not on a mechanisator's one screen (owner, 2026-11-02), and
         // `/offers` is outside the server's operator allowlist besides.
         case .promotions: false
+        // `inventory` is outside the server's operator allowlist, and what
+        // the farm paid is not a mechanisator's to read.
+        case .inventory: false
         }
     }
 
@@ -228,6 +238,7 @@ enum AppSurface: String, CaseIterable, Identifiable, Sendable {
         case .notifications: NotificationsView()
         case .documents: DocumentsView()
         case .promotions: PromotionsView()
+        case .inventory: InventoryView()
         }
     }
 }

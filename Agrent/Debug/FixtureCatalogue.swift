@@ -207,6 +207,13 @@ enum FixtureCatalogue {
         // parcels by an invented землище, for the current year.
         (FieldsReportAPI.path(year: nil), "fields-by-district"),
         (LocationsAPI.itemsPath, "items"),
+        // #905 «Склад»: five invented products in six lots — one of them
+        // under its minimum, one below zero, one without a price — and every
+        // unit, for «Нова доставка». A count and a price are writes: 501.
+        (InventoryAPI.lotsPath(), "inventory-lots"),
+        // One of them alone: a count reads its lot again before it is sent.
+        (InventoryAPI.lotPath("lot_fixture_2"), "inventory-lot"),
+        (InventoryAPI.unitsPath, "units"),
         // agrent-ios#384: the farm's crops for «Ново мероприятие». ONE crop,
         // so the flow chooses it as it would on a one-crop farm.
         (ParcelsByCropAPI.path, "parcels-by-crop"),

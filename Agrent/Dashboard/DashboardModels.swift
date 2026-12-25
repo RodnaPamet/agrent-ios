@@ -167,7 +167,7 @@ struct AgDashboard: Decodable, Equatable, Sendable {
             let fraction = quantityOnHand.raw.split(separator: ".").dropFirst().first?.count ?? 0
             let number = quantityOnHand.text(scale: fraction)
             guard let unit = unitSymbol.recorded else { return number }
-            return "\(number) \(unit)"
+            return "\(number) \(StockUnits.word(unit))"
         }
     }
 

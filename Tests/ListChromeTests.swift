@@ -187,6 +187,19 @@ final class ListChromeTests: XCTestCase {
                       "positive control: Борса's board searches through SearchField")
     }
 
+    /// The value is drawn by the app, in the gold of something to press, so
+    /// the system dims nothing when the form is locked: «Мярка» on a delivery
+    /// already sent (#905) looked the only field that could still be changed.
+    func testALockedMenuPickerIsNotGold() throws {
+        let chrome = try XCTUnwrap(appSources().first { $0.0 == "FormChrome.swift" }?.1)
+        let menu = try XCTUnwrap(chrome.components(separatedBy: "struct MenuPicker<").last?
+            .components(separatedBy: "struct PickerChoice<").first)
+        XCTAssertTrue(menu.contains(".accessibilityLabel(title)"), "positive control: this is the menu picker")
+        XCTAssertTrue(menu.contains(
+            ".foregroundStyle(isEnabled ? Palette.ListChrome.menuValue : Palette.ListChrome.value)"),
+                      "a locked menu keeps the colour of one that opens")
+    }
+
     func testNoPickerPushesASystemPage() {
         let sources = appSources()
         let offenders = sources.filter { Self.count(Self.pushedPicker, in: $0.1) != 0 }.map(\.0)

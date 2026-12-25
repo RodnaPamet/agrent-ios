@@ -9,7 +9,7 @@ struct InvoiceReviewView: View {
 
     @State private var review: InvoiceReview
     @State private var crops: [CropChoice]
-    @State private var nonce = UUID().uuidString
+    @State private var nonce: String
     @State private var saving = false
     @State private var failure: String?
     /// The last save's answer was lost: it may be in the books, so it is not
@@ -18,7 +18,12 @@ struct InvoiceReviewView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    init(review: InvoiceReview, crops: [CropChoice], onSaved: @escaping () -> Void) {
+    /// - Parameter nonce: what a retry of the same lines is recognised by.
+    ///   The conversation passes the turn's own, so an expense whose answer
+    ///   was lost, opened again from the same button, is not booked twice.
+    init(review: InvoiceReview, crops: [CropChoice], nonce: String = UUID().uuidString,
+         onSaved: @escaping () -> Void) {
+        _nonce = State(initialValue: nonce)
         _review = State(initialValue: review)
         _crops = State(initialValue: crops)
         self.onSaved = onSaved

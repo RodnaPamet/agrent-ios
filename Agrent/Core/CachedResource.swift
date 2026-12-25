@@ -83,6 +83,18 @@ enum CachedResource {
         }
     }
 
+    /// The copy on the phone alone, or nil. For a list read in pages, which
+    /// shows all the pages it kept before asking for the first one again
+    /// (`InventoryStore`).
+    static func kept<T: Sendable>(
+        _ pathAndQuery: String, decode: @Sendable (Data) async throws -> T
+    ) async -> (value: T, fetchedAt: Date)? {
+        guard let scope = CacheScope.current(for: pathAndQuery),
+              let hit = await ResponseCache.shared.read(ResponseCache.key(scope: scope, pathAndQuery: pathAndQuery)),
+              let value = try? await decode(hit.data) else { return nil }
+        return (value, hit.fetchedAt)
+    }
+
     /// - Parameter conditional: revalidate with the entry's ETag. Off only
     ///   for the second ask after a 304 the entry couldn't answer.
     /// - Parameter keeping: the part of the body that may be written to disk;

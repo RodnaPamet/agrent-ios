@@ -118,6 +118,29 @@ enum UITestSeam {
     static let isAssistant: Bool =
         isActive && ProcessInfo.processInfo.arguments.contains(assistantArgument)
 
+    /// Beside `launchArgument` and `assistantArgument`: the assistant
+    /// answers with a prepared delivery (#905), and saving a delivery is
+    /// answered with a recorded 120 → 220 кг, so a run photographs the form
+    /// it fills and «Записано». `A11yShotsTests.deliveryArgument` points back.
+    static let deliveryArgument = "AGRENT_UITEST_DELIVERY"
+
+    static let isDelivery: Bool =
+        isActive && ProcessInfo.processInfo.arguments.contains(deliveryArgument)
+
+    /// Beside `deliveryArgument`: the delivery is sent and its answer never
+    /// comes, as on a bad signal in a field, so a run photographs the form
+    /// that does not know and the one opened again after it.
+    static let deliveryLostArgument = "AGRENT_UITEST_DELIVERY_LOST"
+
+    static let losesDelivery: Bool =
+        isDelivery && ProcessInfo.processInfo.arguments.contains(deliveryLostArgument)
+
+    /// Beside `launchArgument`: a farm with nothing in «Склад» yet.
+    static let emptyStockArgument = "AGRENT_UITEST_EMPTY_STOCK"
+
+    static let isStockEmpty: Bool =
+        isActive && ProcessInfo.processInfo.arguments.contains(emptyStockArgument)
+
     /// Beside `launchArgument`: a notification's link, opened as a tapped
     /// notification opens it each time the app comes BACK to the foreground
     /// (#714). So a UI test can tap one over whatever it opened first —

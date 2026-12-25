@@ -13,6 +13,8 @@ struct ComposerField: View {
     let title: String
     let prompt: String
     @Binding var text: String
+    /// Changed when something above the field needs the keyboard's room.
+    var letsGo = 0
 
     /// So a tap on the field's padding — inside its drawn edge, outside the
     /// text — focuses it, as `.roundedBorder`'s whole box did.
@@ -30,6 +32,7 @@ struct ComposerField: View {
             .promptRoom(shown, atMost: 6)
             .foregroundStyle(Palette.Field.text)
             .focused($focused)
+            .onChange(of: letsGo) { focused = false }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             // The tap is on the BACKGROUND, which only the padding exposes:

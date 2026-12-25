@@ -73,10 +73,14 @@ struct InputItem: Decodable, Identifiable, Equatable, Hashable, Sendable {
     var pppRegistrationNo: String? = nil
     var quarantinePeriodDays: Int? = nil
 
+    /// The farm's own minimum of this product, in `defaultUnit`: under it
+    /// «Склад» says «под минимума» (#905). Lenient, as the two above.
+    var reorderLevel: WireDecimal? = nil
+
     private enum CodingKeys: String, CodingKey {
         case id, name, category, defaultUnit, createdByUserId
         case serverIsArchetype = "isArchetype"
-        case pppRegistrationNo, quarantinePeriodDays
+        case pppRegistrationNo, quarantinePeriodDays, reorderLevel
     }
 }
 
@@ -93,6 +97,7 @@ extension InputItem {
         serverIsArchetype = try c.decodeIfPresent(Bool.self, forKey: .serverIsArchetype)
         pppRegistrationNo = (try? c.decodeIfPresent(String.self, forKey: .pppRegistrationNo)) ?? nil
         quarantinePeriodDays = (try? c.decodeIfPresent(Int.self, forKey: .quarantinePeriodDays)) ?? nil
+        reorderLevel = (try? c.decodeIfPresent(WireDecimal.self, forKey: .reorderLevel)) ?? nil
     }
 }
 

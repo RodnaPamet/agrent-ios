@@ -34,6 +34,7 @@ final class AssistantStore {
         }
     }
 
+    typealias DeliveryMaker = @MainActor (AssistantProposal.StockReceiptFields, _ nonce: String) -> StockReceiptForm
     typealias Asker = @MainActor (AssistantRequest) async throws -> AsyncThrowingStream<AssistantEvent, Error>
 
     private(set) var turns: [Turn] = []
@@ -47,15 +48,31 @@ final class AssistantStore {
     /// A past conversation opened with its oldest turns left out (#525):
     /// the sheet says so above the first one shown.
     private(set) var earlierLeftOut = false
+    /// The turns whose prepared record the person has SAVED: «Записано»
+    /// stands where the button was, so closing and opening the conversation
+    /// does not offer the same delivery twice (#905). The turn's id and
+    /// nothing of what was saved. Not in `Turn`: a change to `turns` scrolls
+    /// the sheet to its end.
+    private(set) var saved: Set<UUID> = []
+    /// The turns whose entry is kept on the phone and waits to be sent
+    /// (#324). The button does not come back, for a second one would be a
+    /// second treatment, but it is not «Записано» either.
+    private(set) var waiting: Set<UUID> = []
+    /// Deliveries opened from the conversation, by turn (#905): see
+    /// `deliveryForm`.
+    private(set) var deliveries: [UUID: StockReceiptForm] = [:]
     private var running: Task<Void, Never>?
     private let asker: Asker
+    private let makeDelivery: DeliveryMaker
     /// The connection kept up while the person steps out of the app.
     let keepAlive: AssistantKeepAlive
 
     init(ask: @escaping Asker = { try await AssistantAPI.ask($0) },
-         keepAlive: AssistantKeepAlive = AssistantKeepAlive()) {
+         keepAlive: AssistantKeepAlive = AssistantKeepAlive(),
+         makeDelivery: @escaping DeliveryMaker = { StockReceiptForm(proposed: $0, nonce: $1) }) {
         self.asker = ask
         self.keepAlive = keepAlive
+        self.makeDelivery = makeDelivery
     }
 
     var canSend: Bool {
@@ -75,11 +92,46 @@ final class AssistantStore {
         running = Task { await run(request, at: index) }
     }
 
+    func markSaved(_ turn: UUID) {
+        saved.insert(turn)
+        waiting.remove(turn)
+        deliveries[turn] = nil
+    }
+
+    func markWaiting(_ turn: UUID) { waiting.insert(turn) }
+
+    /// The form behind a turn's «Отвори доставката»: the SAME one while a
+    /// save of it is on its way or has lost its answer. A form filled in
+    /// anew is another request to the server, and booked the delivery twice
+    /// once the first had landed after all: it matches the product, the unit
+    /// or a corrected figure differently, so its key differs too.
+    func deliveryForm(for turn: UUID, fields: AssistantProposal.StockReceiptFields) -> StockReceiptForm {
+        if let kept = deliveries[turn] { return kept }
+        let form = makeDelivery(fields, turn.uuidString)
+        deliveries[turn] = form
+        return form
+    }
+
+    /// The form was put away. One that may be in the books already is kept.
+    func closeDelivery(for turn: UUID) {
+        if deliveries[turn]?.pending == false { deliveries[turn] = nil }
+    }
+
+    /// That turn's delivery was sent and nobody knows whether it was saved.
+    func deliveryIsUnknown(_ turn: UUID) -> Bool { deliveries[turn]?.failure?.isUnknown == true }
+
+    private func forgetPrepared() {
+        saved = []
+        waiting = []
+        deliveries = [:]
+    }
+
     /// «Нов разговор»: the next question starts a fresh conversation, and the
     /// screen clears. Nothing is deleted: the server keeps every exchange.
     func newConversation() {
         stop()
         turns = []
+        forgetPrepared()
         conversationId = nil
         earlierLeftOut = false
     }
@@ -89,7 +141,10 @@ final class AssistantStore {
     /// agri-saas #2694), as a follow-up in the same sheet would.
     func resume(_ past: AssistantMemoryAPI.PastConversation) {
         stop()
+        // Words only: a past conversation carries no prepared record, so it
+        // has no button to offer and nothing to mark as saved.
         turns = Self.turns(from: past.items)
+        forgetPrepared()
         conversationId = past.id
         earlierLeftOut = past.truncated
     }

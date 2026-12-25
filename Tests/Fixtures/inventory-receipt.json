@@ -1,0 +1,22 @@
+{
+  "item": {
+    "id": "itm_fixture_6",
+    "name": "Белите",
+    "category": "SEED",
+    "unit": {
+      "id": "unt_kg",
+      "key": "kg",
+      "symbol": "kg"
+    },
+    "created": false
+  },
+  "lot": {
+    "id": "lot_fixture_new",
+    "lotCode": "D-20261224-1",
+    "quantity": 100,
+    "unitCostAmount": null
+  },
+  "onHandBefore": 120,
+  "onHandAfter": 220,
+  "costEntryId": null
+}

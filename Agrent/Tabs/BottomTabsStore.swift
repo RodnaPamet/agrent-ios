@@ -30,7 +30,7 @@ final class BottomTabsStore {
     /// What the tab bar actually draws.
     ///
     /// Resolved on EVERY read, never cached as a decision. Ids the server
-    /// holds that this app does not know — `/inventory` from the web — drop
+    /// holds that this app does not know — `/rent` from the web — drop
     /// out here rather than anywhere earlier, so the same stored array can
     /// mean the right thing on two clients with different surfaces.
     ///
@@ -79,8 +79,13 @@ final class BottomTabsStore {
     /// when written would keep showing a former owner tabs that now 403.
     /// Filtering here means the bar is correct the first time the app
     /// opens after the change, with nothing to migrate.
+    ///
+    /// «Склад» leaves only when «Дом» has SAID the farm has no such module
+    /// (`FarmModules`): not known yet is not off.
     var permitted: Set<AppSurface> {
-        Set(isOperator ? AppSurface.allCases.filter(\.isOperatorAllowed) : AppSurface.allCases)
+        var reachable = Set(isOperator ? AppSurface.allCases.filter(\.isOperatorAllowed) : AppSurface.allCases)
+        if !FarmModules.shared.offers(FarmModules.inventory) { reachable.remove(.inventory) }
+        return reachable
     }
 
     /// The surfaces NOT in the bottom row, for the app menu.

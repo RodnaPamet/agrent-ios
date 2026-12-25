@@ -25,8 +25,8 @@ struct AssistantMemoryView: View {
     @State private var reading: AssistantMemoryAPI.Conversation?
     /// A prepared entry chosen in it, opened in «Нов запис» once its sheet
     /// has gone, as the assistant's button does.
-    @State private var pending: TreatmentDraft?
-    @State private var entry: PreparedMemoryEntry?
+    @State private var pending: PreparedEntry?
+    @State private var entry: PreparedEntry?
 
     var body: some View {
         List {
@@ -76,18 +76,22 @@ struct AssistantMemoryView: View {
                 _ = await (remembered, exchanged)
             }
             if let pending {
-                entry = PreparedMemoryEntry(draft: pending)
+                entry = pending
                 self.pending = nil
                 UsageEvents.shared.record(.assistantEntryOpened)
             }
         }) { conversation in
-            PastConversationSheet(conversation: conversation) { draft in
-                pending = draft
+            PastConversationSheet(conversation: conversation) { prepared in
+                pending = prepared
                 reading = nil
             }
         }
         .sheet(item: $entry, onDismiss: FarmRecordAPI.removeGenerated) { entry in
-            TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft) {}
+            TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft) {
+                // Nothing to mark: the conversation it was prepared in closed
+                // with its sheet, and opened again it is words only, so the
+                // record cannot be offered a second time.
+            }
         }
         .confirmationDialog(AssistantMemoryText.forgetAllQuestion, isPresented: $confirmingPoints,
                             titleVisibility: .visible) {
@@ -434,10 +438,4 @@ enum AssistantMemoryText {
     static let forgetAllConversations = "Изтрий всички разговори"
     static let forgetAllConversationsQuestion = "Да изтрия ли всички разговори?"
     static let forgetAllConversationsNote = "Агрент ще забрави всички минали разговори и няма да може да поглежда в тях. Това не може да бъде върнато. Запомненото остава."
-}
-
-/// A prepared entry on its way into «Нов запис», from a past conversation.
-private struct PreparedMemoryEntry: Identifiable {
-    let id = UUID()
-    let draft: TreatmentDraft
 }

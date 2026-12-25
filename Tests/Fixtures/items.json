@@ -33,5 +33,45 @@
     "category": "SEED",
     "createdByUserId": "usr_fixture_owner",
     "defaultUnit": {"id": "unt_kg_dka", "key": "KG_PER_DKA", "symbol": "кг/дка", "measure": "RATE"}
+  },
+  {
+    "id": "itm_fixture_6",
+    "name": "Белите",
+    "category": "SEED",
+    "createdByUserId": "usr_fixture_owner",
+    "reorderLevel": null,
+    "defaultUnit": {"id": "unt_kg", "key": "kg", "symbol": "kg", "measure": "WEIGHT"}
+  },
+  {
+    "id": "itm_fixture_7",
+    "name": "Амониева селитра, синтетична",
+    "category": "FERTILIZER",
+    "createdByUserId": "usr_fixture_owner",
+    "reorderLevel": "2000",
+    "defaultUnit": {"id": "unt_kg", "key": "kg", "symbol": "kg", "measure": "WEIGHT"}
+  },
+  {
+    "id": "itm_fixture_8",
+    "name": "Хербицид „Проба“",
+    "category": "PESTICIDE",
+    "createdByUserId": "usr_fixture_owner",
+    "reorderLevel": null,
+    "defaultUnit": {"id": "unt_l", "key": "l", "symbol": "L", "measure": "VOLUME"}
+  },
+  {
+    "id": "itm_fixture_9",
+    "name": "Дизелово гориво, синтетичен запис",
+    "category": "FUEL",
+    "createdByUserId": "usr_fixture_owner",
+    "reorderLevel": null,
+    "defaultUnit": {"id": "unt_l", "key": "l", "symbol": "L", "measure": "VOLUME"}
+  },
+  {
+    "id": "itm_fixture_10",
+    "name": "Торби за проби",
+    "category": "OTHER",
+    "createdByUserId": "usr_fixture_owner",
+    "reorderLevel": "10",
+    "defaultUnit": {"id": "unt_each", "key": "each", "symbol": "ea", "measure": "COUNT"}
   }
 ]

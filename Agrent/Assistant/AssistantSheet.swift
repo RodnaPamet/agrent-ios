@@ -12,7 +12,7 @@ struct AssistantSheet: View {
     let context: AssistantPageContext?
     /// A prepared entry the person chose to open: the launcher closes this
     /// sheet and opens «Нов запис» with it (#483 phase 2).
-    var open: (TreatmentDraft) -> Void = { _ in }
+    var open: (PreparedEntry) -> Void = { _ in }
     /// A question the app wrote from the farm's facts waits for the second
     /// answer (`AssistantFarmDataAsk`), asked here in the intro's place.
     var asksFarmData = false
@@ -24,6 +24,9 @@ struct AssistantSheet: View {
     /// screen behind it.
     @State private var ownChrome = BottomChrome()
     @State private var showingSoilGuide = false
+    /// Counted up to put the keyboard away (`ComposerField.letsGo`).
+    @State private var keyboardAway = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router: AppRouter?
 
     /// Asked first (#852): until the person agrees to send AI requests to
@@ -52,16 +55,31 @@ struct AssistantSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         ForEach(store.turns) { turn in
-                            AssistantTurnView(turn: turn, follow: follow, open: open).id(turn.id)
+                            AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
+                                              onSaved: { store.markSaved(turn.id) })
+                                .id(turn.id)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
                 }
+                // Scrolling is reading: at the largest text sizes the
+                // keyboard left two lines of an answer, and what it prepared
+                // (#905) was under it. The question being typed stays.
+                .scrollDismissesKeyboard(.immediately)
                 .onChange(of: store.turns) {
                     guard let last = store.turns.last else { return }
-                    withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                    show(last.id, in: proxy)
+                }
+                // What it prepared is what comes next, so the keyboard goes
+                // out of its way. Watched on its own: an answer changes the
+                // turns several times in one frame, and SwiftUI does not call
+                // `onChange` for every one. The one it left out was this one.
+                .onChange(of: prepared) {
+                    guard let prepared else { return }
+                    keyboardAway += 1
+                    show(prepared, in: proxy)
                 }
             }
             .pageBackground()
@@ -81,7 +99,9 @@ struct AssistantSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Half the screen holds one line of an answer at the accessibility
+        // sizes, and the button for what it prepared (#905) is below that.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .sheet(isPresented: $showingSoilGuide) {
             // A sheet's root to the router (#714): a notification tapped while
             // the guide is up opens on it.
@@ -136,10 +156,27 @@ struct AssistantSheet: View {
         }
     }
 
+    /// The end of a turn, or the button to what it prepared. The button in
+    /// the middle, with some of the answer over it and the note under it: at
+    /// the largest sizes the note alone fills the screen, and a promotion or
+    /// a warning can stand under it at any size.
+    private func show(_ turn: UUID, in proxy: ScrollViewProxy) {
+        withAnimation {
+            proxy.scrollTo(turn, anchor: .bottom)
+            // Not there for somebody who may not write: the end stands.
+            proxy.scrollTo(AssistantTurnView.preparedID(turn), anchor: .center)
+        }
+    }
+
+    /// The last turn, when its answer came with a form to open.
+    private var prepared: UUID? {
+        store.turns.last.flatMap { $0.opensForm ? $0.id : nil }
+    }
+
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ComposerField(title: "Въпрос", prompt: AssistantText.prompt,
-                          text: Bindable(store).draft)
+                          text: Bindable(store).draft, letsGo: keyboardAway)
             Button {
                 store.send(context: context)
             } label: {
@@ -168,14 +205,21 @@ struct AssistantSheet: View {
 /// One question and what came of it.
 private struct AssistantTurnView: View {
     let turn: AssistantStore.Turn
+    let store: AssistantStore
     let follow: (AssistantLink) -> Void
-    let open: (TreatmentDraft) -> Void
+    let open: (PreparedEntry) -> Void
+    let onSaved: () -> Void
     @State private var people = CurrentUserStore.shared
     @Environment(AppRouter.self) private var router: AppRouter?
     /// A prepared expense the person chose to open. Over the conversation,
     /// not instead of it: unlike «Нов запис» it belongs to no tab, and the
     /// person may want to ask the next thing once it is saved.
     @State private var costReview: InvoiceReview?
+    /// A prepared delivery, over the conversation too (#905).
+    @State private var delivery: PreparedDelivery?
+
+    /// The button to the prepared record inside a turn, to scroll to.
+    static func preparedID(_ turn: UUID) -> String { "prepared-\(turn.uuidString)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -224,41 +268,11 @@ private struct AssistantTurnView: View {
                     }
                     .accessibilityInputLabels(A11y.spokenNames(link.label))
                 }
-                // A prepared entry (owner, 2026-10-31): the usual form,
-                // filled, for the person to check and send. Only for someone
-                // who may write, and only a draft this phone has a form for.
-                if let entry = proposal?.entry(), people.user?.mayWrite ?? false {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button {
-                            open(entry)
-                        } label: {
-                            Label(AssistantText.openEntry, systemImage: "square.and.pencil")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .accessibilityInputLabels(A11y.spokenNames(AssistantText.openEntry, "Нов запис"))
-                        Text(AssistantText.preparedNote)
-                            .font(.footnote)
-                            .foregroundStyle(Palette.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                // A prepared expense (owner, 2026-11-20): the review the
-                // invoice scan uses, one line filled, for the person to check
-                // and «Запиши». Only for someone who may write.
-                if let review = proposal?.costReview(), people.user?.mayWrite ?? false {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button {
-                            costReview = review
-                        } label: {
-                            Label(AssistantText.openCost, systemImage: "eurosign.circle")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .accessibilityInputLabels(A11y.spokenNames(AssistantText.openCost, "Разход"))
-                        Text(AssistantText.preparedCostNote)
-                            .font(.footnote)
-                            .foregroundStyle(Palette.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                // A prepared record: the usual form, filled, for the person
+                // to check and save. Only for someone who may write, and
+                // only a draft this phone has a form for.
+                if let proposal, people.user?.mayWrite ?? false {
+                    prepared(proposal)
                 }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
@@ -289,9 +303,89 @@ private struct AssistantTurnView: View {
         // idempotency key, so a retry after a lost answer is not a second
         // cost. With no crops passed it reads them itself, as from «Документи».
         .sheet(item: $costReview) { review in
-            InvoiceReviewView(review: review, crops: []) {}
+            InvoiceReviewView(review: review, crops: [], nonce: turn.id.uuidString, onSaved: onSaved)
+        }
+        .sheet(item: $delivery) {
+            store.closeDelivery(for: turn.id)
+        } content: { delivery in
+            StockReceiptView(form: delivery.form, onSaved: onSaved)
         }
     }
+
+    /// What the answer prepared: «Нов запис» (owner, 2026-10-31), an expense
+    /// (owner, 2026-11-20) or a delivery (#905) — or, once it is saved, that
+    /// it is.
+    @ViewBuilder
+    private func prepared(_ proposal: AssistantProposal) -> some View {
+        let entry = proposal.entry()
+        let cost = proposal.costReview()
+        let receipt = proposal.delivery
+        if store.waiting.contains(turn.id), entry != nil {
+            Label(AssistantText.waiting, systemImage: "tray.and.arrow.up")
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+        } else if store.saved.contains(turn.id), entry != nil || cost != nil || receipt != nil {
+            Label(AssistantText.saved, systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.success)
+                .accessibilityElement(children: .combine)
+        } else if let entry {
+            preparedButton(AssistantText.openEntry, icon: "square.and.pencil", spoken: "Нов запис",
+                           note: AssistantText.preparedNote) {
+                open(PreparedEntry(id: turn.id, draft: entry))
+            }
+        } else if let cost {
+            preparedButton(AssistantText.openCost, icon: "eurosign.circle", spoken: "Разход",
+                           note: AssistantText.preparedCostNote) { costReview = cost }
+        } else if let receipt {
+            let unknown = store.deliveryIsUnknown(turn.id)
+            preparedButton(AssistantText.openDelivery, icon: AppSurface.inventory.icon, spoken: "Доставка",
+                           note: unknown ? AssistantText.deliveryUnknown : AssistantText.preparedDeliveryNote,
+                           warns: unknown) {
+                delivery = PreparedDelivery(id: turn.id, form: store.deliveryForm(for: turn.id, fields: receipt))
+            }
+        }
+    }
+
+    private func preparedButton(_ title: String, icon: String, spoken: String, note: String, warns: Bool = false,
+                                action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: action) {
+                // Hyphenated where AX5 has to break it; spoken as written.
+                Label(SoftHyphens.display(title), systemImage: icon)
+                    .font(.subheadline.weight(.semibold))
+            }
+            .accessibilityLabel(title)
+            .accessibilityInputLabels(A11y.spokenNames(title, spoken))
+            .id(Self.preparedID(turn.id))
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(warns ? Palette.warning : Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension AssistantStore.Turn {
+    /// The answer came with a record this phone has a form for.
+    var opensForm: Bool {
+        guard case .answered(_, _, _, let proposal?, _, _) = phase else { return false }
+        return proposal.entry() != nil || proposal.costReview() != nil || proposal.delivery != nil
+    }
+}
+
+/// A prepared entry on its way into «Нов запис», under the id of the turn
+/// that prepared it: saved, that turn says «Записано», or that it waits.
+struct PreparedEntry: Identifiable {
+    let id: UUID
+    let draft: TreatmentDraft
+}
+
+private struct PreparedDelivery: Identifiable {
+    let id: UUID
+    let form: StockReceiptForm
 }
 
 /// The model's answer as the sheet shows it: its inline Markdown (bold, a

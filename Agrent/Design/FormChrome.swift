@@ -372,6 +372,7 @@ struct MenuPicker<Selection: Hashable, Options: View>: View {
     private let options: Options
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
 
     /// `value` is what the row shows for the current selection — the label
     /// of the option that is chosen, which only the call site knows.
@@ -410,7 +411,9 @@ struct MenuPicker<Selection: Hashable, Options: View>: View {
                         .font(.footnote.weight(.semibold))
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Palette.ListChrome.menuValue)
+                // Gold is for what opens; in a locked form nothing else
+                // here would say this no longer does.
+                .foregroundStyle(isEnabled ? Palette.ListChrome.menuValue : Palette.ListChrome.value)
                 .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
                 .contentShape(Rectangle())
             }

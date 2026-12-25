@@ -244,11 +244,18 @@ final class DashboardStore {
     private func loadAg(if wanted: Set<DashboardBlock>, showCachedFirst: Bool) async {
         guard !wanted.isDisjoint(with: [.journal, .tasks, .lowStock, .achievements, .costs]) else { return }
         if ag.value == nil { ag = .loading }
+        // Read before the wait: an answer that lands after a farm switch is
+        // still the first farm's.
+        let farm = FarmPath.openSlug
         await CachedResource.loadShowingCacheFirst(
             DashboardAPI.agPath, showCachedFirst: showCachedFirst
         ) { data in
             try await DashboardAPI.decodeAg(from: data)
-        } publish: { [weak self] in self?.ag = $0 }
+        } publish: { [weak self] in
+            self?.ag = $0
+            // The menu's own copy, for «Склад» and its costs switch (#905).
+            if let modules = $0.value?.enabledModules { FarmModules.shared.adopt(modules, for: farm) }
+        }
     }
 
     /// FOURTEEN DAYS, named rather than omitted.

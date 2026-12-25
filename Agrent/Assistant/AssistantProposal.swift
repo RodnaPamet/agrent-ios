@@ -6,15 +6,33 @@ import Foundation
 /// (owner, 2026-10-31: "it opens the usual form, filled"). Nothing is stored
 /// before that; the assistant never posts.
 ///
-/// ── Two kinds, each a form the phone has ──
+/// ── Four kinds, each a form the phone has ──
 ///
 /// `treatment` is `POST /journal/treatments`' human-readable fields; `activity`
-/// is `POST /journal/activities`'. Never an id: the parcels, the product
+/// is `POST /journal/activities`'; `cost` is one expense and `stock_receipt`
+/// one delivery to the warehouse (#905). Never an id: the parcels, the product
 /// from the catalogue and the dose's unit are the person's, picked in the
 /// form where they can see them. A kind this build does not know is shown
 /// as text only, never opened. The proposal is `{kind, draft}` and nothing
 /// else: a draft the server refuses arrives as no proposal at all.
 struct AssistantProposal: Decodable, Equatable, Sendable {
+    /// Every kind this build opens a form for. ONE list: `init(from:)`
+    /// decodes by it, and the question carries it to the server
+    /// (`requestHeader`), which prepares a delivery only for a phone that can
+    /// open one. Said by hand in two places, a kind would be promised and
+    /// never drawn, or drawn and never sent.
+    enum Kind: String, CaseIterable, Sendable {
+        case treatment, activity, cost
+        case stockReceipt = "stock_receipt"
+    }
+
+    /// `X-Agrent-Proposals: treatment, activity, cost, stock_receipt`, on
+    /// every question. A header, not a body field: an older server refuses a
+    /// body with a field it does not know.
+    static let requestHeader = [
+        "X-Agrent-Proposals": Kind.allCases.map(\.rawValue).joined(separator: ", "),
+    ]
+
     let kind: String
     let draft: Draft?
 
@@ -22,6 +40,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case treatment(TreatmentFields)
         case activity(ActivityFields)
         case cost(CostFields)
+        case stockReceipt(StockReceiptFields)
     }
 
     struct TreatmentFields: Decodable, Equatable, Sendable {
@@ -126,6 +145,53 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         }
     }
 
+    /// A delivery to the warehouse as it was said (#905). No id: which
+    /// product «белите» are is decided in the form, in front of the person
+    /// (`ProductMatch`). A field of an odd shape costs only itself: the rest
+    /// of the delivery is still worth opening.
+    struct StockReceiptFields: Decodable, Equatable, Sendable {
+        let productName: String?
+        /// `ItemCategory`, for a product the farm does not have yet.
+        let category: String?
+        let quantity: WireDecimal?
+        /// The unit's KEY: kg, g, t, l, ml or each.
+        let unitLabel: String?
+        /// EUR for one of `unitLabel`, or `totalCostAmount` for all of it.
+        let unitCostAmount: WireDecimal?
+        let totalCostAmount: WireDecimal?
+        let supplier: String?
+        let receivedAt: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case productName, category, quantity, unitLabel, unitCostAmount, totalCostAmount, supplier, receivedAt
+        }
+
+        init(productName: String? = nil, category: String? = nil, quantity: WireDecimal? = nil,
+             unitLabel: String? = nil, unitCostAmount: WireDecimal? = nil, totalCostAmount: WireDecimal? = nil,
+             supplier: String? = nil, receivedAt: String? = nil) {
+            self.productName = productName
+            self.category = category
+            self.quantity = quantity
+            self.unitLabel = unitLabel
+            self.unitCostAmount = unitCostAmount
+            self.totalCostAmount = totalCostAmount
+            self.supplier = supplier
+            self.receivedAt = receivedAt
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func text(_ key: CodingKeys) -> String? { (try? c.decodeIfPresent(String.self, forKey: key)) ?? nil }
+            func figure(_ key: CodingKeys) -> WireDecimal? {
+                (try? c.decodeIfPresent(WireDecimal.self, forKey: key)) ?? nil
+            }
+            self.init(productName: text(.productName), category: text(.category), quantity: figure(.quantity),
+                      unitLabel: text(.unitLabel), unitCostAmount: figure(.unitCostAmount),
+                      totalCostAmount: figure(.totalCostAmount), supplier: text(.supplier),
+                      receivedAt: text(.receivedAt))
+        }
+    }
+
     private enum CodingKeys: String, CodingKey { case kind, draft }
 
     init(kind: String, draft: Draft?) {
@@ -137,14 +203,16 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         kind = try c.decode(String.self, forKey: .kind)
-        switch kind {
-        case "treatment":
+        switch Kind(rawValue: kind) {
+        case .treatment:
             draft = (try? c.decode(TreatmentFields.self, forKey: .draft)).map(Draft.treatment)
-        case "activity":
+        case .activity:
             draft = (try? c.decode(ActivityFields.self, forKey: .draft)).map(Draft.activity)
-        case "cost":
+        case .cost:
             draft = (try? c.decode(CostFields.self, forKey: .draft)).map(Draft.cost)
-        default:
+        case .stockReceipt:
+            draft = (try? c.decode(StockReceiptFields.self, forKey: .draft)).map(Draft.stockReceipt)
+        case nil:
             draft = nil
         }
     }
@@ -179,8 +247,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             entry.activity = work
             entry.date = Self.day(fields.occurredOn, today: today)
             entry.harvestText = fields.harvestKg.map { NewListingView.fieldText($0.value) } ?? ""
-        case .cost:
-            // An expense is not a journal record: it opens `costReview`.
+        case .cost, .stockReceipt:
+            // Not journal records: they open `costReview` and `delivery`.
             return nil
         }
         return entry
@@ -191,6 +259,13 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     func costReview(crops: [CropChoice] = [], today: Date = Date()) -> InvoiceReview? {
         guard case .cost(let fields)? = draft else { return nil }
         return InvoiceReview(proposed: fields, crops: crops, today: today)
+    }
+
+    /// A delivery's words for «Нова доставка», or nil when this proposal is
+    /// not one.
+    var delivery: StockReceiptFields? {
+        guard case .stockReceipt(let fields)? = draft else { return nil }
+        return fields
     }
 
     /// The draft's day, never in the future: the form records done work, and

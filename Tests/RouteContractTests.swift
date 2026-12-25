@@ -322,6 +322,12 @@ final class RouteContractTests: XCTestCase {
                 DocumentsAPI.contentPath(id), DocumentsAPI.driveCopyPath(id),
             ]),
             ("GoogleDriveConnect.swift", [GoogleDriveConnect.connectPath]),
+            // «Склад» (#905): the lots page by page, one lot, a count, a
+            // delivery, and every unit.
+            ("InventoryAPI.swift", [
+                InventoryAPI.lotsPath(), InventoryAPI.lotsPath(cursor: id), InventoryAPI.lotPath("{lotId}"),
+                InventoryAPI.adjustPath("{lotId}"), InventoryAPI.receiptsPath, InventoryAPI.unitsPath,
+            ]),
             // A parcel's comments and closing notes (#465).
             ("ParcelCommentsAPI.swift", [ParcelCommentsAPI.path(parcel),
                                          ParcelCommentsAPI.notePath(parcel, "{commentId}")]),

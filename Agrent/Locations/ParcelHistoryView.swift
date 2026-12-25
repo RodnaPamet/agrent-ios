@@ -71,6 +71,10 @@ struct ParcelHistoryView: View {
     @State private var removal: HistoryRemoval
     /// The assistant's analysis of the risk, asked (owner, 2026-11-07).
     @State private var analysing: RiskQuestion?
+    /// A record the analysis prepared: opened once its sheet has gone, as
+    /// from the assistant's own button.
+    @State private var pendingEntry: PreparedEntry?
+    @State private var preparedEntry: PreparedEntry?
     /// The pest thresholds for this year's crop (#636), and whether they are open.
     @State private var thresholds = AgroThresholdsStore()
     @State private var showingThresholds = false
@@ -186,8 +190,18 @@ struct ParcelHistoryView: View {
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
             // the row scrolls away.
-            .sheet(item: $analysing) { asked in
-                RiskAnalysisSheet(parcelID: parcelID, question: asked.text)
+            .sheet(item: $analysing, onDismiss: {
+                preparedEntry = pendingEntry
+                pendingEntry = nil
+            }) { asked in
+                RiskAnalysisSheet(parcelID: parcelID, question: asked.text) { prepared in
+                    pendingEntry = prepared
+                    analysing = nil
+                }
+            }
+            // Nothing to mark «Записано»: that conversation closed with its sheet.
+            .sheet(item: $preparedEntry, onDismiss: FarmRecordAPI.removeGenerated) { entry in
+                TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft) {}
             }
             .sheet(isPresented: $renaming) {
                 if let block = recordIn, let parcel = store.state.value?.parcel {

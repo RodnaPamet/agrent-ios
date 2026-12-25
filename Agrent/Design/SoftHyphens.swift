@@ -29,6 +29,10 @@ enum SoftHyphens {
         // The composers' prompts (#225): in a field beside its send arrow,
         // AX5 broke «Напишет / е» and «съобщени / е».
         ("Напишете", ["На", "пи", "ше", "те"]),
+        // The assistant's prompt and its prepared delivery (#905): AX5 broke
+        // «Попитай / те» and «доставкат / а».
+        ("Попитайте", ["По", "пи", "тай", "те"]),
+        ("доставката", ["дос", "тав", "ка", "та"]),
         // «Публичен профил»'s state beside its globe (#323): AX5 broke
         // «Страница / та е публикувана».
         ("Страницата", ["Стра", "ни", "ца", "та"]),

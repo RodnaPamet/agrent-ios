@@ -6,8 +6,8 @@ import Foundation
 enum AssistantText {
     static let title = "Агрент"
     static let prompt = "Попитайте за стопанството…"
-    static let intro = "Питайте за задачите, Дневника, разходите, Калкулатора, Риска, Борсата и цените. "
-        + "Агрент чете данните на стопанството и не променя нищо."
+    static let intro = "Питайте за задачите, Дневника, разходите, склада, Калкулатора, Риска, Борсата и цените. "
+        + "Агрент може и да подготви запис, разход или доставка в склада. Вие проверявате и записвате."
 
     // MARK: - While a turn runs
 
@@ -28,7 +28,7 @@ enum AssistantText {
         case "list_cost_entries": "Чета разходите…"
         case "list_exchange_listings": "Чета обявите в Борса…"
         case "price_trends": "Проверявам цените…"
-        case "propose_activity", "propose_treatment": "Подготвям записа…"
+        case "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry": "Подготвям записа…"
         default: reading
         }
     }
@@ -137,6 +137,18 @@ enum AssistantText {
     static let openCost = "Отвори разхода"
     static let preparedCostNote = "Агрент попълни разхода. Проверете сумата и вида и го запишете."
     static let preparedNote = "Агрент попълни записа. Проверете го, изберете парцелите и мерната единица и го запазете."
+
+    /// A delivery the assistant prepared (#905).
+    static let openDelivery = "Отвори доставката"
+    static let preparedDeliveryNote = "Агрент попълни доставката. Проверете продукта и количеството и я запишете."
+    /// Under its button after a save whose answer was lost: the form it
+    /// opens is the same one, still able to ask again.
+    static let deliveryUnknown = "Може вече да е записана. Отворете я и натиснете „Опитай пак“ или проверете в „Склад“."
+    /// In the button's place once the person has saved what it opened.
+    static let saved = "Записано"
+    /// In its place when the entry is kept on the phone and not sent yet
+    /// (#324). True after it has gone too: nothing here hears when it does.
+    static let waiting = "Запазено на телефона. В „Дневник“ се вижда дали е изпратено."
 
     /// `done` with no answer before it.
     static let noAnswer = "Агрент няма отговор на този въпрос."

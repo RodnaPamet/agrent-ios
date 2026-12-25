@@ -230,8 +230,26 @@ final class DecoderToleranceTests: XCTestCase {
         Probe("InputItem", #"""
         {"id":"i","name":"Раундъп","category":"PESTICIDE",
          "defaultUnit":{"id":"u","key":"L","symbol":"л","measure":"VOLUME"},
-         "createdByUserId":"user1"}
+         "createdByUserId":"user1","reorderLevel":"12.5"}
         """#) { _ = try await APIClient.shared.decode($0, as: InputItem.self) },
+
+        // ── «Склад», #905 ──
+        Probe("InventoryLot", #"""
+        {"id":"l","lotCode":"L-1","item":{"id":"i","name":"Белите","category":"SEED"},
+         "unit":{"id":"u","symbol":"kg"},"location":{"id":"s","name":"Склад"},"quantityOnHand":120.5,
+         "expiresAt":"2027-01-31T00:00:00.000Z","receivedAt":"2026-01-31T00:00:00.000Z",
+         "unitCostAmount":0.4,"lowStock":false}
+        """#) { _ = try await APIClient.shared.decode($0, as: InventoryLot.self) },
+
+        Probe("InventoryLotsPage", #"""
+        {"items":[],"pageInfo":{"nextCursor":null,"hasNextPage":false}}
+        """#) { _ = try await APIClient.shared.decode($0, as: InventoryLotsPage.self) },
+
+        Probe("StockReceiptAnswer", #"""
+        {"item":{"id":"i","name":"Белите","category":"SEED","unit":{"id":"u","key":"kg","symbol":"kg"},"created":false},
+         "lot":{"id":"l","lotCode":"L-1","quantity":100,"unitCostAmount":null},
+         "onHandBefore":120,"onHandAfter":220,"costEntryId":null}
+        """#) { _ = try await APIClient.shared.decode($0, as: StockReceiptAnswer.self) },
 
         Probe("PricePoint", #"""
         {"date":"2026-09-18","price":229.5,"count":4}
@@ -494,6 +512,18 @@ final class DecoderToleranceTests: XCTestCase {
         "NewsItem": ["category", "id", "publishedAt", "source", "title", "url"],
         "Unit": ["id", "key", "symbol"],
         "InputItem": ["category", "id", "name"],
+
+        // ── «Склад» (#905), 2026-12-24, agri-saas `inventory.dto.ts` ──
+        //
+        // A lot is its product, its unit and how much there is; `lotCode` and
+        // `lowStock` are required there too and left out here, since a lot
+        // without either is still stock. A page without `pageInfo` could not
+        // say whether it is the last, and its totals would be a guess. The
+        // receipt's answer is what the stock was and is: one that does not
+        // read is a saved delivery without figures (`InventoryAPI.receive`).
+        "InventoryLot": ["id", "item", "quantityOnHand", "unit"],
+        "InventoryLotsPage": ["items", "pageInfo"],
+        "StockReceiptAnswer": ["item", "onHandAfter", "onHandBefore"],
 
         // ── Checked 2026-09-30 against agri-saas 11b00118 (agrent-ios#114) ──
         //
