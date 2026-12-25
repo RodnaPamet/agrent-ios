@@ -37,7 +37,8 @@ final class WeatherTests: XCTestCase {
         let hours = (0..<30).map {
             WeatherReport.Hour(date: start.addingTimeInterval(Double($0) * 3600), temperatureC: 10,
                                windMS: 3, gustMS: nil, windFromDegrees: 200,
-                               pressureHPa: 1016 - Double($0) * 0.4, precipitationChance: 0)
+                               pressureHPa: 1016 - Double($0) * 0.4, precipitationChance: 0,
+                               precipitationMM: 0)
         }
         let change = try? XCTUnwrap(WeatherWords.pressureChange(hours))
         XCTAssertEqual(change ?? 0, -9.6, accuracy: 0.001)
@@ -189,7 +190,8 @@ final class WeatherTests: XCTestCase {
             wind: Measurement(value: 36, unit: .kilometersPerHour),
             gust: Measurement(value: 54, unit: .kilometersPerHour),
             windFrom: Measurement(value: .pi, unit: .radians),
-            pressure: Measurement(value: 29.92, unit: .inchesOfMercury), precipitationChance: 0.4)
+            pressure: Measurement(value: 29.92, unit: .inchesOfMercury), precipitationChance: 0.4,
+            precipitation: Measurement(value: 0.12, unit: .centimeters))
         XCTAssertEqual(hour.date, date)
         XCTAssertEqual(hour.temperatureC, -2, accuracy: 0.001, "28,4 °F is a frost, not a mild 28°")
         XCTAssertEqual(hour.windMS, 10, accuracy: 0.001)
@@ -197,12 +199,14 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(hour.windFromDegrees, 180, accuracy: 0.001)
         XCTAssertEqual(hour.pressureHPa, 1013.2, accuracy: 0.1)
         XCTAssertEqual(hour.precipitationChance, 0.4)
+        XCTAssertEqual(hour.precipitationMM, 1.2, accuracy: 0.001, "0,12 cm is 1,2 mm")
 
         let calm = AppleWeatherSource.hour(
             date: date, temperature: Measurement(value: 7, unit: .celsius),
             wind: Measurement(value: 2, unit: .metersPerSecond), gust: nil,
             windFrom: Measurement(value: 90, unit: .degrees),
-            pressure: Measurement(value: 1020, unit: .hectopascals), precipitationChance: 0)
+            pressure: Measurement(value: 1020, unit: .hectopascals), precipitationChance: 0,
+            precipitation: Measurement(value: 0, unit: .millimeters))
         XCTAssertEqual(calm.temperatureC, 7, accuracy: 0.001, "°C stays °C")
         XCTAssertNil(calm.gustMS, "no gust is not a gust of 0")
     }
@@ -257,7 +261,7 @@ final class WeatherTests: XCTestCase {
         return temperatures.enumerated().map { index, temperature in
             WeatherReport.Hour(date: start.addingTimeInterval(Double(index) * 3600), temperatureC: temperature,
                                windMS: 3, gustMS: nil, windFromDegrees: 200, pressureHPa: 1016,
-                               precipitationChance: 0)
+                               precipitationChance: 0, precipitationMM: 0)
         }
     }
 }

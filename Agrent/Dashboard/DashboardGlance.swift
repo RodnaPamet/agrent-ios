@@ -9,6 +9,7 @@ enum DashboardWords {
     static let noPlace = "Няма място за времето: разрешете местоположението или очертайте блок."
     static let rainSource = "Open-Meteo"
     static let ahead = "прогноза"
+    static let rainByHour = "Валежи по часове, мм"
     /// The weather sheet's place line, opened from «Дом».
     static let nearYou = "Около вас"
     static let onTheFarm = "В стопанството"
@@ -22,7 +23,8 @@ enum DashboardWords {
 }
 
 /// Now, the next 48 hours' temperature (owner, 2026-12-03), and seven days:
-/// temperature, conditions and wind, the curve, then the days as a strip of
+/// temperature, conditions and wind, the curve, the same hours' rain (owner,
+/// 2026-12-25), then the days as a strip of
 /// icons with highs and lows.
 struct WeatherCard: View {
     let report: WeatherReport
@@ -55,6 +57,16 @@ struct WeatherCard: View {
             // the same hours, read with a finger the same way.
             if !report.hours.isEmpty {
                 TemperatureChart(hours: report.hours, height: 110, onTap: onTap)
+                // The same hours' rain under it (owner, 2026-12-25). On two
+                // dry days it is one sentence, which needs no title.
+                VStack(alignment: .leading, spacing: 4) {
+                    if WeatherWords.isWet(report.hours) {
+                        Text(DashboardWords.rainByHour)
+                            .font(.caption)
+                            .foregroundStyle(Palette.secondaryText)
+                    }
+                    RainChart(hours: report.hours, height: 80, onTap: onTap)
+                }
             }
 
             // EVERY DAY THE FORECAST HAS, SCROLLED SIDEWAYS (owner, 2026-12-06,

@@ -51,7 +51,8 @@ struct AppleWeatherSource: WeatherSource {
             hours: hourly.forecast.map {
                 Self.hour(date: $0.date, temperature: $0.temperature,
                           wind: $0.wind.speed, gust: $0.wind.gust, windFrom: $0.wind.direction,
-                          pressure: $0.pressure, precipitationChance: $0.precipitationChance)
+                          pressure: $0.pressure, precipitationChance: $0.precipitationChance,
+                          precipitation: $0.precipitationAmount)
             },
             days: daily.forecast.map {
                 .init(date: $0.date,
@@ -72,7 +73,7 @@ struct AppleWeatherSource: WeatherSource {
             })
     }
 
-    /// One hour of the forecast in the app's units: °C, m/s, degrees, hPa.
+    /// One hour of the forecast in the app's units: °C, m/s, degrees, hPa, mm.
     ///
     /// Apart from `report` so a test can check it without asking Apple.
     /// WeatherKit gives `Measurement`s, and their unit is WeatherKit's choice,
@@ -83,14 +84,15 @@ struct AppleWeatherSource: WeatherSource {
     static func hour(date: Date, temperature: Measurement<UnitTemperature>,
                      wind: Measurement<UnitSpeed>, gust: Measurement<UnitSpeed>?,
                      windFrom: Measurement<UnitAngle>, pressure: Measurement<UnitPressure>,
-                     precipitationChance: Double) -> WeatherReport.Hour {
+                     precipitationChance: Double, precipitation: Measurement<UnitLength>) -> WeatherReport.Hour {
         .init(date: date,
               temperatureC: temperature.converted(to: .celsius).value,
               windMS: wind.converted(to: .metersPerSecond).value,
               gustMS: gust?.converted(to: .metersPerSecond).value,
               windFromDegrees: windFrom.converted(to: .degrees).value,
               pressureHPa: pressure.converted(to: .hectopascals).value,
-              precipitationChance: precipitationChance)
+              precipitationChance: precipitationChance,
+              precipitationMM: precipitation.converted(to: .millimeters).value)
     }
 
     /// The level in Bulgarian; WeatherKit's own `description` is English.
@@ -130,6 +132,9 @@ struct FixtureWeatherSource: WeatherSource {
             let gust: Double = 6 + rising * 0.5
             let pressure: Double = 1016 - min(t, 30) * 0.375
             let rain: Double = min(t / 30, 0.9)
+            // The low's rain: 16 hours of it, heaviest around hour 15.
+            let downpour: Double = 1.6 * exp(-pow((t - 15) / 3, 2))
+            let millimetres: Double = (8..<24).contains(i) ? 0.3 + downpour : 0
             // From «Сега»'s 12° down to 3° as the low passes, then the clear
             // night behind it, up to 5° colder around hour 36: −2° at its
             // coldest. By the hour's number, not the clock, like the rest.
@@ -137,7 +142,8 @@ struct FixtureWeatherSource: WeatherSource {
             let night: Double = 5 * exp(-pow((t - 36) / 4, 2))
             hours.append(.init(date: start.addingTimeInterval(t * 3600), temperatureC: cooling - night,
                                windMS: wind, gustMS: gust, windFromDegrees: 200 + t,
-                               pressureHPa: pressure, precipitationChance: rain))
+                               pressureHPa: pressure, precipitationChance: rain,
+                               precipitationMM: millimetres))
         }
         var days: [WeatherReport.Day] = []
         for i in 0..<10 {

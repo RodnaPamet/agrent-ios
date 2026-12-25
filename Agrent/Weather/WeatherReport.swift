@@ -46,6 +46,9 @@ struct WeatherReport: Equatable, Sendable {
         let pressureHPa: Double
         /// 0…1.
         let precipitationChance: Double
+        /// Millimetres in the hour that starts at `date`. Required, as the
+        /// temperature is: a value nobody filled in would read as a dry hour.
+        let precipitationMM: Double
         var id: Date { date }
     }
 
@@ -201,6 +204,40 @@ enum WeatherWords {
     /// above freezing and one below, at the line this chart is for.
     private static func spokenDegrees(_ c: Double) -> String {
         DailyWeatherWords.degrees(c.rounded(.toNearestOrEven))
+    }
+
+    // MARK: - The rain chart
+
+    /// «0,8 мм».
+    static func rain(_ mm: Double) -> String { "\(number(mm, places: 1)) мм" }
+
+    /// Whether any hour has rain that would not be written «0 мм».
+    static func isWet(_ hours: [WeatherReport.Hour]) -> Bool {
+        hours.contains { $0.precipitationMM >= 0.05 }
+    }
+
+    /// From zero to the wettest hour, and never under 1 mm: fitted to
+    /// itself, a drizzle of 0,1 mm would fill the chart like a downpour.
+    static func rainDomain(_ hours: [WeatherReport.Hour]) -> ClosedRange<Double> {
+        0...max(hours.map(\.precipitationMM).max() ?? 0, 1)
+    }
+
+    /// «Валежи през следващите 48 часа: общо 6,5 мм, най-много 1,2 мм в сб,
+    /// 15 ч.» With no rain it says so, and how likely some still is: an hour
+    /// can carry a chance and no amount. A chance under 10 % is not said.
+    static func rainSummary(_ hours: [WeatherReport.Hour]) -> String {
+        guard isWet(hours), let wettest = hours.max(by: { $0.precipitationMM < $1.precipitationMM }) else {
+            let chance = hours.map(\.precipitationChance).max() ?? 0
+            return A11y.sentence([
+                "Без очаквани валежи през следващите 48 часа",
+                chance >= 0.1 ? "вероятност до \(percent(chance))" : nil,
+            ])
+        }
+        let total = hours.reduce(0) { $0 + $1.precipitationMM }
+        return A11y.sentence([
+            "Валежи през следващите 48 часа: общо \(rain(total))",
+            "най-много \(rain(wettest.precipitationMM)) в \(BgDate.weekdayHour(wettest.date))",
+        ])
     }
 
     /// An alert's own words when they are Bulgarian, the owner's rule for
