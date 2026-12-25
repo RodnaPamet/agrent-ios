@@ -12,6 +12,9 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
     case document
     /// Field boundaries. The phone's own: a KML needs nobody to recognise it.
     case boundaries
+    /// A .xlsx or .csv into the store, the costs or the fields. The phone's
+    /// own as well: its name says what it is.
+    case table
 
     var id: Self { self }
 
@@ -22,6 +25,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         case .plant: "Болно растение"
         case .document: "Запази в „Документи“"
         case .boundaries: "Граници на полета"
+        case .table: TableText.title
         }
     }
 
@@ -32,6 +36,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         case .plant: "leaf"
         case .document: "doc"
         case .boundaries: "map"
+        case .table: "tablecells"
         }
     }
 
@@ -43,6 +48,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         case .plant: "Plant"
         case .document: "Document"
         case .boundaries: "Boundaries"
+        case .table: "Table"
         }
     }
 }
