@@ -222,6 +222,9 @@ final class RouteContractTests: XCTestCase {
         // The web app's page routes the bottom tabs map onto, compared with
         // `/api/account/bottom-tabs` values. Never requested.
         "AppSurface.swift": "web page routes, not API paths",
+        // The site's own pages, shown in the app (#910). The one API path
+        // there is written whole and checked as it is.
+        "FarmWebAddress.swift": "web page routes, not API paths",
         // The usage page's screen names (#493): the web's page routes as
         // `surface` values, sent in a body. Never requested.
         "UsageSurface.swift": "web page routes as usage-event surfaces, not API paths",

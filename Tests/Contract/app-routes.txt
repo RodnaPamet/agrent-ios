@@ -34,6 +34,7 @@
 /api/auth/access-key
 /api/auth/confirm-age
 /api/auth/me
+/api/auth/native/adopt
 /api/auth/native/apple
 /api/auth/native/exchange
 /api/auth/native/mfa

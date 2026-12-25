@@ -25,7 +25,7 @@ enum AssistantAPI {
     static func ask(_ request: AssistantRequest) async throws -> AsyncThrowingStream<AssistantEvent, Error> {
         let payloads = try await APIClient.shared.eventStream(
             streamPath, body: request, headers: AssistantProposal.requestHeader
-                .merging(AssistantDestination.header) { proposals, _ in proposals })
+                .merging(AssistantWebScreen.header) { proposals, _ in proposals })
         return AsyncThrowingStream { continuation in
             let decoding = Task {
                 do {

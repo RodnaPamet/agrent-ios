@@ -57,9 +57,9 @@ final class AssistantDestinationTests: XCTestCase {
     }
 
     func testTheHeaderNamesEveryScreenOnce() throws {
-        let value = try XCTUnwrap(AssistantDestination.header["X-Agrent-Actions"])
+        let value = try XCTUnwrap(AssistantWebScreen.header["X-Agrent-Actions"])
         let names = value.components(separatedBy: ", ")
-        XCTAssertEqual(names.count, AssistantDestination.allCases.count)
+        XCTAssertEqual(names.count, AssistantDestination.allCases.count + AssistantWebScreen.allCases.count)
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertTrue(names.contains("diary.open") && names.contains("map.open-parcel"))
     }
@@ -213,6 +213,9 @@ final class AssistantDestinationTests: XCTestCase {
         let keys = Set(rows.map { String($0[0]) }), pages = Set(rows.map { String($0[2]) })
         for destination in AssistantDestination.allCases {
             XCTAssertTrue(keys.contains(destination.rawValue), destination.rawValue)
+        }
+        for screen in AssistantWebScreen.allCases {
+            XCTAssertTrue(keys.contains(screen.rawValue), screen.rawValue)
         }
         for page in [AssistantPageContext.task("t"), .diaryRecord("e"), .parcel("p")] {
             XCTAssertTrue(pages.contains(page.route), page.route)

@@ -39,6 +39,12 @@ struct PreparedFormSheet: View {
             case .stockCount: PreparedStockCount(fields: fields, onSaved: onSaved)
             case .diaryRecord: PreparedDiaryEdit(fields: fields, onSaved: onSaved)
             }
+        case .webForm(let prepared):
+            // Saved on the page, which has no way to say so here: its place
+            // in the conversation keeps the button.
+            if let page = FarmWebAddress.page(prepared.web, farm: FarmPath.openSlug) {
+                FarmWebPage(title: prepared.form.title, page: page, draft: prepared.draft)
+            }
         case nil, .treatment, .activity, .cost, .stockReceipt:
             // Opened by the conversation itself, each its own way.
             EmptyView()
