@@ -29,6 +29,8 @@ struct CalculatorPayload: Decodable, Equatable, Sendable {
     let unallocatedToCrop: UnallocatedToCrop
     let imputedLandCharge: ImputedLandCharge
     let truncated: Bool
+    /// What the store gave (agri-saas #3888). nil from a server before it.
+    var stockUse: StockUse? = nil
 }
 
 /// How much to trust a figure.
@@ -98,6 +100,8 @@ struct CalculatorRow: Decodable, Equatable, Sendable, Identifiable {
 
     let payrollAllocated: Bool
     let cashCostTotal: Double
+    /// The part of `cashCostTotal` that is stock used on this crop, by kind.
+    var stockUseByCategory: [StockUse.Part]? = nil
     let unvaluedNoUnitCost: Int
     let unvaluedUnitMismatch: Int
 

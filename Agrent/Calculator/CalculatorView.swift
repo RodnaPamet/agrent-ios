@@ -186,7 +186,13 @@ struct CalculatorView: View {
                             cropFold(row)
                         }
                     }
-                    costsSection { farmRows(payload, .costs) }
+                    costsSection {
+                        farmRows(payload, .costs)
+                        if let use = payload.stockUse, !use.isEmpty {
+                            StockUseFold(parts: use.byCategory, currency: use.currency,
+                                         replaced: use.replacedByTyped, farm: use)
+                        }
+                    }
                     FormListSection(CalculatorWords.result) {
                         farmRows(payload, .result)
                         cropResults(payload.rows)
@@ -196,7 +202,13 @@ struct CalculatorView: View {
                     if let row = payload.rows.first(where: { $0.commodity == commodity }) {
                         // The dropdown above already names it.
                         FormListSection(CalculatorWords.income) { cropRows(row) }
-                        costsSection { cropFacts(row, box: .costs) }
+                        costsSection {
+                            cropFacts(row, box: .costs)
+                            if let use = payload.stockUse, let parts = row.stockUseByCategory, !parts.isEmpty {
+                                StockUseFold(parts: parts, currency: use.currency,
+                                             replaced: use.replaced(for: row.commodity))
+                            }
+                        }
                         FormListSection(CalculatorWords.result) { cropFacts(row, box: .result) }
                     } else {
                         costsSection { EmptyView() }

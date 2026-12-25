@@ -2765,3 +2765,10 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   fills (#907), each reading its record first.
 - **Open:** an expense worked out per decare keeps its stored figure when its
   total changes, so the next «Нов разход» starts from the old one (#921).
+
+### Matched — stock used, in the calculator (2026-12-25, #906)
+
+- **«Използвано от склада»** in the box «Разходи», folded: by kind, what no crop
+  carries, what a typed cost replaced, and which products have no price. For the
+  farm, and for one crop. Never added to what was paid.
+- **Open:** the diary record's own line, and «Преброй какво имаш» on the first day.
