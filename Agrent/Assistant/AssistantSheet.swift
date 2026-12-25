@@ -18,6 +18,8 @@ struct AssistantSheet: View {
     var asksFarmData = false
     /// The check before sending could not read the answer: tried again here.
     var checkAgain: (() -> Void)? = nil
+    /// Where a file sent to the app waits (#911), when this opened for one.
+    var incoming: IncomingFiles? = nil
 
     @Environment(\.dismiss) private var dismiss
     /// The sheet's own bars: the composer's must not lift the button on the
@@ -111,6 +113,13 @@ struct AssistantSheet: View {
             }
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            .task(id: incoming?.waiting?.id) {
+                switch incoming?.take() {
+                case .success(let file)?: await attachment.take(file, words: store.draft, person: person)
+                case .failure(let refusal)?: attachment.refuse(refusal.message)
+                case nil: break
+                }
+            }
             #if DEBUG
             .task {
                 guard UITestSeam.attachesAPhoto, attachment.attached == nil else { return }

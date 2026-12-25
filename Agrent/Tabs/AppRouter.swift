@@ -82,6 +82,10 @@ final class AppRouter {
     /// `MainTabView` presents as a sheet of its own.
     var menuPage: MenuPageSheet?
 
+    /// The conversation, opened for a file that came from another app (#911),
+    /// which `MainTabView` presents as a sheet of its own.
+    var fileSheet: FileSheet?
+
     private var selected: AppSurface
 
     /// A tab was chosen since this router was built — a press, or a link
@@ -236,6 +240,12 @@ final class AppRouter {
         reveal(.page(page))
     }
 
+    /// Show the conversation for a file sent to the app (#911), by the same
+    /// rules as `open(_:)`: a form the person has open is finished first.
+    func openForFile() {
+        reveal(.file)
+    }
+
     /// Something is up that the router may not close: a form, a question, a
     /// picker. Whatever is asked for now waits for it, so whoever asks can say
     /// so instead of seeming to do nothing.
@@ -326,7 +336,11 @@ final class AppRouter {
     /// mechanisator's one screen.
     private func show(_ destination: Destination) {
         guard let home = destination.home else {
-            if case .page(let page) = destination { menuPage = MenuPageSheet(page: page) }
+            switch destination {
+            case .page(let page): menuPage = MenuPageSheet(page: page)
+            case .file: fileSheet = FileSheet()
+            case .route, .surface: break
+            }
             return
         }
         if bar.contains(home) {
@@ -363,14 +377,15 @@ final class AppRouter {
         case route(AppRoute)
         case surface(AppSurface)
         case page(MenuPage)
+        case file
 
-        /// The screen it belongs on; none for a page, which is a sheet of its
-        /// own wherever the person is.
+        /// The screen it belongs on; none for a page or a file, which open a
+        /// sheet of their own wherever the person is.
         var home: AppSurface? {
             switch self {
             case .route(let route): route.home
             case .surface(let surface): surface
-            case .page: nil
+            case .page, .file: nil
             }
         }
 
@@ -390,4 +405,9 @@ struct MenuSheet: Identifiable {
     let id = UUID()
     let surface: AppSurface
     let route: AppRoute?
+}
+
+/// The conversation opened for a file (#911). A new identity for each opening.
+struct FileSheet: Identifiable {
+    let id = UUID()
 }

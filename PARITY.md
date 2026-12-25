@@ -2754,4 +2754,6 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   live every photo and PDF is asked about.
 - **Unverified:** how often the AI is right, on real papers; the camera and the
   scanner from inside the conversation, on a phone.
-- **Not yet:** «Отвори с Agrent» and a share extension (#911).
+- **«Отвори с Agrent»** (#911): a file sent from Mail, Viber or «Файлове» opens
+  the conversation with it attached. A form that is open is finished first.
+- **Not yet:** a share extension (#911), which needs an identifier of its own.

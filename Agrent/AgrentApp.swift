@@ -111,6 +111,9 @@ struct AgrentApp: App {
                 }
             }
             .environment(auth)
+            // «Отвори с Agrent» (#911). At the root: the file can come before
+            // anybody has signed in, and waits for them.
+            .onOpenURL { IncomingFiles.shared.receive($0) }
             // A session opened on stored tokens learns of a pending deletion
             // from the first `/me` it reads; a sign-in decides for itself.
             // Keyed on the state too, so ANY way into `.signedIn` is checked —
@@ -175,6 +178,13 @@ struct MainTabView: View {
     /// same reason as the router: every farm's starts empty, and nobody
     /// reads the last person's.
     @State private var assistant = AssistantStore()
+    /// A file sent from another app (#911).
+    @State private var incoming = IncomingFiles.shared
+    @State private var noPlaceForFile = false
+    /// A record the assistant filled over a file's sheet, opened once it has
+    /// gone (as `AssistantLauncher` does over a screen).
+    @State private var pendingEntry: PreparedEntry?
+    @State private var entry: PreparedEntry?
     /// A tapped notification, opened once these are its farm's tabs (#368).
     @State private var inbox = PushInbox.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -277,6 +287,34 @@ struct MainTabView: View {
         // name: Админ, «Машини», «Потребители».
         .sheet(item: $router.menuPage) { sheet in
             MenuPageScreen(page: sheet.page)
+        }
+        .sheet(item: $router.fileSheet, onDismiss: {
+            entry = pendingEntry
+            pendingEntry = nil
+        }) { _ in
+            AssistantSheet(store: assistant, context: nil, open: { prepared in
+                pendingEntry = prepared
+                router.fileSheet = nil
+            }, incoming: incoming)
+        }
+        .sheet(item: $entry, onDismiss: FarmRecordAPI.removeGenerated) { entry in
+            TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft,
+                               onSaved: { assistant.markSaved(entry.id) },
+                               onWaiting: { assistant.markWaiting(entry.id) })
+        }
+        .alert(AttachmentText.fileFromElsewhere, isPresented: $noPlaceForFile) {
+            Button("Затвори", role: .cancel) {}
+        } message: {
+            Text(AttachmentText.noAssistant)
+        }
+        .onChange(of: incoming.waiting?.id, initial: true) { _, id in
+            guard id != nil else { return }
+            if AssistantAPI.isOffered {
+                router.openForFile()
+            } else {
+                incoming.forget()
+                noPlaceForFile = true
+            }
         }
         .environment(router)
         .environment(assistant)

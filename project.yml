@@ -209,6 +209,51 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # The callback scheme. ASWebAuthenticationSession intercepts it, and
         # Config.swift's header requires it registered here too.
+        # «Отвори с Agrent» (#911): what the conversation's paperclip takes.
+        # Alternate: the app is one of the places for a PDF, never its owner.
+        # Not in place: iOS gives the app a copy, which it reads and deletes.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Документи и снимки
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+              - public.jpeg
+              - public.png
+              - public.heic
+              - org.openxmlformats.wordprocessingml.document
+              - org.openxmlformats.spreadsheetml.sheet
+              - com.microsoft.word.doc
+              - com.microsoft.excel.xls
+              - public.comma-separated-values-text
+          - CFBundleTypeName: Граници на полета
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.google.earth.kml
+              - com.google.earth.kmz
+              - public.geojson
+              - public.zip-archive
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.google.earth.kml
+            UTTypeDescription: KML
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [kml]
+              public.mime-type: [application/vnd.google-earth.kml+xml]
+          - UTTypeIdentifier: com.google.earth.kmz
+            UTTypeDescription: KMZ
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [kmz]
+              public.mime-type: [application/vnd.google-earth.kmz]
+          - UTTypeIdentifier: public.geojson
+            UTTypeDescription: GeoJSON
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [geojson]
+              public.mime-type: [application/geo+json]
         CFBundleURLTypes:
           - CFBundleURLName: bg.agrent.app
             CFBundleURLSchemes:
