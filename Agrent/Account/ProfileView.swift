@@ -255,6 +255,9 @@ struct ProfileView: View {
             // server has said where they stand.
             AIConsentSettings()
                 .pageRow()
+            // Their voice, to another company: a switch of its own (#912).
+            VoiceConsentSettings()
+                .pageRow()
 
             // The privacy notice, the terms and the contact page (agrent-ios
             // #853, App Store 1.2 and 5.1.1(i)). Above Изход, so they are
@@ -336,6 +339,7 @@ struct ProfileView: View {
         // Where this person stands on AI processing (#852), when no fresh
         // `/me` has said: «Функции с изкуствен интелект» is drawn once it is.
         .task { await AIConsent.shared.refreshIfUnknown() }
+        .task { if FeatureFlags.shared.isOn(VoiceAPI.flag) { await VoiceConsent.shared.refreshIfUnknown() } }
         // Where iOS stands — again on a return, as the person may have just
         // been to Settings.
         .task { await permission.refresh() }

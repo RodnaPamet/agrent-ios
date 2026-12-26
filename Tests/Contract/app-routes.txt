@@ -26,6 +26,7 @@
 /api/account/sign-in-methods/connect/apple
 /api/account/sign-in-methods/connect/complete
 /api/account/sign-in-methods/{provider}
+/api/account/voice-consent
 /api/agro-benchmarks
 /api/agro-calendar
 /api/agro-progress
@@ -99,6 +100,7 @@
 /api/t/{tenantSlug}/admin/promotions/{id}
 /api/t/{tenantSlug}/admin/promotions/{id}/image
 /api/t/{tenantSlug}/admin/promotions/{id}/leads
+/api/t/{tenantSlug}/admin/voice
 /api/t/{tenantSlug}/agro/epord-notices
 /api/t/{tenantSlug}/agro/epord-notices/preview
 /api/t/{tenantSlug}/agro/epord-notices/{id}
@@ -137,6 +139,7 @@
 /api/t/{tenantSlug}/assets
 /api/t/{tenantSlug}/assistant/file-kind
 /api/t/{tenantSlug}/assistant/stream
+/api/t/{tenantSlug}/assistant/transcribe
 /api/t/{tenantSlug}/cadastre/parcels/by-locality
 /api/t/{tenantSlug}/cadastre/parcels/lookup
 /api/t/{tenantSlug}/cadastre/parcels/search
