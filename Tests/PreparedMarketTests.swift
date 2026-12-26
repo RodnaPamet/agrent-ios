@@ -57,6 +57,16 @@ final class PreparedMarketTests: XCTestCase {
                        ["Количество: 20 т → 15 т", "Цена: 190 €/т → по договаряне", "Ново описание"])
     }
 
+    /// Chosen by name, and a code the app does not know stays as it is (#957).
+    func testTheRegionIsChosenByName() {
+        let codes = NewListingView.regionCodes(with: "BG-15")
+        XCTAssertEqual(codes.count, 28)
+        XCTAssertEqual(codes.first.map(NewListingView.regionName), "Благоевград")
+        XCTAssertEqual(NewListingView.regionName("BG-15"), "Плевен")
+        XCTAssertEqual(NewListingView.regionCodes(with: "BG-PVN").last, "BG-PVN")
+        XCTAssertEqual(NewListingView.regionCodes(with: "").count, 28)
+    }
+
     /// Somebody changed the price since the assistant read it: theirs stays.
     func testAPriceChangedInBetweenIsKeptAndSaid() {
         let filled = NewListingView.filled(stored, with: [.init(field: "pricePerTonne", from: .number(180), to: .number(200))])

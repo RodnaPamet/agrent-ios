@@ -166,6 +166,17 @@ struct NewListingView: View {
         return Self.canonicalCommodities + [own]
     }
 
+    /// The 28 oblasts by their names, and a stored listing's own code when it is
+    /// none of them, so opening the form does not change it (#957).
+    static func regionCodes(with own: String) -> [String] {
+        let known = BulgarianRegion.names.sorted {
+            $0.value.compare($1.value, locale: BgDate.locale) == .orderedAscending
+        }.map(\.key)
+        return own.isEmpty || known.contains(own) ? known : known + [own]
+    }
+
+    static func regionName(_ code: String) -> String { BulgarianRegion.name(code: code) ?? code }
+
     /// An edited listing's stored expiry, while the form still holds its
     /// day: the server's own instant, to go back as it came. Re-deriving it
     /// from the picked DAY would move it to midnight, which on the listing's
@@ -300,10 +311,12 @@ struct NewListingView: View {
                     }
                 }
 
-                Section(titled: "Регион") {
-                    TextField("напр. BG-PVN", text: $regionCode, prompt: .fieldPrompt("напр. BG-PVN"))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
+                Section {
+                    PagePicker("Област", english: "Region", selection: $regionCode,
+                               value: regionCode.isEmpty ? "Изберете" : Self.regionName(regionCode),
+                               choices: Self.regionCodes(with: regionCode).map {
+                                   PickerChoice(value: $0, label: Self.regionName($0))
+                               })
                 }
 
                 Section(titled: "Описание") {
