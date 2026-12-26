@@ -12,11 +12,15 @@ struct VoiceConsentSheet: View {
         NavigationStack {
             PageForm {
                 Section {
-                    Text(VoiceText.lead)
-                    ForEach(VoiceText.sent, id: \.self) { line in
-                        Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)) }
+                    // One block: the two answers stay above the round close button.
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(VoiceText.lead)
+                        ForEach(VoiceText.sent, id: \.self) { line in
+                            Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)) }
+                        }
+                        Text(VoiceText.change)
                     }
-                    Text(VoiceText.change)
+                    .font(.subheadline)
                     Link(destination: PolicyPage.privacy.url) {
                         Label(AIConsentText.privacyLink, systemImage: PolicyPage.privacy.icon)
                     }

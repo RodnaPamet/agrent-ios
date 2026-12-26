@@ -73,9 +73,11 @@ struct VoiceNotice: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if dictation.phase == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
                     Button(VoiceText.settings) { openURL(url) }
+                        .frame(minHeight: 44)
                         .accessibilityInputLabels(A11y.spokenNames(VoiceText.settings, "Settings"))
                 } else if case .failed(_, again: true) = dictation.phase {
                     Button(VoiceText.again) { dictation.finish() }
+                        .frame(minHeight: 44)
                         .accessibilityInputLabels(A11y.spokenNames(VoiceText.again, "Пак", "Send again"))
                 }
             }
