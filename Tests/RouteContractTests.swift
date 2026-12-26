@@ -363,6 +363,7 @@ final class RouteContractTests: XCTestCase {
             ("AssistantAPI.swift", [AssistantAPI.streamPath]),
             ("FileKindAPI.swift", [FileKindAPI.path]),
             ("DeliveryNote.swift", [DeliveryNoteAPI.path]),
+            ("TableImport.swift", [TablesAPI.readPath, TablesAPI.savePath]),
             ("FirstCount.swift", [InventoryAPI.countPath]),
             // «Промоции» (#528): the list, a farm's request, and a picture
             // from the server's own route.

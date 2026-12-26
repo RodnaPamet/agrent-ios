@@ -54,8 +54,9 @@ final class AttachmentStore {
             return
         }
         guard file.needsRecognising, possible.count > 1 else {
-            // Boundaries are boundaries. A spreadsheet has one place to go.
-            let only = file.boundaries != nil ? AttachedForm.boundaries : possible.count == 1 ? possible[0] : nil
+            // Boundaries are boundaries, and a table is a table.
+            let known: [AttachedForm] = [.boundaries, .table]
+            let only = possible.first(where: known.contains) ?? (possible.count == 1 ? possible[0] : nil)
             attached = Attached(file: file, phase: .known(only, possible))
             opened = only
             return

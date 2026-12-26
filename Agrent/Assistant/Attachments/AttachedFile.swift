@@ -14,6 +14,7 @@ struct AttachedFile: Equatable, Sendable {
     let boundaries: SpatialImportFile?
 
     var isPhoto: Bool { upload.mimeType == "image/jpeg" }
+    var isTable: Bool { TablesAPI.isTable(named: name) }
     private var isPDF: Bool { upload.mimeType == "application/pdf" }
 
     /// Whether anybody has to look at it to know what it is.
@@ -52,6 +53,7 @@ struct AttachedFile: Equatable, Sendable {
     func possible(for person: Person) -> [AttachedForm] {
         var forms: [AttachedForm] = []
         if boundaries != nil, person.mayWrite { forms.append(.boundaries) }
+        if isTable, person.mayWrite { forms.append(.table) }
         if isPhoto || isPDF, person.mayWrite, person.hasCosts { forms.append(.invoice) }
         if isPhoto || isPDF, person.mayWrite, person.hasStock { forms.append(.delivery) }
         if isPhoto, person.hasPlantHints { forms.append(.plant) }

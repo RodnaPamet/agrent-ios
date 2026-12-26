@@ -14,6 +14,7 @@ struct AttachedFormSheet: View {
         case .plant: PhotoHintView(starting: UIImage(data: file.upload.data))
         case .document: AttachedDocument(file: file, onSaved: onSaved)
         case .boundaries: AttachedBoundaries(file: file, onSaved: onSaved)
+        case .table: TableImportView(file: file.upload, onSaved: onSaved)
         }
     }
 }

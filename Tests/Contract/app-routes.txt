@@ -240,6 +240,8 @@
 /api/t/{tenantSlug}/reports/field-briefing
 /api/t/{tenantSlug}/reports/fields-by-district
 /api/t/{tenantSlug}/security/mfa/challenge/verify
+/api/t/{tenantSlug}/tables/read
+/api/t/{tenantSlug}/tables/save
 /api/t/{tenantSlug}/task-templates
 /api/t/{tenantSlug}/task-templates/{id}
 /api/t/{tenantSlug}/tasks

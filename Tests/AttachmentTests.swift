@@ -138,9 +138,17 @@ final class AttachmentTests: XCTestCase {
         }
     }
 
-    func testASpreadsheetIsADocument() async throws {
+    /// Its name says what it is, so nobody recognises it; «Документи» stays
+    /// one tap away (#934). An old .xls the server cannot read is kept.
+    func testASpreadsheetIsATable() async throws {
+        for name in ["sklad.xlsx", "razhodi.CSV"] {
+            let store = neverAsking()
+            await store.take(try file(name), words: "", person: farmer)
+            XCTAssertEqual(store.opened, .table, name)
+            XCTAssertEqual(store.attached?.phase, .known(.table, [.table, .document]), name)
+        }
         let store = neverAsking()
-        await store.take(try file("sklad.xlsx"), words: "", person: farmer)
+        await store.take(try file("sklad.xls"), words: "", person: farmer)
         XCTAssertEqual(store.opened, .document)
     }
 
