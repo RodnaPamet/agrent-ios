@@ -60,28 +60,93 @@ struct NewListingView: View {
     @State private var failure: Failure?
     @State private var createKey = CreateKey<CreateExchangeListing>()
 
-    init(onPosted: @escaping () -> Void) {
-        self.onPosted = onPosted
-        self.editing = nil
+    /// What the form opens with when somebody said it first (#907). A value
+    /// that was not said keeps the form's own.
+    struct Starting: Equatable {
+        var side: ExchangeSide?
+        var kind: ExchangeKind?
+        var commodity: String?
+        var quantityTonnes: Decimal?
+        var pricePerTonne: Decimal?
+        var regionCode: String?
+        var details: String?
+        var expiresOn: Date?
     }
 
-    init(editing: Editing) {
+    private let starting: Starting?
+    /// What the assistant changed in a saved listing, over its fields.
+    private let proposed: ProposedLines
+
+    init(starting: Starting? = nil, onPosted: @escaping () -> Void) {
+        self.onPosted = onPosted
+        self.editing = nil
+        self.starting = starting
+        proposed = ProposedLines()
+        guard let starting else { return }
+        if let side = starting.side { _side = State(initialValue: side) }
+        if let kind = starting.kind { _kind = State(initialValue: kind) }
+        if let commodity = starting.commodity { _commodity = State(initialValue: commodity) }
+        _quantityText = State(initialValue: starting.quantityTonnes.map(Self.fieldText) ?? "")
+        _priceText = State(initialValue: starting.pricePerTonne.map(Self.fieldText) ?? "")
+        _regionCode = State(initialValue: starting.regionCode ?? "")
+        _descriptionText = State(initialValue: starting.details ?? "")
+        _hasExpiry = State(initialValue: starting.expiresOn != nil)
+        if let day = starting.expiresOn { _expiresAt = State(initialValue: day) }
+    }
+
+    init(editing: Editing, proposed changes: [AssistantProposal.FieldChange] = []) {
+        starting = nil
+        let filled = Self.filled(editing.edit, with: changes)
+        proposed = filled.lines
         self.onPosted = {}
         self.editing = editing
         let edit = editing.edit
         _side = State(initialValue: edit.side)
         _kind = State(initialValue: edit.kind)
         _commodity = State(initialValue: edit.commodity)
-        _quantityText = State(initialValue: Self.fieldText(edit.quantityTonnes.value))
-        _priceText = State(initialValue: edit.pricePerTonne.map { Self.fieldText($0.value) } ?? "")
+        _quantityText = State(initialValue: Self.fieldText(filled.quantity))
+        _priceText = State(initialValue: filled.price.map(Self.fieldText) ?? "")
         _regionCode = State(initialValue: edit.regionCode)
-        _descriptionText = State(initialValue: edit.description ?? "")
+        _descriptionText = State(initialValue: filled.details)
         _sellerDisplayName = State(initialValue: edit.sellerDisplayName ?? "")
         _sellerContact = State(initialValue: edit.sellerContact ?? "")
         _publishAsFarm = State(initialValue: edit.publishAsFarm ?? false)
         let stored = BgDate.parseInstantOrDay(edit.expiresAt)
         _hasExpiry = State(initialValue: stored != nil)
         if let stored { _expiresAt = State(initialValue: stored) }
+    }
+
+    /// The stored values with the assistant's changes over them, and a line for
+    /// each. One somebody has changed since stays as it is, and is said.
+    static func filled(_ edit: ExchangeListingEdit, with changes: [AssistantProposal.FieldChange])
+        -> (quantity: Decimal, price: Decimal?, details: String, lines: ProposedLines) {
+        var quantity = edit.quantityTonnes.value
+        var price = edit.pricePerTonne?.value
+        var details = edit.description ?? ""
+        var lines = ProposedLines()
+        for change in changes {
+            switch change.field {
+            case "quantityTonnes":
+                guard let to = change.to?.number,
+                      lines.takes(change, over: .number(quantity), as: "Количеството") else { continue }
+                lines.add(change.field, "Количество: \(fieldText(quantity)) т → \(fieldText(to)) т")
+                quantity = to
+            case "pricePerTonne":
+                guard let to = change.to,
+                      lines.takes(change, over: price.map { .number($0) } ?? .empty, as: "Цената") else { continue }
+                let words = { (value: Decimal?) in value.map { "\(fieldText($0)) €/т" } ?? "по договаряне" }
+                lines.add(change.field, "Цена: \(words(price)) → \(words(to.number))")
+                price = to.number
+            case "description":
+                guard let to = change.to?.text,
+                      lines.takes(change, over: .text(details), as: "Описанието") else { continue }
+                lines.add(change.field, "Ново описание")
+                details = to
+            default:
+                lines.warn(change.field, "Има и промяна, която тази форма няма. Проверете отговора.")
+            }
+        }
+        return (quantity, price, details, lines)
     }
 
     /// A stored decimal as the field shows it: the comma a Bulgarian
@@ -91,15 +156,26 @@ struct NewListingView: View {
             .replacingOccurrences(of: ".", with: ",")
     }
 
-    /// The ten, and an edited listing's own crop when it is none of them:
+    /// The ten, and an edited or prepared listing's own crop when it is none of them:
     /// a listing posted before the picker, or from the web, keeps its crop
     /// rather than having the picker show the first of the ten.
     private var commodityOptions: [String] {
-        guard let own = editing?.edit.commodity, !Self.canonicalCommodities.contains(own) else {
+        guard let own = editing?.edit.commodity ?? starting?.commodity, !Self.canonicalCommodities.contains(own) else {
             return Self.canonicalCommodities
         }
         return Self.canonicalCommodities + [own]
     }
+
+    /// The 28 oblasts by their names, and a stored listing's own code when it is
+    /// none of them, so opening the form does not change it (#957).
+    static func regionCodes(with own: String) -> [String] {
+        let known = BulgarianRegion.names.sorted {
+            $0.value.compare($1.value, locale: BgDate.locale) == .orderedAscending
+        }.map(\.key)
+        return own.isEmpty || known.contains(own) ? known : known + [own]
+    }
+
+    static func oblast(_ code: String) -> String { BulgarianRegion.name(code: code) ?? code }
 
     /// An edited listing's stored expiry, while the form still holds its
     /// day: the server's own instant, to go back as it came. Re-deriving it
@@ -185,6 +261,7 @@ struct NewListingView: View {
     var body: some View {
         NavigationStack {
             PageForm {
+                ProposedLinesSection(lines: proposed.all)
                 Section {
                     // `MenuPicker` for all three: the system menu picker cuts
                     // a Bulgarian value short in the row (#160).
@@ -234,10 +311,12 @@ struct NewListingView: View {
                     }
                 }
 
-                Section(titled: "Регион") {
-                    TextField("напр. BG-PVN", text: $regionCode, prompt: .fieldPrompt("напр. BG-PVN"))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
+                Section {
+                    PagePicker("Област", english: "Region", selection: $regionCode,
+                               value: regionCode.isEmpty ? "Изберете" : Self.oblast(regionCode),
+                               choices: Self.regionCodes(with: regionCode).map {
+                                   PickerChoice(value: $0, label: Self.oblast($0))
+                               })
                 }
 
                 Section(titled: "Описание") {
@@ -296,7 +375,7 @@ struct NewListingView: View {
                 if let problem = problemText { Section { Text(problem).font(.footnote).foregroundStyle(Palette.secondaryText) } }
                 if let failure { Section { failureView(failure) } }
             }
-            .inlineTitle(editing == nil ? "Нова обява" : "Редактиране")
+            .inlineTitle(editing == nil ? "Нова обява" : Self.editTitle)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отказ") { dismiss() }
@@ -322,6 +401,8 @@ struct NewListingView: View {
             .interactiveDismissDisabled(sending)
         }
     }
+
+    static let editTitle = "Редактиране"
 
     static let reactivationNote =
         "Обявата е изтекла. С по-късна дата или без срок тя отново става активна."

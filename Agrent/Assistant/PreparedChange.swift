@@ -9,7 +9,7 @@ extension AssistantProposal {
     /// phone gets their forms: the server names a kind only to an app that
     /// asked for it (`requestHeader`).
     enum ChangeSubject: String, CaseIterable, Sendable {
-        case task, expense, product
+        case task, expense, product, listing
         case stockCount = "stock_count"
         case diaryRecord = "diary_record"
     }

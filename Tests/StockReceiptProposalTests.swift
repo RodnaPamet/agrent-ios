@@ -54,6 +54,11 @@ final class StockReceiptProposalTests: XCTestCase {
     /// The server's names for its own pages' forms (#910).
     private static let webForms = PreparedWebForm.Form.allCases.map { "page_form.\($0.rawValue)" }.joined(separator: ", ")
 
+    private static let promised = "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, "
+        + "crop_season, task_close, listing, insurance, offer_request, message, message.listing, message.thread, "
+        + "message.conversation, message.channel, change.task, change.expense, change.product, change.listing, "
+        + "change.stock_count, change.diary_record, page_form, " + webForms
+
     // MARK: - What the phone promises and what it reads
 
     /// ONE list: what the question tells the server this phone opens, and
@@ -61,12 +66,13 @@ final class StockReceiptProposalTests: XCTestCase {
     /// nobody sees, or a proposal nobody is sent.
     func testTheHeaderSaysExactlyWhatTheDecoderOpens() throws {
         let header = try XCTUnwrap(AssistantProposal.requestHeader["X-Agrent-Proposals"])
-        XCTAssertEqual(header, "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
+        XCTAssertEqual(header, Self.promised)
         // `several` is no kind: it promises every form of an answer is shown.
         // `files` promises every download is: `AssistantDocumentTests`.
         // `change.…` names a record, not a kind: `PreparedChangeTests`. A web
-        // form without its page is no form: `FarmWebTests`.
-        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && kind != "page_form" && !kind.contains(".") {
+        // form without its page is no form: `FarmWebTests`. Nor is a message
+        // without its text or its reader: `PreparedMarketTests`.
+        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && !["page_form", "message"].contains(kind) && !kind.contains(".") {
             let read = try proposal(#"{"kind":"\#(kind)","draft":{}}"#)
             XCTAssertNotNil(read.draft, "\(kind) is promised and not opened")
         }
@@ -79,7 +85,7 @@ final class StockReceiptProposalTests: XCTestCase {
         let request = try APIClient.streamRequest(for: "/api/t/x/assistant/stream", body: Data("{}".utf8),
                                                   headers: AssistantProposal.requestHeader, accessToken: "a")
         XCTAssertEqual(request.value(forHTTPHeaderField: "X-Agrent-Proposals"),
-                       "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
+                       Self.promised)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
         XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
         let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()

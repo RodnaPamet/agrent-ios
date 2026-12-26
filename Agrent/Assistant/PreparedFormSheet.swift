@@ -31,6 +31,18 @@ struct PreparedFormSheet: View {
             if let task = fields.task {
                 PreparedTaskClose(taskID: task.id, answers: fields.answers, onSaved: onSaved)
             }
+        case .listing(let fields):
+            NewListingView(starting: fields.starting, onPosted: onSaved)
+        case .insurance(let fields):
+            if let parcel = fields.parcel {
+                PreparedInsuranceRequest(parcel: parcel, starting: fields.starting, onSent: onSaved)
+            }
+        case .offerRequest(let fields):
+            if let offer = fields.offer {
+                PreparedOfferRequest(offerID: offer.id, message: fields.message ?? "", onSent: onSaved)
+            }
+        case .message(let fields):
+            PreparedMessageView(fields: fields, onSent: onSaved)
         case .change(let fields):
             switch fields.subject {
             case .task: PreparedTaskEdit(fields: fields, onSaved: onSaved)
@@ -38,6 +50,7 @@ struct PreparedFormSheet: View {
             case .product: PreparedProductEdit(fields: fields, onSaved: onSaved)
             case .stockCount: PreparedStockCount(fields: fields, onSaved: onSaved)
             case .diaryRecord: PreparedDiaryEdit(fields: fields, onSaved: onSaved)
+            case .listing: PreparedListingEdit(fields: fields, onSaved: onSaved)
             }
         case .webForm(let prepared):
             // Saved on the page, which has no way to say so here: its place

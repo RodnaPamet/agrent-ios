@@ -36,7 +36,28 @@ struct InsuranceRequestForm: View {
     /// The premium is handed back so the caller can compare it with the
     /// server's. It is what was ON SCREEN, which is the only figure worth
     /// comparing — see `FarmRiskStore.correctionNotice`.
-    let onSubmit: (Parcel, Area?, CreateLead.Quote?, Int?) -> Void
+    /// The last is the person's own question, when the form was opened with one.
+    let onSubmit: (Parcel, Area?, CreateLead.Quote?, Int?, String?) -> Void
+
+    static let title = "Запитване"
+    static let questionTitle = "Въпрос към застрахователя"
+    static let notSent = "Запитването не беше изпратено"
+
+    /// What the form opens with when somebody said it first (#907).
+    struct Starting: Equatable {
+        var productKey: String?
+        var question: String?
+        var areaDca: Decimal?
+        /// Euro.
+        var sumInsured: Decimal?
+        var instalments: Int?
+    }
+
+    private let sending: Bool
+    /// The caller closes the form once the server has answered.
+    private let closesItself: Bool
+    private let hasQuestion: Bool
+    @State private var question: String
 
     @State private var selectedID: String?
     @State private var areaText: String = ""
@@ -59,12 +80,23 @@ struct InsuranceRequestForm: View {
     init(parcels: [Parcel], alreadyAsked: Set<String>,
          preselected: Parcel? = nil,
          catalogue: InsuranceCatalogue? = nil,
-         onSubmit: @escaping (Parcel, Area?, CreateLead.Quote?, Int?) -> Void) {
+         starting: Starting = Starting(), sending: Bool = false, closesItself: Bool = true,
+         onSubmit: @escaping (Parcel, Area?, CreateLead.Quote?, Int?, String?) -> Void) {
         self.parcels = parcels
         self.alreadyAsked = alreadyAsked
         self.catalogue = catalogue
         self.onSubmit = onSubmit
-        _productKey = State(initialValue: catalogue?.products.first?.key)
+        self.sending = sending
+        self.closesItself = closesItself
+        hasQuestion = starting.question != nil
+        _question = State(initialValue: starting.question ?? "")
+        // What was said opens the calculation, so nobody's «срещу градушка» is
+        // left out of the request without a word.
+        let said = starting.productKey.flatMap { catalogue?.product(key: $0)?.key }
+        _productKey = State(initialValue: said ?? catalogue?.products.first?.key)
+        _wantsQuote = State(initialValue: starting.productKey != nil || starting.sumInsured != nil)
+        _sumInsuredText = State(initialValue: starting.sumInsured.map(NewListingView.fieldText) ?? "")
+        _instalments = State(initialValue: min(max(starting.instalments ?? 1, 1), 4))
         // PREFILL FROM WHATEVER IS SELECTED, not from `preselected`.
         //
         // Opened from the action button there is no preselection, so the
@@ -78,7 +110,7 @@ struct InsuranceRequestForm: View {
             ?? parcels.first { !alreadyAsked.contains($0.id) }
             ?? parcels.first
         _selectedID = State(initialValue: opening?.id)
-        _areaText = State(initialValue: Self.areaText(for: opening))
+        _areaText = State(initialValue: starting.areaDca.map(NewListingView.fieldText) ?? Self.areaText(for: opening))
     }
 
     /// EVERY parcel. `alreadyAsked` marks, it no longer filters.
@@ -276,6 +308,14 @@ struct InsuranceRequestForm: View {
                         }
                     }
 
+                    if hasQuestion {
+                        Section(titled: Self.questionTitle) {
+                            TextField(Self.questionTitle, text: $question, prompt: .fieldPrompt(Self.questionTitle),
+                                      axis: .vertical)
+                                .lineLimit(2...8)
+                        }
+                    }
+
                     Section {
                         Toggle("Изчисли премия", isOn: $wantsQuote)
                     } footer: {
@@ -434,7 +474,7 @@ struct InsuranceRequestForm: View {
             // за о...» — real width pressure rather than the Bulgarian
             // measurement defect, which `BulgarianLayout` already fixes.
             // The sheet's own content says what the enquiry is for.
-            .inlineTitle("Запитване")
+            .inlineTitle(Self.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отказ") { dismiss() }
@@ -443,13 +483,14 @@ struct InsuranceRequestForm: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Изпрати") {
                         if let selected {
-                            onSubmit(selected, area, wireQuote, estimate?.premiumCents)
+                            let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                            onSubmit(selected, area, wireQuote, estimate?.premiumCents, asked.isEmpty ? nil : asked)
                         }
-                        dismiss()
+                        if closesItself { dismiss() }
                     }
                     // Blocked only on what a farmer can fix — NOT on being
                     // offline. See `sendBlockedReason`.
-                    .disabled(sendBlockedReason != nil)
+                    .disabled(sending || sendBlockedReason != nil)
                     .accessibilityInputLabels(A11y.Spoken.send)
                 }
             }

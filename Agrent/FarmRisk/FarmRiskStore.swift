@@ -180,10 +180,14 @@ final class FarmRiskStore {
         return minted
     }
 
+    /// `question` is the person's own words to the insurer, first in the message.
+    /// Answers whether it went.
+    @discardableResult
     func ask(_ parcelID: String, area: Area? = nil,
              quote: CreateLead.Quote? = nil,
-             shownPremiumCents: Int? = nil) async {
-        guard mayAsk, !asking.contains(parcelID) else { return }
+             shownPremiumCents: Int? = nil,
+             question: String? = nil) async -> Bool {
+        guard mayAsk, !asking.contains(parcelID) else { return false }
         let row = parcels.value?.first { $0.id == parcelID }
         asking.insert(parcelID)
         askFailure = nil
@@ -192,7 +196,7 @@ final class FarmRiskStore {
             let created = try await FarmRiskAPI.createLead(
                 CreateLead(
                     parcelId: parcelID,
-                    message: Self.leadMessage(row, area: area),
+                    message: Self.leadMessage(row, area: area, question: question),
                     locationId: selected?.id,
                     risk: row?.risk.map {
                         CreateLead.RiskSnapshot(
@@ -201,18 +205,20 @@ final class FarmRiskStore {
                     quote: quote
                 ),
                 idempotencyKey: idempotencyKey(
-                    for: Self.fingerprint(parcelID: parcelID, quote: quote))
+                    for: Self.fingerprint(parcelID: parcelID, quote: quote) + (question.map { "|\($0)" } ?? ""))
             )
             pendingKey = nil
             askedParcelIDs.insert(parcelID)
             serverQuoteNotice = Self.correctionNotice(
                 shownPremiumCents: shownPremiumCents, got: created.quote)
+            return true
         } catch {
             // NO SUCCESS-ON-REPLAY BRANCH ANY MORE. A 409 used to mean "this
             // parcel was already asked about" and was recorded as success; the
             // route has no conflict path since the unique index was dropped,
             // so every error here is an error. See `FarmRiskAPI.createLead`.
             recordAskFailure(error)
+            return false
         }
     }
 
@@ -276,9 +282,11 @@ final class FarmRiskStore {
     /// Written for a person, in Bulgarian, and it names the area the FARMER
     /// gave rather than the one on record when the two differ — that
     /// difference is the point of asking them.
-    static func leadMessage(_ row: RiskRow?, area: Area?) -> String {
+    static func leadMessage(_ row: RiskRow?, area: Area?, question: String? = nil) -> String {
         let name = row?.parcel.name ?? "парцел"
-        var parts = ["Запитване за застрахователна оферта за парцел «\(name)»."]
+        // The person's question first: it is what they want answered, and the cap
+        // below cuts from the end.
+        var parts = [question, "Запитване за застрахователна оферта за парцел «\(name)»."].compactMap { $0 }
 
         if let area {
             parts.append("Площ за застраховане: \(area.text).")
@@ -357,14 +365,14 @@ final class FarmRiskStore {
     /// as `OfflinePrefetch`. Sequential means the first parcels read
     /// quickly even when the last never does, and the list visibly fills
     /// rather than sitting empty until all of them are in.
-    func readRisks() async {
+    func readRisks(only parcelID: String? = nil) async {
         guard let rows = parcels.value else { return }
         generation += 1
         let mine = generation
         isReadingRisks = true
         defer { if generation == mine { isReadingRisks = false } }
 
-        for row in rows {
+        for row in rows where parcelID == nil || row.parcel.id == parcelID {
             guard generation == mine else { return }
             let path = FarmRiskAPI.analysisPath(row.parcel.id)
             await CachedResource.loadShowingCacheFirst(path) { data in
@@ -399,6 +407,28 @@ final class FarmRiskStore {
 
         guard generation == mine, case .loaded(let done, let freshness) = parcels else { return }
         parcels = .loaded(done.sorted { $0.sortKey < $1.sortKey }, freshness)
+    }
+
+    /// One parcel by its id, wherever it is, with everything the request for it
+    /// takes: who may ask, what was asked, the prices and its satellite reading.
+    /// A parcel's own page does not say which block it is in, so the blocks are
+    /// gone through; nil when none has it.
+    func find(parcelID: String) async throws -> RiskRow? {
+        await loadWho()
+        await loadLocations()
+        if case .failed(let message) = locations { throw RecordGone(text: message) }
+        for location in locations.value ?? [] {
+            selected = location
+            parcels = .loading
+            await loadParcels()
+            if case .failed(let message) = parcels { throw RecordGone(text: message) }
+            guard parcels.value?.contains(where: { $0.id == parcelID }) == true else { continue }
+            await loadLeads()
+            await readCatalogue()
+            await readRisks(only: parcelID)
+            return parcels.value?.first { $0.id == parcelID }
+        }
+        return nil
     }
 
     func select(_ location: Location) async {

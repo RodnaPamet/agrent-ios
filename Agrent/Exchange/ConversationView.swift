@@ -36,6 +36,7 @@ struct ConversationView: View {
     @State private var flags = FeatureFlags.shared
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.preparedMessage) private var prepared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(threadID: String, commodity: String? = nil) {
@@ -64,6 +65,8 @@ struct ConversationView: View {
             }
         }
         .writeFeedback(store.sendFeedback)
+        .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
+        .onChange(of: store.sendFeedback) { _, feedback in prepared?.heard(feedback) }
         .onAppear { UsageEvents.shared.screen(.exchangeConversation) }
         // Keyed on whether the app is ACTIVE: the loop starts when the screen
         // appears or the app returns, and is cancelled when either stops. A
