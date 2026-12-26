@@ -62,6 +62,17 @@ enum ExportsAPI {
 
     enum Failure: Error { case notAZip }
 
+    /// Any other file, beside the packs and removed with them. As it came: a
+    /// saved document can be of any type.
+    static func keepFile(_ data: Data, named name: String) throws -> URL {
+        removeKept()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        DownloadFanfare.downloaded()
+        return url
+    }
+
     // MARK: Selected physical blocks (agri-saas #3629)
 
     static var seuBlocksPreviewPath: String { "\(FarmPath.root)/agro/exports/seu/blocks/preview" }

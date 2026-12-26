@@ -50,12 +50,15 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     /// question. A header, not a body field: an older server refuses a
     /// body with a field it does not know.
     ///
+    /// `files` is no kind either: it says any file can be offered for
+    /// download, and several under one answer (agri-saas #3900).
+    ///
     /// `several` is no kind: it says the app shows EVERY form of an answer,
     /// not only the last («Наторих и купих семена» is two), so the server
     /// may prepare more than one (agri-saas #3890). First, because a server
     /// reads only so much of the header, and the web forms' names are last.
     static let requestHeader = [
-        "X-Agrent-Proposals": (["several"] + Kind.allCases.flatMap(\.headerNames)).joined(separator: ", "),
+        "X-Agrent-Proposals": (["several", "files"] + Kind.allCases.flatMap(\.headerNames)).joined(separator: ", "),
     ]
 
     let kind: String

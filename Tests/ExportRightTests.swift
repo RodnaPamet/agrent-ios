@@ -86,7 +86,7 @@ final class ExportRightTests: XCTestCase {
     func testTheAssistantsDocumentAsksForTheRight() throws {
         let view = try code("Assistant/AssistantSheet.swift")
         XCTAssertEqual(count("AssistantDocumentButton(document:", in: view), 1, "positive control")
-        XCTAssertTrue(view.contains("if let document, people.user?.mayExport ?? true { AssistantDocumentButton(document:"))
+        XCTAssertTrue(view.contains("documents.filter { !$0.isExport || people.user?.mayExport ?? true }"))
     }
 
     /// Every screen that opens an export is one of those above, so a new one

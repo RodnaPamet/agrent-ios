@@ -363,7 +363,7 @@ private struct AssistantTurnView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AssistantText.writing)
-            case .answered(let text, let links, let note, _, let promotions, let document):
+            case .answered(let text, let links, let note, _, let promotions, let documents):
                 // Paragraphs, lists and tables as blocks (owner, 2026-11-01:
                 // tables reached the screen as rows of «|»). VoiceOver hears
                 // the words, never the Markdown marks.
@@ -392,7 +392,7 @@ private struct AssistantTurnView: View {
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
                 // right but the export's (agri-saas #3877).
-                if let document, people.user?.mayExport ?? true {
+                ForEach(documents.filter { !$0.isExport || people.user?.mayExport ?? true }, id: \.self) { document in
                     AssistantDocumentButton(document: document)
                 }
                 if let note {

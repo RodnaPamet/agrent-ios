@@ -2817,3 +2817,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   they are marked as missing (agri-saas #3973): nothing changes until the farmer
   says yes. An older server imports at once, as before.
 
+### Matched — any file of the farm, asked for (2026-12-26, agri-saas #3900)
+
+- «Дай ми файловете за СЕУ», «ведомостта за рентата за 2025», «полицата от
+  «Документи»»: the answer has a row for each, made and opened when it is
+  tapped. «Дневника за 2026» is both campaigns of that year.
+- A pack or a table is an export and asks for that right; a saved document asks
+  for its own. What was opened is removed when it is closed.
+

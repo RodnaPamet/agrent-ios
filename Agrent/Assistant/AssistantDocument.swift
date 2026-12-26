@@ -18,11 +18,14 @@ import Foundation
 ///
 /// Read leniently: an offer this build does not know, or one missing what
 /// its route needs, is no button — the answer still shows.
-struct AssistantDocument: Decodable, Equatable, Sendable {
-    enum Target: Equatable, Sendable {
+struct AssistantDocument: Decodable, Hashable, Sendable {
+    enum Target: Hashable, Sendable {
         case campaign(FarmRecordAPI.Campaign)
         case block(locationID: String, from: String, to: String)
         case treatment(handle: String)
+        /// Any other file of the farm (agri-saas #3900): the server names its
+        /// route, under the farm's own address, and it asks for its rights.
+        case file(path: String, posts: Bool, type: String)
     }
 
     /// Bulgarian, built by the server from what it read.
@@ -30,7 +33,7 @@ struct AssistantDocument: Decodable, Equatable, Sendable {
     let target: Target
 
     private enum CodingKeys: String, CodingKey {
-        case kind, label, campaign, locationId, from, to, treatmentGroupId
+        case kind, label, campaign, locationId, from, to, treatmentGroupId, method, path, fileType
     }
 
     init(label: String, target: Target) {
@@ -66,6 +69,13 @@ struct AssistantDocument: Decodable, Equatable, Sendable {
                 throw DecodingError.dataCorruptedError(forKey: .treatmentGroupId, in: c, debugDescription: "empty")
             }
             target = .treatment(handle: handle)
+        case "file":
+            let path = try c.decode(String.self, forKey: .path)
+            guard Self.isUnderTheFarm(path) else {
+                throw DecodingError.dataCorruptedError(forKey: .path, in: c, debugDescription: "not a path of the farm")
+            }
+            target = .file(path: path, posts: try c.decodeIfPresent(String.self, forKey: .method) == "POST",
+                           type: (try? c.decodeIfPresent(String.self, forKey: .fileType)) ?? "other")
         default:
             throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown kind \(kind)")
         }
@@ -80,6 +90,19 @@ struct AssistantDocument: Decodable, Equatable, Sendable {
         return FarmRecordAPI.Campaign(startYear: start)
     }
 
+    /// The server builds the path. Held to its shape all the same: what is
+    /// fetched with the person's session never leaves their farm.
+    static func isUnderTheFarm(_ path: String) -> Bool {
+        path.range(of: #"^(/[A-Za-z0-9_-]+)+(\?[A-Za-z0-9=&%_-]+)?$"#, options: .regularExpression) != nil
+    }
+
+    /// A file somebody saved in «Документи» asks for that right on the server;
+    /// everything else is an export (agri-saas #3877).
+    var isExport: Bool {
+        if case .file(let path, _, _) = target { return path.split(separator: "/").first != "documents" }
+        return true
+    }
+
     private static func isDay(_ value: String) -> Bool {
         value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
     }
@@ -91,6 +114,14 @@ enum AssistantDocumentAPI {
     /// is written to the device log; an id in the path names nobody).
     static func blockRegisterPath(_ locationID: String) -> String {
         "\(FarmPath.root)/locations/\(URLEscape.segment(locationID))/farm-record"
+    }
+
+    private struct Nothing: Encodable {}
+
+    /// A label is a sentence, and this is a file's name.
+    static func fallbackName(_ label: String, _ type: String) -> String {
+        let name = label.components(separatedBy: CharacterSet(charactersIn: ":/\\")).joined(separator: "-")
+        return ["pdf", "zip", "csv"].contains(type) && !name.hasSuffix(".\(type)") ? "\(name).\(type)" : name
     }
 
     private struct Period: Encodable {
@@ -111,6 +142,12 @@ enum AssistantDocumentAPI {
                 blockRegisterPath(id), body: Period(from: from, to: to))
             UsageEvents.note(.diaryPDFDownloaded)
             return try FarmRecordAPI.keep(data, named: FarmRecordAPI.fileName(served, fallback: "dnevnik-\(from)_\(to).pdf"))
+        case .file(let path, let posts, let type):
+            let full = FarmPath.root + path
+            let (data, served) = posts
+                ? try await APIClient.shared.postForDocument(full, body: Nothing())
+                : try await APIClient.shared.getForDocument(full)
+            return try ExportsAPI.keepFile(data, named: served ?? fallbackName(document.label, type))
         }
     }
 

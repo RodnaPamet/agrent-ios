@@ -29,7 +29,7 @@ final class AssistantDestinationTests: XCTestCase {
     }
 
     private func said(open: AssistantScreenTarget?) -> AssistantEvent {
-        .answer(text: "Отварям «Склад».", links: [], proposal: nil, promotions: [], document: nil, open: open, choices: [])
+        .answer(text: "Отварям «Склад».", links: [], proposal: nil, promotions: [], documents: [], open: open, choices: [])
     }
 
     // MARK: - Every destination leads somewhere

@@ -2,7 +2,7 @@ import QuickLook
 import SwiftUI
 
 /// The download the assistant offered (#661): its label on a button; a tap
-/// makes the PDF and opens it in Quick Look, where Share is. A campaign can
+/// makes the file and opens it in Quick Look, where Share is. A campaign can
 /// take a while, so the button turns into a spinner and stays put. An empty
 /// period says so in the Дневник's own words.
 struct AssistantDocumentButton: View {
@@ -12,34 +12,13 @@ struct AssistantDocumentButton: View {
     @State private var failure: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                Task { await make() }
-            } label: {
-                HStack(spacing: 6) {
-                    if making {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "doc.richtext")
-                    }
-                    Text(document.label)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-            .disabled(making)
-            .accessibilityLabel(document.label)
-            .accessibilityHint(AssistantDocumentText.hint)
-            .accessibilityInputLabels(A11y.spokenNames(document.label, "Дневник", "PDF"))
-            if let failure {
-                Text(failure)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        AssistantActionRow(title: document.label, icon: "doc.richtext", note: failure, warns: true,
+                           trailing: "square.and.arrow.down", busy: making,
+                           spoken: A11y.spokenNames(document.label, "Файл", "PDF")) { Task { await make() } }
+        .accessibilityHint(failure ?? AssistantDocumentText.hint)
         .quickLookPreview($file)
+        // A pack of boundaries or a contract is not left behind.
+        .onChange(of: file) { _, now in if now == nil { ExportsAPI.removeKept() } }
     }
 
     private func make() async {
@@ -58,5 +37,5 @@ struct AssistantDocumentButton: View {
 }
 
 enum AssistantDocumentText {
-    static let hint = "Прави PDF документа и го отваря"
+    static let hint = "Прави файла и го отваря"
 }
