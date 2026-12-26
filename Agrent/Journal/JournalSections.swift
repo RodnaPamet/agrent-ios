@@ -1,6 +1,6 @@
 import Foundation
 
-/// An entry's facts in the hand-written journal's sections (#770; owner,
+/// An entry's facts in the journal's sections (#770; owner,
 /// 2026-12-18): «Какво», «Кога», «Къде» — what was done, when, and where —
 /// as the paper ДНЕВНИК groups them. Values only, so the grouping is tested
 /// without a screen; a section with nothing in it is left out rather than

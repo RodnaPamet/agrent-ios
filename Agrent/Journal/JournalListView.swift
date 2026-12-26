@@ -404,11 +404,8 @@ struct JournalRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            // Written by hand, as on the entry (#770). The rest of the row
-            // stays printed: a list is scanned, and its dates and chips line
-            // up down the page only in the system face.
-            Text(Handwriting.written(entry.displayTitle))
-                .handwritten(.headline)
+            Text(entry.displayTitle)
+                .font(.headline)
 
             // A folded treatment (agri-saas #1799) says how much it covered,
             // where, and when its crop may be harvested — the three facts a
