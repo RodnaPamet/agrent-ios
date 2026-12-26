@@ -1943,6 +1943,13 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
 - **Owner steps** (in #494): an iOS project in the web's Sentry organisation, an organisation auth token with `project:releases`, and four `gh secret set` commands run in their own Terminal.
 - **Unverified:** a real crash reaching Sentry with readable stacks. That needs the secrets, then one TestFlight build.
 
+### Калкулатор: «Субсидии», one folded line with the sum (owner, 2026-12-26, agri-saas #3996)
+
+- The server's sums over the land from the parcels' boundaries, per crop. The
+  redistributive payment is for the first 300 дка of the farm, shared between
+  the crops by area. An estimate: in no net worth, value or margin.
+- The website has the figures in the same answer and does not show them yet.
+
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
 Under «Всички» each crop is one line, folded when the page opens: its name in gold, its net value («—» where the server declined to value it, the reason inside) and how sure that is. A tap opens its figures; nothing is remembered between visits. One crop chosen in the dropdown is the whole page and stays open.

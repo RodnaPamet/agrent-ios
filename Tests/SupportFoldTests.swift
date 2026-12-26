@@ -1,0 +1,50 @@
+import XCTest
+@testable import Agrent
+
+/// «Субсидии» in the calculator (owner, 2026-12-26): the server's sums, folded
+/// at first, and why the second payment is for less land than the crop has.
+final class SupportFoldTests: XCTestCase {
+    private func payload() async throws -> CalculatorPayload {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "calculator-sample", withExtension: "json"))
+        return try await APIClient.shared.decode(Data(contentsOf: url), as: CalculatorPayload.self)
+    }
+
+    func testEachCropFindsItsOwnSum() async throws {
+        let answer = try await payload()
+        let support = try XCTUnwrap(answer.support)
+        let wheat = try XCTUnwrap(support.crop("WHEAT"))
+        XCTAssertEqual(wheat.lines.map(\.scheme), ["opdu", "dp-opdu"])
+        XCTAssertEqual(wheat.amount, 2752.31, accuracy: 0.001)
+        XCTAssertEqual(wheat.lines.reduce(0) { $0 + $1.amount }, wheat.amount, accuracy: 0.001)
+        XCTAssertEqual(support.crops.reduce(0) { $0 + $1.amount }, support.amount, accuracy: 0.001)
+        XCTAssertNil(support.crop("barley"))
+    }
+
+    /// A server from before agri-saas #3996 sends none, and the page still reads.
+    func testAnOlderServersAnswerStillReads() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "calculator-sample", withExtension: "json"))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "support"))
+        let old = try await APIClient.shared.decode(JSONSerialization.data(withJSONObject: json), as: CalculatorPayload.self)
+        XCTAssertNil(old.support)
+        XCTAssertEqual(old.rows.count, 2)
+    }
+
+    func testAShareOfTheFirstThreeHundredDecaresIsExplained() throws {
+        let line = FarmSupport.Line(scheme: "dp-opdu", label: .init(bg: "Преразпределително"), campaign: 2025,
+                                    amount: 1114.92, areaDca: 92.36, perDaEurCents: 1207, converted: false,
+                                    note: .init(bg: "Само за първите 30 ха (300 дка)."))
+        let shared = SupportWords.explained(line, landDca: 444.78)
+        XCTAssertEqual(shared, "92,36 дка по 12,07 EUR на дка, по МЗХ (2025). Само за първите 30 ха (300 дка). \(SupportWords.shared)")
+        XCTAssertFalse(SupportWords.explained(line, landDca: 92.36).contains(SupportWords.shared))
+    }
+
+    func testTheRowStartsFoldedAndMultipliesNothing() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let fold = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/SupportFold.swift"), encoding: .utf8)
+        XCTAssertTrue(fold.contains("@State private var open = false"))
+        XCTAssertFalse(fold.contains("Cents) *") || fold.contains("areaDca *"), "the sums are the server's")
+        let page = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/CalculatorView.swift"), encoding: .utf8)
+        XCTAssertTrue(page.contains("SupportFold(crop: crop"))
+    }
+}
