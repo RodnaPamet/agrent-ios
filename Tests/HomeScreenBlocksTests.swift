@@ -222,7 +222,7 @@ final class HomeScreenBlocksTests: XCTestCase {
         XCTAssertTrue(screen.contains("NewsStrip(headlines: headlines, openTopics: { newsTopicsOpen = true })"))
         XCTAssertTrue(screen.contains("NewsPreferencesView(store: store.news)"), "the glyph opens no topics")
         // A pinned header would stack under the band: no block title is one.
-        XCTAssertTrue(screen.contains("BlockTitleRow(title: title, action: action)"), "positive control")
+        XCTAssertTrue(screen.contains("BlockTitleRow(title: title, action: action, places: places)"), "positive control")
         XCTAssertFalse(screen.contains("Section(titled:"), "a block's title is a header again, and pins")
     }
 
