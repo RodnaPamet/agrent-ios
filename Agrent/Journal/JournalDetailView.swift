@@ -265,7 +265,7 @@ struct JournalDetailView: View {
 
     // MARK: - Header
 
-    /// The operator's own words, written by hand (#770), underlined, with the
+    /// The operator's own words, underlined, with the
     /// kind and the status as a stamp beside it.
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -273,8 +273,8 @@ struct JournalDetailView: View {
                 // The treatment's product as corrected, when it was: the title
                 // is the product (`displayTitle`), and the server retitles a
                 // corrected product's entries (agri-saas #2293).
-                Text(Handwriting.written(treatment?.foldedProduct ?? entry.displayTitle))
-                    .handwritten(.title)
+                Text(treatment?.foldedProduct ?? entry.displayTitle)
+                    .font(.title.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -333,8 +333,7 @@ struct JournalDetailView: View {
 
         FormSection(JournalSections.notes) {
             if let text, !text.isEmpty {
-                Text(Handwriting.written(text))
-                    .handwritten(.body)
+                Text(text)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             } else {
@@ -379,15 +378,11 @@ private struct LabelledFact: View {
                 .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             // Filled in; the dates to keep set apart.
-            Group {
-                if fact.marked {
-                    Text(Handwriting.written(fact.value)).keyValue(.body)
-                } else {
-                    Text(Handwriting.written(fact.value)).handwritten(.body)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(fact.value)
+                .fontWeight(fact.marked ? .semibold : .regular)
+                .foregroundStyle(fact.marked ? Palette.warning : .primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // One element to VoiceOver: "Доза, 3,5 грама на декар" rather than

@@ -169,15 +169,6 @@ struct ProfileView: View {
                 }
             }
 
-            // «Ръкописен дневник» (#770, owner 2026-12-18): the journal written
-            // by hand, on by default. This phone's choice, as «Тема» is.
-            Section {
-                HandwritingSwitch()
-            } footer: {
-                SectionFooter { Text(Handwriting.switchNote) }
-            }
-            .pageRow()
-
             // «Напомняне за ЕПОРД» (#822, owner 2026-12-21): the question on
             // a planned spraying, back on after «Не питай повече».
             Section {
