@@ -33,7 +33,8 @@ struct AssistantWelcome: View {
                     .accessibilityHidden(true)
                 SectionTitle(SoftHyphens.display(AssistantText.welcome), font: .title2.weight(.semibold))
                     .accessibilityLabel(AssistantText.welcome)
-                Text(AssistantText.intro)
+                Text(SoftHyphens.display(AssistantText.intro))
+                    .accessibilityLabel(AssistantText.intro)
                     .font(.subheadline)
                     .foregroundStyle(Palette.secondaryText)
             }
