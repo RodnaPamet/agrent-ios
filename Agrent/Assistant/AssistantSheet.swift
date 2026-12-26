@@ -189,6 +189,11 @@ struct AssistantSheet: View {
         .onChange(of: store.asking) { _, asking in if !asking { speakBack() } }
         // Wiped by hand: what is typed next was not spoken.
         .onChange(of: store.draft) { _, draft in if draft.isEmpty { _ = dictation.takeDictated() } }
+        // Once for the sheet: a card that has just been saved is gone by then.
+        .writeFeedback(OneTapSaves.shared.feedback)
+        .onChange(of: OneTapSaves.shared.saved) { before, now in
+            if now.count > before.count { AccessibilityNotification.Announcement(AssistantText.saved).post() }
+        }
         .onChange(of: dictation.phase) { _, phase in if phase == .recording { AnswerSpeaker.shared.stop() } }
         // Nothing is listened to from the background, nor after the chat closed.
         .onChange(of: scenePhase) { _, phase in
@@ -383,6 +388,8 @@ private struct AssistantTurnView: View {
     @State private var openedDelivery: UUID?
     /// One of the daily forms (#907), over the conversation as well.
     @State private var opened: PreparedForm?
+    /// The simple ones, saved from here (owner, 2026-12-26).
+    @State private var oneTap = OneTapSaves.shared
 
     /// The button to a prepared record inside a turn, to scroll to.
     static func preparedID(_ form: UUID) -> String { "prepared-\(form.uuidString)" }
@@ -515,7 +522,7 @@ private struct AssistantTurnView: View {
                 .foregroundStyle(Palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-        } else if store.saved.contains(form.id) {
+        } else if store.saved.contains(form.id) || oneTap.saved.contains(form.id) {
             saved(form)
         } else if let entry {
             preparedButton(form.id, AssistantText.openEntry, icon: "square.and.pencil", spoken: "Нов запис",
@@ -539,6 +546,9 @@ private struct AssistantTurnView: View {
                 openedDelivery = form.id
                 delivery = PreparedDelivery(id: form.id, form: store.deliveryForm(for: form.id, fields: receipt))
             }
+        } else if let action = OneTap(form.proposal) {
+            OneTapCard(form: form, action: action) { opened = form }
+                .id(Self.preparedID(form.id))
         } else if let card = PreparedFormCard(form.proposal) {
             preparedButton(form.id, card.title, icon: card.icon, spoken: card.spoken, note: card.note) {
                 opened = form

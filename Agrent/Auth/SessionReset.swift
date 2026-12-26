@@ -215,6 +215,8 @@ enum SessionReset {
         AIConsent.shared.reset()
         VoiceConsent.shared.reset()
         AnswerSpeaker.shared.reset()
+        // A save still inside its five seconds was this person's.
+        OneTapSaves.shared.reset()
         // Usage events not yet sent were this person's (#493).
         UsageEvents.shared.reset()
         // A half-made farm's name does not stay on a shared phone after its

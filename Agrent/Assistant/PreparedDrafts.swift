@@ -87,6 +87,29 @@ extension AssistantProposal {
         }
     }
 
+    /// A comment on a task, which the server found by the words for it. Without
+    /// its text it is no comment, so the draft does not decode.
+    struct TaskCommentFields: Decodable, Equatable, Sendable {
+        let text: String
+        let task: NamedRecord?
+
+        private enum CodingKeys: String, CodingKey { case body, chosenTask }
+
+        init(text: String, task: NamedRecord?) {
+            self.text = text
+            self.task = task
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let said = try c.decode(String.self, forKey: .body).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !said.isEmpty else {
+                throw DecodingError.dataCorruptedError(forKey: .body, in: c, debugDescription: "An empty comment")
+            }
+            self.init(text: said, task: c.lossy(NamedRecord.self, .chosenTask))
+        }
+    }
+
     struct FieldNoteFields: Decodable, Equatable, Sendable {
         var body: String?
         var parcel: NamedRecord?

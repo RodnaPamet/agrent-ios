@@ -18,8 +18,14 @@ struct TaskLinkView: View {
     /// The answers the assistant heard, and what to do once the task closed.
     private let closing: TaskCloseAnswers?
     private let onClosed: () -> Void
+    /// A comment the assistant wrote down, for the page's own box.
+    private let commenting: String
+    private let onCommented: () -> Void
 
-    init(id: String, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {}) {
+    init(id: String, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {},
+         commenting: String = "", onCommented: @escaping () -> Void = {}) {
+        self.commenting = commenting
+        self.onCommented = onCommented
         self.id = id
         self.closing = closing
         self.onClosed = onClosed
@@ -36,7 +42,8 @@ struct TaskLinkView: View {
             case .failed(let message):
                 ErrorState(message: message) { await store.load() }
             case .loaded(let item, _):
-                TaskDetailView(summary: WorkItemSummary(item: item), closing: closing, onClosed: onClosed)
+                TaskDetailView(summary: WorkItemSummary(item: item), closing: closing, onClosed: onClosed,
+                               commenting: commenting, onCommented: onCommented)
             }
         }
         .task { if store.state.value == nil { await store.load() } }

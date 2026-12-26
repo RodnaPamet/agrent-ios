@@ -31,6 +31,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case weeds
         case cropSeason = "crop_season"
         case taskClose = "task_close"
+        case taskComment = "task_comment"
         case listing, insurance
         case offerRequest = "offer_request"
         case message
@@ -78,6 +79,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case weeds(WeedsFields)
         case cropSeason(CropSeasonFields)
         case taskClose(TaskCloseFields)
+        case taskComment(TaskCommentFields)
         case listing(ListingFields)
         case insurance(InsuranceFields)
         case offerRequest(OfferRequestFields)
@@ -265,6 +267,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             draft = (try? c.decode(CropSeasonFields.self, forKey: .draft)).map(Draft.cropSeason)
         case .taskClose:
             draft = (try? c.decode(TaskCloseFields.self, forKey: .draft)).map(Draft.taskClose)
+        case .taskComment:
+            draft = (try? c.decode(TaskCommentFields.self, forKey: .draft)).map(Draft.taskComment)
         case .listing:
             draft = (try? c.decode(ListingFields.self, forKey: .draft)).map(Draft.listing)
         case .insurance:
@@ -312,8 +316,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             entry.activity = work
             entry.date = Self.day(fields.occurredOn, today: today)
             entry.harvestText = fields.harvestKg.map { NewListingView.fieldText($0.value) } ?? ""
-        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .listing, .insurance,
-             .offerRequest, .message, .change, .webForm:
+        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .taskComment, .listing,
+             .insurance, .offerRequest, .message, .change, .webForm:
             // Not journal records: each opens a form of its own.
             return nil
         }
@@ -343,6 +347,7 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case .weeds(let fields): fields.parcel != nil
         case .cropSeason(let fields): fields.parcel != nil
         case .taskClose(let fields): fields.task != nil
+        case .taskComment(let fields): fields.task != nil
         case .change(let fields): !fields.changes.isEmpty
         }
     }

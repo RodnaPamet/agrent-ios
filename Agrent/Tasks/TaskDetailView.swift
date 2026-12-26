@@ -40,7 +40,9 @@ struct TaskDetailView: View {
 
     /// A comment being written (#225). Here rather than in the section, so
     /// it survives the task being re-read under it.
-    @State private var commentDraft = ""
+    @State private var commentDraft: String
+    /// Whoever opened the page with a comment in it hears that it was saved.
+    private let onCommented: () -> Void
 
     /// Who is signed in — whether they may comment (`TaskCommentRules`).
     @State private var people = CurrentUserStore.shared
@@ -71,7 +73,10 @@ struct TaskDetailView: View {
     @State private var closeStart = TaskCloseAnswers()
     private let onClosed: () -> Void
 
-    init(summary: WorkItemSummary, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {}) {
+    init(summary: WorkItemSummary, closing: TaskCloseAnswers? = nil, onClosed: @escaping () -> Void = {},
+         commenting: String = "", onCommented: @escaping () -> Void = {}) {
+        self.onCommented = onCommented
+        _commentDraft = State(initialValue: commenting)
         self.summary = summary
         self.onClosed = onClosed
         _prepared = State(initialValue: closing)
@@ -316,7 +321,10 @@ struct TaskDetailView: View {
                                 sending: store.commenting,
                                 failure: store.commentError
                             ) { text in
-                                if await store.addComment(text) { commentDraft = "" }
+                                if await store.addComment(text) {
+                                    commentDraft = ""
+                                    onCommented()
+                                }
                             }
                         }
                         let when = whenRows(item)
