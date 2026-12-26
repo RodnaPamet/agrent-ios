@@ -201,6 +201,12 @@ final class VoiceDictationTests: XCTestCase {
         XCTAssertFalse(none.offered, "nobody can turn that on")
     }
 
+    /// Asked at once only when nothing was typed before it.
+    func testAQuestionBegunByHandIsNotSentByTheVoice() {
+        XCTAssertTrue(VoiceDictation.goesByItself(over: " \n"))
+        XCTAssertFalse(VoiceDictation.goesByItself(over: "Утре"))
+    }
+
     /// Only a question that was spoken is answered aloud.
     func testAQuestionIsKnownToHaveBeenSpokenOnce() async {
         let wire = Wire()

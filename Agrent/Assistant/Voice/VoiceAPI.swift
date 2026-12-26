@@ -2,7 +2,7 @@ import Foundation
 
 /// Dictation (#912; agri-saas #3902): a recording goes to the server, which
 /// sends it to Google and answers the text. Nothing is asked and nothing is
-/// recorded by it: the person reads the text, corrects it and sends it.
+/// recorded by it: the text it answers is asked as the person's question.
 enum VoiceAPI {
     /// The runtime flag. Without it the routes are a 404, so nothing is asked.
     static let flag = "assistant.voice"

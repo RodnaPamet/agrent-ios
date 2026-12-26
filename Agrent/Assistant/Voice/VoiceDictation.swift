@@ -16,7 +16,7 @@ protocol DictationRecorder: AnyObject {
 }
 
 /// Speaking instead of typing (#912): one recording at a time, from the
-/// microphone's tap to the text in the question's field.
+/// microphone's tap to the question.
 ///
 /// A recording that could not be sent is kept until it is sent or thrown away,
 /// so nobody has to say it twice for a lost signal. It is thrown away when it
@@ -198,6 +198,13 @@ final class VoiceDictation {
         recorder.discard()
         phase = .idle
         asking = false
+    }
+
+    /// A question that was only spoken is asked at once (owner, 2026-12-26). One
+    /// begun by hand waits for the hand: what was said is a part of it.
+    /// Nothing is saved either way: a record opens as a form.
+    static func goesByItself(over draft: String) -> Bool {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The field's words with what was heard after them.
