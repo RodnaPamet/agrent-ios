@@ -45,13 +45,11 @@ struct NewParcelNoteSheet: View {
                             }
                         }
                 } header: {
-                    SectionHeader("Коментар")
+                    InfoHeader("Коментар", explains: "За самия парцел, без задача. Вижда се само в историята му.")
                 } footer: {
                     SectionFooter {
                         if let failure {
                             Text(failure).foregroundStyle(Palette.error)
-                        } else {
-                            Text("За самия парцел, без задача. Вижда се само в историята му.")
                         }
                     }
                 }

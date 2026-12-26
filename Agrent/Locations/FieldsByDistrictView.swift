@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// A field's crop for a year is its «История» record; for the current year
 /// with none, its crop today. Every year is reckoned at today's areas, and
-/// the screen says so.
+/// the screen says so behind «ⓘ».
 struct FieldsByDistrictView: View {
     @State private var store = FieldsByDistrictStore()
     @Environment(\.pushRoute) private var pushRoute
@@ -41,9 +41,7 @@ struct FieldsByDistrictView: View {
                 if !report.areasByYear.isEmpty {
                     FormListSection(FieldsByDistrictWords.areasByYear) {
                         ForEach(report.areasByYear) { year in yearRow(year) }
-                        Text(FieldsByDistrictWords.todaysAreas)
-                            .font(.footnote)
-                            .foregroundStyle(Palette.secondaryText)
+                        FoldedNote(FieldsByDistrictWords.todaysAreas)
                     }
                 }
                 if report.truncated {

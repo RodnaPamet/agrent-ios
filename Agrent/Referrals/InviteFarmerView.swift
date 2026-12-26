@@ -31,10 +31,6 @@ struct InviteFarmerView: View {
         RoutedStack {
             List {
                 Section {
-                    Text(ReferralWords.lead)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
                     Text(ReferralWords.ownFarm)
                         .font(.footnote)
                         .foregroundStyle(Palette.secondaryText)
@@ -127,7 +123,7 @@ struct InviteFarmerView: View {
                 }
             }
         } footer: {
-            SectionFooter(ReferralWords.countsPrivacy)
+            FoldedNote(ReferralWords.countsPrivacy)
         }
     }
 

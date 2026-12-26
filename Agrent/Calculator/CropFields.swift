@@ -110,10 +110,9 @@ struct CropFields: View {
                 ValueRow("Общо") { Text(Self.money(total, currencyCode)) }
             }
         } header: {
-            SectionHeader("\(crop.name) в стопанството")
-        } footer: {
-            SectionFooter("Всеки ред е на декар и се умножава по площта на културата. "
-                          + "Сезонът се определя от датата.")
+            InfoHeader("\(crop.name) в стопанството",
+                       explains: "Всеки ред е на декар и се умножава по площта на културата. "
+                           + "Сезонът се определя от датата.")
         }
     }
 

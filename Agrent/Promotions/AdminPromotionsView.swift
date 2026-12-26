@@ -84,7 +84,7 @@ struct AdminPromotionsView: View {
                     }
                     .accessibilityInputLabels(A11y.spokenNames(AdminPromotionsText.new, "New promotion"))
                 } footer: {
-                    SectionFooter { Text(AdminPromotionsText.addNote) }
+                    FoldedNote(AdminPromotionsText.addNote)
                 }
                 .pageRow()
                 Section {
@@ -103,9 +103,7 @@ struct AdminPromotionsView: View {
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) { swipe(promotion) }
                     }
                 } header: {
-                    SectionHeader(AdminPromotionsText.listTitle)
-                } footer: {
-                    SectionFooter { Text(AdminPromotionsText.listNote) }
+                    InfoHeader(AdminPromotionsText.listTitle, explains: AdminPromotionsText.listNote)
                 }
                 .pageRow()
                 Section {

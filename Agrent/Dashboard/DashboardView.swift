@@ -1064,9 +1064,7 @@ struct DashboardBlockPicker: View {
                     }
                     .onMove { from, to in preferences.move(from: from, to: to, among: shown) }
                 } header: {
-                    SectionHeader(PickerWords.shownTitle)
-                } footer: {
-                    SectionFooter(PickerWords.footer)
+                    InfoHeader(PickerWords.shownTitle, explains: PickerWords.explanation)
                 }
                 // On the SECTION, so it reaches the rows of the `ForEach`
                 // inside (#164).
@@ -1133,7 +1131,7 @@ struct DashboardBlockPicker: View {
     private enum PickerWords {
         static let shownTitle = "Показани"
         static let offeredTitle = "Още блокове"
-        static let footer = "Плъзнете блок, за да го преместите. Блок без данни не се показва."
+        static let explanation = "Плъзнете блок, за да го преместите. Блок без данни не се показва."
         static let moveUp = "Премести нагоре"
         static let moveDown = "Премести надолу"
         static func remove(_ label: String) -> String { "Премахни \(label) от Дом" }

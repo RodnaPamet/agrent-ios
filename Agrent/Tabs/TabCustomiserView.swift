@@ -61,22 +61,20 @@ struct TabCustomiserView: View {
                     }
                     .onMove { from, to in change { chosen.move(fromOffsets: from, toOffset: to) } }
                 } header: {
-                    SectionHeader("В долната лента · \(barCount) от \(AppSurface.capacity)")
+                    // The title counts against the limit, so a full bar is
+                    // said in sight. «ⓘ» explains the limit, and where
+                    // «Задачи» went, which this list no longer offers.
+                    InfoHeader("В долната лента · \(barCount) от \(AppSurface.capacity)",
+                               explains: "iOS показва най-много \(AppSurface.capacity) раздела. «Дом» е винаги в средата, в златния бутон. "
+                                   + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
                 } footer: {
                     SectionFooter {
-                        VStack(alignment: .leading, spacing: 6) {
-                            // Says the constraint rather than letting a farmer
-                            // discover it by having a tap do nothing — and where
-                            // «Задачи» went, which this list no longer offers.
-                            Text("iOS показва най-много \(AppSurface.capacity) раздела. «Дом» е винаги в средата, в златния бутон. "
-                               + "«Задачи» и всичко останало са в менюто горе вляво и остават достъпни.")
-                            // And, only where it can happen, why a removal
-                            // brings a screen up: the person's web bar has more.
-                            if !waiting.isEmpty {
-                                Text("В уеб приложението лентата Ви има още: "
-                                   + waiting.map(\.label).joined(separator: ", ")
-                                   + ". Ако махнете раздел тук, на мястото му идва следващият.")
-                            }
+                        // Only where it can happen, why a removal brings a
+                        // screen up: the person's web bar has more.
+                        if !waiting.isEmpty {
+                            Text("В уеб приложението лентата Ви има още: "
+                               + waiting.map(\.label).joined(separator: ", ")
+                               + ". Ако махнете раздел тук, на мястото му идва следващият.")
                         }
                     }
                 }
@@ -203,7 +201,7 @@ struct TabCustomiserView: View {
         // unavailable: `.disabled` dims a button's own style, and an
         // explicit `.foregroundStyle(.green)` overrides that dimming — so
         // the first version showed a bright green plus that did nothing,
-        // which is the exact failure the footer text was added to prevent.
+        // which is the exact failure the count in the title is there to prevent.
         // Caught by screenshotting the sheet at 5 of 5.
         let canAdd = barCount < AppSurface.capacity
         let enabled = inBar || canAdd

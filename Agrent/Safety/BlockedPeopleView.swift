@@ -24,7 +24,13 @@ struct BlockedPeopleView: View {
                         .disabled(store.unblocking != nil)
                     }
                 } footer: {
-                    SectionFooter(store.failure ?? SafetyText.blockedFooter)
+                    SectionFooter {
+                        if let failure = store.failure {
+                            Text(failure)
+                        } else {
+                            FoldedNote(SafetyText.blockedFooter)
+                        }
+                    }
                 }
                 .pageRow()
             }

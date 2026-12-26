@@ -400,6 +400,16 @@ final class FarmBrandTests: XCTestCase {
         }
     }
 
+    /// Why «Избери адрес» is off stays in sight; what an address is folds
+    /// behind «ⓘ», and only while the button works.
+    func testABlockedAddressSaysWhyInSight() {
+        XCTAssertEqual(PublicProfileView.addressBlocked(nil), PublicProfileView.addressAfterSave)
+        var down = FarmBrandDraft(handle: "pobeda")
+        down.removedByModeration = true
+        XCTAssertEqual(PublicProfileView.addressBlocked(down), PublicProfileView.addressHeld)
+        XCTAssertNil(PublicProfileView.addressBlocked(FarmBrandDraft(handle: "pobeda")))
+    }
+
     /// agri-saas #3910: every owner is suspended or being deleted.
     func testAFarmWithoutAnActiveOwnerIsToldWhyItCannotPublish() {
         let text = UserMessage.httpText(status: 409, code: "FARM_BRAND_NO_ACTIVE_OWNER", message: "No active owner.")

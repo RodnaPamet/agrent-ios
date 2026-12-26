@@ -81,7 +81,7 @@ struct ProfileView: View {
                 }
             } footer: {
                 SectionFooter {
-                    if me.user != nil { Text(AccountPicture.note) }
+                    if me.user != nil { FoldedNote(AccountPicture.note) }
                 }
             }
             .pageRow()
@@ -136,7 +136,12 @@ struct ProfileView: View {
                 }
             } footer: {
                 SectionFooter {
-                    Text(permission.standing == .refused ? PushText.refusedNote : PushText.switchOnNote)
+                    // Why the switch is off stays in sight.
+                    if permission.standing == .refused {
+                        Text(PushText.refusedNote)
+                    } else {
+                        FoldedNote(PushText.switchOnNote)
+                    }
                 }
             }
             .pageRow()
@@ -170,7 +175,7 @@ struct ProfileView: View {
                         digestOn = digest.on
                     }
                 } footer: {
-                    SectionFooter { Text(ChannelDigestSwitch.note) }
+                    SectionFooter { FoldedNote(ChannelDigestSwitch.note) }
                 }
                 .pageRow()
                 .alert(ChannelDigestSwitch.failedTitle, isPresented: Bindable(digest).showsFailure,
@@ -186,7 +191,7 @@ struct ProfileView: View {
             Section {
                 EpordReminderSwitch()
             } footer: {
-                SectionFooter { Text(EpordReminder.switchNote) }
+                SectionFooter { FoldedNote(EpordReminder.switchNote) }
             }
             .pageRow()
 

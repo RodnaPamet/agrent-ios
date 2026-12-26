@@ -30,7 +30,7 @@ struct ActivityCorrectionForm: View {
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     .tint(Palette.DatePill.tint)
             } footer: {
-                SectionFooter(Self.keptNote)
+                FoldedNote(Self.keptNote)
             }
 
             if draft.isHarvest {
@@ -41,9 +41,7 @@ struct ActivityCorrectionForm: View {
                             .multilineTextAlignment(.trailing)
                     }
                 } header: {
-                    SectionHeader("Прибрано, кг")
-                } footer: {
-                    SectionFooter(Self.harvestNote)
+                    InfoHeader("Прибрано, кг", explains: Self.harvestNote)
                 }
             }
 
@@ -72,7 +70,7 @@ struct ActivityCorrectionForm: View {
                         .accessibilityInputLabels(A11y.spokenNames(Self.otherBlockTitle, "Друг блок", "Another block"))
                     }
                 } footer: {
-                    SectionFooter(Self.otherBlockNote)
+                    FoldedNote(Self.otherBlockNote)
                 }
             }
 
@@ -106,10 +104,14 @@ struct ActivityCorrectionForm: View {
             }
 
             Section {
-                Text(problems.first?.text ?? Self.nextNote)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let problem = problems.first {
+                    Text(problem.text)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    FoldedNote(Self.nextNote)
+                }
             }
         }
         .inlineTitle(TreatmentCorrectionFlow.title)

@@ -196,7 +196,7 @@ struct TreatmentSavedView: View {
             .disabled(generating)
             .accessibilityInputLabels(A11y.spokenNames("Изтегли PDF", "Изтегли", "Download PDF", "Download"))
         } footer: {
-            SectionFooter(Self.documentNote)
+            FoldedNote(Self.documentNote)
         }
     }
 

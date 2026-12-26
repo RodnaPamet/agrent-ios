@@ -561,7 +561,10 @@ struct ParcelHistoryView: View {
             .padding(.vertical, 6)
         case .loaded(let reading, let freshness):
             VStack(alignment: .leading, spacing: 16) {
-                FoldingTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont, open: $riskOpen)
+                // Behind «ⓘ» by the title: the reading below is one button
+                // (it asks the assistant), which can hold no button of its own.
+                FoldingTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont, open: $riskOpen,
+                             explains: [RiskExplanation.moistureNote])
                 if riskOpen { riskDetails(reading, freshness) }
             }
             .padding(.vertical, 6)
@@ -675,10 +678,6 @@ struct ParcelHistoryView: View {
                             .foregroundStyle(Palette.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(RiskExplanation.moistureNote)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             // How even the field is (#562 stage 2), over the visible part:
@@ -705,7 +704,6 @@ struct ParcelHistoryView: View {
         clauses += ParcelRiskReadings.spoken(reading, freshness)
         clauses.append(rainWords(reading))
         clauses += explanation(reading, freshness).map { Optional($0) }
-        clauses.append(RiskExplanation.moistureNote)
         clauses += evenness(reading).map { Optional($0) }
         return A11y.sentence(clauses)
     }

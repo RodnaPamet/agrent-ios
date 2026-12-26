@@ -53,7 +53,14 @@ struct AdminPricesView: View {
                     DatePicker("Ден", selection: $store.day, in: ...Date(), displayedComponents: .date)
                         .tint(Palette.DatePill.tint)
                 } footer: {
-                    SectionFooter(Self.dayNote)
+                    // The reach is said before «Запази»; which price stood
+                    // there before is background.
+                    SectionFooter {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(Self.dayNote)
+                            FoldedNote(Self.beforeNote)
+                        }
+                    }
                 }
                 rows("Култури", store.cropRows)
                 rows("Торове и гориво", store.inputRows)
@@ -111,7 +118,9 @@ struct AdminPricesView: View {
     }
 
     private static let dayNote =
-        "Въведената цена важи за всички стопанства, докато не бъде изчистена. Преди нея е само цена от ZarnoBorsa от последните 7 дни."
+        "Въведената цена важи за всички стопанства, докато не бъде изчистена."
+    private static let beforeNote =
+        "Преди нея е само цена от ZarnoBorsa от последните 7 дни."
 }
 
 /// One commodity: its field, what it is typed in, and what it would replace.

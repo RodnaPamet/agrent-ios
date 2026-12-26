@@ -88,9 +88,10 @@ struct AdminView: View {
                     Section {
                         FarmLogoRows(slug: slug)
                     } header: {
-                        SectionHeader(FarmLogoWords.title)
+                        InfoHeader(FarmLogoWords.title, explains: FarmLogoWords.withoutLogo)
                     } footer: {
-                        SectionFooter { Text(FarmLogoWords.note) }
+                        // Who sees it, before it is uploaded.
+                        SectionFooter(FarmLogoWords.note)
                     }
                     .pageRow()
                 }

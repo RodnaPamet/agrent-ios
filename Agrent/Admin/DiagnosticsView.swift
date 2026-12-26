@@ -64,13 +64,10 @@ struct DiagnosticsView: View {
                 fact("X-Agrent-Client", value: ClientHeader.value ?? "Не се изпраща")
                 fact(ClientHeader.contractVersionHeader, value: String(ClientHeader.contractVersion))
             } header: {
-                SectionHeader("Сесия")
-            } footer: {
-                SectionFooter {
-                    // What "fresh" means, once, because the measurement depends
-                    // on it: a cached `/me` from disk never moves this time.
-                    Text("Часът, в който приложението е приело флаговете от сървъра. Отговор от кеша не го променя.")
-                }
+                // What "fresh" means, once, because the measurement depends
+                // on it: a cached `/me` from disk never moves this time.
+                InfoHeader("Сесия",
+                           explains: "Часът, в който приложението е приело флаговете от сървъра. Отговор от кеша не го променя.")
             }
             .pageRow()
         }

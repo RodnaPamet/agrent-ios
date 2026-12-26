@@ -88,9 +88,7 @@ struct CalendarOverrideEditor: View {
                     MonthDayPicker(label: CalendarOverridesText.fromLabel, value: $draft.from)
                     MonthDayPicker(label: CalendarOverridesText.toLabel, value: $draft.to)
                 } header: {
-                    SectionHeader(CalendarOverridesText.datesLabel)
-                } footer: {
-                    SectionFooter(CalendarOverridesText.datesHint)
+                    InfoHeader(CalendarOverridesText.datesLabel, explains: CalendarOverridesText.datesHint)
                 }
                 Section {
                     TextField(CalendarOverridesText.basisLabel, text: $basis,
@@ -181,7 +179,8 @@ private struct MonthDayPicker: View {
 /// The console's words, in plain Bulgarian (owner, 2026-11-13).
 enum CalendarOverridesText {
     static let title = "Календар: поправки"
-    static let intro = "Поправка или нов срок важи за всички стопанства веднага. Вместо източник се пише основание, а срокът се показва с «Коригирано от Agrent»."
+    static let intro = "Поправка или нов срок важи за всички стопанства веднага."
+    static let basisNote = "Вместо източник се пише основание, а срокът се показва с «Коригирано от Agrent»."
     static let empty = "Няма поправки. Всички срокове са по МЗХ."
     static let liveTitle = "В сила"
     static let new = "Нова поправка"

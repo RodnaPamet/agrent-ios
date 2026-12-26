@@ -34,7 +34,7 @@ struct SignInMethodsView: View {
                             remove: { removing = method.provider; confirmingRemoval = true })
                     }
                 } footer: {
-                    SectionFooter(SignInMethodsText.intro)
+                    SectionFooter { FoldedNote(SignInMethodsText.intro) }
                 }
                 .pageRow()
             }

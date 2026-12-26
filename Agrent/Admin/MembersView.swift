@@ -90,17 +90,17 @@ struct MembersView: View {
         case .loaded(let all, _) where all.isEmpty:
             EmptyView()
         case .loaded(let all, _):
+            let returned = all.contains { $0.delivery != .pending }
             Section {
                 ForEach(all) { invite in InviteRow(invite: invite) }
             } header: {
-                SectionHeader("Покани")
+                SectionHeader {
+                    if returned { Text("Покани") } else { InfoHeader("Покани", explains: Self.pendingNote) }
+                }
             } footer: {
+                // What to do about a returned one stays in sight.
                 SectionFooter {
-                    if all.contains(where: { $0.delivery != .pending }) {
-                        Text(Self.notDeliveredNote)
-                    } else {
-                        Text(Self.pendingNote)
-                    }
+                    if returned { Text(Self.notDeliveredNote) }
                 }
             }
         }

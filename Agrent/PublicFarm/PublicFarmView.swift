@@ -121,7 +121,7 @@ struct PublicFarmView: View {
                             .foregroundStyle(Palette.secondaryText)
                             .textSelection(.enabled)
                     } footer: {
-                        SectionFooter { Text(PublicFarmText.addressNote) }
+                        FoldedNote(PublicFarmText.addressNote)
                     }
                 }
                 .pageRow()

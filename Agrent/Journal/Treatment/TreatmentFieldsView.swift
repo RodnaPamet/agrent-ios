@@ -69,9 +69,9 @@ struct TreatmentFieldsView: View {
                                   prompt: .fieldPrompt(Self.phenophaseExample))
                             .accessibilityInputLabels(A11y.spokenNames("Фенофаза", "BBCH", "Growth stage"))
                     } header: {
-                        SectionHeader("Фенофаза/BBCH")
+                        InfoHeader("Фенофаза/BBCH", explains: Self.phenophaseNote)
                     } footer: {
-                        SectionFooter(Self.phenophaseNote)
+                        SectionFooter(Self.phenophaseOptional)
                     }
                 }
 
@@ -89,17 +89,13 @@ struct TreatmentFieldsView: View {
                                 .accessibilityLabel(draft.earliestHarvest.map(BgDate.full) ?? "не е изчислена")
                         }
                     } header: {
-                        SectionHeader("Карантинен срок")
-                    } footer: {
-                        SectionFooter(Self.harvestNote)
+                        InfoHeader("Карантинен срок", explains: Self.harvestNote)
                     }
 
                     Section {
                         MenuPicker("Техника", selection: $draft.technique, value: draft.technique.label) {
                             ForEach(ApplicationTechnique.allCases) { Text($0.label).tag($0) }
                         }
-                    } footer: {
-                        SectionFooter("Техниката се записва в ДНЕВНИКА така, както е избрана.")
                     }
                 }
             }
@@ -112,9 +108,7 @@ struct TreatmentFieldsView: View {
                             .multilineTextAlignment(.trailing)
                     }
                 } header: {
-                    SectionHeader("Прибрано, кг")
-                } footer: {
-                    SectionFooter(Self.harvestKgNote)
+                    InfoHeader("Прибрано, кг", explains: Self.harvestKgNote)
                 }
             }
 
@@ -125,10 +119,7 @@ struct TreatmentFieldsView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text(Self.areaNote)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    FoldedNote(Self.areaNote)
                 }
             }
         }
@@ -209,11 +200,13 @@ struct TreatmentFieldsView: View {
     /// It read «BBCH 31 или братене» until the owner asked (2026-11-15), and
     /// 31 is the start of «вретенене», a different stage.
     static let phenophaseExample = "напр. BBCH 25 или братене"
+    /// In sight: nothing else on the form says a field may stay empty.
+    static let phenophaseOptional = "По избор."
     /// Where it goes, as the farmer will see it on the printed sheet
     /// (agri-saas #2089): not in the chemical table, which has no such
     /// column, but in the scouting table's «Фенофаза/BBCH», on a row marked
     /// as derived from the treatment rather than a separate inspection.
-    static let phenophaseNote = "По избор. В ДНЕВНИКА се отпечатва в таблицата за обследване, "
+    static let phenophaseNote = "В ДНЕВНИКА се отпечатва в таблицата за обследване, "
         + "на ред, отбелязан като изведен от мероприятието."
     static let harvestNote =
         "Най-ранната дата за прибиране е датата на третирането плюс карантинния срок."

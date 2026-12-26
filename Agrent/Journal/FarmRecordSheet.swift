@@ -35,12 +35,7 @@ struct FarmRecordSheet: View {
                         ForEach(campaigns) { Text(Self.years($0)).tag($0) }
                     }
                 } footer: {
-                    SectionFooter {
-                        // Hyphenated where AX5 has to break its first word
-                        // (`SoftHyphens`); spoken as written.
-                        Text(SoftHyphens.display(Self.campaignNote))
-                            .accessibilityLabel(Self.campaignNote)
-                    }
+                    FoldedNote(Self.campaignNote)
                 }
 
                 if nothingRecorded {

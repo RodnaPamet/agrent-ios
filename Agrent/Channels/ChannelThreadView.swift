@@ -321,7 +321,7 @@ struct ChannelComposer: View {
                             .disabled(hasMedia)
                     }
                 } footer: {
-                    SectionFooter(isReply
+                    FoldedNote(isReply
                         ? "Отговорът се показва и като отделна публикация в канала."
                         : "Въпросът може да бъде отбелязан като решен от вас.")
                 }

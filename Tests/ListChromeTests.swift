@@ -5,7 +5,9 @@ import XCTest
 /// system's own greys or its menu picker:
 ///
 ///   - a section's title is `Section(titled:)`, and a `header:` / `footer:`
-///     closure opens with `SectionHeader` / `SectionFooter` — the system
+///     closure opens with `SectionHeader` / `SectionFooter`, or with
+///     `InfoHeader` / `FoldedNote`, which fold an explanation behind «ⓘ» in
+///     the same colours (`Design/InfoToggle.swift`) — the system
 ///     draws a bare one in `secondaryLabel`, 3.29:1 on the light page;
 ///   - every `TextField` has a `prompt: .fieldPrompt(…)` — without one the
 ///     title is drawn in `placeholderText`, about 1.9:1 on the light card;
@@ -58,7 +60,7 @@ final class ListChromeTests: XCTestCase {
     private static let systemSection = #"(?<![A-Za-z.])Section\((?!titled:|items:)"#
 
     /// A header or footer closure that does not open with the house view.
-    private static let bareChrome = #"\}\s*(header|footer):\s*\{(?!\s*Section(Header|Footer)\b)"#
+    private static let bareChrome = #"\}\s*(header|footer):\s*\{(?!\s*(Section(Header|Footer)|InfoHeader|FoldedNote)\b)"#
 
     private static let labeledContent = #"(?<![A-Za-z])LabeledContent\b"#
     private static let picker = #"(?<![A-Za-z])Picker\("#
@@ -104,7 +106,7 @@ final class ListChromeTests: XCTestCase {
         }.map(\.0)
         XCTAssertEqual(offenders, [],
                        "a bare section title is drawn in secondaryLabel (3.29:1 on the light page) — "
-                     + "use Section(titled:), SectionHeader or SectionFooter")
+                     + "use Section(titled:), SectionHeader, SectionFooter, InfoHeader or FoldedNote")
         let house = sources.map { Self.count(#"Section\(titled:|Section(Header|Footer)\b"#, in: $0.1) }
             .reduce(0, +)
         XCTAssertGreaterThanOrEqual(house, 60, "the ~60 headers and footers of #159")
@@ -127,7 +129,7 @@ final class ListChromeTests: XCTestCase {
     func testHeadingsAreTheHouseOnes() {
         let sources = appSources()
         let offenders = sources.filter {
-            $0.0 != "FormChrome.swift" && !Self.screenTitles.contains($0.0)
+            !["FormChrome.swift", "InfoToggle.swift"].contains($0.0) && !Self.screenTitles.contains($0.0)
                 && Self.count(Self.headerTrait, in: $0.1) != 0
         }.map(\.0).sorted()
         XCTAssertEqual(offenders, [],
@@ -237,6 +239,8 @@ final class ListChromeTests: XCTestCase {
         XCTAssertEqual(Self.count(Self.bareChrome, in: "} footer: {\n    if a { Text(\"b\") }\n}"), 1)
         XCTAssertEqual(Self.count(Self.bareChrome, in: "} header: {\n    SectionHeader(\"Файл\")\n}"), 0)
         XCTAssertEqual(Self.count(Self.bareChrome, in: "} footer: { SectionFooter { x } }"), 0)
+        XCTAssertEqual(Self.count(Self.bareChrome, in: "} header: {\n    InfoHeader(\"Срок\", explains: \"a\")\n}"), 0)
+        XCTAssertEqual(Self.count(Self.bareChrome, in: "} footer: { FoldedNote(\"a\") }"), 0)
 
         XCTAssertEqual(Self.count(Self.headerTrait, in: "Text(\"Коментари\")\n    .accessibilityAddTraits(.isHeader)"), 1)
         XCTAssertEqual(Self.count(Self.headerTrait, in: ".accessibilityAddTraits(.isButton)"), 0)

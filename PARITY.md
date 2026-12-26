@@ -1952,6 +1952,12 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
   An expired zone order and a parcel at the zone's edge stay in sight.
 - The zone's legend on the parcel's map is its own short dashed line until it
   is pressed. The website still shows these texts open.
+- Every other page the same evening: `InfoHeader` beside a section's title,
+  `FoldedNote` where there is none. A text that only repeated its title is gone.
+- **In sight on purpose**, though they read like explanations: what an empty
+  area field writes in the diary, the duty to announce a spraying in ЕПОРД,
+  «не го събирайте с платеното» on the stock, how long conversations are kept,
+  the agronomic calendar's approximate dates, a slope's approximate figures.
 
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
@@ -2344,7 +2350,7 @@ be read outdoors fails before any parity gap matters.
 - The owner read «Влага: Стрес» on a farmer's field after a week of non-stop rain. Two causes:
   - the reading is from the last clear pass, before the rain;
   - NDMI is water in the leaves, so a bare field reads low however wet the soil is.
-- **Under «Влага»** on a parcel's history: «Влагата (NDMI) е водата в растенията, не в почвата.» Not on Риск's rows, where it would repeat per parcel.
+- **Behind «ⓘ» by «Риск»** (under «Влага» until 2026-12-26) on a parcel's history: «Влагата (NDMI) е водата в растенията, не в почвата.» Not on Риск's rows, where it would repeat per parcel.
 - **Under the explanation:** «След 28 октомври е валяло 42 мм, а снимката е отпреди това.»
   - Open-Meteo's free tier (the block map's choice), hourly rain at the parcel's middle.
   - Counted from the day after the picture, up to now.

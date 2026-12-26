@@ -18,7 +18,6 @@ struct TaskLibraryView: View {
 
     static let title = "Библиотека със задачи"
     static let blank = "Празна задача"
-    static let blankHint = "Започнете от нищо."
     static let ownTitle = "Шаблони на стопанството"
     static let standardTitle = "Стандартни задачи"
     static let searchPrompt = "Търсете задача…"
@@ -58,18 +57,13 @@ struct TaskLibraryView: View {
     /// library that failed to load still opens an empty form.
     private var blankRow: some View {
         Button { onChoose(.blank) } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(Self.blank, systemImage: "square.and.pencil")
-                    .font(.headline)
-                    .foregroundStyle(Palette.Gold.text)
-                Text(Self.blankHint)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.secondaryText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Palette.Surface.card, in: RoundedRectangle(cornerRadius: 12))
-            .contentShape(Rectangle())
+            Label(Self.blank, systemImage: "square.and.pencil")
+                .font(.headline)
+                .foregroundStyle(Palette.Gold.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(Palette.Surface.card, in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

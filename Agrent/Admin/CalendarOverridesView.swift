@@ -12,10 +12,14 @@ struct CalendarOverridesView: View {
     var body: some View {
         List {
             Section {
-                Text(CalendarOverridesText.intro)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    // The reach is said before anything is changed.
+                    Text(CalendarOverridesText.intro)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    FoldedNote(CalendarOverridesText.basisNote)
+                }
             }
             .pageRow()
             if let failure = store.failure {

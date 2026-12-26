@@ -242,21 +242,23 @@ struct NewCropSeasonSheet: View {
                 }
             }
         } header: {
-            SectionHeader("Добив")
+            InfoHeader("Добив", explains: yieldHint)
         } footer: {
             SectionFooter {
-                if let decares {
-                    Text(Self.recorded(target, against: starting)
-                         + "Въведете килограма на декар или общо за парцела (\(Self.text(decares)) дка); другото се изчислява.")
-                } else {
-                    Text(Self.recorded(target, against: starting) + "Килограма на декар.")
-                }
+                // What this replaces stays in sight; how to fill it in does not.
+                let before = Self.recorded(target, against: starting)
+                if !before.isEmpty { Text(before) }
             }
         }
         .onChange(of: perDcaText) {
             guard focus != .total, let decares else { return }
             totalText = yieldValue.map { Self.text($0 * decares / 1000) } ?? ""
         }
+    }
+
+    private var yieldHint: String {
+        guard let decares else { return "Килограма на декар." }
+        return "Въведете килограма на декар или общо за парцела (\(Self.text(decares)) дка); другото се изчислява."
     }
 
     /// The dates and the note that were said, to check or take out.

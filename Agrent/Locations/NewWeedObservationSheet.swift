@@ -116,8 +116,6 @@ struct NewWeedObservationSheet: View {
                     SectionFooter {
                         if let failure {
                             Text(failure).foregroundStyle(Palette.error)
-                        } else {
-                            Text(ParcelHistoryCopy.fieldWeedsHint)
                         }
                     }
                 }

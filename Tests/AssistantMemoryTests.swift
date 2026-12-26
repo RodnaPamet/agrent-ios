@@ -341,12 +341,16 @@ final class AssistantMemoryTests: XCTestCase {
     /// is offered with nothing listed, as it also deletes what the list
     /// never shows.
     func testDeletingIsForGoodAndEverythingCanAlwaysBeCleared() throws {
-        XCTAssertFalse(AssistantMemoryText.listNote.contains("не се запомня отново"))
-        XCTAssertTrue(AssistantMemoryText.listNote.contains("Ако го споменете отново, може пак да бъде запомнено."))
-        XCTAssertTrue(UserMessage.isBulgarianSentence(AssistantMemoryText.listNote))
+        for text in [AssistantMemoryText.listNote, AssistantMemoryText.listDeletes] {
+            XCTAssertFalse(text.contains("не се запомня отново"))
+            XCTAssertTrue(UserMessage.isBulgarianSentence(text))
+        }
+        XCTAssertTrue(AssistantMemoryText.listDeletes.contains("Ако го споменете отново, може пак да бъде запомнено."))
         let view = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Agrent/Assistant/AssistantMemoryView.swift"),
                               encoding: .utf8)
+        // In sight, not behind «ⓘ» with the rest: a swipe asks nothing first.
+        XCTAssertTrue(view.contains("SectionFooter(AssistantMemoryText.listDeletes)"))
         let empty = try XCTUnwrap(view.range(of: "case .loaded where points.points.isEmpty:"), "positive control")
         let next = try XCTUnwrap(view.range(of: "case .loaded:", range: empty.upperBound..<view.endIndex))
         XCTAssertTrue(view[empty.upperBound..<next.lowerBound]

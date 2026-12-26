@@ -944,10 +944,11 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(correct.waitForExistence(timeout: 5), "the treatment offers no «Коригирай»")
         correct.tap()
 
-        // The product section's own line, near the top: the parcel rows
-        // further down may not be built yet.
+        // The product section's own «ⓘ», near the top (its line is folded
+        // behind it, 2026-12-26): the parcel rows further down may not be
+        // built yet. Any case: a section header may be read uppercased.
         let locked = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "С корекция се избира продукт"))
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Пояснение: Препарат"))
             .firstMatch
         guard locked.waitForExistence(timeout: 10) else {
             XCTFail("«Коригирай» opened without its definition:\n\(app.debugDescription)")
@@ -2911,8 +2912,9 @@ final class A11yShotsTests: XCTestCase {
         // How even the field is (#562 stage 2), over the visible part only.
         XCTAssertTrue(risk.label.contains("от видимата част на парцела"), "no evenness: \(risk.label)")
         XCTAssertTrue(risk.label.contains("Най-слаба е северозападната част"), "no weakest part: \(risk.label)")
-        // What «Влага» measures, and the rain since the picture (owner, 2026-11-08).
-        XCTAssertTrue(risk.label.contains("водата в растенията, не в почвата"), "no moisture note: \(risk.label)")
+        // What «Влага» measures is behind the title's «ⓘ» (owner, 2026-12-26);
+        // the rain since the picture stays in the reading (2026-11-08).
+        XCTAssertTrue(app.buttons["Пояснение: Риск"].exists, "no «ⓘ» by «Риск»\n\(app.debugDescription)")
         let rained = NSPredicate(format: "label CONTAINS %@", "е валяло 42")
         XCTAssertTrue(app.buttons.matching(rained).firstMatch.waitForExistence(timeout: 10),
                       "no rain since the picture\n\(risk.label)")

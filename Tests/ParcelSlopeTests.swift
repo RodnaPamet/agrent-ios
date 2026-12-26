@@ -51,13 +51,16 @@ final class ParcelSlopeTests: XCTestCase {
         XCTAssertEqual(w.dzes, ["до 5%: 5%", "5–10%: 15%", "над 10%: 80%"])
         XCTAssertEqual(w.programme, ["под 3°: 5%", "3–6°: 20%", "6–12°: 70%", "над 12°: 5%"])
         XCTAssertTrue(w.notes.contains("Изчислено от 412 точки през около 26 м."))
-        XCTAssertFalse(w.notes.contains("Изчислено на малко точки — проверете на място."))
+        XCTAssertNil(w.caution)
         XCTAssertTrue(w.credit.hasPrefix("Наклон по Copernicus GLO-30"))
     }
 
     func testFewPointsSaySo() async throws {
         let few = measured.replacingOccurrences(of: #""lowConfidence":false"#, with: #""lowConfidence":true"#)
         let fewSlope = try await slope(few)
-        XCTAssertTrue(SlopeWords(fewSlope).notes.contains("Изчислено на малко точки — проверете на място."))
+        let words = SlopeWords(fewSlope)
+        XCTAssertEqual(words.caution, "Изчислено на малко точки — проверете на място.")
+        // The notes are folded behind «ⓘ»; a warning among them would be too.
+        XCTAssertFalse(words.notes.contains { $0.contains("малко точки") })
     }
 }

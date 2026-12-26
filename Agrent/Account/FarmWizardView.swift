@@ -190,10 +190,6 @@ struct FarmWizardView: View {
                     .textInputAutocapitalization(.words)
                     .padding(12)
                     .background(Palette.Surface.card, in: RoundedRectangle(cornerRadius: 10))
-                Text(FarmWizardText.farmNameHelp)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if model.needsAgeDeclaration {
                 AgeDeclarationToggle(isOn: $model.ageDeclared)
@@ -342,7 +338,6 @@ enum FarmWizardText {
     static let eikChecking = "Проверяваме…"
     static let farmNameTitle = "Име на стопанството"
     static let farmNameLabel = "Име"
-    static let farmNameHelp = "Така ще се нарича стопанството Ви в Agrent."
     static let doneTitle = "Стопанството Ви е онлайн"
     static let doneOpen = "Към стопанството"
     static let doneIdentityPending = "ЕИК-ът Ви е подаден за проверка. Ще го отбележим като потвърден, "

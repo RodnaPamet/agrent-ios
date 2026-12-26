@@ -49,10 +49,7 @@ struct NewsPreferencesView: View {
     private func topics(_ catalogue: NewsTagCatalogue) -> some View {
         PageForm {
             Section {
-                Text("Новините показват само избраните теми, а „Всички“ над тях — всичко. Без избрани теми се показват всички новини.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                FoldedNote("Новините показват само избраните теми, а „Всички“ над тях — всичко. Без избрани теми се показват всички новини.")
             }
 
             if !store.preferencesRead, let message = store.preferencesReadError {

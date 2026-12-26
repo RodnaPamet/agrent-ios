@@ -77,7 +77,7 @@ private struct PromotionsScreen: View {
                                       openPage: { page = InAppPage(url: $0) })
                     }
                 } footer: {
-                    SectionFooter { Text(PromotionsText.note) }
+                    FoldedNote(PromotionsText.note)
                 }
                 .pageRow()
             }

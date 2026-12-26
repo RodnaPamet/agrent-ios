@@ -20,7 +20,7 @@ struct MyReportsView: View {
                     }
                     ForEach(rows) { MyReportRow(report: $0) }
                 } footer: {
-                    SectionFooter(SafetyText.reportsFooter)
+                    FoldedNote(SafetyText.reportsFooter)
                 }
                 .pageRow()
             }
