@@ -65,6 +65,5 @@ final class TabloRevampTests: XCTestCase {
         XCTAssertEqual(DashboardWords.wind(3.6), "4 м/с")
         XCTAssertEqual(DashboardWords.millimetres(41.96), "42 мм")
         XCTAssertEqual(DashboardBlock.weather.label, "Времето")
-        XCTAssertEqual(DashboardBlock.rainfall.label, "Валежи")
     }
 }

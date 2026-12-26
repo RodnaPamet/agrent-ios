@@ -109,7 +109,7 @@ final class A11yShotsTests: XCTestCase {
     /// nothing to its defaults either way: the next manual launch sees the
     /// simulator's own choice.
     private static let homeBlocks = [
-        "-dashboard.blocks", "(news, weather, rainfall, grainPrice, costs, mzhDocuments, campaign, tasks)",
+        "-dashboard.blocks", "(news, weather, grainPrice, costs, mzhDocuments, campaign, tasks)",
         "-dashboard.nachaloSet2026", "YES",
     ]
 
@@ -2485,10 +2485,12 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         let chart = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 48 часа'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 10 дни'")).firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 20), "no temperature chart on «Дом»\n\(app.debugDescription)")
-        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
-        let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        // The chart is ten days wide and slides, so a tenth of it is about
+        // what shows.
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+        let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
         start.press(forDuration: 0.6, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1.0)
         // Responsive: the menu opens within a few seconds. A hung main thread
         // fails this rather than the run hanging silently.
@@ -2696,7 +2698,7 @@ final class A11yShotsTests: XCTestCase {
         // cost the AX5 variant 29b and 29c. Not `reveal` itself: it only
         // swipes up, and on a Pro Max the chart is past the top by now.
         let temperature = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 48 часа'")).firstMatch
+            .matching(NSPredicate(format: "label BEGINSWITH 'Температура през следващите 10 дни'")).firstMatch
         if temperature.waitForExistence(timeout: 10) {
             XCTAssertTrue(temperature.label.hasSuffix("най-ниско \u{2212}2°."),
                           "the fixture's frost night is not said: «\(temperature.label)»")

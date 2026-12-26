@@ -43,6 +43,12 @@ enum ChartScrub {
         return dates[min(max(here + offset, 0), dates.count - 1)]
     }
 
+    /// Where a plot wider than the screen shows: the part inside the scroll
+    /// view's window, or the whole plot should the two not meet.
+    static func showing(plot: ClosedRange<CGFloat>, window: ClosedRange<CGFloat>) -> ClosedRange<CGFloat> {
+        plot.overlaps(window) ? plot.clamped(to: window) : plot
+    }
+
     /// Which side of the held line the card goes: away from the finger, so
     /// the finger never covers what it reads, and inside the chart, so a
     /// List row never clips it.
@@ -87,6 +93,8 @@ private struct ChartScrubModifier: ViewModifier {
     let onTap: (() -> Void)?
     let reading: (Date) -> ChartReading?
 
+    @Environment(\.chartSlides) private var slides
+
     @State private var held: Date?
     @State private var cardWidth: CGFloat = 0
 
@@ -99,7 +107,8 @@ private struct ChartScrubModifier: ViewModifier {
                             hold(at: point, proxy: proxy, geometry: geometry)
                         }
                         if let held, let shown = reading(held), let plot = proxy.plotFrame {
-                            marker(shown, proxy: proxy, plot: geometry[plot])
+                            marker(shown, proxy: proxy, plot: geometry[plot],
+                                   showing: showing(geometry[plot], in: geometry))
                                 .allowsHitTesting(false)
                         }
                     }
@@ -131,9 +140,17 @@ private struct ChartScrubModifier: ViewModifier {
         if nearest != held { held = nearest }
     }
 
+    /// The part of the plot on screen: all of it, or what a `SlidingChart`
+    /// has slid into view.
+    private func showing(_ plot: CGRect, in geometry: GeometryProxy) -> ClosedRange<CGFloat> {
+        guard slides, let window = geometry.bounds(of: .scrollView(axis: .horizontal)) else { return plot.minX...plot.maxX }
+        return ChartScrub.showing(plot: plot.minX...plot.maxX, window: window.minX...window.maxX)
+    }
+
     /// The held point: a dashed line down the plot, a dot on each line, and
     /// the card beside it.
-    private func marker(_ shown: ChartReading, proxy: ChartProxy, plot: CGRect) -> some View {
+    private func marker(_ shown: ChartReading, proxy: ChartProxy, plot: CGRect,
+                        showing: ClosedRange<CGFloat>) -> some View {
         let x = (proxy.position(forX: shown.date) ?? 0) + plot.minX
         return ZStack(alignment: .topLeading) {
             Path { path in
@@ -154,7 +171,8 @@ private struct ChartScrubModifier: ViewModifier {
 
             card(shown)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cardWidth = $0 }
-                .offset(x: plot.minX + ChartScrub.cardLeading(x: x - plot.minX, width: plot.width, card: cardWidth),
+                .offset(x: showing.lowerBound + ChartScrub.cardLeading(
+                            x: x - showing.lowerBound, width: showing.upperBound - showing.lowerBound, card: cardWidth),
                         y: plot.minY)
         }
     }

@@ -56,6 +56,47 @@ enum WeatherPlace {
         return Point(latitude: lat, longitude: lon, isPhone: false)
     }
 
+    /// A place the farmer can pick: one of the farm's землища, or a block
+    /// whose землище is not known (owner, 2026-12-26).
+    struct Named: Equatable, Sendable, Identifiable {
+        let id: String
+        let title: String
+        let point: Point
+    }
+
+    /// The farm's землища, each at the centre of the blocks that have fields
+    /// in it, in the report's order; then the blocks in none of them, by
+    /// name. Without the report (a role it is withheld from, no signal) that
+    /// is every block, which is still a list to pick from.
+    ///
+    /// The blocks' centre and not each field's: they are a few kilometres
+    /// apart at most, which is finer than a forecast is.
+    static func named(_ report: FieldsByDistrict?, blocks: [Location]) -> [Named] {
+        let outlined = blocks.filter { $0.boundsJson != nil }
+        var placed = Set<String>()
+        var result: [Named] = []
+        for district in report?.districts ?? [] where district.ekatte != nil || district.name?.recorded != nil {
+            let ids = Set(district.fields.map(\.locationId))
+            let here = outlined.filter { ids.contains($0.id) }
+            guard let centre = farmCentre(here) else { continue }
+            placed.formUnion(here.map(\.id))
+            result.append(Named(id: "district:\(district.id)", title: shortTitle(district.title), point: centre))
+        }
+        for block in outlined where !placed.contains(block.id) {
+            guard let centre = farmCentre([block]) else { continue }
+            result.append(Named(id: "block:\(block.id)", title: block.name, point: centre))
+        }
+        return result
+    }
+
+    /// «Синтетично» out of «Синтетично (99871)»: the number tells a farmer
+    /// nothing here, and the dropdown stands beside a title. «Землище 99871»,
+    /// a place with no name, keeps it.
+    static func shortTitle(_ title: String) -> String {
+        let short = title.replacingOccurrences(of: #"\s*\([0-9]{5}\)\s*$"#, with: "", options: .regularExpression)
+        return short.isEmpty ? title : short
+    }
+
     /// Asks once (the system remembers the answer) and starts the updates the
     /// position comes from; Табло stops them when it goes.
     @MainActor

@@ -25,9 +25,10 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// «Новини» as a strip (#715): one headline of the person's feed at a
     /// time, the next every few seconds.
     case news
-    /// The revamped Табло (#671): weather now and ahead, and rainfall.
+    /// The revamped Табло (#671): weather now and ahead. Its rainfall was a
+    /// block of its own until 2026-12-26, when the owner moved it to the
+    /// weather page; a saved arrangement that still names it drops it.
     case weather
-    case rainfall
     case briefing
     case grainPrice
     /// «Разходи» (#715): this campaign's costs, with a graph by month and
@@ -53,7 +54,6 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .news: "Новини"
         case .weather: "Времето"
-        case .rainfall: "Валежи"
         case .briefing: "Сателитно обобщение"
         case .grainPrice: "Цени на моите култури"
         case .costs: "Разходи"
@@ -73,7 +73,6 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .news: "newspaper"
         case .weather: "cloud.sun"
-        case .rainfall: "cloud.rain"
         case .briefing: "sparkles"
         case .grainPrice: "chart.line.uptrend.xyaxis"
         case .costs: "eurosign.circle"
@@ -110,7 +109,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .costs: .calculator
         case .news: .news
-        case .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
+        case .weather, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
              .taskTrend, .tasks, .lowStock, .achievements: nil
         // «Борса», where the inbox and the channels live. The server says a
         // flag is off through each block's `state`, but it refuses
@@ -173,7 +172,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .journal: "JOURNAL"
         case .lowStock: "INVENTORY"
         case .costs: "GRAIN"
-        case .news, .weather, .rainfall, .briefing, .grainPrice, .mzhDocuments, .campaign,
+        case .news, .weather, .briefing, .grainPrice, .mzhDocuments, .campaign,
              .taskTrend, .tasks, .achievements: nil
         // Their gating is in the server's `state`, which says it better.
         case .awaitingAnswer, .topThreads: nil
@@ -199,15 +198,14 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// onto it once (`DashboardPreferences`); the briefing, the journal, the
     /// task trend, low stock and achievements stay off and in the picker.
     ///
-    /// The crop prices ABOVE the rainfall (owner, 2026-12-21: «move prices
-    /// above rainfall in the home page»).
+    /// The rainfall left it on 2026-12-26, for the weather page (owner).
     ///
     /// P10.4's two joined it on 2026-12-21 (owner ruling): what waits for
     /// the person's answer right under the news, the channels' busiest
-    /// threads after the rainfall. Added once to an arrangement already saved
+    /// threads after the prices. Added once to an arrangement already saved
     /// (`DashboardPreferences.withHomeBlocks`).
     static let defaultOrder: [DashboardBlock] = [
-        .news, .awaitingAnswer, .weather, .grainPrice, .rainfall, .topThreads,
+        .news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
         .costs, .mzhDocuments, .campaign, .tasks,
     ]
 
@@ -249,8 +247,8 @@ final class DashboardPreferences {
     /// every phone that already met the set meet it again and lose the
     /// arrangement made since.
     static let homeSetKey = "dashboard.nachaloSet2026"
-    /// Prices moved above the rainfall on a saved arrangement, once.
-    static let pricesAboveRainfallKey = "dashboard.pricesAboveRainfall2026"
+    /// Which place the weather is for, by farm: a землище is one farm's.
+    private static let weatherPlaceKey = "dashboard.weatherPlace"
     /// P10.4's two added to a saved arrangement, once.
     static let homeBlocksKey = "dashboard.homeBlocks2026"
 
@@ -298,16 +296,6 @@ final class DashboardPreferences {
             }
             defaults.set(true, forKey: Self.homeSetKey)
         }
-        // PRICES ABOVE THE RAINFALL (owner, 2026-12-21), once on a saved
-        // arrangement too: the default alone would not reach anybody who has
-        // one, which after #715 is everybody. Only the two trade places —
-        // the rest of the person's order is theirs — and only when the
-        // rainfall came first; the flag keeps a later choice to put it back.
-        if !defaults.bool(forKey: Self.pricesAboveRainfallKey) {
-            arranged = Self.pricesAboveRainfall(arranged)
-            if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
-            defaults.set(true, forKey: Self.pricesAboveRainfallKey)
-        }
         // P10.4'S TWO (owner ruling 2026-12-21), once on a saved arrangement:
         // otherwise only a phone with nothing saved would ever see them, and
         // after #715 every phone has something saved. Each goes where the
@@ -336,19 +324,9 @@ final class DashboardPreferences {
     func reset() {
         defaults.removeObject(forKey: Self.blocksKey)
         defaults.removeObject(forKey: Self.priceCommodityKey)
+        defaults.removeObject(forKey: Self.weatherPlaceKey)
         blocks = DashboardBlock.defaultOrder
         priceCommodity = .wheat
-    }
-
-    /// `.grainPrice` moved to just above `.rainfall` when it came after it;
-    /// anything else unchanged.
-    static func pricesAboveRainfall(_ order: [DashboardBlock]) -> [DashboardBlock] {
-        guard let rain = order.firstIndex(of: .rainfall), let price = order.firstIndex(of: .grainPrice),
-              price > rain else { return order }
-        var moved = order
-        moved.remove(at: price)
-        moved.insert(.grainPrice, at: rain)
-        return moved
     }
 
     /// P10.4's two put into `order` where the default has them: each right
@@ -397,6 +375,20 @@ final class DashboardPreferences {
         reordered.move(fromOffsets: source, toOffset: destination)
         blocks = reordered + blocks.filter { !visible.contains($0) }
         defaults.set(blocks.map(\.rawValue), forKey: Self.blocksKey)
+    }
+
+    /// The place chosen for this farm's weather (`WeatherPlace.Named.id`);
+    /// nil is «Около вас».
+    func weatherPlace(farm: String?) -> String? {
+        guard let farm else { return nil }
+        return defaults.dictionary(forKey: Self.weatherPlaceKey).flatMap { $0[farm] as? String }
+    }
+
+    func setWeatherPlace(_ id: String?, farm: String?) {
+        guard let farm else { return }
+        var places = defaults.dictionary(forKey: Self.weatherPlaceKey) as? [String: String] ?? [:]
+        places[farm] = id
+        defaults.set(places, forKey: Self.weatherPlaceKey)
     }
 
     func select(_ commodity: ChartableCommodity) {

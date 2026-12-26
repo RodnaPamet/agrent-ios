@@ -1,9 +1,10 @@
 import Charts
 import SwiftUI
 
-/// 48 hours of temperature: the weather sheet's first chart (#713), and
-/// «Дом»'s weather card's (owner, 2026-12-03). One chart for both, so the
-/// home screen cannot draw the same hours differently from the sheet.
+/// The temperature by the hour, ten days of it, slid sideways: the weather
+/// page's first chart (#713), and «Дом»'s weather card's (owner, 2026-12-03).
+/// One chart for both, so the home screen cannot draw the same hours
+/// differently from the page.
 ///
 /// One line in the accent; no feels-like line (owner's defaults,
 /// 2026-12-03, #713). The dashed 0° line, the parcel «Риск» chart's frost
@@ -12,54 +13,57 @@ import SwiftUI
 struct TemperatureChart: View {
     let hours: [WeatherReport.Hour]
     var height: CGFloat = 160
-    /// What a short tap does: «Дом» opens the weather sheet.
+    /// What a short tap does: «Дом» opens the weather page.
     var onTap: (() -> Void)? = nil
+
+    /// About a day and a half on a phone. Ten days are 2400 points, 7200
+    /// pixels at 3x, which stays under the 8192 a single layer may be on
+    /// every phone iOS 17 runs on.
+    static let hourWidth: CGFloat = 10
 
     var body: some View {
         let values = hours.map(\.temperatureC)
-        Chart {
-            if WeatherWords.nearsFrost(values) {
-                RuleMark(y: .value("°C", 0))
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
-            ForEach(hours) { hour in
-                LineMark(x: .value("Дата", hour.date), y: .value("°C", hour.temperatureC))
-                    .foregroundStyle(Palette.Gold.text)
-                    .interpolationMethod(.monotone)
-            }
-        }
         // Fitted, as the pressure chart is; 0° is in the scale only when its
         // line is drawn.
-        .chartYScale(domain: WeatherWords.temperatureDomain(values))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
-                AxisGridLine()
-                if let date = value.as(Date.self) {
-                    AxisValueLabel {
-                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
+        let scale = ChartScale(domain: WeatherWords.temperatureDomain(values))
+        SlidingChart(width: CGFloat(hours.count) * Self.hourWidth, scale: scale) { report in
+            Chart {
+                if WeatherWords.nearsFrost(values) {
+                    RuleMark(y: .value("°C", 0))
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+                ForEach(hours) { hour in
+                    LineMark(x: .value("Дата", hour.date), y: .value("°C", hour.temperatureC))
+                        .foregroundStyle(Palette.Gold.text)
+                        .interpolationMethod(.monotone)
+                }
+            }
+            .chartYScale(domain: scale.domain)
+            .chartXScale(domain: WeatherWords.hourSpan(hours))
+            .chartXAxis {
+                AxisMarks(values: WeatherWords.axisHours(hours)) { value in
+                    AxisGridLine()
+                    if let date = value.as(Date.self) {
+                        AxisValueLabel {
+                            // Midnight says the day it begins.
+                            Text(WeatherWords.startsDay(date) ? BgDate.weekdayShort(date) : BgDate.hourMark(date))
+                                .font(.caption2).axisLabelScaling()
+                        }
                     }
                 }
             }
-        }
-        .chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine()
-                if let number = value.as(Double.self) {
-                    AxisValueLabel {
-                        // A tick at zero can come as −0.0, which formats «-0»;
-                        // here that tick is the frost line, so it reads 0.
-                        Text(Num.text(number == 0 ? 0 : number)).font(.caption2).axisLabelScaling()
-                    }
-                }
+            .chartYAxis {
+                AxisMarks(values: scale.ticks) { _ in AxisGridLine() }
             }
-        }
-        .frame(height: height)
-        .chartScrub(dates: hours.map(\.date), label: WeatherWords.temperatureSummary(hours), onTap: onTap) { date in
-            guard let hour = hours.first(where: { $0.date == date }) else { return nil }
-            return ChartReading(date: date, title: BgDate.weekdayHour(date),
-                                values: [.init(text: WeatherWords.temperature(hour.temperatureC),
-                                               y: hour.temperatureC)])
+            .frame(height: height)
+            .reportsPlot(report)
+            .chartScrub(dates: hours.map(\.date), label: WeatherWords.temperatureSummary(hours), onTap: onTap) { date in
+                guard let hour = hours.first(where: { $0.date == date }) else { return nil }
+                return ChartReading(date: date, title: BgDate.weekdayHour(date),
+                                    values: [.init(text: WeatherWords.temperature(hour.temperatureC),
+                                                   y: hour.temperatureC)])
+            }
         }
     }
 }

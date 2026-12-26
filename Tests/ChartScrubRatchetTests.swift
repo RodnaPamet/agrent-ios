@@ -71,7 +71,7 @@ final class ChartScrubRatchetTests: XCTestCase {
         XCTAssertGreaterThan(files.count, 100, "the walk did not find the app's sources")
         let paths = Set(withCharts.map(\.path))
         for known in ["Agrent/Trends/TrendsView.swift", "Agrent/Weather/WeatherSheet.swift",
-                      "Agrent/Weather/TemperatureChart.swift", "Agrent/Weather/RainChart.swift",
+                      "Agrent/Weather/TemperatureChart.swift", "Agrent/Weather/RainChart.swift", "Agrent/Weather/RainfallChart.swift",
                       "Agrent/FarmRisk/RiskTrendView.swift",
                       "Agrent/Dashboard/DashboardGlance.swift"] {
             XCTAssertTrue(paths.contains(known), "\(known) has a chart the scan does not see")

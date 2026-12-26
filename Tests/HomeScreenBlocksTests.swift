@@ -12,7 +12,7 @@ final class HomeScreenBlocksTests: XCTestCase {
     func testTheDefaultSetIsTheOwnersEightInHisOrder() {
         // P10.4's two joined the eight on 2026-12-21.
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .awaitingAnswer, .weather, .grainPrice, .rainfall, .topThreads,
+                       [.news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
                         .costs, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
@@ -45,36 +45,20 @@ final class HomeScreenBlocksTests: XCTestCase {
         // From now on the arrangement is the person's: off, moved, kept.
         first.toggle(.mzhDocuments)
         first.move(from: [0], to: 3)
-        let theirs: [DashboardBlock] = [.awaitingAnswer, .weather, .news, .grainPrice, .rainfall, .topThreads,
+        let theirs: [DashboardBlock] = [.awaitingAnswer, .weather, .news, .grainPrice, .topThreads,
                                         .costs, .campaign, .tasks]
         XCTAssertEqual(first.blocks, theirs)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs, "reset again at the next launch")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs)
     }
 
-    /// Prices above the rainfall (owner, 2026-12-21), ONCE on a saved
-    /// arrangement: only the two trade places, the rest stays the person's,
-    /// and a later choice to put the rainfall first again is kept.
-    func testPricesMoveAboveTheRainfallOnceOnASavedArrangement() throws {
-        let saved = ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"]
-        let defaults = try phone(saved: saved,
+    /// The rainfall is on the weather page since 2026-12-26 (owner): a saved
+    /// arrangement drops it and keeps the rest, in the person's order.
+    func testTheRainfallLeavesASavedArrangement() throws {
+        let defaults = try phone(saved: ["tasks", "weather", "rainfall", "costs", "grainPrice", "news"],
                                  flags: [DashboardPreferences.homeSetKey, DashboardPreferences.homeBlocksKey])
-        let first = DashboardPreferences(defaults: defaults)
-        XCTAssertEqual(first.blocks, [.tasks, .weather, .grainPrice, .rainfall, .costs, .news])
-        XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"),
-                       ["tasks", "weather", "grainPrice", "rainfall", "costs", "news"], "written, not only shown")
-        // The person puts the rainfall back on top: kept from now on.
-        first.move(from: [3], to: 2)
-        XCTAssertEqual(first.blocks, [.tasks, .weather, .rainfall, .grainPrice, .costs, .news])
-        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.tasks, .weather, .rainfall, .grainPrice, .costs, .news])
-    }
-
-    func testPricesAlreadyAboveOrAbsentAreLeftAlone() {
-        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.grainPrice, .news, .rainfall]), [.grainPrice, .news, .rainfall])
-        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.rainfall, .news]), [.rainfall, .news])
-        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.news, .grainPrice]), [.news, .grainPrice])
-        // Positive control: the case it exists for.
-        XCTAssertEqual(DashboardPreferences.pricesAboveRainfall([.rainfall, .news, .grainPrice]), [.grainPrice, .rainfall, .news])
+        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.tasks, .weather, .costs, .grainPrice, .news])
+        XCTAssertNil(DashboardBlock(rawValue: "rainfall"))
     }
 
     /// The old Табло's blocks are replaced, not added to: the owner chose a
@@ -153,7 +137,7 @@ final class HomeScreenBlocksTests: XCTestCase {
         let mechanisator = Set(AppSurface.allCases.filter(\.isOperatorAllowed))
         let prefs = DashboardPreferences.ephemeral(blocks: DashboardBlock.defaultOrder)
         XCTAssertEqual(prefs.shown(in: Set(AppSurface.allCases)), DashboardBlock.defaultOrder)
-        XCTAssertEqual(prefs.shown(in: mechanisator), [.weather, .grainPrice, .rainfall, .mzhDocuments, .campaign, .tasks])
+        XCTAssertEqual(prefs.shown(in: mechanisator), [.weather, .grainPrice, .mzhDocuments, .campaign, .tasks])
         XCTAssertTrue(prefs.isOn(.costs))
     }
 

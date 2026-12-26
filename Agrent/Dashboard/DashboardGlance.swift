@@ -1,16 +1,13 @@
 import Charts
 import SwiftUI
 
-/// The revamped Табло's three blocks (#671, owner 2026-11-17): "minimum text
-/// and more graphs, including current weather and rainfall". Each shows a
-/// chart and one number; the full sentence is for VoiceOver.
+/// The revamped Табло's blocks (#671, owner 2026-11-17): "minimum text and
+/// more graphs, including current weather". Each shows a chart and one
+/// number; the full sentence is for VoiceOver.
 
 enum DashboardWords {
     static let noPlace = "Няма място за времето: разрешете местоположението или очертайте блок."
-    static let rainSource = "Open-Meteo"
-    static let ahead = "прогноза"
-    static let rainByHour = "Валежи по часове, мм"
-    /// The weather sheet's place line, opened from «Дом».
+    /// The dropdown's first line: where the phone is, or the farm without it.
     static let nearYou = "Около вас"
     static let onTheFarm = "В стопанството"
 
@@ -22,13 +19,14 @@ enum DashboardWords {
     static func millimetres(_ mm: Double) -> String { "\(Num.text((mm * 10).rounded() / 10)) мм" }
 }
 
-/// Now, the next 48 hours' temperature (owner, 2026-12-03), and seven days:
-/// temperature, conditions and wind, the curve, the same hours' rain (owner,
-/// 2026-12-25), then the days as a strip of
-/// icons with highs and lows.
+/// Now, the temperature by the hour (owner, 2026-12-03), and the days:
+/// temperature, conditions and wind, the curve, then the days as a strip of
+/// icons with highs and lows. The rain is on the weather page (owner,
+/// 2026-12-26).
 struct WeatherCard: View {
     let report: WeatherReport
-    let place: WeatherPlace.Point?
+    /// What the dropdown over it says.
+    let place: String
     /// What a tap on the curve does: the card's own tap is the caller's, and
     /// the chart takes its taps first.
     var onTap: (() -> Void)? = nil
@@ -57,16 +55,6 @@ struct WeatherCard: View {
             // the same hours, read with a finger the same way.
             if !report.hours.isEmpty {
                 TemperatureChart(hours: report.hours, height: 110, onTap: onTap)
-                // The same hours' rain under it (owner, 2026-12-25). On two
-                // dry days it is one sentence, which needs no title.
-                VStack(alignment: .leading, spacing: 4) {
-                    if WeatherWords.isWet(report.hours) {
-                        Text(DashboardWords.rainByHour)
-                            .font(.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                    }
-                    RainChart(hours: report.hours, height: 80, onTap: onTap)
-                }
             }
 
             // EVERY DAY THE FORECAST HAS, SCROLLED SIDEWAYS (owner, 2026-12-06,
@@ -105,7 +93,7 @@ struct WeatherCard: View {
         A11y.sentence([
             "Сега \(DashboardWords.degrees(report.now.temperatureC))",
             "вятър \(DashboardWords.wind(report.now.windMS))",
-            place?.isPhone == true ? "около вас" : "в стопанството",
+            place,
         ])
     }
 
@@ -116,51 +104,6 @@ struct WeatherCard: View {
             "от \(DashboardWords.degrees(day.lowC))",
             "вероятност за валеж \(Int((day.precipitationChance * 100).rounded())) процента",
         ])
-    }
-}
-
-/// 30 days measured, 7 ahead lighter, and the 30-day total.
-struct RainfallCard: View {
-    let rainfall: Rainfall
-    /// What a tap on the bars does: «Дом» opens the weather sheet.
-    var onTap: (() -> Void)? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(DashboardWords.millimetres(rainfall.measuredTotal))
-                .font(.title2.weight(.semibold))
-                .monospacedDigit()
-            Chart(rainfall.days) { day in
-                BarMark(x: .value("Ден", day.date, unit: .day), y: .value("мм", day.millimetres))
-                    .foregroundStyle(day.isForecast ? Palette.accent.opacity(0.35) : Palette.accent)
-            }
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 7)) { value in
-                    AxisGridLine()
-                    AxisValueLabel {
-                        if let date = value.as(Date.self) { Text(BgDate.dayMonthShort(date)) }
-                    }
-                }
-            }
-            .frame(height: 120)
-            .chartScrub(dates: rainfall.days.map(\.date), label: spoken, onTap: onTap) { date in
-                guard let day = rainfall.days.first(where: { $0.date == date }) else { return nil }
-                return ChartReading(date: date, title: BgDate.dayMonth(date), values: [
-                    .init(text: day.isForecast
-                          ? "\(DashboardWords.millimetres(day.millimetres)), \(DashboardWords.ahead)"
-                          : DashboardWords.millimetres(day.millimetres)),
-                ])
-            }
-            Text(DashboardWords.rainSource)
-                .font(.caption2)
-                .foregroundStyle(Palette.secondaryText)
-        }
-    }
-
-    private var spoken: String {
-        let ahead = rainfall.days.filter(\.isForecast).reduce(0) { $0 + $1.millimetres }
-        return "Валежи за последните 30 дни \(DashboardWords.millimetres(rainfall.measuredTotal)). "
-            + "Прогноза за следващите 7 дни \(DashboardWords.millimetres(ahead))."
     }
 }
 
