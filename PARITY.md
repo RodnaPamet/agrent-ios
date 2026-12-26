@@ -2218,6 +2218,12 @@ be read outdoors fails before any parity gap matters.
   - VoiceOver says «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
   - on this sheet only: the weather card on Табло stays «now and 7 days»;
   - no new request: the hourly temperature comes in the same single WeatherKit call as before, so no extra quota.
+- **The rain chart (owner, 2026-12-25: «there is no way to see rain by hour»):**
+  - a bar an hour in millimetres, over the same 48 hours, right under the temperature, here and on «Дом»'s weather card (`RainChart`);
+  - a held finger reads the hour's millimetres and its chance;
+  - the scale is never under 1 mm, so a drizzle does not look like a downpour;
+  - with no rain in the 48 hours it is one sentence, with the highest chance when that is 10 % or more;
+  - no new request: both figures come in the same WeatherKit call.
 - **Required attribution:** Apple Weather's mark and its sources' link.
 - **What leaves the phone:** the block's coordinates go to Apple's weather service. The device's position never does.
 - **Owner step:** WeatherKit ticked under both Capabilities and App Services for `bg.agrent.app`. Until then, a TestFlight archive with the entitlement cannot be signed.

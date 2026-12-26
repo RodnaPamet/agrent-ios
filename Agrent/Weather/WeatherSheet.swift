@@ -13,7 +13,8 @@ import SwiftUI
 /// 2. Apple's alerts for the place, where it has any.
 /// 3. 48 hours of temperature, with a dashed 0° line when the hours come
 ///    near frost: first of the charts, the owner's order (2026-12-03, #713).
-///    Then 48 hours of wind and gusts, then of pressure: a dip in the
+///    Then the same hours' rain, a bar an hour (owner, 2026-12-25), then
+///    48 hours of wind and gusts, then of pressure: a dip in the
 ///    pressure line IS the low passing, which is the "dynamics" a point
 ///    forecast can show without a map.
 /// 4. Ten days.
@@ -69,6 +70,7 @@ struct WeatherSheet: View {
                     if !report.alerts.isEmpty { alertsSection(report.alerts) }
                     if !report.hours.isEmpty {
                         temperatureChart(report.hours)
+                        rainChart(report.hours)
                         windChart(report.hours)
                         pressureChart(report.hours)
                     }
@@ -169,6 +171,13 @@ struct WeatherSheet: View {
     private func temperatureChart(_ hours: [WeatherReport.Hour]) -> some View {
         SectionTitle("Температура, 48 часа")
         TemperatureChart(hours: hours)
+    }
+
+    /// The shared chart (`RainChart`), which «Дом» draws too.
+    @ViewBuilder
+    private func rainChart(_ hours: [WeatherReport.Hour]) -> some View {
+        SectionTitle("Валежи по часове, мм")
+        RainChart(hours: hours)
     }
 
     @ViewBuilder
