@@ -2869,3 +2869,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - «Профил» → «Кога да Ви известяваме»: at once, once a day or not at all, for
   each farm, as on the web's profile (agri-saas #3923).
 
+### Matched — the diary on a period, the prices on a crop (2026-12-26, agri-saas #3897)
+
+- «Покажи пръсканията през ноември» opens «Дневник» on those days, and «цената
+  на ечемика» opens «Тенденции» on barley, on both.
+
