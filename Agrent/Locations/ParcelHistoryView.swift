@@ -92,6 +92,8 @@ struct ParcelHistoryView: View {
     /// The parcel's risk reading, when opened from Карта (owner,
     /// 2026-10-29), and from Риск since 2026-11-07: the same screen either way.
     @State private var risk: ParcelRiskStore?
+    /// «Риск» is folded until its title is pressed (owner, 2026-12-26).
+    @State private var riskOpen = false
     /// Its readings over the last 14, 30 or 60 days (#562), with the risk.
     @State private var trend: RiskTrendStore?
     /// The rain since its satellite picture (owner, 2026-11-08), so a dry
@@ -540,6 +542,7 @@ struct ParcelHistoryView: View {
     /// «Риск», the parcel's reading as Риск shows it (`ParcelRiskReadings`),
     /// above the archive: what the field looks like now, then what was done
     /// to it. Nothing while it loads; a failure is one quiet line, as on Риск.
+    /// Folded at first, as the zone and the landscape elements are.
     @ViewBuilder
     private func riskSection(_ risk: ParcelRiskStore) -> some View {
         switch risk.state {
@@ -547,80 +550,87 @@ struct ParcelHistoryView: View {
             EmptyView()
         case .failed(let message):
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont)
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                FoldingTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont, open: $riskOpen)
+                if riskOpen {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.vertical, 6)
         case .loaded(let reading, let freshness):
-            // Four parts under their own small headings (owner, 2026-11-16:
-            // "too dense, it needs logical split for clarity"): what the
-            // satellite read, what that means, how even the field is, and
-            // the period. Each tap target is its own in the list row (a row
-            // with several controls needs them `.borderless`, or the whole
-            // row is one button): the reading asks the assistant for a short
-            // analysis (owner, 2026-11-07) while it is on; the chart's menu
-            // and period take their own taps; the analysis link says it in
-            // words.
             VStack(alignment: .leading, spacing: 16) {
-                SectionTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont)
-                if AssistantAPI.isOffered {
-                    Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
-                        riskReading(reading, freshness)
-                    }
-                    // `.plain`: its own tap area in the row as `.borderless`
-                    // gives, without tinting the readings in the accent.
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(riskSpoken(reading, freshness))
-                    .accessibilityHint("Отваря кратък анализ от Агрент")
-                    .accessibilityAddTraits(.isButton)
-                } else {
-                    riskReading(reading, freshness)
-                        // One stop, said from the values, as a Риск row is.
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(riskSpoken(reading, freshness))
-                }
-                if let trend {
-                    riskPart("Във времето") {
-                        RiskTrendView(store: trend, weather: weather, place: parcelCentre.map {
-                            (latitude: $0.latitude, longitude: $0.longitude)
-                        })
-                    }
-                }
-                // What to look for on this year's crop and when treating
-                // pays (#636, owner 2026-11-17): the crop the РЕКОЛТИ record
-                // names for this year; nothing without one.
-                if let crop = thisYearsCrop, thresholds.state.value?.for(crop.slug).isEmpty == false {
-                    Button { showingThresholds = true } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "ladybug")
-                            Text(ThresholdWords.riskRow(crop.label))
-                            Image(systemName: "chevron.right").font(.caption2)
-                        }
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.Gold.text)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityInputLabels(A11y.spokenNames("Прагове", "Вредители", "Thresholds"))
-                }
-                if AssistantAPI.isOffered {
-                    Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                            Text("Кратък анализ от Агрент")
-                            Image(systemName: "chevron.right").font(.caption2)
-                        }
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.Gold.text)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityInputLabels(A11y.spokenNames("Кратък анализ", "Анализ", "Analysis"))
-                }
+                FoldingTitle("Риск", font: ParcelHistoryCopy.sectionTitleFont, open: $riskOpen)
+                if riskOpen { riskDetails(reading, freshness) }
             }
             .padding(.vertical, 6)
+        }
+    }
+
+    /// Four parts under their own small headings (owner, 2026-11-16:
+    /// "too dense, it needs logical split for clarity"): what the
+    /// satellite read, what that means, how even the field is, and
+    /// the period. Each tap target is its own in the list row (a row
+    /// with several controls needs them `.borderless`, or the whole
+    /// row is one button): the reading asks the assistant for a short
+    /// analysis (owner, 2026-11-07) while it is on; the chart's menu
+    /// and period take their own taps; the analysis link says it in
+    /// words.
+    @ViewBuilder
+    private func riskDetails(_ reading: ParcelRisk, _ freshness: Freshness?) -> some View {
+        if AssistantAPI.isOffered {
+            Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
+                riskReading(reading, freshness)
+            }
+            // `.plain`: its own tap area in the row as `.borderless`
+            // gives, without tinting the readings in the accent.
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(riskSpoken(reading, freshness))
+            .accessibilityHint("Отваря кратък анализ от Агрент")
+            .accessibilityAddTraits(.isButton)
+        } else {
+            riskReading(reading, freshness)
+                // One stop, said from the values, as a Риск row is.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(riskSpoken(reading, freshness))
+        }
+        if let trend {
+            riskPart("Във времето") {
+                RiskTrendView(store: trend, weather: weather, place: parcelCentre.map {
+                    (latitude: $0.latitude, longitude: $0.longitude)
+                })
+            }
+        }
+        // What to look for on this year's crop and when treating
+        // pays (#636, owner 2026-11-17): the crop the РЕКОЛТИ record
+        // names for this year; nothing without one.
+        if let crop = thisYearsCrop, thresholds.state.value?.for(crop.slug).isEmpty == false {
+            Button { showingThresholds = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "ladybug")
+                    Text(ThresholdWords.riskRow(crop.label))
+                    Image(systemName: "chevron.right").font(.caption2)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.Gold.text)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityInputLabels(A11y.spokenNames("Прагове", "Вредители", "Thresholds"))
+        }
+        if AssistantAPI.isOffered {
+            Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text("Кратък анализ от Агрент")
+                    Image(systemName: "chevron.right").font(.caption2)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.Gold.text)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityInputLabels(A11y.spokenNames("Кратък анализ", "Анализ", "Analysis"))
         }
     }
 

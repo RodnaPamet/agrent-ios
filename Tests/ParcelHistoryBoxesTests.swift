@@ -17,4 +17,16 @@ final class ParcelHistoryBoxesTests: XCTestCase {
         }
         XCTAssertEqual(places, places.sorted())
     }
+
+    /// «Риск» is folded until its title is pressed (owner, 2026-12-26), whether
+    /// or not its reading came.
+    func testTheRiskStartsFolded() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Agrent/Locations/ParcelHistoryView.swift"),
+                                encoding: .utf8)
+        XCTAssertTrue(source.contains("@State private var riskOpen = false"))
+        XCTAssertEqual(source.components(separatedBy: "FoldingTitle(\"Риск\"").count - 1, 2)
+        XCTAssertFalse(source.contains("SectionTitle(\"Риск\""), "a title that does not fold")
+        XCTAssertTrue(source.contains("if riskOpen { riskDetails(reading, freshness) }"))
+    }
 }
