@@ -36,10 +36,13 @@ enum SpatialImportAPI {
         file: Data,
         fileName: String,
         format: SpatialImportFormat,
-        cropType: String?
+        cropType: String?,
+        asksAboutMissing: Bool
     ) async throws -> SpatialImportAccepted {
         var fields: [String: String] = [:]
         if let cropType = cropType?.recorded { fields["cropType"] = cropType }
+        // An older server does not read it, and imports at once as before.
+        if asksAboutMissing { fields["missing"] = "ask" }
 
         let data = try await APIClient.shared.postMultipart(
             uploadPath(locationID: locationID),

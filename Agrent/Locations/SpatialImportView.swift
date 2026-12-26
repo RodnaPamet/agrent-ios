@@ -97,7 +97,7 @@ struct SpatialImportView: View {
             PageForm {
                 switch phase {
                 case .choosing: chooser
-                case .creatingBlock, .uploading, .working, .done, .failed: progress
+                case .creatingBlock, .uploading, .working, .done, .leavesOut, .failed: progress
                 }
             }
             .inlineTitle("Импорт на граници")
@@ -437,6 +437,17 @@ struct SpatialImportView: View {
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
                 }
+
+            case .leavesOut(let question):
+                Label(question, systemImage: "questionmark.circle")
+                    .foregroundStyle(Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Импортирай въпреки това") { Task { await run.goOn(changed: onFinished) } }
+                    .accessibilityInputLabels(A11y.spokenNames("Импортирай въпреки това", "Импортирай", "Import anyway"))
+                Text("Ако продължите, те остават, но се отбелязват като липсващи във файла.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
 
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle")

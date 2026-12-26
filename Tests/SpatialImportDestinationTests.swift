@@ -220,6 +220,8 @@ final class SpatialImportRunTests: XCTestCase {
         var states: [String] = [#"{"jobId":"job_1","state":"completed","failedReason":null,"result":null}"#]
         var changes = 0
         var blockKeys: [String] = []
+        /// Whether each upload asked before parcels are marked as missing.
+        var asks: [Bool] = []
     }
 
     private let file = SpatialImportFile(name: "Синтетичен север.kml", bytes: Data("<kml/>".utf8), format: .kml)
@@ -231,8 +233,9 @@ final class SpatialImportRunTests: XCTestCase {
                 wire.blockKeys.append(key)
                 return try wire.made.get()
             },
-            upload: { block, _, _ in
+            upload: { block, _, _, asks in
                 wire.log.append("upload:\(block)")
+                wire.asks.append(asks)
                 if let error = wire.uploadFails { throw error }
                 return SpatialImportAccepted(jobId: "job_1", fileRecordId: "file_1", format: "kml", status: "queued")
             },
@@ -403,6 +406,29 @@ final class SpatialImportRunTests: XCTestCase {
         let expected = try XCTUnwrap(SpatialJobFailure.fileProblem(code: "SPATIAL_NO_POLYGONS"))
         XCTAssertEqual(run.phase, .failed(expected))
         XCTAssertEqual(wire.changes, 0)
+    }
+
+    /// A file for another block holds none of this one's parcels: the farmer
+    /// is asked, nothing behind re-reads, and only a yes sends it again
+    /// (agri-saas #3973).
+    func testAFileThatLeavesParcelsOutIsAskedAboutAndSentAgainOnAYes() async {
+        let wire = Wire()
+        wire.states = [
+            #"{"jobId":"job_1","state":"failed","failedReason":"english","failedCode":"SPATIAL_IMPORT_LEAVES_OUT","failedParams":{"count":10,"total":12},"result":null}"#,
+            #"{"jobId":"job_1","state":"completed","failedReason":null,"result":null}"#,
+        ]
+        let run = run(wire)
+        await run.goOn {}
+        XCTAssertEqual(wire.log, [], "nothing was asked yet")
+        await start(run, .block(id: "loc_0"), wire)
+        XCTAssertEqual(run.phase, .leavesOut("Във файла ги няма 10 от 12 парцела на този блок. "
+                                             + "Проверете дали това е правилният блок. Нищо не е променено."))
+        XCTAssertEqual(wire.changes, 0)
+        await run.goOn { wire.changes += 1 }
+        XCTAssertEqual(run.phase, .done(nil))
+        XCTAssertEqual(wire.asks, [true, false])
+        XCTAssertEqual(wire.log, ["upload:loc_0", "poll:loc_0", "upload:loc_0", "poll:loc_0"])
+        XCTAssertEqual(wire.changes, 1)
     }
 
     /// A queue that never says finished holds the window for two minutes of

@@ -2813,3 +2813,7 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   answer.
 - **On the server:** agri-saas #3970. An old .xls goes to «Документи».
 
+- **A boundary file that leaves out parcels of the block** is asked about before
+  they are marked as missing (agri-saas #3973): nothing changes until the farmer
+  says yes. An older server imports at once, as before.
+
