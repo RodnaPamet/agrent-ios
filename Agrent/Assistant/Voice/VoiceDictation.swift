@@ -42,6 +42,8 @@ final class VoiceDictation {
     /// the owner looked for it and nothing said why it was missing.
     private(set) var offered = false
     private(set) var farmIsOff = false
+    /// The farm has the AI voice on: a switch of its own, whatever dictation is.
+    private(set) var speaks = false
     /// Asked whether to turn dictation on for the farm.
     var askingFarm = false
     private(set) var savingFarm = false
@@ -67,7 +69,7 @@ final class VoiceDictation {
 
     init(recorder: (any DictationRecorder)? = nil, consent: VoiceConsent? = nil,
          available: @escaping @MainActor () async throws -> VoiceAPI.Availability = { try await VoiceAPI.availability() },
-         turnFarmOn: @escaping @MainActor () async throws -> Bool = { try await VoiceAPI.setFarmSwitch(true).enabled },
+         turnFarmOn: @escaping @MainActor () async throws -> Bool = { try await VoiceAPI.set(.dictation(true)).enabled },
          transcribe: @escaping @MainActor (Data) async throws -> VoiceAPI.Transcript = { try await VoiceAPI.transcribe($0) }) {
         self.recorder = recorder ?? VoiceNoteRecorder(limit: Self.limit)
         self.consent = consent ?? .shared
@@ -79,10 +81,15 @@ final class VoiceDictation {
 
     /// Asked when the conversation opens. Unknown is no microphone.
     func check(flagOn: Bool, mayManage: Bool) async {
-        guard flagOn, let answer = try? await available() else { offered = false; return }
+        guard flagOn, let answer = try? await available() else {
+            offered = false
+            speaks = false
+            return
+        }
+        speaks = answer.speaks == true
         farmIsOff = answer.farmIsOff
         offered = answer.available || (farmIsOff && mayManage)
-        if offered { await consent.refreshIfUnknown() }
+        if offered || speaks { await consent.refreshIfUnknown() }
     }
 
     /// The microphone's tap. The agreement first, and the phone's own

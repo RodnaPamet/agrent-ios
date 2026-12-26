@@ -7,6 +7,9 @@ struct VoiceConsentState: Decodable, Equatable, Sendable {
     /// True: ask before the first recording.
     let required: Bool
     let currentVersion: String
+    /// The words the person agreed to: the ones before the AI voice cover
+    /// dictation alone.
+    var version: String? = nil
 }
 
 /// This person's answer, one per session, reset at Изход.
@@ -49,7 +52,15 @@ final class VoiceConsent {
         let version: String
     }
 
+    /// To dictation.
     var given: Bool { state?.required == false }
+    /// To the AI voice as well: these words, which say where an answer goes.
+    var givenToVoice: Bool { given && state?.version == VoiceText.version }
+
+    /// An answer was refused for want of it. Dictation stands.
+    func askAgainForVoice() {
+        state = state.map { .init(required: $0.required, currentVersion: $0.currentVersion, version: nil) }
+    }
 
     func refreshIfUnknown() async {
         guard state == nil else { return }

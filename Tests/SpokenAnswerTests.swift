@@ -34,11 +34,6 @@ final class SpokenAnswerTests: XCTestCase {
         XCTAssertEqual(SpokenAnswer.text(" \n"), "")
     }
 
-    func testOnlyABulgarianVoiceReads() throws {
-        XCTAssertNil(AnswerSpeaker.voice(among: []))
-        if let voice = AnswerSpeaker.voice() { XCTAssertEqual(voice.language, "bg-BG") }
-    }
-
     func testTheSettingIsOnUntilTurnedOff() {
         let before = AnswerSpeaker.speaksBack
         defer { AnswerSpeaker.speaksBack = before }

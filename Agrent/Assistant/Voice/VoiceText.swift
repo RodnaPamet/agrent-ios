@@ -3,9 +3,9 @@ import Foundation
 /// The words of dictation. The agreement's are a version of their own: change
 /// what is sent, or to whom, and `version` changes with the server's.
 enum VoiceText {
-    static let version = "2026-12-24"
+    static let version = "2026-12-27"
 
-    static let title = "Диктуване"
+    static let title = "Диктуване и глас"
     static let speak = "Диктувай"
     static let done = "Готово"
     static let cancel = "Откажи записа"
@@ -24,9 +24,10 @@ enum VoiceText {
         "Записът отива при Google и се обработва в Европейския съюз.",
         "Ако асистентът вижда данните на стопанството, с него отиват и имената на блоковете, парцелите, "
             + "продуктите, културите и хората, за да бъдат чути правилно.",
-        "Agrent не пази нито записа, нито тези имена.",
+        "Ако стопанството включи гласа на Агрент, при Google отива и текстът на отговорите, които чувате.",
+        "Agrent не пази нито звука, нито тези имена.",
     ]
-    static let change = "Можете да спрете диктуването по всяко време в „Профил“."
+    static let change = "Можете да оттеглите съгласието си по всяко време в „Профил“."
 
     static let farmOffTitle = "Диктуването е изключено за стопанството"
     static let farmOn = "Включи за стопанството"
@@ -34,6 +35,10 @@ enum VoiceText {
     static let readAloud = "Прочети на глас"
     static let stopReading = "Спри четенето"
     static let speaksBack = "Отговаряй с глас на въпрос с глас"
+
+    static let aiVoiceSwitch = "Глас на Агрент (ИИ)"
+    static let aiVoiceNote = "Агрент чете отговорите си на глас с глас от изкуствен интелект. Текстът на отговора се обработва "
+        + "от Google в Европейския съюз. Agrent не пази звука."
 
     static let personSwitch = "Диктуване с глас"
     static let farmSwitch = "Диктуване в стопанството"

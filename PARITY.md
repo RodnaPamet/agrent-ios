@@ -2872,9 +2872,10 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 ### The phone first — Агрент speaks back (2026-12-26, #913)
 
-- **A question that was spoken is answered aloud** by the phone's own Bulgarian
-  voice, and every answer has «Прочети на глас». Units, money and dates are said
-  as words. Off in «Профил»; quiet while VoiceOver is on.
+- **A question that was spoken is answered aloud**, and every answer has
+  «Прочети на глас», in an AI voice, on a farm whose owner or administrator
+  turned «Глас на Агрент (ИИ)» on in «Админ». Units, money and dates are said as
+  words. Off for oneself in «Профил»; quiet while VoiceOver is on.
 - **An owner or administrator sees the microphone while the farm's switch is
   off**, and can turn it on there.
 - **What was said is asked at once** (owner), unless something was typed before

@@ -554,7 +554,7 @@ final class RouteContractTests: XCTestCase {
             ]),
             // #852: the AI-processing consent, agri-saas #3728.
             ("AIConsent.swift", [AIConsentAPI.path, AIConsentAPI.extraDataPath]),
-            ("VoiceAPI.swift", [VoiceAPI.transcribePath, VoiceAPI.farmPath, VoiceAPI.consentPath]),
+            ("VoiceAPI.swift", [VoiceAPI.transcribePath, VoiceAPI.speakPath, VoiceAPI.farmPath, VoiceAPI.consentPath]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
             ("FarmNotifications.swift", [FarmNotificationsAPI.path]),
