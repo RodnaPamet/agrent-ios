@@ -2838,3 +2838,14 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   buttons. «Отвори документите» opens «Документи».
 - A person who may only look gets the list of expenses: one opens as a form.
 
+### The phone first — speaking to Агрент (2026-12-26, #912, agri-saas #3902)
+
+- **A microphone in the question's bar**: tap, speak up to a minute, tap «Готово».
+  The words land in the field, to be corrected and sent by the person.
+- **Three switches**: `assistant.voice` for the installation, «Диктуване в
+  стопанството» in Админ, and each person's own agreement, asked before their
+  first recording and taken back in «Профил».
+- The recording is thrown away once read, cancelled or refused. One that could
+  not be sent waits for «Изпрати пак».
+- The website has no microphone yet.
+

@@ -12,18 +12,50 @@ struct AssistantComposer: View {
     let send: () -> Void
     let stop: () -> Void
     let attach: AttachmentButton
+    let dictation: VoiceDictation
 
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VoiceNotice(dictation: dictation)
+            Group {
+                if dictation.busy { VoiceBar(dictation: dictation) } else { bar }
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            // The tap is on the background, which only the padding exposes: taps
+            // on the text still place the cursor.
+            .background {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .fill(Palette.Field.fill)
+                    .onTapGesture { focused = !dictation.busy }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .strokeBorder(focused || dictation.busy ? Palette.accent : Palette.Field.edge, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .animation(.easeOut(duration: 0.15), value: focused)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(Palette.Surface.page)
+        .onChange(of: dictation.heard) {
+            if let words = dictation.takeHeard() { draft = VoiceDictation.joined(draft, words) }
+        }
+    }
+
+    private var bar: some View {
         // At the largest text sizes two buttons beside the field leave it a
         // word wide: there they go under it.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
         let prompt = SoftHyphens.display(AssistantText.prompt)
-        layout {
+        return layout {
             if !typeSize.isAccessibilitySize { attach }
             TextField("Въпрос", text: $draft, prompt: .fieldPrompt(prompt), axis: .vertical)
                 .promptRoom(prompt, atMost: 5)
@@ -38,28 +70,26 @@ struct AssistantComposer: View {
                     attach
                     Spacer()
                 }
-                action
+                if dictation.offered, !answering { microphone }
+                // With a microphone there, nothing written leaves nothing to send.
+                if !dictation.offered || answering || canSend { action }
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
-        // The tap is on the background, which only the padding exposes: taps
-        // on the text still place the cursor.
-        .background {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .fill(Palette.Field.fill)
-                .onTapGesture { focused = true }
+    }
+
+    private var microphone: some View {
+        Button {
+            focused = false
+            Task { await dictation.speak() }
+        } label: {
+            Label(VoiceText.speak, systemImage: "mic")
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(focused ? Palette.accent : Palette.Field.edge, lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .animation(.easeOut(duration: 0.15), value: focused)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
-        .background(Palette.Surface.page)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityInputLabels(A11y.spokenNames(VoiceText.speak, "Микрофон", "Dictate"))
     }
 
     private static let radius: CGFloat = 26

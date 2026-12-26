@@ -1,0 +1,173 @@
+import Foundation
+import Observation
+
+/// What records the voice: `VoiceNoteRecorder`, or a stand-in in the tests.
+@MainActor
+protocol DictationRecorder: AnyObject {
+    var state: VoiceNoteRecorder.State { get }
+    var elapsed: TimeInterval { get }
+    /// Called when the recording ended by itself: a minute has passed, or a
+    /// call came in.
+    var endedByItself: (() -> Void)? { get set }
+    func start() async
+    func stop()
+    func sound() -> Data?
+    func discard()
+}
+
+/// Speaking instead of typing (#912): one recording at a time, from the
+/// microphone's tap to the text in the question's field.
+///
+/// A recording that could not be sent is kept until it is sent or thrown away,
+/// so nobody has to say it twice for a lost signal. It is thrown away when it
+/// was read, refused for what it is, cancelled, or left with the conversation.
+@MainActor
+@Observable
+final class VoiceDictation {
+    enum Phase: Equatable {
+        case idle
+        case recording
+        case working
+        /// `again`: the recording is still here to be sent.
+        case failed(String, again: Bool)
+        case denied
+    }
+
+    /// Under the server's minute, which it measures itself.
+    static let limit: TimeInterval = 58
+
+    private(set) var phase: Phase = .idle
+    /// The microphone is drawn: the flag, the farm's switch and a service.
+    private(set) var offered = false
+    /// The agreement stands in the way of the recording just asked for.
+    var asking = false
+    /// What was heard, for the field. Taken once.
+    private(set) var heard: String?
+
+    var elapsed: TimeInterval { recorder.elapsed }
+    var busy: Bool { phase == .recording || phase == .working }
+
+    @ObservationIgnored private let recorder: any DictationRecorder
+    @ObservationIgnored private let consent: VoiceConsent
+    @ObservationIgnored private let available: @MainActor () async throws -> Bool
+    @ObservationIgnored private let transcribe: @MainActor (Data) async throws -> VoiceAPI.Transcript
+    @ObservationIgnored private var sending: Task<Void, Never>?
+    /// Moves with every start and cancel, so what a cancelled one brings back
+    /// is dropped.
+    @ObservationIgnored private var round = 0
+
+    init(recorder: (any DictationRecorder)? = nil, consent: VoiceConsent? = nil,
+         available: @escaping @MainActor () async throws -> Bool = { try await VoiceAPI.availability().available },
+         transcribe: @escaping @MainActor (Data) async throws -> VoiceAPI.Transcript = { try await VoiceAPI.transcribe($0) }) {
+        self.recorder = recorder ?? VoiceNoteRecorder(limit: Self.limit)
+        self.consent = consent ?? .shared
+        self.available = available
+        self.transcribe = transcribe
+        self.recorder.endedByItself = { [weak self] in self?.finish() }
+    }
+
+    /// Asked when the conversation opens. Unknown is no microphone.
+    func check(flagOn: Bool) async {
+        guard flagOn else { offered = false; return }
+        offered = (try? await available()) ?? false
+        if offered { await consent.refreshIfUnknown() }
+    }
+
+    /// The microphone's tap. The agreement first, and the phone's own
+    /// permission after it, each asked once.
+    func speak() async {
+        guard !busy else { return }
+        await consent.refreshIfUnknown()
+        guard consent.given else { asking = true; return }
+        round += 1
+        let mine = round
+        await recorder.start()
+        // Left while iOS was asking.
+        guard mine == round else { recorder.discard(); return }
+        switch recorder.state {
+        case .recording: phase = .recording
+        case .denied: phase = .denied
+        default: phase = .failed(VoiceText.failed, again: false)
+        }
+    }
+
+    /// «Готово», the minute's end, or «Изпрати пак».
+    func finish() {
+        guard phase != .working else { return }
+        recorder.stop()
+        guard let sound = recorder.sound() else {
+            recorder.discard()
+            phase = .failed(VoiceText.failed, again: false)
+            return
+        }
+        phase = .working
+        let mine = round
+        sending = Task { [weak self, transcribe] in
+            let outcome: Result<VoiceAPI.Transcript, any Error>
+            do { outcome = .success(try await transcribe(sound)) } catch { outcome = .failure(error) }
+            guard let self, mine == self.round, !Task.isCancelled else { return }
+            self.take(outcome)
+        }
+    }
+
+    /// For the tests: the request in flight has been answered.
+    func settled() async { await sending?.value }
+
+    private func take(_ outcome: Result<VoiceAPI.Transcript, any Error>) {
+        switch outcome {
+        case .success(let answer):
+            recorder.discard()
+            let text = answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard answer.heard, !text.isEmpty else {
+                phase = .failed(answer.message ?? VoiceText.notHeard, again: false)
+                return
+            }
+            heard = text
+            phase = .idle
+        case .failure(let error):
+            if case APIClient.APIError.http(_, "VOICE_CONSENT_REQUIRED"?, _, _, _) = error {
+                // Kept: it goes as soon as they agree.
+                consent.askAgain()
+                phase = .failed(UserMessage.text(for: error), again: true)
+                asking = true
+                return
+            }
+            let again = Self.mayGoAgain(after: error)
+            if !again { recorder.discard() }
+            phase = .failed(UserMessage.text(for: error), again: again)
+        }
+    }
+
+    /// Not the recording's fault: the signal, or the service.
+    static func mayGoAgain(after error: any Error) -> Bool {
+        if case APIClient.APIError.http(let status, _, _, _, _) = error { return status >= 500 || status == 429 }
+        return error is URLError
+    }
+
+    /// The person agreed: what they were about to say, or what they said.
+    func agreed() async {
+        asking = false
+        if case .failed(_, again: true) = phase { finish() } else { await speak() }
+    }
+
+    func takeHeard() -> String? {
+        defer { heard = nil }
+        return heard
+    }
+
+    /// Thrown away: «Откажи записа», the conversation closed, the app left.
+    func cancel() {
+        round += 1
+        sending?.cancel()
+        sending = nil
+        recorder.discard()
+        phase = .idle
+        asking = false
+    }
+
+    /// The field's words with what was heard after them.
+    static func joined(_ draft: String, _ heard: String) -> String {
+        let before = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return before.isEmpty ? heard : "\(before) \(heard)"
+    }
+}

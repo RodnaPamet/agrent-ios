@@ -100,6 +100,8 @@ struct AdminView: View {
                 if flags.isOn(FarmBrandAPI.flag) {
                     Section { publicProfileRow }.pageRow()
                 }
+                // Whether the farm's people may speak to Агрент (#912).
+                if flags.isOn(VoiceAPI.flag) { FarmVoiceRow().pageRow() }
                 // The superuser's daily prices: the platform farm only, to its
                 // owner or admins. Every other farm's Админ looks as it did.
                 if farms.activeFarm?.offersPlatformPrices == true {
