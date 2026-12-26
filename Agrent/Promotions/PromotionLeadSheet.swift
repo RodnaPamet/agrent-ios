@@ -22,11 +22,23 @@ struct PromotionLeadSheet: View {
         case noLongerRunning
     }
 
-    @State private var message = ""
+    /// The offer ended while the form was open: said here, for the caller has
+    /// no page of its own to say it on.
+    private let saysWhenEnded: Bool
+
+    @State private var message: String
     @State private var consent = false
     @State private var sending = false
     @State private var refusal: String?
     @Environment(\.dismiss) private var dismiss
+
+    init(promotion: PromotionsAPI.Promotion, starting: String = "", saysWhenEnded: Bool = false,
+         done: @escaping (Outcome) -> Void) {
+        self.promotion = promotion
+        self.saysWhenEnded = saysWhenEnded
+        self.done = done
+        _message = State(initialValue: String(starting.prefix(PromotionsAPI.maxMessage)))
+    }
 
     private var trimmed: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSend: Bool { !trimmed.isEmpty && consent && !sending }
@@ -94,7 +106,7 @@ struct PromotionLeadSheet: View {
         } catch let error where PromotionsAPI.isAlreadySent(error) {
             finish(.alreadySent)
         } catch let error where PromotionsAPI.isNoLongerRunning(error) {
-            finish(.noLongerRunning)
+            if saysWhenEnded { refusal = PromotionsText.ended } else { finish(.noLongerRunning) }
         } catch {
             refusal = UserMessage.text(for: error)
         }

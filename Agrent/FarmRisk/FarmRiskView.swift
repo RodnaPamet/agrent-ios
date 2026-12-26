@@ -96,7 +96,7 @@ struct FarmRiskView: View {
                         alreadyAsked: store.askedParcelIDs,
                         preselected: target.parcel,
                         catalogue: store.catalogue.value
-                    ) { parcel, area, quote, shown in
+                    ) { parcel, area, quote, shown, _ in
                         Task {
                             await store.ask(parcel.id, area: area, quote: quote,
                                             shownPremiumCents: shown)
@@ -118,7 +118,7 @@ struct FarmRiskView: View {
                 } message: {
                     Text(store.serverQuoteNotice ?? "")
                 }
-                .alert("Запитването не беше изпратено", isPresented: Binding(
+                .alert(InsuranceRequestForm.notSent, isPresented: Binding(
                     get: { store.askFailure != nil },
                     set: { if !$0 { store.clearAskFailure() } }
                 )) {

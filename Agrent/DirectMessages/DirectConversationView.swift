@@ -22,6 +22,7 @@ struct DirectConversationView: View {
     @State private var flags = FeatureFlags.shared
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.preparedMessage) private var prepared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(conversationID: String, title: String?) {
@@ -51,6 +52,8 @@ struct DirectConversationView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockable)
         .sheet(item: $reporting, content: ReportSheet.init)
         .writeFeedback(store.sendFeedback)
+        .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
+        .onChange(of: store.sendFeedback) { _, feedback in prepared?.heard(feedback) }
         .onAppear { UsageEvents.shared.screen(.directConversation) }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }

@@ -31,6 +31,9 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case weeds
         case cropSeason = "crop_season"
         case taskClose = "task_close"
+        case listing, insurance
+        case offerRequest = "offer_request"
+        case message
         case change
         case webForm = "page_form"
 
@@ -39,7 +42,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         var headerNames: [String] {
             switch self {
             case .change: ChangeSubject.allCases.map { "change.\($0.rawValue)" }
-            // The bare word as well: the forms are named one by one under it.
+            // The bare word as well: composers and forms are named one by one under it.
+            case .message: [rawValue] + MessageTarget.allCases.map { "\(rawValue).\($0.rawValue)" }
             case .webForm: [rawValue] + PreparedWebForm.Form.allCases.map { "\(rawValue).\($0.rawValue)" }
             default: [rawValue]
             }
@@ -74,6 +78,10 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
         case weeds(WeedsFields)
         case cropSeason(CropSeasonFields)
         case taskClose(TaskCloseFields)
+        case listing(ListingFields)
+        case insurance(InsuranceFields)
+        case offerRequest(OfferRequestFields)
+        case message(MessageFields)
         case change(ChangeFields)
         case webForm(PreparedWebForm)
     }
@@ -257,6 +265,14 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             draft = (try? c.decode(CropSeasonFields.self, forKey: .draft)).map(Draft.cropSeason)
         case .taskClose:
             draft = (try? c.decode(TaskCloseFields.self, forKey: .draft)).map(Draft.taskClose)
+        case .listing:
+            draft = (try? c.decode(ListingFields.self, forKey: .draft)).map(Draft.listing)
+        case .insurance:
+            draft = (try? c.decode(InsuranceFields.self, forKey: .draft)).map(Draft.insurance)
+        case .offerRequest:
+            draft = (try? c.decode(OfferRequestFields.self, forKey: .draft)).map(Draft.offerRequest)
+        case .message:
+            draft = (try? c.decode(MessageFields.self, forKey: .draft)).map(Draft.message)
         case .change:
             draft = (try? c.decode(ChangeFields.self, forKey: .draft)).map(Draft.change)
         case .webForm:
@@ -296,7 +312,8 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
             entry.activity = work
             entry.date = Self.day(fields.occurredOn, today: today)
             entry.harvestText = fields.harvestKg.map { NewListingView.fieldText($0.value) } ?? ""
-        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .change, .webForm:
+        case .cost, .stockReceipt, .task, .fieldNote, .weeds, .cropSeason, .taskClose, .listing, .insurance,
+             .offerRequest, .message, .change, .webForm:
             // Not journal records: each opens a form of its own.
             return nil
         }
@@ -316,7 +333,10 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     var opensForm: Bool {
         switch draft {
         case nil: false
-        case .treatment, .cost, .stockReceipt, .webForm: true
+        case .treatment, .cost, .stockReceipt, .listing, .webForm: true
+        case .insurance(let fields): fields.parcel != nil
+        case .offerRequest(let fields): fields.offer != nil
+        case .message(let fields): !fields.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .activity(let fields): fields.kind.flatMap(ActivityKind.init(rawValue:)) != nil
         case .task(let fields): !(fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .fieldNote(let fields): fields.parcel != nil

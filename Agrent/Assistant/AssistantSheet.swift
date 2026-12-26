@@ -548,7 +548,10 @@ private struct AssistantTurnView: View {
     /// lines saying the same word would not tell what is still to be saved.
     private func saved(_ form: PreparedForm) -> some View {
         let name = turn.prepared.count > 1 ? PreparedFormCard.name(form.proposal) : nil
-        return Label(name.map(AssistantText.saved(_:)) ?? AssistantText.saved, systemImage: "checkmark.circle.fill")
+        let words = PreparedFormCard.isSent(form.proposal)
+            ? name.map(AssistantText.sent(_:)) ?? AssistantText.sent
+            : name.map(AssistantText.saved(_:)) ?? AssistantText.saved
+        return Label(words, systemImage: "checkmark.circle.fill")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Palette.success)
             .fixedSize(horizontal: false, vertical: true)

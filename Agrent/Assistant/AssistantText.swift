@@ -198,6 +198,26 @@ enum AssistantText {
         "„\(form)“. Проверете данните и запишете."
     }
 
+    // The forms that speak to somebody outside the farm: each says that the
+    // person sends it, because nothing has gone yet.
+    static let openListing = "Отвори обявата"
+    static func preparedListingNote(_ what: String) -> String { "„\(what)“. Проверете и публикувайте Вие." }
+    static let openInsurance = "Отвори заявката"
+    static func preparedInsuranceNote(_ parcel: String) -> String {
+        "Застраховка за „\(parcel)“. Проверете и изпратете Вие."
+    }
+    static let openOfferRequest = "Отвори заявката"
+    static func preparedOfferNote(_ said: String) -> String { "Заявка до „\(said)“. Проверете и изпратете Вие." }
+    static let openMessage = "Отвори съобщението"
+    static func preparedMessageNote(_ said: String) -> String { "До „\(said)“. Прочетете го и го изпратете Вие." }
+    /// On a listing's page, over the button that opens the conversation.
+    static let messageReady = "Съобщението от Агрент е готово. Ще го видите в разговора, преди да го изпратите."
+    static let channelGone = "Вече не сте в този канал. Отворете „Канали“, за да се присъедините."
+    static let listingGone = "Тази обява вече не може да се редактира."
+    static let parcelGone = "Парцелът не беше намерен."
+    static let sent = "Изпратено"
+    static func sent(_ what: String) -> String { "Изпратено: \(what)" }
+
     static let openChange = "Отвори промените"
     static func preparedChangeNote(_ record: String) -> String {
         "„\(record)“. Проверете промените и запишете."

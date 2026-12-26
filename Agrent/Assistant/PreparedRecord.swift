@@ -47,7 +47,13 @@ struct PreparedRecord<Record: Sendable, Form: View>: View {
             record = try await read()
         } catch {
             guard !Task.isCancelled else { return }
-            failure = UserMessage.text(for: error)
+            failure = (error as? RecordGone)?.text ?? UserMessage.text(for: error)
         }
     }
+}
+
+/// The record was read and there is nothing to open: withdrawn, ended, or not
+/// the person's any more. Said in words, for the server sent no error.
+struct RecordGone: Error {
+    let text: String
 }
