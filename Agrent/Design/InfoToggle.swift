@@ -7,15 +7,17 @@ import SwiftUI
 ///
 /// Never for what the person must act on, an error, a warning, a price, or
 /// what they are agreeing to: those stay in sight.
+///
+/// Opens at once and is grouped, for the reasons `FoldingTitle` gives: an
+/// animated height slides the title through the text in a List.
 struct InfoToggle: View {
     /// What it explains, for VoiceOver.
     let about: String
     @Binding var open: Bool
-    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         Button {
-            withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            open.toggle()
         } label: {
             Image(systemName: open ? "info.circle.fill" : "info.circle")
                 .font(.body)
@@ -25,6 +27,7 @@ struct InfoToggle: View {
         }
         // Its own tap area in a List row, as `FoldingTitle`'s.
         .buttonStyle(.borderless)
+        .geometryGroup()
         .accessibilityLabel("Пояснение: \(about)")
         .accessibilityValue(open ? "Разгънато" : "Свито")
         .accessibilityInputLabels(A11y.spokenNames("Пояснение", "Info"))
@@ -82,14 +85,13 @@ struct InfoHeader: View {
 struct FoldedNote: View {
     let lines: [String]
     @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var still
 
     init(_ lines: String...) { self.lines = lines }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                open.toggle()
             } label: {
                 Label("Пояснение", systemImage: open ? "info.circle.fill" : "info.circle")
                     .font(.footnote)
@@ -98,6 +100,7 @@ struct FoldedNote: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .geometryGroup()
             .padding(.vertical, -10)
             .accessibilityValue(open ? "Разгънато" : "Свито")
             .accessibilityInputLabels(A11y.spokenNames("Пояснение", "Info"))

@@ -41,6 +41,13 @@ final class ParcelHistoryBoxesTests: XCTestCase {
         XCTAssertTrue(title.contains("@State private var explained = false"))
         XCTAssertTrue(title.contains("if offersInfo, explained { Explanation(lines: explains) }"))
 
+        // At once, in every row that opens in place (agrent-ios#964).
+        for path in ["Design/InfoToggle.swift", "Calculator/SupportFold.swift"] {
+            let code = try source(path)
+            XCTAssertFalse(code.contains("withAnimation"), path)
+            XCTAssertTrue(code.contains(".geometryGroup()"), path)
+        }
+
         let map = try source("Locations/ParcelOutlineMap.swift")
         XCTAssertTrue(map.contains("if zoneInside != nil { ZoneLegend() }"))
         XCTAssertTrue(map.contains("if open { Text(Self.words)"))
