@@ -46,6 +46,22 @@ enum WeatherPlace {
         return farmCentre(blocks)
     }
 
+    /// The place while the phone's position is on its way. «Дом» switches the
+    /// updates off as it goes, and the fix is forgotten with them, so on every
+    /// return there is none for a moment. The farm's weather was shown in that
+    /// moment and the phone's after it: another name and another curve for a
+    /// quarter of a second (owner, 2026-12-27). `last` is the rounded place the
+    /// figures are already for; it stands until a fix says otherwise, and only
+    /// while the person still allows the position.
+    static func steady(now: Point?, last: Point?, allowed: Bool) -> Point? {
+        guard now?.isPhone != true, allowed, let last, last.isPhone else { return now }
+        return last
+    }
+
+    /// The person allows the position, so a fix is to be expected.
+    @MainActor
+    static var expectsPhone: Bool { DeviceLocation.shared.access == .allowed }
+
     /// The mean of the blocks' bounding-box centres. The farm's own map
     /// coordinate, as the weather sheet already sends for one block.
     static func farmCentre(_ blocks: [Location]) -> Point? {

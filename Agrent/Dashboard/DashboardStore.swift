@@ -42,6 +42,9 @@ final class DashboardStore {
     private(set) var places: [WeatherPlace.Named] = []
     /// The chosen one's id; nil is «Около вас».
     private(set) var chosenPlace: String?
+    /// The phone's place as last used, rounded, for the moment without a fix.
+    /// In memory, and gone with the screen.
+    @ObservationIgnored private var lastPhone: WeatherPlace.Point?
     /// The last place asked about: an answer for another one is dropped.
     @ObservationIgnored private var askedPlace: WeatherPlace.Point?
     /// The землища have been read: a list made without them (no signal, a
@@ -96,6 +99,13 @@ final class DashboardStore {
     }
 
     private let preferences: DashboardPreferences
+    /// Where the phone is, or the farm (`WeatherPlace`), and who answers.
+    private let locate: @MainActor ([Location]) -> WeatherPlace.Point?
+    private let expectsPhone: @MainActor () -> Bool
+    private let forecasts: @MainActor () -> any WeatherSource
+    /// How long the first figures wait for the phone's first fix.
+    private let patience: Duration
+    @ObservationIgnored private var gaveUpOnPhone = false
     /// What this person may open (`BottomTabsStore.permitted`): a block
     /// whose screen is not theirs is never fetched (`DashboardBlock.surface`).
     private let permitted: @MainActor () -> Set<AppSurface>
@@ -116,7 +126,15 @@ final class DashboardStore {
     /// `permitted` is nil-defaulted for the same reason: `BottomTabsStore
     /// .shared` is the main actor's.
     init(preferences: DashboardPreferences? = nil,
-         permitted: (@MainActor () -> Set<AppSurface>)? = nil) {
+         permitted: (@MainActor () -> Set<AppSurface>)? = nil,
+         locate: @escaping @MainActor ([Location]) -> WeatherPlace.Point? = { WeatherPlace.current(blocks: $0) },
+         expectsPhone: @escaping @MainActor () -> Bool = { WeatherPlace.expectsPhone },
+         patience: Duration = .seconds(2),
+         forecasts: @escaping @MainActor () -> any WeatherSource = { WeatherSources.current }) {
+        self.locate = locate
+        self.expectsPhone = expectsPhone
+        self.patience = patience
+        self.forecasts = forecasts
         self.preferences = preferences ?? .shared
         self.permitted = permitted ?? { BottomTabsStore.shared.permitted }
     }
@@ -362,15 +380,39 @@ final class DashboardStore {
     /// Over figures on screen it is what THEY are for: a fix that has just
     /// arrived, or gone, must not rename them before they change.
     var hereTitle: String {
-        let shown = chosenPlace == nil && weather.value != nil ? place : WeatherPlace.current(blocks: blocks)
-        return shown?.isPhone == true ? DashboardWords.nearYou : DashboardWords.onTheFarm
+        if chosenPlace == nil, weather.value != nil {
+            return place?.isPhone == true ? DashboardWords.nearYou : DashboardWords.onTheFarm
+        }
+        // Nothing shown yet: named after what is coming.
+        return hereNow?.isPhone == true || awaitsPhone ? DashboardWords.nearYou : DashboardWords.onTheFarm
+    }
+
+    /// «Около вас», steady over the moment without a fix.
+    private var hereNow: WeatherPlace.Point? {
+        WeatherPlace.steady(now: locate(blocks), last: lastPhone, allowed: expectsPhone())
+    }
+
+    /// The first fix is still to come.
+    private var awaitsPhone: Bool {
+        chosenPlace == nil && expectsPhone() && !gaveUpOnPhone && hereNow?.isPhone != true
     }
 
     private var weatherPoint: WeatherPlace.Point? {
-        places.first { $0.id == chosenPlace }?.point ?? WeatherPlace.current(blocks: blocks)
+        places.first { $0.id == chosenPlace }?.point ?? hereNow
     }
 
-    private func showWeather() async {
+    func showWeather() async {
+        // Just opened: the phone answers within a second or two, and the farm's
+        // figures first would only be replaced.
+        if awaitsPhone, weather.value == nil {
+            let deadline = ContinuousClock.now + patience
+            while awaitsPhone, weather.value == nil, ContinuousClock.now < deadline, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            gaveUpOnPhone = awaitsPhone
+            // The fix came meanwhile and was asked about by itself.
+            if askedPlace != nil, askedPlace == weatherPoint { return }
+        }
         guard let point = weatherPoint else {
             // No permission and no outlined block: nothing honest to show.
             if weather.value == nil { weather = .failed(DashboardWords.noPlace) }
@@ -395,6 +437,7 @@ final class DashboardStore {
 
     private func loadWeather(at point: WeatherPlace.Point) async {
         askedPlace = point
+        if point.isPhone { lastPhone = point }
         // While other figures are on screen, `place` stays what they are for.
         if weather.value == nil { place = point }
         async let rain: Void = loadRainfall(at: point)
@@ -418,7 +461,7 @@ final class DashboardStore {
     }
 
     private func loadForecast(at point: WeatherPlace.Point) async {
-        let source = WeatherSources.current
+        let source = forecasts()
         let report = await Self.capture {
             try await source.report(latitude: point.latitude, longitude: point.longitude)
         }
@@ -447,7 +490,7 @@ final class DashboardStore {
         guard !DashboardBlock.weatherBlocks.isDisjoint(with: preferences.shown(in: permitted())), chosenPlace == nil,
               // A saved place still being looked up will ask for its own.
               preferences.weatherPlace(farm: FarmPath.openSlug) == nil || weather.value != nil || weather.isFailed,
-              let point = WeatherPlace.current(blocks: blocks), point != askedPlace else { return }
+              let point = hereNow, point.isPhone || !awaitsPhone, point != askedPlace else { return }
         await loadWeather(at: point)
     }
 
