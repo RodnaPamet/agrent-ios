@@ -41,6 +41,22 @@ final class FormBoxTests: XCTestCase {
         return out
     }
 
+    /// The crash of build 335 (2026-12-26 13:30, iOS 27.2.1): while a list
+    /// was updating, SwiftUI asked for the edge in a rect with no real size,
+    /// and turning that into a count of points stopped the app.
+    func testABoxWithNoRealSizeDrawsNothingAndDoesNotStopTheApp() {
+        let edge = OpenCornerEdge(top: true, bottom: true)
+        let no = CGFloat.nan, all = CGFloat.infinity
+        for rect in [CGRect.null, .infinite, CGRect(x: 0, y: 0, width: all, height: 40), CGRect(x: 0, y: 0, width: 300, height: all),
+                     CGRect(x: 0, y: 0, width: no, height: 40), CGRect(x: 0, y: no, width: 300, height: 40),
+                     CGRect(x: 0, y: 0, width: CGFloat.greatestFiniteMagnitude, height: 40),
+                     CGRect(x: 0, y: 0, width: 300, height: 1e12)] {
+            XCTAssertTrue(edge.tapered().path(in: rect).isEmpty, "\(rect)")
+            XCTAssertTrue(edge.path(in: rect).isEmpty, "\(rect)")
+        }
+        XCTAssertFalse(edge.tapered().path(in: CGRect(x: 0, y: 0, width: 343, height: 5000)).isEmpty, "a long list's box is drawn")
+    }
+
     /// The chosen corners: a small opening (owner, 2026-12-22, sample «В»:
     /// «close the borders at the corners a bit more», 20 before) that is still
     /// an opening, and STRAIGHT rules (2026-12-21) — the phone's ends bent down toward the corner and the sample's

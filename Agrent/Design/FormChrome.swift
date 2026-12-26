@@ -200,7 +200,7 @@ struct PromptRoom: ViewModifier {
     @State private var lineHeight: CGFloat = 0
 
     private var lines: Int {
-        guard lineHeight > 0 else { return 1 }
+        guard lineHeight > 0, promptHeight < 10_000 else { return 1 }
         // A hair under, so a rounding error in the layout cannot turn a
         // three-line prompt into four lines of room.
         return max(1, Int((promptHeight / lineHeight - 0.05).rounded(.up)))
