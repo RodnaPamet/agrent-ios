@@ -13,6 +13,7 @@ enum VoiceText {
     static let working = "Разпознавам…"
     static let again = "Изпрати пак"
     static let settings = "Настройки"
+    static let assistantSettings = "Настройки на Агрент"
     static let denied = "Няма достъп до микрофона. Разрешете го в настройките на телефона."
     static let notHeard = "Не Ви чух. Кажете го пак."
     static let failed = "Записът не стана. Опитайте отново."

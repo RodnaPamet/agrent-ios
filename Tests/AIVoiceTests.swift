@@ -121,4 +121,23 @@ final class AIVoiceTests: XCTestCase {
         XCTAssertNotNil(store.failure)
         XCTAssertFalse(store.failedAIVoice, "said under the switch it is of")
     }
+
+    /// The farm's switches are behind the gear on Агрент's page, not in Админ
+    /// (owner, 2026-12-26), for who the server lets change them.
+    func testTheSwitchesAreOnTheAssistantsPage() throws {
+        XCTAssertFalse(AssistantSettingsSheet.isOffered(flagOn: true, person: nil))
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ path: String) throws -> String {
+            try String(contentsOf: root.appendingPathComponent("Agrent/" + path), encoding: .utf8)
+        }
+        XCTAssertFalse(try source("Admin/AdminView.swift").contains("FarmVoiceRows"))
+        let page = try source("Assistant/AssistantSheet.swift")
+        XCTAssertTrue(page.contains("AssistantSettingsButton(open: $showingSettings)"))
+        // Over the question «do you agree to AI» too: who has not agreed can
+        // still turn the farm's voice off.
+        XCTAssertTrue(page.contains("AIConsentGate(settings: offersSettings ? $showingSettings : nil)"))
+        // Changed there, the microphone is asked about again.
+        XCTAssertTrue(page.contains("onDismiss: { Task { await checkVoice() } }) { AssistantSettingsSheet() }"))
+        XCTAssertTrue(try source("Assistant/Voice/FarmVoiceRows.swift").contains("person?.permissions?.canAdmin == true"))
+    }
 }

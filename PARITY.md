@@ -2864,7 +2864,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A microphone in the question's bar**: tap, speak up to a minute, tap «Готово».
   The words are the question.
 - **Three switches**: `assistant.voice` for the installation, «Диктуване в
-  стопанството» in Админ, and each person's own agreement, asked before their
+  стопанството» behind the gear on Агрент's page (in Админ until the evening of
+  2026-12-26), and each person's own agreement, asked before their
   first recording and taken back in «Профил».
 - The recording is thrown away once read, cancelled or refused. One that could
   not be sent waits for «Изпрати пак».
@@ -2874,7 +2875,7 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 - **A question that was spoken is answered aloud**, and every answer has
   «Прочети на глас», in an AI voice, on a farm whose owner or administrator
-  turned «Глас на Агрент (ИИ)» on in «Админ». Units, money and dates are said as
+  turned «Глас на Агрент (ИИ)» on behind the same gear. Units, money and dates are said as
   words. Off for oneself in «Профил»; quiet while VoiceOver is on.
 - **An owner or administrator sees the microphone while the farm's switch is
   off**, and can turn it on there.
