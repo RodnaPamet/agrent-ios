@@ -591,17 +591,21 @@ struct DashboardView: View {
     /// The wind or the rain by the hour, from the forecast «Времето» shows.
     @ViewBuilder
     private func hourlySection(_ block: DashboardBlock) -> some View {
-        if let hours = store.weather.value?.hours {
-            if !hours.isEmpty {
+        if let report = store.weather.value {
+            if !report.hours.isEmpty {
                 blockSection(block.label, opens: openWeather, places: places(for: block)) {
-                    Group {
+                    VStack(alignment: .leading, spacing: 10) {
                         if block == .windByHour {
-                            WindChart(hours: Array(hours.prefix(WindChart.hours)))
+                            WindChart(hours: Array(report.hours.prefix(WindChart.hours)))
                         } else {
-                            RainChart(hours: hours)
+                            RainChart(hours: report.hours)
                         }
+                        // Apple asks for its mark beside its data, and «Времето»
+                        // may be off or a screen away.
+                        WeatherAttribution(attribution: report.attribution)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     .leadsBlock()
                     .pageRow()
                 }
@@ -619,6 +623,7 @@ struct DashboardView: View {
             blockSection(DashboardBlock.rainByDay.label, opens: openWeather, places: places(for: .rainByDay)) {
                 RainfallChart(rainfall: rainfall)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     .leadsBlock()
                     .pageRow()
             }
