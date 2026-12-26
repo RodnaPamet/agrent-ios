@@ -29,11 +29,15 @@ enum WeatherSources {
 /// coordinate goes to Apple's weather service, the person's location never
 /// does (`PrivacyManifestTests`).
 struct AppleWeatherSource: WeatherSource {
+    /// All the hours WeatherKit forecasts, ten days (owner, 2026-12-26). The
+    /// same one request as the 48 before them.
+    static let forecastHours = 240
+
     func report(latitude: Double, longitude: Double) async throws -> WeatherReport {
         let service = WeatherService()
         let place = CLLocation(latitude: latitude, longitude: longitude)
         let start = Date()
-        let end = start.addingTimeInterval(48 * 3600)
+        let end = start.addingTimeInterval(Double(Self.forecastHours) * 3600)
         let (current, hourly, daily, alerts) = try await service.weather(
             for: place,
             including: .current, .hourly(startDate: start, endDate: end), .daily, .alerts)
@@ -47,7 +51,8 @@ struct AppleWeatherSource: WeatherSource {
                 pressureHPa: current.pressure.converted(to: .hectopascals).value,
                 pressureTrend: Self.trend(current.pressureTrend),
                 humidity: current.humidity,
-                symbolName: current.symbolName),
+                symbolName: current.symbolName,
+                isDaylight: current.isDaylight),
             hours: hourly.forecast.map {
                 Self.hour(date: $0.date, temperature: $0.temperature,
                           wind: $0.wind.speed, gust: $0.wind.gust, windFrom: $0.wind.direction,
@@ -125,7 +130,7 @@ struct FixtureWeatherSource: WeatherSource {
     func report(latitude: Double, longitude: Double) async throws -> WeatherReport {
         let start = Calendar.current.date(bySetting: .minute, value: 0, of: Date()) ?? Date()
         var hours: [WeatherReport.Hour] = []
-        for i in 0..<48 {
+        for i in 0..<AppleWeatherSource.forecastHours {
             let t = Double(i)
             let rising: Double = min(t, 24)
             let wind: Double = 3 + rising * 0.3
@@ -140,7 +145,10 @@ struct FixtureWeatherSource: WeatherSource {
             // coldest. By the hour's number, not the clock, like the rest.
             let cooling: Double = 12 - min(t, 30) * 0.3
             let night: Double = 5 * exp(-pow((t - 36) / 4, 2))
-            hours.append(.init(date: start.addingTimeInterval(t * 3600), temperatureC: cooling - night,
+            // From the third day on, mild days and cool nights, from the 3°
+            // the second one ends on.
+            let settled: Double = 3 + 2.5 * (1 - cos(2 * .pi * (t - 47) / 24))
+            hours.append(.init(date: start.addingTimeInterval(t * 3600), temperatureC: i < 48 ? cooling - night : settled,
                                windMS: wind, gustMS: gust, windFromDegrees: 200 + t,
                                pressureHPa: pressure, precipitationChance: rain,
                                precipitationMM: millimetres))
@@ -172,7 +180,7 @@ struct FixtureWeatherSource: WeatherSource {
         }
         return WeatherReport(
             now: .init(temperatureC: 12, windMS: 3, gustMS: 6, windFromDegrees: 200,
-                       pressureHPa: 1016, pressureTrend: .falling, humidity: 0.72, symbolName: "cloud.sun"),
+                       pressureHPa: 1016, pressureTrend: .falling, humidity: 0.72, symbolName: "cloud.rain", isDaylight: true),
             hours: hours, days: days,
             alerts: [.init(summary: "Силен вятър", severity: "Умерено", source: "Синтетичен източник",
                            detailsURL: nil)],

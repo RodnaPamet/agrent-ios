@@ -120,6 +120,50 @@ enum Palette {
         }
     }
 
+    /// The weather page's sky (owner, 2026-12-26), top to bottom. Not tokens:
+    /// like the map's colours they picture something, and the web has no such
+    /// page. The page is always in the dark arm, whatever the phone is set to,
+    /// so its white and gold are the ones measured here (`WeatherPageTests`): white on
+    /// every stop with the clouds over it, and gold and secondary text on
+    /// `card`, all 4.5:1 or more.
+    enum SkyTones {
+        static let cloud = Color.white
+        static let cloudOpacity = 0.08
+        static let sun = hex(0xFFD978)
+        /// The cards the figures stand on: the dark page, a little see-through.
+        static let card = AgrentColor.bgPage(.dark).opacity(cardOpacity)
+        static let cardOpacity = 0.92
+
+        static func stops(_ sky: Sky) -> [Color] { values(sky).map(hex) }
+
+        static func top(_ sky: Sky) -> Color { hex(values(sky)[0]) }
+
+        static func values(_ sky: Sky) -> [UInt32] {
+            switch (sky.kind, sky.isNight) {
+            case (.clear, false): [0x17508F, 0x22619E, 0x2F6B9E]
+            case (.clear, true): [0x070B1F, 0x10183A, 0x1F2A55]
+            case (.partlyCloudy, false): [0x23507E, 0x325D86, 0x43657F]
+            case (.partlyCloudy, true): [0x0B1026, 0x1A2342, 0x2B3557]
+            case (.cloudy, false): [0x36444F, 0x46545F, 0x525F68]
+            case (.cloudy, true): [0x14191F, 0x222A32, 0x303A44]
+            case (.fog, false): [0x48525A, 0x515C63, 0x586369]
+            case (.fog, true): [0x1A1F24, 0x2A3036, 0x383F46]
+            case (.rain, false): [0x26333F, 0x34444F, 0x40505B]
+            case (.rain, true): [0x0C1218, 0x19222B, 0x27323D]
+            case (.snow, false): [0x3D4E61, 0x4A5B6D, 0x546475]
+            case (.snow, true): [0x161E2B, 0x263245, 0x36445A]
+            case (.storm, false): [0x1C2030, 0x2A2F43, 0x3A3F54]
+            case (.storm, true): [0x08090F, 0x141624, 0x212438]
+            }
+        }
+
+        private static func hex(_ value: UInt32) -> Color {
+            Color(red: Double((value >> 16) & 0xFF) / 255,
+                  green: Double((value >> 8) & 0xFF) / 255,
+                  blue: Double(value & 0xFF) / 255)
+        }
+    }
+
     /// Pressed, and the stronger brand ink. `--brand-emphasis`.
     ///
     ///     on Surface.page    5.11   5.82   6.51

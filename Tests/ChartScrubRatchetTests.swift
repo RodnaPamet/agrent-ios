@@ -71,7 +71,7 @@ final class ChartScrubRatchetTests: XCTestCase {
         XCTAssertGreaterThan(files.count, 100, "the walk did not find the app's sources")
         let paths = Set(withCharts.map(\.path))
         for known in ["Agrent/Trends/TrendsView.swift", "Agrent/Weather/WeatherSheet.swift",
-                      "Agrent/Weather/TemperatureChart.swift", "Agrent/Weather/RainChart.swift",
+                      "Agrent/Weather/TemperatureChart.swift", "Agrent/Weather/RainChart.swift", "Agrent/Weather/RainfallChart.swift",
                       "Agrent/FarmRisk/RiskTrendView.swift",
                       "Agrent/Dashboard/DashboardGlance.swift"] {
             XCTAssertTrue(paths.contains(known), "\(known) has a chart the scan does not see")
@@ -136,6 +136,8 @@ final class ChartScrubRatchetTests: XCTestCase {
         XCTAssertEqual(ChartScrub.step(from: dates[0], by: -1, in: dates), dates[0])
         XCTAssertEqual(ChartScrub.step(from: dates[1], by: 1, in: dates), dates[2])
         XCTAssertNil(ChartScrub.step(from: nil, by: 1, in: []))
+        XCTAssertEqual(ChartScrub.step(from: nil, by: 1, in: dates, startsAtFirst: true), dates[0], "a forecast starts now")
+        XCTAssertEqual(ChartScrub.step(from: dates[0], by: 1, in: dates, startsAtFirst: true), dates[1])
 
         // Left half: the card goes right of the line; right half: left.
         XCTAssertEqual(ChartScrub.cardLeading(x: 50, width: 300, card: 80), 58)

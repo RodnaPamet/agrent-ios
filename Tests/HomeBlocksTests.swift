@@ -173,9 +173,9 @@ final class HomeBlocksTests: XCTestCase {
     func testTheHomeBlocksAreAddedOnceToASavedArrangement() throws {
         let saved = ["tasks", "news", "weather", "grainPrice", "rainfall", "costs"]
         let defaults = try phone(saved: saved,
-                                 flags: [DashboardPreferences.homeSetKey, DashboardPreferences.pricesAboveRainfallKey])
+                                 flags: [DashboardPreferences.homeSetKey])
         let first = DashboardPreferences(defaults: defaults)
-        let expected: [DashboardBlock] = [.tasks, .news, .awaitingAnswer, .weather, .grainPrice, .rainfall,
+        let expected: [DashboardBlock] = [.tasks, .news, .awaitingAnswer, .weather, .grainPrice,
                                           .topThreads, .costs]
         XCTAssertEqual(first.blocks, expected)
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), expected.map(\.rawValue),

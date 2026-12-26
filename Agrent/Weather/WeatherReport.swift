@@ -32,6 +32,11 @@ struct WeatherReport: Equatable, Sendable {
         /// Табло's card (#671). A `var` with a default so older call sites
         /// and fixtures need not name it.
         var symbolName: String? = nil
+        /// Whether the sun is up there now, for the page's sky; nil when the
+        /// source does not say.
+        var isDaylight: Bool? = nil
+
+        var sky: Sky { Sky(symbolName: symbolName, isDaylight: isDaylight) }
     }
 
     struct Hour: Equatable, Sendable, Identifiable {
@@ -156,7 +161,7 @@ enum WeatherWords {
 
     // MARK: - The temperature chart (#713)
 
-    /// How near 0° the 48 hours must come for the chart to draw its frost
+    /// How near 0° the hours must come for the chart to draw its frost
     /// line: within about 2° (owner's default, 2026-12-03).
     static let frostMargin: Double = 2
 
@@ -183,7 +188,30 @@ enum WeatherWords {
         return (low - 2)...(high + 2)
     }
 
-    /// «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»
+    /// «10 дни», «48 часа»: how far a chart's hours reach, for its sentence.
+    static func span(_ hours: [WeatherReport.Hour]) -> String {
+        hours.count >= 72 ? "\(Int((Double(hours.count) / 24).rounded())) дни" : "\(hours.count) часа"
+    }
+
+    /// The hours a sliding chart marks: every sixth on the clock, so midnight
+    /// is one of them and can say which day begins.
+    static func axisHours(_ hours: [WeatherReport.Hour], calendar: Calendar = .current) -> [Date] {
+        hours.map(\.date).filter { calendar.component(.hour, from: $0) % 6 == 0 }
+    }
+
+    /// Whether a day begins at this mark.
+    static func startsDay(_ date: Date, calendar: Calendar = .current) -> Bool {
+        calendar.component(.hour, from: date) == 0
+    }
+
+    /// First hour to the end of the last: one scale for the temperature and
+    /// the rain, so the same hour stands at the same place on both.
+    static func hourSpan(_ hours: [WeatherReport.Hour]) -> ClosedRange<Date> {
+        guard let first = hours.first?.date, let last = hours.last?.date else { return .distantPast ... .distantFuture }
+        return first...last.addingTimeInterval(3600)
+    }
+
+    /// «Температура през следващите 10 дни: от 12° до 3°, най-ниско −2°.»
     /// The chart for VoiceOver, in the pressure chart's words: the first
     /// hour, the last, then the lowest. The degrees are written as the
     /// parcel's «Риск» sentence writes them (`DailyWeatherWords.degrees`): a
@@ -193,7 +221,7 @@ enum WeatherWords {
         guard let first = hours.first, let last = hours.last,
               let lowest = hours.map(\.temperatureC).min() else { return "Температура" }
         return A11y.sentence([
-            "Температура през следващите 48 часа: от \(spokenDegrees(first.temperatureC)) до \(spokenDegrees(last.temperatureC))",
+            "Температура през следващите \(span(hours)): от \(spokenDegrees(first.temperatureC)) до \(spokenDegrees(last.temperatureC))",
             "най-ниско \(spokenDegrees(lowest))",
         ])
     }
@@ -222,20 +250,20 @@ enum WeatherWords {
         0...max(hours.map(\.precipitationMM).max() ?? 0, 1)
     }
 
-    /// «Валежи през следващите 48 часа: общо 6,5 мм, най-много 1,2 мм в сб,
+    /// «Валежи през следващите 10 дни: общо 6,5 мм, най-много 1,2 мм в сб,
     /// 15 ч.» With no rain it says so, and how likely some still is: an hour
     /// can carry a chance and no amount. A chance under 10 % is not said.
     static func rainSummary(_ hours: [WeatherReport.Hour]) -> String {
         guard isWet(hours), let wettest = hours.max(by: { $0.precipitationMM < $1.precipitationMM }) else {
             let chance = hours.map(\.precipitationChance).max() ?? 0
             return A11y.sentence([
-                "Без очаквани валежи през следващите 48 часа",
+                "Без очаквани валежи през следващите \(span(hours))",
                 chance >= 0.1 ? "вероятност до \(percent(chance))" : nil,
             ])
         }
         let total = hours.reduce(0) { $0 + $1.precipitationMM }
         return A11y.sentence([
-            "Валежи през следващите 48 часа: общо \(rain(total))",
+            "Валежи през следващите \(span(hours)): общо \(rain(total))",
             "най-много \(rain(wettest.precipitationMM)) в \(BgDate.weekdayHour(wettest.date))",
         ])
     }

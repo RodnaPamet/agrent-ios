@@ -1908,9 +1908,9 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 ### Every block opens something; charts read with a finger (#724, owner 2026-12-03)
 
 - **Every chart in the app** is read the way Тенденции's price curve is: hold, then slide, and the point under the finger shows its value in a card; VoiceOver steps through the points by swiping up or down (`chartScrub`). `ChartScrubRatchetTests` fails on any `Chart` without it; the one exemption is «Калкулатор»'s bars by type, which carry their amounts already.
-- **Temperature:** «Времето» on «Начало» shows the weather sheet's 48-hour curve (`TemperatureChart`), between «Сега» and the seven days.
+- **Temperature:** «Времето» on «Начало» shows the weather sheet's hourly curve (`TemperatureChart`), between «Сега» and the days.
 - **News:** a tape running right to left, headline after headline with « * » between them; a tap opens the headline under the finger. With Reduce Motion, VoiceOver or Switch Control on it stands still on the newest headline with «Следваща новина», as before. It is one Core Animation run, not a redraw per frame, and stands still under the UI-test seam (XCUITest waits for an idle app).
-- **Where each block leads:** its title is «Title ›», a button; a tap on the block does the same. Разходи → «Калкулатор»; Времето and Валежи → the weather sheet; Цени → «Тенденции» on the tile's crop; В страната → «Тенденции»; Сателитно обобщение → «Риск»; Последни записи → «Дневник»; the task chart → «Задачи»; a task row → that task. Ниски наличности and Постижения have no screen and stay plain. A screen this person may not open leaves its block plain.
+- **Where each block leads:** its title is «Title ›», a button; a tap on the block does the same. Разходи → «Калкулатор»; Времето → the weather sheet; Цени → «Тенденции» on the tile's crop; В страната → «Тенденции»; Сателитно обобщение → «Риск»; Последни записи → «Дневник»; the task chart → «Задачи»; a task row → that task. Ниски наличности and Постижения have no screen and stay plain. A screen this person may not open leaves its block plain.
 - **Ново от МЗХ:** the latest three, not five.
 - **Web:** unchanged; «Табло» there keeps its own behaviour.
 
@@ -2212,20 +2212,26 @@ be read outdoors fails before any parity gap matters.
   - 48 h wind and gust chart, and 48 h pressure chart;
   - ten days.
 - **The temperature chart (#713), the owner's defaults of 2026-12-03:**
-  - hourly over the same 48 hours and on the same axis («14 ч», every 12 hours) as wind and pressure;
+  - hourly («14 ч», every 6 hours, a day's name at midnight), over the same hours as the rain;
   - one line in the pressure chart's colour, and no feels-like line;
   - a scale fitted to the hours, like the pressure chart's. The dashed 0° line, with 0° in the scale, appears only when the hours come within about 2° of 0° (`WeatherWords.nearsFrost`). A warm spell, or a hard freeze far under 0°, keeps its own scale and no line;
-  - VoiceOver says «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
-  - on this sheet only: the weather card on Табло stays «now and 7 days»;
+  - VoiceOver says «Температура през следващите 10 дни: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
   - no new request: the hourly temperature comes in the same single WeatherKit call as before, so no extra quota.
 - **The rain chart (owner, 2026-12-25: «there is no way to see rain by hour»):**
-  - a bar an hour in millimetres, over the same 48 hours, right under the temperature, here and on «Дом»'s weather card (`RainChart`);
+  - a bar an hour in millimetres, over the same hours, right under the temperature (`RainChart`);
   - a held finger reads the hour's millimetres and its chance;
   - the scale is never under 1 mm, so a drizzle does not look like a downpour;
-  - with no rain in the 48 hours it is one sentence, with the highest chance when that is 10 % or more;
+  - with no rain in those hours it is one sentence, with the highest chance when that is 10 % or more;
   - no new request: both figures come in the same WeatherKit call.
+- **The page of 2026-12-26 (owner's five points):**
+  - **Rain is here, not on «Дом».** By the hour, and by the day (30 measured, 7 ahead, Open-Meteo), which was «Дом»'s block «Валежи». The block is gone from «Дом» and its picker; a saved arrangement drops it.
+  - **A dropdown for the place**, right of «Времето» on «Дом» and at the top of this page, over one choice: «Около вас» («В стопанството» without the phone's position), then the farm's землища, each at the centre of the blocks with fields in it (`GET /reports/fields-by-district`), then the blocks in no землище. Remembered on the phone for each farm, forgotten at sign-out. Not shown on a farm with no outlined block. Opened from a block's map, the page is that block's and has no dropdown.
+  - **The hourly charts slide sideways** over all ten days WeatherKit forecasts, in the same one request; so does the rain by the day, which opens at its latest end. The scale stands still beside them (`SlidingChart`). Wind and pressure stay at 48 hours.
+  - **The background is the weather now:** clear, broken cloud, cloud, fog, rain, snow or storm, by day and by night (`Sky`, `SkyBackground`). The page is always dark, so one set of colours is measured (`WeatherPageTests`). The rain stands still with Reduce Motion.
+  - **«Дом» reads its data again** when opened after ten minutes in the background.
+  - **Not checked on a phone yet:** the sliding under a finger beside the hold that reads a value, and how each sky looks.
 - **Required attribution:** Apple Weather's mark and its sources' link.
-- **What leaves the phone:** the block's coordinates go to Apple's weather service. The device's position never does.
+- **What leaves the phone:** the place's coordinates, a block's or a землище's, go to Apple's weather service and, for the rain by the day, to Open-Meteo. The device's position goes only from «Дом», rounded to about 5 km (`WeatherPlace`).
 - **Owner step:** WeatherKit ticked under both Capabilities and App Services for `bg.agrent.app`. Until then, a TestFlight archive with the entitlement cannot be signed.
 ### Built — «Вятър и налягане», an Open-Meteo map (owner, 2026-11-06)
 

@@ -32,10 +32,19 @@ final class DashboardStore {
 
     /// Now and the coming days, from WeatherKit.
     private(set) var weather: LoadState<WeatherReport> = .loading
-    /// 30 days measured and 7 ahead, mm a day, from Open-Meteo.
-    private(set) var rainfall: LoadState<Rainfall> = .loading
-    /// Where the two above are for: the phone rounded to ~5 km, or the farm.
+    /// Where it is for: the chosen землище, else the phone rounded to
+    /// ~5 km, else the farm.
     private(set) var place: WeatherPlace.Point?
+    /// The farm's землища, for the dropdown (owner, 2026-12-26); empty until
+    /// read, and on a farm with no outlined block.
+    private(set) var places: [WeatherPlace.Named] = []
+    /// The chosen one's id; nil is «Около вас».
+    private(set) var chosenPlace: String?
+    /// The last place asked about: an answer for another one is dropped.
+    @ObservationIgnored private var askedPlace: WeatherPlace.Point?
+    /// The землища have been read: a list made without them (no signal, a
+    /// role they are withheld from) is tried again on the next load.
+    @ObservationIgnored private var districtsRead = false
     /// One tile per crop the farm grows, up to four (wheat when none).
     private(set) var cropTiles: [CropPriceTile] = []
     private var blocks: [Location] = []
@@ -124,6 +133,21 @@ final class DashboardStore {
         await prompt
     }
 
+    /// «Дом» left in the background and opened again reads its data again
+    /// after ten minutes: iOS keeps the screen as it was, for hours, and the
+    /// weather and the prices on it were from then (owner, 2026-12-26).
+    func returned(now: Date = Date()) async {
+        guard Self.isStale(lastLoad, now: now) else { return }
+        await refresh()
+    }
+
+    static func isStale(_ last: Date?, now: Date) -> Bool {
+        guard let last else { return false }
+        return now.timeIntervalSince(last) > 10 * 60
+    }
+
+    @ObservationIgnored private var lastLoad: Date?
+
     /// Pull-to-refresh. The screen already has content, so the cached copy is
     /// not republished under the reader's finger — the same rule
     /// `LocationsStore` records.
@@ -137,6 +161,7 @@ final class DashboardStore {
         // What is on the screen AND this person's to see: a block they may
         // not see is skipped, so its data is never asked for.
         let wanted = Set(preferences.shown(in: permitted()))
+        lastLoad = Date()
 
         async let agTask: Void = loadAg(if: wanted, showCachedFirst: showCachedFirst)
         async let trendTask: Void = loadTaskTrend(if: wanted, showCachedFirst: showCachedFirst)
@@ -144,7 +169,7 @@ final class DashboardStore {
 
         async let campaignTask: Void = loadCampaign(if: wanted, showCachedFirst: showCachedFirst)
 
-        async let weatherTask: Void = loadWeather(if: wanted)
+        async let weatherTask: Void = loadWeather(if: wanted, again: !showCachedFirst)
         async let tilesTask: Void = loadCropTiles(if: wanted)
 
         async let newsTask: Void = loadNews(if: wanted)
@@ -294,43 +319,93 @@ final class DashboardStore {
         } publish: { [weak self] in self?.briefing = $0 }
     }
 
-    /// Weather and rainfall share one place. The blocks are read only for
-    /// the fallback; the phone's rounded position wins when there is one.
-    private func loadWeather(if wanted: Set<DashboardBlock>) async {
-        guard !wanted.isDisjoint(with: [.weather, .rainfall]) else { return }
-        if blocks.isEmpty, let data = try? await APIClient.shared.data(for: LocationsAPI.listPath) {
-            blocks = (try? await LocationsAPI.decodeList(from: data)) ?? []
+    /// The weather for the chosen place, or for where the phone is. The
+    /// землища are read beside it, except when one of them is chosen: then
+    /// they are what says where it is. `again` reads the farm's blocks anew.
+    private func loadWeather(if wanted: Set<DashboardBlock>, again: Bool) async {
+        guard wanted.contains(.weather) else { return }
+        if blocks.isEmpty || again, let data = try? await APIClient.shared.data(for: LocationsAPI.listPath),
+           let read = try? await LocationsAPI.decodeList(from: data) {
+            blocks = read
         }
-        guard let point = WeatherPlace.current(blocks: blocks) else {
-            // No permission and no outlined block: nothing honest to show.
-            if weather.value == nil { weather = .failed(DashboardWords.noPlace) }
-            if rainfall.value == nil { rainfall = .failed(DashboardWords.noPlace) }
-            return
+        if preferences.weatherPlace(farm: FarmPath.openSlug) != nil {
+            await loadPlaces(again: again)
+            // Read after the wait: the person may have chosen meanwhile.
+            let saved = preferences.weatherPlace(farm: FarmPath.openSlug)
+            // One that is gone (its blocks deleted) falls back to «Около вас».
+            let next = places.first { $0.id == saved }?.id
+            if next != chosenPlace {
+                chosenPlace = next
+                weather = .loading
+            }
+            await showWeather()
+        } else {
+            async let named: Void = loadPlaces(again: again)
+            async let shown: Void = showWeather()
+            _ = await (named, shown)
         }
-        await loadWeather(at: point, wanted: wanted)
     }
 
-    private func loadWeather(at point: WeatherPlace.Point, wanted: Set<DashboardBlock>) async {
-        place = point
-        // Fetched side by side, published here on the main actor: the
-        // sources are `Sendable` and return values, never touch this store.
-        let weatherSource = WeatherSources.current
-        let rainSource = RainfallSources.current
-        async let report: Result<WeatherReport, Error>? = wanted.contains(.weather)
-            ? await Self.capture { try await weatherSource.report(latitude: point.latitude, longitude: point.longitude) }
-            : nil
-        async let rain: Result<Rainfall, Error>? = wanted.contains(.rainfall)
-            ? await Self.capture { try await rainSource.rainfall(latitude: point.latitude, longitude: point.longitude) }
-            : nil
-        switch await report {
-        case .success(let r): weather = .loaded(r, .fresh)
-        case .failure(let error): if weather.value == nil { weather = .failed(UserMessage.text(for: error)) }
-        case nil: break
+    private func loadPlaces(again: Bool) async {
+        guard again || !districtsRead else { return }
+        let report = try? await FieldsReportAPI.load(year: nil)
+        // A refresh that could not read them keeps the list on screen.
+        guard report != nil || !districtsRead else { return }
+        districtsRead = report != nil && !blocks.isEmpty
+        places = WeatherPlace.named(report, blocks: blocks)
+    }
+
+    /// «Около вас» with the phone's position, «В стопанството» without it.
+    /// Over figures on screen it is what THEY are for: a fix that has just
+    /// arrived, or gone, must not rename them before they change.
+    var hereTitle: String {
+        let shown = chosenPlace == nil && weather.value != nil ? place : WeatherPlace.current(blocks: blocks)
+        return shown?.isPhone == true ? DashboardWords.nearYou : DashboardWords.onTheFarm
+    }
+
+    private var weatherPoint: WeatherPlace.Point? {
+        places.first { $0.id == chosenPlace }?.point ?? WeatherPlace.current(blocks: blocks)
+    }
+
+    private func showWeather() async {
+        guard let point = weatherPoint else {
+            // No permission and no outlined block: nothing honest to show.
+            if weather.value == nil { weather = .failed(DashboardWords.noPlace) }
+            return
         }
-        switch await rain {
-        case .success(let r): rainfall = .loaded(r, .fresh)
-        case .failure(let error): if rainfall.value == nil { rainfall = .failed(UserMessage.text(for: error)) }
-        case nil: break
+        await loadWeather(at: point)
+    }
+
+    /// Another place from the dropdown, on «Дом» or on the weather page.
+    /// Remembered for this farm. The old place's figures go at once: under
+    /// the new name they would be wrong.
+    func choosePlace(_ id: String?) async {
+        // Saved even when nothing changes on screen: «Около вас» may be
+        // showing only because the saved place could not be read.
+        preferences.setWeatherPlace(id, farm: FarmPath.openSlug)
+        guard id != chosenPlace else { return }
+        chosenPlace = id
+        weather = .loading
+        await showWeather()
+    }
+
+    private func loadWeather(at point: WeatherPlace.Point) async {
+        askedPlace = point
+        // While other figures are on screen, `place` stays what they are for.
+        if weather.value == nil { place = point }
+        let source = WeatherSources.current
+        let report = await Self.capture {
+            try await source.report(latitude: point.latitude, longitude: point.longitude)
+        }
+        guard askedPlace == point else { return }
+        switch report {
+        case .success(let r):
+            place = point
+            weather = .loaded(r, .fresh)
+        case .failure(let error):
+            // Forgotten, so the phone's next fix tries again.
+            askedPlace = nil
+            if weather.value == nil { weather = .failed(UserMessage.text(for: error)) }
         }
     }
 
@@ -342,12 +417,13 @@ final class DashboardStore {
     }
 
     /// The phone's fix arrived (or moved a grid square) after the farm's
-    /// weather was shown: show the phone's.
+    /// weather was shown: show the phone's. Not over a chosen землище.
     func placeMayHaveChanged() async {
-        let wanted = Set(preferences.shown(in: permitted()))
-        guard !wanted.isDisjoint(with: [.weather, .rainfall]),
-              let point = WeatherPlace.current(blocks: blocks), point != place else { return }
-        await loadWeather(at: point, wanted: wanted)
+        guard preferences.shown(in: permitted()).contains(.weather), chosenPlace == nil,
+              // A saved place still being looked up will ask for its own.
+              preferences.weatherPlace(farm: FarmPath.openSlug) == nil || weather.value != nil || weather.isFailed,
+              let point = WeatherPlace.current(blocks: blocks), point != askedPlace else { return }
+        await loadWeather(at: point)
     }
 
     /// The farm's own crops, by area, up to four — the ones Тенденции can

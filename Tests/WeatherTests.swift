@@ -86,26 +86,29 @@ final class WeatherTests: XCTestCase {
     /// first hour, the last, then the lowest, with a real minus.
     func testTheTemperatureChartIsSaidInOneSentence() {
         let frost = WeatherWords.temperatureSummary(Self.hours([12, 4, -2.4, 3]))
-        XCTAssertEqual(frost, "Температура през следващите 48 часа: от 12° до 3°, най-ниско \u{2212}2°.")
+        XCTAssertEqual(frost, "Температура през следващите 4 часа: от 12° до 3°, най-ниско \u{2212}2°.")
         let nearZero = WeatherWords.temperatureSummary(Self.hours([-0.4, 6, 2]))
-        XCTAssertEqual(nearZero, "Температура през следващите 48 часа: от 0° до 2°, най-ниско 0°.")
+        XCTAssertEqual(nearZero, "Температура през следващите 3 часа: от 0° до 2°, най-ниско 0°.")
         // «най-ниско» has a hyphen of its own, so only a sign before a digit
         // counts; the frost sentence is the positive control.
         let sign = "[-\u{2212}][0-9]"
         XCTAssertNotNil(frost.range(of: sign, options: .regularExpression))
         XCTAssertNil(nearZero.range(of: sign, options: .regularExpression), "«−0°» just under freezing")
         XCTAssertEqual(WeatherWords.temperatureSummary([]), "Температура")
+        // As long as the forecast is: days once there are three of them.
+        XCTAssertTrue(WeatherWords.temperatureSummary(Self.hours(Array(repeating: 5, count: 48))).contains("следващите 48 часа"))
+        XCTAssertTrue(WeatherWords.temperatureSummary(Self.hours(Array(repeating: 5, count: 240))).contains("следващите 10 дни"))
 
         // An exact half is said as «Сега» and «10 дни» show it, half to
         // even: a low of −0,5° is 0° in both places, not 0° there and −1°
         // here. 3,5° going up to 4° shows it is rounding, not cutting off.
         XCTAssertEqual(WeatherWords.temperatureSummary(Self.hours([2.5, -0.5, 3.5])),
-                       "Температура през следващите 48 часа: от 2° до 4°, най-ниско 0°.")
+                       "Температура през следващите 3 часа: от 2° до 4°, най-ниско 0°.")
         for half in [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5] {
             // The sheet's formatter writes a hyphen; the sentence a real minus.
             let shown = WeatherWords.temperature(half).replacingOccurrences(of: "-", with: "\u{2212}")
             XCTAssertEqual(WeatherWords.temperatureSummary(Self.hours([half])),
-                           "Температура през следващите 48 часа: от \(shown) до \(shown), най-ниско \(shown).",
+                           "Температура през следващите 1 часа: от \(shown) до \(shown), най-ниско \(shown).",
                            "\(half)° is said as the sheet shows it")
         }
     }
@@ -120,8 +123,8 @@ final class WeatherTests: XCTestCase {
         XCTAssertTrue(sheet.contains("struct WeatherSheet: View"), "positive control: the sheet is read")
         let temperature = try XCTUnwrap(sheet.range(of: "temperatureChart(report.hours)"),
                                         "the sheet draws no temperature chart")
-        let wind = try XCTUnwrap(sheet.range(of: "windChart(report.hours)"))
-        let pressure = try XCTUnwrap(sheet.range(of: "pressureChart(report.hours)"))
+        let wind = try XCTUnwrap(sheet.range(of: "windChart(Array(report.hours"))
+        let pressure = try XCTUnwrap(sheet.range(of: "pressureChart(Array(report.hours"))
         XCTAssertLessThan(temperature.lowerBound, wind.lowerBound,
                           "wind is above temperature again; the owner put temperature first")
         XCTAssertLessThan(wind.lowerBound, pressure.lowerBound, "pressure is above wind")
@@ -130,7 +133,7 @@ final class WeatherTests: XCTestCase {
         let start = try XCTUnwrap(sheet.range(of: "private func temperatureChart("))
         let end = try XCTUnwrap(sheet.range(of: "private func windChart(", range: start.upperBound..<sheet.endIndex))
         let chart = sheet[start.upperBound..<end.lowerBound]
-        XCTAssertTrue(chart.contains("SectionTitle(\"Температура, 48 часа\")"),
+        XCTAssertTrue(chart.contains("SectionTitle(\"Температура по часове\")"),
                       "positive control: this is the temperature chart's body")
         XCTAssertTrue(chart.contains("TemperatureChart(hours: hours)"),
                       "the sheet no longer draws the shared temperature chart")
@@ -145,12 +148,12 @@ final class WeatherTests: XCTestCase {
         }
     }
 
-    /// «Дом»'s weather card shows the same 48 hours (owner, 2026-12-03),
+    /// «Дом»'s weather card shows the same hours (owner, 2026-12-03),
     /// through the same chart, under «Сега» and above the days.
     func testHomeShowsTheTemperatureCurve() throws {
         let card = try source("Agrent/Dashboard/DashboardGlance.swift")
         let start = try XCTUnwrap(card.range(of: "struct WeatherCard: View"), "positive control: the card is read")
-        let end = try XCTUnwrap(card.range(of: "struct RainfallCard: View", range: start.upperBound..<card.endIndex))
+        let end = try XCTUnwrap(card.range(of: "struct CropPriceTiles: View", range: start.upperBound..<card.endIndex))
         let body = card[start.upperBound..<end.lowerBound]
         let now = try XCTUnwrap(body.range(of: ".accessibilityLabel(nowSpoken)"))
         let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours"),
@@ -171,7 +174,7 @@ final class WeatherTests: XCTestCase {
         let dashboard = try source("Agrent/Dashboard/DashboardView.swift")
         let start = try XCTUnwrap(dashboard.range(of: "private var weatherSection: some View {"),
                                   "positive control: the weather block is read")
-        let end = try XCTUnwrap(dashboard.range(of: "private var rainfallSection", range: start.upperBound..<dashboard.endIndex))
+        let end = try XCTUnwrap(dashboard.range(of: "private var priceSection", range: start.upperBound..<dashboard.endIndex))
         let block = dashboard[start.upperBound..<end.lowerBound]
         XCTAssertTrue(block.contains("WeatherCard(report: report"), "positive control: the card")
         XCTAssertFalse(block.contains(".opens(openWeather"), "the card takes a tap of its own again")
@@ -217,9 +220,10 @@ final class WeatherTests: XCTestCase {
     func testTheFixtureIsALowComingIn() async throws {
         let report = try await FixtureWeatherSource().report(latitude: 43.4, longitude: 24.6)
         XCTAssertEqual(report.now.pressureTrend, .falling)
-        XCTAssertEqual(report.hours.count, 48)
+        XCTAssertEqual(report.hours.count, 240)
         XCTAssertEqual(report.days.count, 10)
         XCTAssertTrue(WeatherWords.isSharpFall(try XCTUnwrap(WeatherWords.pressureChange(report.hours))))
+        XCTAssertEqual(report.now.sky, Sky(kind: .rain, isNight: false))
         XCTAssertTrue(WeatherSources.current is AppleWeatherSource, "a unit test run is not under the seam")
     }
 
@@ -246,7 +250,7 @@ final class WeatherTests: XCTestCase {
                 XCTAssertLessThanOrEqual(hour.temperatureC, day.highC, "an hour over its day's high")
             }
         }
-        XCTAssertGreaterThanOrEqual(reached, 2, "positive control: the 48 hours span at least two days")
+        XCTAssertGreaterThanOrEqual(reached, 2, "positive control: the hours span at least two days")
         XCTAssertTrue(report.days.contains { $0.lowC == coldest }, "«10 дни» does not show the frost night")
     }
 

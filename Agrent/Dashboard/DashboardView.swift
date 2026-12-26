@@ -23,8 +23,7 @@ struct DashboardView: View {
     /// What this person may open, which decides the blocks they may see
     /// (`DashboardBlock.isPermitted`) — read on every draw, as the bar is.
     @State private var tabs = BottomTabsStore.shared
-    /// The farm's or the phone's weather, opened from the weather and
-    /// rainfall blocks.
+    /// The weather page, opened from the weather block on its place.
     @State private var weatherOpen = false
     /// The news topics, from the tape's glyph (#732).
     @State private var newsTopicsOpen = false
@@ -136,10 +135,7 @@ struct DashboardView: View {
                 Task { await store.loadBriefingAfterConsent() }
             }
             .sheet(isPresented: $weatherOpen) {
-                if let place = store.place {
-                    WeatherSheet(place: place.isPhone ? DashboardWords.nearYou : DashboardWords.onTheFarm,
-                                 latitude: place.latitude, longitude: place.longitude)
-                }
+                HomeWeatherPage(store: store)
             }
             .refreshable { await PullToRefresh.bounded { await store.refresh() } }
             .task { await store.load() }
@@ -163,7 +159,9 @@ struct DashboardView: View {
             // return, as the person may have been to Settings (#272).
             .task { await permission.refresh() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await permission.refresh() } }
+                guard phase == .active else { return }
+                Task { await permission.refresh() }
+                Task { await store.returned() }
             }
             // The weather is for where the phone is, rounded to ~5 km
             // (#671): locate while «Дом» is open, and redraw when the
@@ -221,10 +219,11 @@ struct DashboardView: View {
     /// where the owner asked for one.
     @ViewBuilder
     private func blockSection<Body: View>(
-        _ title: String, opens action: (() -> Void)?, @ViewBuilder content: () -> Body
+        _ title: String, opens action: (() -> Void)?, places: WeatherPlacePicker.Choices? = nil,
+        @ViewBuilder content: () -> Body
     ) -> some View {
         Section {
-            BlockTitleRow(title: title, action: action)
+            BlockTitleRow(title: title, action: action, places: places)
                 .listRowSeparator(.hidden)
                 .pageRow()
             content()
@@ -274,8 +273,9 @@ struct DashboardView: View {
         case .mzhDocuments: store.mzh.value != nil || store.mzh.isFailed
         case .briefing: aiConsent.needsConsent || Self.asksBriefingFarmData(aiConsent)
             || store.briefing.value != nil || store.briefing.isFailed
-        case .weather: store.weather.value != nil || store.weather.isFailed
-        case .rainfall: store.rainfall.value != nil || store.rainfall.isFailed
+        // From the moment it is asked for, so choosing a place does not
+        // take the block, and the dropdown with it, off the screen.
+        case .weather: store.place != nil || store.weather.isFailed
         case .grainPrice: !store.cropTiles.isEmpty
         // Nothing to say until МЗХ's bulletin carries a progress table: a
         // failed read hides too, since a national figure is not the farm's.
@@ -322,7 +322,6 @@ struct DashboardView: View {
         case .mzhDocuments: mzhSection
         case .briefing: briefingSection
         case .weather: weatherSection
-        case .rainfall: rainfallSection
         case .grainPrice: priceSection
         case .campaign: campaignSection
         case .journal: journalSection
@@ -558,10 +557,10 @@ struct DashboardView: View {
     @ViewBuilder
     private var weatherSection: some View {
         if let report = store.weather.value {
-            blockSection(DashboardBlock.weather.label, opens: openWeather) {
+            blockSection(DashboardBlock.weather.label, opens: openWeather, places: shownPlaces) {
                 // No tap on the card itself (#733): the curve and the title
                 // open the weather; the days under the curve scroll.
-                WeatherCard(report: report, place: store.place, onTap: openWeather)
+                WeatherCard(report: report, place: weatherPlaces.title, onTap: openWeather)
                     // The line under the row starts at the card's edge. Left
                     // to itself it takes a text inside the card for the start,
                     // and only a stub was drawn at the far right.
@@ -570,28 +569,27 @@ struct DashboardView: View {
                     .pageRow()
             }
         } else if store.weather.isFailed {
-            blockSection(DashboardBlock.weather.label, opens: nil) {
+            blockSection(DashboardBlock.weather.label, opens: nil, places: shownPlaces) {
                 Text(store.weather.failureText ?? DashboardWords.noPlace)
                     .font(.footnote).foregroundStyle(Palette.secondaryText).leadsBlock().pageRow()
+            }
+        } else if store.place != nil {
+            blockSection(DashboardBlock.weather.label, opens: nil, places: shownPlaces) {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .accessibilityLabel("Зареждане на времето")
+                    .leadsBlock()
+                    .pageRow()
             }
         }
     }
 
-    @ViewBuilder
-    private var rainfallSection: some View {
-        if let rainfall = store.rainfall.value {
-            blockSection(DashboardBlock.rainfall.label, opens: openWeather) {
-                RainfallCard(rainfall: rainfall, onTap: openWeather)
-                    .opens(openWeather, asButton: false)
-                    .leadsBlock()
-                    .pageRow()
-            }
-        } else if store.rainfall.isFailed {
-            blockSection(DashboardBlock.rainfall.label, opens: nil) {
-                Text(store.rainfall.failureText ?? DashboardWords.noPlace)
-                    .font(.footnote).foregroundStyle(Palette.secondaryText).leadsBlock().pageRow()
-            }
-        }
+    /// «Около вас» and the farm's землища, over the store's one choice.
+    private var weatherPlaces: WeatherPlacePicker.Choices { .init(store) }
+
+    /// The dropdown, when there is something in it to choose.
+    private var shownPlaces: WeatherPlacePicker.Choices? {
+        store.places.isEmpty ? nil : weatherPlaces
     }
 
     /// The farm's crops, two to a row (#671): each a 3-month line and the
@@ -1108,8 +1106,32 @@ private extension View {
 private struct BlockTitleRow: View {
     let title: String
     let action: (() -> Void)?
+    /// «Времето»'s dropdown, at the right end of its title (owner, 2026-12-26).
+    var places: WeatherPlacePicker.Choices? = nil
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // One under the other at the accessibility sizes, where the two
+        // would cut each other short on one line.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+        layout {
+            heading
+            if let places {
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                WeatherPlacePicker(choices: places)
+            }
+        }
+        // CLOSE TO ITS BLOCK (owner, 2026-12-22). The words stand at the
+        // bottom of the 44-point control, and the negative padding takes back
+        // the List's own inset under the row; `leadsBlock` takes the one over
+        // the block's first row.
+        .padding(.bottom, -HomeRows.inset)
+    }
+
+    private var heading: some View {
         Group {
             if let action {
                 // The header's own control: the same button, chevron and
@@ -1122,10 +1144,5 @@ private struct BlockTitleRow: View {
             }
         }
         .font(.headline)
-        // CLOSE TO ITS BLOCK (owner, 2026-12-22). The words stand at the
-        // bottom of the 44-point control, and the negative padding takes back
-        // the List's own inset under the row; `leadsBlock` takes the one over
-        // the block's first row.
-        .padding(.bottom, -HomeRows.inset)
     }
 }
