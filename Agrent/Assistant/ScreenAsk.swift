@@ -27,6 +27,11 @@ final class ScreenAsk {
     /// leaves the diary as the person had it.
     func request(_ params: [String: String], on surface: AppSurface) {
         let known = params.filter { Self.filters[surface]?.contains($0.key) == true }
+        // «Тенденции» turns to a crop by itself, as from a price on «Дом».
+        if surface == .trends {
+            if let crop = known["crop"].flatMap(ChartableCommodity.init(rawValue:)) { TrendsFocus.shared.request(crop) }
+            return
+        }
         pending = known.isEmpty ? nil : Asked(surface: surface, params: known)
     }
 
@@ -43,10 +48,11 @@ final class ScreenAsk {
 
     /// What each screen can filter by, in the server's names.
     nonisolated static let filters: [AppSurface: Set<String>] = [
-        .journal: ["recordType", "crop"],
+        .journal: ["recordType", "crop", "from", "to"],
         .tasks: ["taskStatus", "due"],
         .calculator: ["costCategory"],
         .exchange: ["crop", "region"],
+        .trends: ["crop"],
     ]
 
     /// Some of the page's filters are ones this screen does not have. A
@@ -66,11 +72,28 @@ extension JournalFilter {
     /// crop no parcel has is asked for as it is, and finds nothing; nil
     /// `crops` (they could not all be read) leaves the crop out instead,
     /// because "no records" would be a guess.
-    init(asked: [String: String], crops: [Crop]?) {
-        self.init()
+    ///
+    /// A period with one side ends today, or begins before any record.
+    init(asked: [String: String], crops: [Crop]?, now: Date = Date(), calendar: Calendar = .current) {
+        self.init(now: now, calendar: calendar)
+        let from = asked["from"].flatMap { Self.day($0, calendar) }, to = asked["to"].flatMap { Self.day($0, calendar) }
+        if from != nil || to != nil {
+            let today = calendar.startOfDay(for: now)
+            period = .custom
+            customFrom = from ?? min(to ?? today, calendar.date(from: DateComponents(year: 2000, month: 1, day: 1)) ?? today)
+            customTo = to ?? max(from ?? today, today)
+        }
         type = asked["recordType"].flatMap(LogEntryType.init(rawValue:)).flatMap { $0 == .unknown ? nil : $0 }
         if let slug = asked["crop"], let label = CommodityName.canonical(slug), let crops {
             crop = crops.first { $0.label == label } ?? Crop(label: label, values: [slug])
         }
+    }
+
+    /// «2026-11-01» as that day here; nil for a day that is none.
+    private static func day(_ key: String, _ calendar: Calendar) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        let day = DateComponents(calendar: calendar, year: parts[0], month: parts[1], day: parts[2])
+        return day.isValidDate ? day.date : nil
     }
 }
