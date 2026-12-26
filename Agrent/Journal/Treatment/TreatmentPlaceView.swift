@@ -258,6 +258,7 @@ struct TreatmentPlaceView: View {
             } header: {
                 SectionHeader("\(areaWord), дка")
             } footer: {
+                // In sight: it says what an empty field writes in the diary.
                 SectionFooter(Self.treatedNote)
             }
         }

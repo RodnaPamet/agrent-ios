@@ -319,10 +319,8 @@ struct InsuranceRequestForm: View {
                     Section {
                         Toggle("Изчисли премия", isOn: $wantsQuote)
                     } footer: {
-                        SectionFooter {
-                            Text("Може да изпратите запитване и без изчисление — "
-                                 + "тогава оферта дава застрахователят.")
-                        }
+                        FoldedNote("Може да изпратите запитване и без изчисление — "
+                                   + "тогава оферта дава застрахователят.")
                     }
 
                     if wantsQuote, let refusal = previewRefusal {

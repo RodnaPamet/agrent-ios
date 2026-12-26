@@ -470,9 +470,7 @@ struct TaskDetailView: View {
                 // which it is, rather than tapping a number that does
                 // nothing.
                 ForEach(present, id: \.self) { Text($0).font(.body) }
-                Text("Съдържанието им се вижда в уеб приложението.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
+                FoldedNote("Съдържанието им се вижда в уеб приложението.")
             }
         }
     }

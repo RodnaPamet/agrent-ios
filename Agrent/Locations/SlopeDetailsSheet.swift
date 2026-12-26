@@ -37,12 +37,13 @@ struct SlopeDetailsSheet: View {
                         }
                     }
                     FormSection(SlopeWords.sourceTitle) {
-                        ForEach(words.notes, id: \.self) {
-                            Text($0).font(.footnote).foregroundStyle(Palette.secondaryText)
+                        if let caution = words.caution {
+                            Text(caution).font(.footnote).foregroundStyle(Palette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Text(words.credit).font(.caption).foregroundStyle(Palette.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
+                        FoldedNote(words.notes.joined(separator: " "))
                     }
                 }
                 .padding(.horizontal, 16)

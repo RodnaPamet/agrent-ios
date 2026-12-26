@@ -132,10 +132,7 @@ struct SoilGuideView: View {
         RoutedStack {
             List {
                 Section {
-                    Text(SoilWords.intro)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    FoldedNote(SoilWords.intro)
                 }
                 .formPageRow()
                 switch store.state {
@@ -152,10 +149,7 @@ struct SoilGuideView: View {
                     ForEach(guide.blocks) { entry in
                         FormListSection(entry.group?.title) {
                             if let intro = entry.group?.intro {
-                                Text(intro)
-                                    .font(.footnote)
-                                    .foregroundStyle(Palette.secondaryText)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                FoldedNote(intro)
                             }
                             rows(entry.sections)
                         }

@@ -29,4 +29,32 @@ final class ParcelHistoryBoxesTests: XCTestCase {
         XCTAssertFalse(source.contains("SectionTitle(\"Риск\""), "a title that does not fold")
         XCTAssertTrue(source.contains("if riskOpen { riskDetails(reading, freshness) }"))
     }
+
+    /// What explains the zone and the landscape elements is behind «ⓘ», and
+    /// the map's legend is a short line until it is pressed (owner, 2026-12-26).
+    func testExplanationsStartClosed() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ path: String) throws -> String {
+            try String(contentsOf: root.appendingPathComponent("Agrent/" + path), encoding: .utf8)
+        }
+        let title = try source("Design/FoldingTitle.swift")
+        XCTAssertTrue(title.contains("@State private var explained = false"))
+        XCTAssertTrue(title.contains("if offersInfo, explained { Explanation(lines: explains) }"))
+
+        // At once, in every row that opens in place (agrent-ios#964).
+        for path in ["Design/InfoToggle.swift", "Calculator/SupportFold.swift"] {
+            let code = try source(path)
+            XCTAssertFalse(code.contains("withAnimation"), path)
+            XCTAssertTrue(code.contains(".geometryGroup()"), path)
+        }
+
+        let map = try source("Locations/ParcelOutlineMap.swift")
+        XCTAssertTrue(map.contains("if zoneInside != nil { ZoneLegend() }"))
+        XCTAssertTrue(map.contains("if open { Text(Self.words)"))
+        XCTAssertFalse(map.contains("Text(Self.zoneLegend)"), "the sentence is VoiceOver's")
+
+        let landscape = try source("Locations/LandscapeFeaturesSection.swift")
+        XCTAssertTrue(landscape.contains("[LandscapeWords.checkOnSite, LandscapeWords.credit]"))
+        XCTAssertFalse(landscape.contains("muted(LandscapeWords.checkOnSite)"))
+    }
 }

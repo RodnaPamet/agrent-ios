@@ -1943,12 +1943,28 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
 - **Owner steps** (in #494): an iOS project in the web's Sentry organisation, an organisation auth token with `project:releases`, and four `gh secret set` commands run in their own Terminal.
 - **Unverified:** a real crash reaching Sentry with readable stacks. That needs the secrets, then one TestFlight build.
 
+### Explanations behind «ⓘ» (owner, 2026-12-26)
+
+- «ⓘ» beside a title (`InfoToggle`) opens what explains the page: a source, a
+  legal reference, how a figure is worked out. What the person must act on, an
+  error, a warning, a price or a consent stays in sight.
+- A parcel's «История» has it on the nitrate zone and the landscape elements.
+  An expired zone order and a parcel at the zone's edge stay in sight.
+- The zone's legend on the parcel's map is its own short dashed line until it
+  is pressed. The website still shows these texts open.
+- Every other page the same evening: `InfoHeader` beside a section's title,
+  `FoldedNote` where there is none. A text that only repeated its title is gone.
+- **In sight on purpose**, though they read like explanations: what an empty
+  area field writes in the diary, the duty to announce a spraying in ЕПОРД,
+  «не го събирайте с платеното» on the stock, how long conversations are kept,
+  the agronomic calendar's approximate dates, a slope's approximate figures.
+
 ### Калкулатор: «Субсидии», one folded line with the sum (owner, 2026-12-26, agri-saas #3996)
 
 - The server's sums over the land from the parcels' boundaries, per crop. The
   redistributive payment is for the first 300 дка of the farm, shared between
   the crops by area. An estimate: in no net worth, value or margin.
-- The website has the figures in the same answer and does not show them yet.
+- The website shows the same line since the same evening.
 
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
@@ -2341,7 +2357,7 @@ be read outdoors fails before any parity gap matters.
 - The owner read «Влага: Стрес» on a farmer's field after a week of non-stop rain. Two causes:
   - the reading is from the last clear pass, before the rain;
   - NDMI is water in the leaves, so a bare field reads low however wet the soil is.
-- **Under «Влага»** on a parcel's history: «Влагата (NDMI) е водата в растенията, не в почвата.» Not on Риск's rows, where it would repeat per parcel.
+- **Behind «ⓘ» by «Риск»** (under «Влага» until 2026-12-26) on a parcel's history: «Влагата (NDMI) е водата в растенията, не в почвата.» Not on Риск's rows, where it would repeat per parcel.
 - **Under the explanation:** «След 28 октомври е валяло 42 мм, а снимката е отпреди това.»
   - Open-Meteo's free tier (the block map's choice), hourly rain at the parcel's middle.
   - Counted from the day after the picture, up to now.
@@ -2871,7 +2887,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A microphone in the question's bar**: tap, speak up to a minute, tap «Готово».
   The words are the question.
 - **Three switches**: `assistant.voice` for the installation, «Диктуване в
-  стопанството» in Админ, and each person's own agreement, asked before their
+  стопанството» behind the gear on Агрент's page (in Админ until the evening of
+  2026-12-26), and each person's own agreement, asked before their
   first recording and taken back in «Профил».
 - The recording is thrown away once read, cancelled or refused. One that could
   not be sent waits for «Изпрати пак».
@@ -2887,7 +2904,7 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 - **A question that was spoken is answered aloud**, and every answer has
   «Прочети на глас», in an AI voice, on a farm whose owner or administrator
-  turned «Глас на Агрент (ИИ)» on in «Админ». Units, money and dates are said as
+  turned «Глас на Агрент (ИИ)» on behind the same gear. Units, money and dates are said as
   words. Off for oneself in «Профил»; quiet while VoiceOver is on.
 - **An owner or administrator sees the microphone while the farm's switch is
   off**, and can turn it on there.

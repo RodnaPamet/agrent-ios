@@ -22,8 +22,7 @@ struct ParcelOutlineMap: View {
     /// confirmed ones solid.
     var landscape: [LandscapeFeature] = []
 
-    /// The legend for the zone part, on the map so it shows only where the
-    /// map does.
+    /// The zone part in words, for VoiceOver; seen, it is `ZoneLegend`.
     static let zoneLegend = "Оранжевото с прекъсната линия е частта в нитратно уязвима зона."
 
     @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 180
@@ -85,15 +84,7 @@ struct ParcelOutlineMap: View {
         }
         .overlay(alignment: .top) { StandingInLabel(parcels: [parcel]) }
         .overlay(alignment: .bottomLeading) {
-            if zoneInside != nil {
-                Text(Self.zoneLegend)
-                    .font(.caption2)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                    .padding(8)
-                    .accessibilityHidden(true)
-            }
+            if zoneInside != nil { ZoneLegend() }
         }
         .showsDeviceLocation()
     }
@@ -103,5 +94,41 @@ struct ParcelOutlineMap: View {
         if let slopeLabel { parts.append("\(SlopeWords.title) \(slopeLabel.text)") }
         if zoneInside != nil { parts.append(Self.zoneLegend) }
         return parts.joined(separator: ". ")
+    }
+}
+
+/// The zone's own line, short, in a corner of the map; pressing it says what
+/// it is (owner, 2026-12-26: the sentence covered the lower part of the
+/// parcel).
+struct ZoneLegend: View {
+    static let words = "В нитратно уязвима зона"
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        Button {
+            withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+        } label: {
+            HStack(spacing: 8) {
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 2))
+                    path.addLine(to: CGPoint(x: 29, y: 2))
+                }
+                .stroke(Palette.Map.NitrateZone.inside, style: StrokeStyle(lineWidth: 3, dash: [5, 3]))
+                .frame(width: 29, height: 4)
+                if open { Text(Self.words).font(.caption) }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .padding(8)
+            // A thumb-sized target around a small line.
+            .frame(minWidth: 44, minHeight: 44, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Легенда")
+        .accessibilityValue(open ? Self.words : "Свито")
+        .accessibilityInputLabels(A11y.spokenNames("Легенда", "Legend"))
     }
 }

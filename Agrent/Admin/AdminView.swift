@@ -88,9 +88,10 @@ struct AdminView: View {
                     Section {
                         FarmLogoRows(slug: slug)
                     } header: {
-                        SectionHeader(FarmLogoWords.title)
+                        InfoHeader(FarmLogoWords.title, explains: FarmLogoWords.withoutLogo)
                     } footer: {
-                        SectionFooter { Text(FarmLogoWords.note) }
+                        // Who sees it, before it is uploaded.
+                        SectionFooter(FarmLogoWords.note)
                     }
                     .pageRow()
                 }
@@ -100,8 +101,6 @@ struct AdminView: View {
                 if flags.isOn(FarmBrandAPI.flag) {
                     Section { publicProfileRow }.pageRow()
                 }
-                // Whether the farm's people may speak to Агрент (#912).
-                if flags.isOn(VoiceAPI.flag) { FarmVoiceRows().pageRow() }
                 // The superuser's daily prices: the platform farm only, to its
                 // owner or admins. Every other farm's Админ looks as it did.
                 if farms.activeFarm?.offersPlatformPrices == true {

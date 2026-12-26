@@ -13,22 +13,40 @@ struct FoldingTitle: View {
     let title: String
     let font: Font
     @Binding var open: Bool
+    /// What explains the section, behind an «ⓘ» shown while it is open.
+    let explains: [String]
+    @State private var explained = false
     @Environment(\.accessibilityReduceMotion) private var still
 
-    init(_ title: String, font: Font, open: Binding<Bool>) {
+    init(_ title: String, font: Font, open: Binding<Bool>, explains: [String] = []) {
         self.title = title
         self.font = font
+        self.explains = explains
         _open = open
     }
 
+    private var offersInfo: Bool { open && !explains.isEmpty }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fold
+                .overlay(alignment: .trailing) {
+                    if offersInfo { InfoToggle(about: title, open: $explained).padding(.trailing, 20) }
+                }
+                // The 44 points are for the finger; the first line stands by its title.
+                .padding(.bottom, open ? -10 : 0)
+            if offersInfo, explained { Explanation(lines: explains) }
+        }
+    }
+
+    private var fold: some View {
         Button {
             open.toggle()
         } label: {
             HStack(spacing: 12) {
                 SectionTitle(title, font: font)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                Spacer(minLength: offersInfo ? 40 : 0)
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.secondaryText)
@@ -48,8 +66,6 @@ struct FoldingTitle: View {
         // it: the row had jumped and the title came sliding after. Grouped, its
         // place is the row's to set.
         .geometryGroup()
-        // The 44 points are for the finger; the first line stands by its title.
-        .padding(.bottom, open ? -10 : 0)
         .accessibilityValue(open ? "Разгънато" : "Свито")
         .accessibilityHint(open ? "Свива раздела" : "Показва раздела")
     }

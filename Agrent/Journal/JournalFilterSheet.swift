@@ -26,8 +26,8 @@ struct JournalFilterSheet: View {
     // an entry through the blocks it was linked to on «Нов запис».
     private static let cropNote =
         "По култура се показват записите, свързани с блок, в който расте тази култура."
-    private static let blockNote =
-        "По блок се показват записите, свързани с блока."
+    private static let cropsIncompleteNote =
+        "Парцелите на някои блокове не се заредиха, затова може да липсва култура."
 
     var body: some View {
         NavigationStack {
@@ -45,13 +45,17 @@ struct JournalFilterSheet: View {
                 Section {
                     cropRow
                 } footer: {
-                    SectionFooter(cropFooter)
+                    SectionFooter {
+                        VStack(alignment: .leading, spacing: 8) {
+                            // A choice that may be missing stays in sight.
+                            if options.cropsIncomplete { Text(Self.cropsIncompleteNote) }
+                            FoldedNote(Self.cropNote)
+                        }
+                    }
                 }
 
                 Section {
                     blockRow
-                } footer: {
-                    SectionFooter(Self.blockNote)
                 }
 
                 Section {
@@ -121,12 +125,6 @@ struct JournalFilterSheet: View {
     private var cropsMissing: String {
         if case .failed = options.blocks { return "Не са заредени" }
         return "Няма записани"
-    }
-
-    private var cropFooter: String {
-        options.cropsIncomplete
-            ? Self.cropNote + " Парцелите на някои блокове не се заредиха, затова може да липсва култура."
-            : Self.cropNote
     }
 
     // MARK: - Block

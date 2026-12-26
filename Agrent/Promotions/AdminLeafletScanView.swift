@@ -39,7 +39,7 @@ struct AdminLeafletScanView: View {
                             } else if let refusal {
                                 Text(refusal).foregroundStyle(Palette.error)
                             } else {
-                                Text("Листовката се прочита и се предлагат промоциите от нея. Нищо не се записва, докато не проверите всяка.")
+                                FoldedNote("Листовката се прочита и се предлагат промоциите от нея. Нищо не се записва, докато не проверите всяка.")
                             }
                         }
                     }

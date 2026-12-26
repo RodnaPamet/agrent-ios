@@ -131,6 +131,10 @@ struct AIConsentSheet: View {
 /// assistant's sheet) and «Подсказка по снимка». A refusal from the server
 /// while the sheet is open turns it into the question the same way.
 struct AIConsentGate<Content: View>: View {
+    /// The feature's own settings, where it has any: what a farm allows its
+    /// people is its administrator's to change, whatever they agreed to
+    /// themselves.
+    var settings: Binding<Bool>? = nil
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
@@ -144,6 +148,7 @@ struct AIConsentGate<Content: View>: View {
                         AIConsentSections(notNow: { dismiss() })
                     }
                     .inlineTitle(AIConsentText.title)
+                    .toolbar { BarActions([settings.map { AssistantSettingsSheet.gear($0) }]) }
                     .floatingClose { dismiss() }
                 }
                 .interactiveDismissDisabled(consent.saving)

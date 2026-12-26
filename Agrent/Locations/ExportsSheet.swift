@@ -40,12 +40,10 @@ struct ExportsSheet: View {
                             if preview.exported > 0 { downloadButton(.seu, ExportsWords.downloadSeu).pageRow() }
                         }
                         if preview.forTerminal > 0 {
-                            Section(titled: ExportsWords.gpsHeading) {
-                                Text(ExportsWords.gpsDescription)
-                                    .font(.footnote)
-                                    .foregroundStyle(Palette.secondaryText)
-                                    .pageRow()
+                            Section {
                                 downloadButton(.terminal, ExportsWords.downloadGps).pageRow()
+                            } header: {
+                                InfoHeader(ExportsWords.gpsHeading, explains: ExportsWords.gpsDescription)
                             }
                         }
                     }

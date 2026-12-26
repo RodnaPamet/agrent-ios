@@ -28,7 +28,10 @@ struct SlopeWords: Equatable {
     let summary: [String]
     let dzes: [String]
     let programme: [String]
+    /// How it was reckoned, behind «ⓘ» on the sheet.
     let notes: [String]
+    /// Too few points to trust: a warning, so never folded with the notes.
+    let caution: String?
     let credit: String
 
     init(_ s: ParcelSlope) {
@@ -65,9 +68,9 @@ struct SlopeWords: Equatable {
         if let n = s.pixels, let m = s.pixelM {
             notes.append("Изчислено от \(n) точки през около \(Int(m.rounded())) м.")
         }
-        if s.lowConfidence { notes.append("Изчислено на малко точки — проверете на място.") }
         notes.append("Моделът е на повърхността: дървета и сгради се броят за терен.")
         self.notes = notes
+        caution = s.lowConfidence ? "Изчислено на малко точки — проверете на място." : nil
         credit = "Наклон по Copernicus GLO-30 (\(s.attribution))"
     }
 

@@ -96,7 +96,7 @@ struct FarmProfileView: View {
     static let heading = "Идентификация на стопанството"
 
     /// The web's paragraph under the card heading, verbatim: `admin.farmProfile.about`,
-    /// pinned on agri-saas (#1710).
+    /// pinned on agri-saas (#1710). Behind the heading's «ⓘ» here.
     static let about = "Данните се отпечатват в „ДНЕВНИК за проведените растителнозащитни "
         + "мероприятия и торене“ (Приложение 1 към заповед № РД 11-3194/31.12.2021 г. "
         + "на БАБХ). Всички полета са незадължителни — празните остават като точки във формата."
@@ -130,9 +130,7 @@ struct FarmProfileView: View {
                     Button("Попълни") { editing = true }
                 }
             } header: {
-                SectionHeader(Self.heading)
-            } footer: {
-                SectionFooter(Self.about)
+                InfoHeader(Self.heading, explains: Self.about)
             }
 
         case .loaded(let profile, _):
@@ -147,9 +145,7 @@ struct FarmProfileView: View {
                 sizeField(profile.sizeHa)
                 grainField(profile.grainProduced)
             } header: {
-                SectionHeader(Self.heading)
-            } footer: {
-                SectionFooter(Self.about)
+                InfoHeader(Self.heading, explains: Self.about)
             }
         }
     }
@@ -341,9 +337,7 @@ struct FarmProfileEditView: View {
                     }
                     sizeEditor
                 } header: {
-                    SectionHeader(FarmProfileView.heading)
-                } footer: {
-                    SectionFooter(FarmProfileView.about)
+                    InfoHeader(FarmProfileView.heading, explains: FarmProfileView.about)
                 }
 
                 cropsEditor
@@ -454,8 +448,14 @@ struct FarmProfileEditView: View {
                 .autocorrectionDisabled(Self.identifiers.contains(field))
                 .textInputAutocapitalization(Self.identifiers.contains(field) ? .never : .sentences)
             if let hint = field.hint {
-                Text(hint).font(.caption).foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                if field == .registrationPlace {
+                    // Background: the label already says what to write. The
+                    // УРН's hint stays in sight, it stops the wrong number.
+                    FoldedNote(hint)
+                } else {
+                    Text(hint).font(.caption).foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -491,9 +491,7 @@ struct FarmProfileEditView: View {
             case .blank:
                 EmptyView()
             }
-            Text("Както е декларирано. Може да се различава от сбора на картираните парцели.")
-                .font(.caption).foregroundStyle(Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            FoldedNote("Както е декларирано. Може да се различава от сбора на картираните парцели.")
         }
     }
 
@@ -531,9 +529,8 @@ struct FarmProfileEditView: View {
                     .disabled(newCrop.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } header: {
-            SectionHeader("Произвеждани култури")
-        } footer: {
-            SectionFooter("Например „пшеница“, „слънчоглед“, „царевица“. Плъзнете наляво, за да премахнете.")
+            InfoHeader("Произвеждани култури",
+                       explains: "Например „пшеница“, „слънчоглед“, „царевица“. Плъзнете наляво, за да премахнете.")
         }
     }
 

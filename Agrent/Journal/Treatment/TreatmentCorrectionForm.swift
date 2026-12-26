@@ -46,9 +46,8 @@ struct TreatmentCorrectionForm: View {
                         .accessibilityHint("Попълва това наименование")
                 }
             } header: {
-                SectionHeader(draft.kind.inputLabel)
-            } footer: {
-                SectionFooter("С корекция се избира продукт от каталога на стопанството.")
+                InfoHeader(draft.kind.inputLabel,
+                           explains: "С корекция се избира продукт от каталога на стопанството.")
             }
 
             if draft.spraying {
@@ -78,9 +77,9 @@ struct TreatmentCorrectionForm: View {
                               prompt: .fieldPrompt(TreatmentFieldsView.phenophaseExample))
                         .accessibilityInputLabels(A11y.spokenNames("Фенофаза", "BBCH", "Growth stage"))
                 } header: {
-                    SectionHeader("Фенофаза/BBCH")
+                    InfoHeader("Фенофаза/BBCH", explains: TreatmentFieldsView.phenophaseNote)
                 } footer: {
-                    SectionFooter(TreatmentFieldsView.phenophaseNote)
+                    SectionFooter(TreatmentFieldsView.phenophaseOptional)
                 }
 
                 Section {
@@ -94,9 +93,7 @@ struct TreatmentCorrectionForm: View {
                             .accessibilityLabel(draft.earliestHarvest.map(BgDate.full) ?? "не е изчислена")
                     }
                 } header: {
-                    SectionHeader("Карантинен срок")
-                } footer: {
-                    SectionFooter(TreatmentFieldsView.harvestNote)
+                    InfoHeader("Карантинен срок", explains: TreatmentFieldsView.harvestNote)
                 }
 
                 Section {
@@ -147,10 +144,14 @@ struct TreatmentCorrectionForm: View {
             }
 
             Section {
-                Text(problems.first?.text ?? Self.nextNote)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let problem = problems.first {
+                    Text(problem.text)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    FoldedNote(Self.nextNote)
+                }
             }
         }
         .inlineTitle(TreatmentCorrectionFlow.title)

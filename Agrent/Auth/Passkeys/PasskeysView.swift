@@ -34,7 +34,14 @@ struct PasskeysView: View {
                             .disabled(store.busy || store.mustSignIn)
                     }
                 } footer: {
-                    SectionFooter((store.askingForPassword ? nil : store.failure) ?? PasskeyText.intro)
+                    SectionFooter {
+                        // A refusal is read, never folded.
+                        if !store.askingForPassword, let failure = store.failure {
+                            Text(failure)
+                        } else {
+                            FoldedNote(PasskeyText.intro)
+                        }
+                    }
                 }
                 .pageRow()
                 if store.askingForPassword {

@@ -61,7 +61,7 @@ struct FarmNotificationsView: View {
                 }
             } footer: {
                 SectionFooter {
-                    Text("Важи за телефона и за браузъра. Имейлите не зависят от този избор.")
+                    FoldedNote("Важи за телефона и за браузъра. Имейлите не зависят от този избор.")
                 }
             }
         }

@@ -12,10 +12,7 @@ struct SupportRatesView: View {
         RoutedStack {
             List {
                 Section {
-                    Text(BenchmarkWords.supportIntro)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    FoldedNote(BenchmarkWords.supportIntro)
                 }
                 .pageRow()
                 switch store.state {

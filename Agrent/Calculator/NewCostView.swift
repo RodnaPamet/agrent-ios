@@ -177,12 +177,10 @@ struct NewCostView: View {
                     .pickerStyle(.segmented)
                     .disabled(saving || answerLost)
                 } footer: {
-                    SectionFooter {
-                        Text(scope == .crop
-                             ? "Разходите на една култура, всеки на декар, по площта ѝ в стопанството."
-                             : "Годишни суми. Всяка се разпределя по площ върху цялото стопанство — "
-                               + "земята без култура запазва своя дял.")
-                    }
+                    FoldedNote(scope == .crop
+                               ? "Разходите на една култура, всеки на декар, по площта ѝ в стопанството."
+                               : "Годишни суми. Всяка се разпределя по площ върху цялото стопанство — "
+                                 + "земята без култура запазва своя дял.")
                 }
 
                 // An invoice instead of typing (owner, 2026-10-31): scanned,
@@ -210,7 +208,7 @@ struct NewCostView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } footer: {
-                    SectionFooter("Редовете на фактурата се попълват сами; проверявате ги и записвате.")
+                    FoldedNote("Редовете на фактурата се попълват сами; проверявате ги и записвате.")
                 }
 
                 // At the top, under the choice it fixes: a lost answer dims

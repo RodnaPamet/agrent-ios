@@ -28,9 +28,7 @@ struct ReportSheet: View {
                             ChoiceRow(title: option.title, chosen: reason == option) { reason = option }
                         }
                     } header: {
-                        SectionHeader(SafetyText.reasonHeader)
-                    } footer: {
-                        SectionFooter(SafetyText.reportIntro)
+                        InfoHeader(SafetyText.reasonHeader, explains: SafetyText.reportIntro)
                     }
                     Section {
                         TextField(SafetyText.detailHeader, text: $detail,

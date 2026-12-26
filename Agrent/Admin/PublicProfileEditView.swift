@@ -146,9 +146,7 @@ struct PublicProfileEditView: View {
                     .accessibilityInputLabels(A11y.spokenNames("Добави", "Add"))
             }
         } header: {
-            SectionHeader("Култури")
-        } footer: {
-            SectionFooter("Например „пшеница“, „слънчоглед“. Плъзнете наляво, за да премахнете.")
+            InfoHeader("Култури", explains: "Например „пшеница“, „слънчоглед“. Плъзнете наляво, за да премахнете.")
         }
     }
 

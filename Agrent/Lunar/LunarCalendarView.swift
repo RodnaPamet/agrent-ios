@@ -166,7 +166,8 @@ struct LunarDayView: View {
                 .pageRow()
             }
             Section {} footer: {
-                SectionFooter { Text(LunarWords.traditionNotice) }
+                // Folded here: the month this day was opened from has it in full.
+                FoldedNote(LunarWords.traditionNotice)
             }
         }
         .pageBackground()

@@ -246,9 +246,14 @@ struct SpatialImportView: View {
                             icon: "exclamationmark.triangle")
             }
         } footer: {
-            SectionFooter(blocks.isEmpty
-                          ? "Стопанството още няма блокове. Парцелите ще влязат в нов блок."
-                          : "Изберете блока, в който са парцелите от файла. Ако са нови, изберете «Нов блок».")
+            SectionFooter {
+                if blocks.isEmpty {
+                    // About this farm, so in sight; the other explains the menu.
+                    Text("Стопанството още няма блокове. Парцелите ще влязат в нов блок.")
+                } else {
+                    FoldedNote("Изберете блока, в който са парцелите от файла. Ако са нови, изберете «Нов блок».")
+                }
+            }
         }
 
         if destination == .newBlock {
@@ -339,7 +344,7 @@ struct SpatialImportView: View {
                 }
             }
         } footer: {
-            SectionFooter("Записва се на всеки импортиран парцел. Може да се смени после.")
+            FoldedNote("Записва се на всеки импортиран парцел. Може да се смени после.")
         }
     }
 

@@ -3,7 +3,7 @@ import SwiftUI
 /// «Преименувай»: the farmer's own name for a parcel (owner, 2026-11-17,
 /// #667) — "so that he can easily relate to their names in the assistant".
 ///
-/// A NICKNAME. The footer says so in the farmer's words, because the one
+/// A NICKNAME. The «ⓘ» by the title says so in the farmer's words, because the one
 /// thing a rename must not make anybody fear is that the papers changed: the
 /// ДНЕВНИК keeps the field number, and an empty name brings the number back.
 struct ParcelRenameSheet: View {
@@ -45,12 +45,8 @@ struct ParcelRenameSheet: View {
                         .focused($focused)
                         .onSubmit { Task { await commit() } }
                 } header: {
-                    SectionHeader("Име")
-                } footer: {
-                    SectionFooter {
-                        Text("Така ще го виждате в приложението и така ще го разбира Агрент. "
-                             + "В дневника остава номерът \(number). Празно поле връща номера.")
-                    }
+                    InfoHeader("Име", explains: "Така ще го виждате в приложението и така ще го разбира Агрент. "
+                               + "В дневника остава номерът \(number). Празно поле връща номера.")
                 }
                 if let message = problem ?? failure {
                     Section {

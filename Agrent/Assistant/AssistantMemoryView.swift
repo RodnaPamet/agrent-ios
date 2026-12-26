@@ -179,9 +179,10 @@ struct AssistantMemoryView: View {
                 forgetAllButton(AssistantMemoryText.forgetAll) { confirmingPoints = true }
             }
         } header: {
-            SectionHeader(AssistantMemoryText.listTitle)
+            InfoHeader(AssistantMemoryText.listTitle, explains: AssistantMemoryText.listNote)
         } footer: {
-            SectionFooter { Text(AssistantMemoryText.listNote) }
+            // A swipe deletes with no question first, so this stays in sight.
+            SectionFooter(AssistantMemoryText.listDeletes)
         }
     }
 
@@ -227,9 +228,9 @@ struct AssistantMemoryView: View {
                 forgetAllButton(AssistantMemoryText.forgetAllConversations) { confirmingConversations = true }
             }
         } header: {
-            SectionHeader(AssistantMemoryText.conversationsTitle)
+            InfoHeader(AssistantMemoryText.conversationsTitle, explains: AssistantMemoryText.conversationsNote)
         } footer: {
-            SectionFooter { Text(AssistantMemoryText.conversationsNote) }
+            SectionFooter(AssistantMemoryText.conversationsDelete)
         }
     }
 
@@ -406,7 +407,8 @@ private struct AssistantMemoryEditView: View {
 enum AssistantMemoryText {
     static let title = "Какво помни Агрент"
     static let listTitle = "Запомнено"
-    static let listNote = "Агрент използва тези неща във всеки отговор. Докоснете, за да поправите, или плъзнете, за да изтриете. Изтритото се изтрива окончателно. Ако го споменете отново, може пак да бъде запомнено."
+    static let listNote = "Агрент използва тези неща във всеки отговор. Докоснете, за да поправите, или плъзнете, за да изтриете."
+    static let listDeletes = "Изтритото се изтрива окончателно. Ако го споменете отново, може пак да бъде запомнено."
     static let emptyTitle = "Още нищо"
     static let emptyMessage = "Агрент ще запомня какво му казвате за себе си и за работата си — култури, предпочитания, начин на отговор."
     static let editTitle = "Поправи"
@@ -431,7 +433,8 @@ enum AssistantMemoryText {
     static let notForgotten = "Не е изтрито"
 
     static let conversationsTitle = "Минали разговори"
-    static let conversationsNote = "Всички Ваши разговори с Агрент, от всички стопанства. Докоснете, за да прочетете и продължите разговор, или плъзнете, за да го изтриете. Запазват се, докато съществува профилът Ви, и Агрент може да погледне в тях, когато го попитате за нещо отпреди. Изтриването на разговор не изтрива запомненото от него — то е отделно, по-горе."
+    static let conversationsNote = "Всички Ваши разговори с Агрент, от всички стопанства. Докоснете, за да прочетете и продължите разговор, или плъзнете, за да го изтриете."
+    static let conversationsDelete = "Запазват се, докато съществува профилът Ви, и Агрент може да погледне в тях, когато го попитате за нещо отпреди. Изтриването на разговор не изтрива запомненото от него — то е отделно, по-горе."
     static let noConversationsTitle = "Няма записани разговори"
     static let noConversationsMessage = "Когато разговаряте с Агрент, разговорът ще се появи тук и ще можете да го изтриете."
     static let noOpening = "(разговор без въпрос)"

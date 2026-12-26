@@ -189,9 +189,7 @@ struct PublicProfileView: View {
                     .accessibilityInputLabels(A11y.spokenNames(field.label))
             }
         } header: {
-            SectionHeader("Показва се публично")
-        } footer: {
-            SectionFooter(Self.visibilityAbout)
+            InfoHeader("Показва се публично", explains: Self.visibilityAbout)
         }
     }
 
@@ -224,10 +222,18 @@ struct PublicProfileView: View {
                 .accessibilityInputLabels(A11y.spokenNames(
                     draft?.handle == nil ? "Избери адрес" : "Промени адреса", "Address"))
         } header: {
-            SectionHeader("Адрес")
+            SectionHeader {
+                if Self.addressBlocked(draft) == nil {
+                    InfoHeader("Адрес", explains: Self.addressAbout)
+                } else {
+                    Text("Адрес")
+                }
+            }
         } footer: {
-            SectionFooter(draft == nil ? Self.addressAfterSave
-                          : draft?.removedByModeration == true ? Self.addressHeld : Self.addressAbout)
+            // Why the button is off stays in sight; what an address is folds.
+            SectionFooter {
+                if let blocked = Self.addressBlocked(draft) { Text(blocked) }
+            }
         }
     }
 
@@ -275,9 +281,7 @@ struct PublicProfileView: View {
                 .accessibilityInputLabels(A11y.spokenNames("Отвори страницата", "Open page"))
                 withdrawButton(handle: handle)
             } header: {
-                SectionHeader("Публикуване")
-            } footer: {
-                SectionFooter(Self.cardAbout)
+                InfoHeader("Публикуване", explains: Self.cardAbout)
             }
         } else {
             Section {
@@ -449,7 +453,12 @@ struct PublicProfileView: View {
         A11y.sentence([label, value ?? notFilled] + (hidden ? ["не се показва публично"] : []))
     }
     static let addressAbout = "Връзката, на която се отваря страницата. Един адрес е на едно стопанство."
-    static let addressAfterSave = "Адрес може да се избере, след като профилът бъде запазен."
+    nonisolated static let addressAfterSave = "Адрес може да се избере, след като профилът бъде запазен."
+    /// Why the address can't be chosen now; nil when it can.
+    nonisolated static func addressBlocked(_ draft: FarmBrandDraft?) -> String? {
+        guard let draft else { return addressAfterSave }
+        return draft.removedByModeration ? addressHeld : nil
+    }
     nonisolated static let withdrawTakenDownMessage = "Страницата вече е свалена. Ако спрете публикуването, "
         + "тя няма да се върне сама, когато решението бъде отменено."
     nonisolated static let addressHeld = "Адресът не може да се променя, докато решението на модератора е в сила."

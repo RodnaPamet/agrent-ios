@@ -25,6 +25,7 @@ struct AgroCalendarView: View {
             .pickerStyle(.segmented)
             .pageRow()
             Section {
+                // In sight here; behind «ⓘ» on the crop's page, opened from it.
                 Text(AgroWords.notice)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -120,7 +121,7 @@ struct AgroCropView: View {
             Section {
                 EmptyView()
             } footer: {
-                SectionFooter { Text(AgroWords.notice) }
+                FoldedNote(AgroWords.notice)
             }
             .pageRow()
         }
@@ -249,9 +250,7 @@ struct AgroCropView: View {
             Section {
                 ForEach(thresholds) { ThresholdRow(threshold: $0) }
             } header: {
-                SectionHeader(ThresholdWords.title)
-            } footer: {
-                SectionFooter { Text(ThresholdWords.note) }
+                InfoHeader(ThresholdWords.title, explains: ThresholdWords.note)
             }
             .pageRow()
         }

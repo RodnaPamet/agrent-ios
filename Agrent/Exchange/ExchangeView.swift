@@ -249,9 +249,9 @@ struct ExchangeView: View {
                 }
                 farmsSection
                 // The table is GLOBAL — every tenant sees every active
-                // listing, and that IS the product. Saying so once is cheaper
-                // than a heading that quietly implies these are the user's,
-                // which would be a factual lie about what is on screen.
+                // listing, and that IS the product. Said once, behind «ⓘ»,
+                // and never by a heading that quietly implies these are the
+                // user's, which would be a lie about what is on screen.
                 Section {
                     ForEach(listings.rows) { listing in
                         NavigationLink(value: AppRoute.listing(listing)) {
@@ -262,7 +262,7 @@ struct ExchangeView: View {
                     }
                     loadMoreRow
                 } footer: {
-                    SectionFooter("Обявите са от всички стопанства в платформата.")
+                    FoldedNote("Обявите са от всички стопанства в платформата.")
                 }
                 // On the SECTION — it propagates to the rows inside, which
                 // is one modifier per section instead of one per row type.

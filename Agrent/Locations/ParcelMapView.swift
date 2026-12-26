@@ -1194,7 +1194,8 @@ struct ParcelMapView: View {
         .accessibilityHint(index.map(\.explanation) ?? "Показва само сателитната снимка")
     }
 
-    /// The colour ramp, with the ends named.
+    /// The colour ramp, with the ends named. What the index measures is the
+    /// first line of the bulb's page under it, so it is not printed here too.
     ///
     /// The gradient is the web's five stops in the web's order, so the same
     /// colour means the same number on both clients. A farmer comparing a
@@ -1202,11 +1203,6 @@ struct ParcelMapView: View {
     /// hold exactly.
     private func legendRamp(_ index: VegetationIndex) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(index.explanation)
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-
             LinearGradient(colors: index.ramp, startPoint: .leading, endPoint: .trailing)
                 .frame(height: 10)
                 .clipShape(RoundedRectangle(cornerRadius: 3))

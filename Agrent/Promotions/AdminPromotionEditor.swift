@@ -87,9 +87,7 @@ struct AdminPromotionEditor: View {
                     dateRow("Валидна от", date: $draft.validFrom)
                     dateRow("Валидна до", date: $draft.validTo)
                 } header: {
-                    SectionHeader("Срок")
-                } footer: {
-                    SectionFooter { Text("Дните са включително. Без срок промоцията е отворена.") }
+                    InfoHeader("Срок", explains: "Дните са включително. Без срок промоцията е отворена.")
                 }
                 Section {
                     Toggle("Продукт за растителна защита", isOn: $isPPP)

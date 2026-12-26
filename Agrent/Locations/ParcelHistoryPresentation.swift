@@ -57,7 +57,6 @@ enum ParcelHistoryCopy {
     static let weedsEdit = "Промени плевелите"
     static let fieldYear = "Стопанска година"
     static let fieldYearHint = "Есенно засятата култура се отнася към реколтата на СЛЕДВАЩАТА година."
-    static let fieldWeedsHint = "Изберете от списъка или въведете вид, който не е включен."
     static let otherWeed = "Друго"
     /// Neither route takes a key, so a lost answer may have recorded it:
     /// said, rather than a retry promised safe (as `NewTaskView`'s).

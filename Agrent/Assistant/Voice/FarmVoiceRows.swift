@@ -1,8 +1,36 @@
 import SwiftUI
 import Observation
 
-/// The farm's two voice switches in Админ (owner, 2026-12-26): dictation, on
-/// unless turned off, and the AI voice, off until turned on.
+/// Агрент's settings, behind the gear on its page (owner, 2026-12-26; the
+/// switches stood in Админ before). For an owner or administrator, whose
+/// switches they are.
+struct AssistantSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    /// Whether this person has anything to set: the server refuses the rest.
+    static func isOffered(flagOn: Bool, person: CurrentUser?) -> Bool {
+        flagOn && person?.permissions?.canAdmin == true
+    }
+
+    static func gear(_ open: Binding<Bool>) -> BarAction {
+        BarAction(VoiceText.assistantSettings, systemImage: "gearshape",
+                  spoken: A11y.spokenNames(VoiceText.settings, VoiceText.assistantSettings, "Settings")) {
+            open.wrappedValue = true
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            PageForm { FarmVoiceRows() }
+                .inlineTitle(VoiceText.assistantSettings)
+                .floatingClose { dismiss() }
+        }
+        .closesForRoutes()
+    }
+}
+
+/// The farm's two voice switches (owner, 2026-12-26): dictation, on unless
+/// turned off, and the AI voice, off until turned on.
 struct FarmVoiceRows: View {
     @State private var store = FarmVoiceStore()
 

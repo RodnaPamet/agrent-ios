@@ -17,9 +17,6 @@ struct StreetSlopeSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(StreetSlopeWords.intro)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
                     HStack {
                         TextField(StreetSlopeWords.placeholder, text: $query,
                                   prompt: .fieldPrompt(StreetSlopeWords.placeholder))
@@ -30,6 +27,7 @@ struct StreetSlopeSheet: View {
                             .prominentButton()
                             .disabled(!StreetSlopeStore.canSearch(query) || store.search == .searching)
                     }
+                    FoldedNote(StreetSlopeWords.intro)
                 }
                 .pageRow()
 

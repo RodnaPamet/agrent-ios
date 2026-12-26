@@ -50,7 +50,7 @@ struct ThresholdsSheet: View {
                 Section {
                     ForEach(thresholds) { ThresholdRow(threshold: $0).pageRow() }
                 } footer: {
-                    SectionFooter { Text(ThresholdWords.note) }
+                    FoldedNote(ThresholdWords.note)
                 }
             }
             .pageBackground()

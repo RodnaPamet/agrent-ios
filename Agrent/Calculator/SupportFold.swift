@@ -17,7 +17,7 @@ struct SupportFold: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button {
-                withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                open.toggle()
             } label: {
                 HStack(spacing: 8) {
                     Text(SupportWords.title)
@@ -28,13 +28,17 @@ struct SupportFold: View {
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Palette.secondaryText)
-                        .rotationEffect(.degrees(open ? 180 : 0))
+                        // Only the arrow turns, as `FoldingTitle`'s.
+                        .animation(still ? nil : .easeInOut(duration: 0.2)) {
+                            $0.rotationEffect(.degrees(open ? 180 : 0))
+                        }
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
             // Its own tap area in the row, as `FoldingTitle`'s.
             .buttonStyle(.borderless)
+            .geometryGroup()
             .accessibilityLabel(A11y.sentence([SupportWords.title, Money.text(crop.amount, currency)]))
             .accessibilityValue(open ? "Разгънато" : "Свито")
             .accessibilityInputLabels(A11y.spokenNames(SupportWords.title, "Subsidies"))

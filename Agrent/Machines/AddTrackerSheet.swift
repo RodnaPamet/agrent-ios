@@ -65,13 +65,11 @@ struct AddTrackerSheet: View {
                         .keyboardType(.numberPad)
                     TextField("Къде е монтиран", text: $label, prompt: .fieldPrompt("по желание, напр. в кабината"))
                 } header: {
-                    SectionHeader("Тракер")
+                    InfoHeader("Тракер", explains: "Изписан е на етикета на тракера и на кутията му.")
                 } footer: {
                     SectionFooter {
                         if !imei.isEmpty, !IMEI.isValid(imei) {
                             Text("Проверете IMEI: трябва да е 15 цифри.").foregroundStyle(Palette.error)
-                        } else {
-                            Text("Изписан е на етикета на тракера и на кутията му.")
                         }
                     }
                 }

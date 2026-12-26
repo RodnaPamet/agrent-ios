@@ -11,10 +11,7 @@ struct AccessKeysAdminView: View {
     var body: some View {
         List {
             Section {
-                Text(AccessKeysText.intro)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                FoldedNote(AccessKeysText.intro)
             }
             .pageRow()
             if let failure = store.failure {
