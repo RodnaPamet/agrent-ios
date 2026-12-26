@@ -442,9 +442,22 @@ struct OpenCornerEdge: Shape {
         var before: CGFloat = 0
     }
 
+    /// Longer than any box: a list row is a few thousand points at the most.
+    private static let longest: CGFloat = 100_000
+
+    /// False for NaN as well, which is not under anything.
+    private static func isDrawable(_ rect: CGRect) -> Bool {
+        [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy { abs($0) < longest }
+    }
+
     /// The rules and sides, each a run of points: the corner ends' soft drops
     /// are sampled, so a run can be drawn thinning along its length.
+    ///
+    /// None in a rect with no real size: SwiftUI hands one over while a list is
+    /// updating, and the count of points along an endless rule stopped the app
+    /// (build 335, 2026-12-26). The next layout has the real one.
     func runs(in rect: CGRect) -> [Run] {
+        guard Self.isDrawable(rect) else { return [] }
         let r = rect.insetBy(dx: 0.5, dy: 0.5)
         let g = Self.gap, c = Self.curl, run = Self.curlRun
         let topY = topAtMiddle ? rect.midY : r.minY
