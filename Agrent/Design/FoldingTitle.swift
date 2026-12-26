@@ -44,6 +44,10 @@ struct FoldingTitle: View {
         // Borderless: a plain button in a List row answers a tap anywhere in
         // the row, and the buttons under the title would fold the section.
         .buttonStyle(.borderless)
+        // The release of a press is animated, and took the title's new place with
+        // it: the row had jumped and the title came sliding after. Grouped, its
+        // place is the row's to set.
+        .geometryGroup()
         // The 44 points are for the finger; the first line stands by its title.
         .padding(.bottom, open ? -10 : 0)
         .accessibilityValue(open ? "Разгънато" : "Свито")
