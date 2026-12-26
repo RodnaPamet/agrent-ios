@@ -14,7 +14,7 @@ final class DashboardScreenTests: XCTestCase {
         XCTAssertEqual(DashboardBlock.defaultOrder,
                        [.news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
                         .costs, .mzhDocuments, .campaign, .tasks])
-        XCTAssertEqual(DashboardBlock.allCases.count, 14)
+        XCTAssertEqual(DashboardBlock.allCases.count, 17)
     }
 
     /// Turning a block on puts it at the END, where somebody expects a new

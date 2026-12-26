@@ -17,7 +17,8 @@ final class HomeScreenBlocksTests: XCTestCase {
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
         XCTAssertEqual(Set(DashboardBlock.allCases).subtracting(DashboardBlock.defaultOrder),
-                       [.briefing, .journal, .taskTrend, .lowStock, .achievements])
+                       [.briefing, .journal, .taskTrend, .lowStock, .achievements,
+                        .windByHour, .rainByHour, .rainByDay])
     }
 
     /// A phone's own defaults, thrown away after the test.
@@ -59,6 +60,23 @@ final class HomeScreenBlocksTests: XCTestCase {
                                  flags: [DashboardPreferences.homeSetKey, DashboardPreferences.homeBlocksKey])
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, [.tasks, .weather, .costs, .grainPrice, .news])
         XCTAssertNil(DashboardBlock(rawValue: "rainfall"))
+    }
+
+    /// The weather page's wind and rain, offered in the picker since that
+    /// evening (owner): off for everyone, under the names of the page, and
+    /// last on the screen of whoever adds one.
+    func testTheWindAndTheRainAreOfferedAndNotForced() throws {
+        let page = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Weather/WeatherSheet.swift"), encoding: .utf8)
+        let added: [DashboardBlock] = [.windByHour, .rainByHour, .rainByDay]
+        let prefs = DashboardPreferences.ephemeral(blocks: DashboardBlock.defaultOrder)
+        for block in added {
+            XCTAssertFalse(DashboardBlock.defaultOrder.contains(block))
+            XCTAssertTrue(DashboardBlock.weatherBlocks.contains(block))
+            XCTAssertTrue(page.contains("SectionTitle(\"\(block.label)\")"), "\(block) is called something else on the page")
+            prefs.toggle(block)
+        }
+        XCTAssertEqual(prefs.blocks, DashboardBlock.defaultOrder + added)
     }
 
     /// The old Табло's blocks are replaced, not added to: the owner chose a

@@ -32,6 +32,8 @@ final class DashboardStore {
 
     /// Now and the coming days, from WeatherKit.
     private(set) var weather: LoadState<WeatherReport> = .loading
+    /// The rain by the day at the same place, when its block is on.
+    private(set) var rainfall: LoadState<Rainfall> = .loading
     /// Where it is for: the chosen землище, else the phone rounded to
     /// ~5 km, else the farm.
     private(set) var place: WeatherPlace.Point?
@@ -323,7 +325,7 @@ final class DashboardStore {
     /// землища are read beside it, except when one of them is chosen: then
     /// they are what says where it is. `again` reads the farm's blocks anew.
     private func loadWeather(if wanted: Set<DashboardBlock>, again: Bool) async {
-        guard wanted.contains(.weather) else { return }
+        guard !wanted.isDisjoint(with: DashboardBlock.weatherBlocks) else { return }
         if blocks.isEmpty || again, let data = try? await APIClient.shared.data(for: LocationsAPI.listPath),
            let read = try? await LocationsAPI.decodeList(from: data) {
             blocks = read
@@ -337,6 +339,7 @@ final class DashboardStore {
             if next != chosenPlace {
                 chosenPlace = next
                 weather = .loading
+                rainfall = .loading
             }
             await showWeather()
         } else {
@@ -386,6 +389,7 @@ final class DashboardStore {
         guard id != chosenPlace else { return }
         chosenPlace = id
         weather = .loading
+        rainfall = .loading
         await showWeather()
     }
 
@@ -393,6 +397,27 @@ final class DashboardStore {
         askedPlace = point
         // While other figures are on screen, `place` stays what they are for.
         if weather.value == nil { place = point }
+        async let rain: Void = loadRainfall(at: point)
+        await loadForecast(at: point)
+        await rain
+    }
+
+    /// Its own request and its own failure, as on the weather page, and only
+    /// for whoever has the block on.
+    private func loadRainfall(at point: WeatherPlace.Point) async {
+        guard preferences.shown(in: permitted()).contains(.rainByDay) else { return }
+        let source = RainfallSources.current
+        let read = await Self.capture {
+            try await source.rainfall(latitude: point.latitude, longitude: point.longitude)
+        }
+        guard askedPlace == point || askedPlace == nil else { return }
+        switch read {
+        case .success(let rain): rainfall = .loaded(rain, .fresh)
+        case .failure: if rainfall.value == nil { rainfall = .failed(RainfallWords.failed) }
+        }
+    }
+
+    private func loadForecast(at point: WeatherPlace.Point) async {
         let source = WeatherSources.current
         let report = await Self.capture {
             try await source.report(latitude: point.latitude, longitude: point.longitude)
@@ -419,7 +444,7 @@ final class DashboardStore {
     /// The phone's fix arrived (or moved a grid square) after the farm's
     /// weather was shown: show the phone's. Not over a chosen землище.
     func placeMayHaveChanged() async {
-        guard preferences.shown(in: permitted()).contains(.weather), chosenPlace == nil,
+        guard !DashboardBlock.weatherBlocks.isDisjoint(with: preferences.shown(in: permitted())), chosenPlace == nil,
               // A saved place still being looked up will ask for its own.
               preferences.weatherPlace(farm: FarmPath.openSlug) == nil || weather.value != nil || weather.isFailed,
               let point = WeatherPlace.current(blocks: blocks), point != askedPlace else { return }
