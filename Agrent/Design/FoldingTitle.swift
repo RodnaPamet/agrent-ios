@@ -37,6 +37,8 @@ struct FoldingTitle: View {
         // Borderless: a plain button in a List row answers a tap anywhere in
         // the row, and the buttons under the title would fold the section.
         .buttonStyle(.borderless)
+        // The 44 points are for the finger; the first line stands by its title.
+        .padding(.bottom, open ? -10 : 0)
         .accessibilityValue(open ? "Разгънато" : "Свито")
         .accessibilityHint(open ? "Свива раздела" : "Показва раздела")
     }
