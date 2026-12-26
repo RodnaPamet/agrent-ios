@@ -28,7 +28,7 @@ struct CalculatorView: View {
     @State private var openCrops: Set<String> = []
     /// The month graph's month (owner, 2026-11-01): nil is «Всички месеци».
     @State private var chartMonth: Date?
-    /// The national yield and support rate beside each crop (#638).
+    /// The national yield beside each crop (#638).
     @State private var benchmarks = AgroBenchmarksStore()
 
     var body: some View {
@@ -691,7 +691,10 @@ struct CalculatorView: View {
             ValueRow("Очаквана реколта") {
                 Text("\(Num.text(row.expectedTonnes)) т")
             }
-            nationalFacts(row.commodity)
+            nationalYield(row.commodity)
+            if let support = store.state.value?.support, let crop = support.crop(row.commodity) {
+                SupportFold(crop: crop, currency: support.currency, landDca: row.perArea.landDca)
+            }
 
             if let value = row.perArea.standingValuePerDca {
                 ValueRow("Стойност / дка") { Text(Num.text(value)) }
@@ -745,26 +748,13 @@ struct CalculatorView: View {
         }
     }
 
-    /// The country's average yield for the crop and the coupled support it
-    /// earns, where there is one (#638). Under the yield the farm expects, so
-    /// the two read together. The support is euro the server converted, so it
-    /// carries the vine card's marker.
+    /// The country's average yield for the crop (#638), under the yield the
+    /// farm expects, so the two read together.
     @ViewBuilder
-    private func nationalFacts(_ commodity: String) -> some View {
-        let figures = benchmarks.state.value
-        if let national = figures?.yield(for: commodity) {
+    private func nationalYield(_ commodity: String) -> some View {
+        if let national = benchmarks.state.value?.yield(for: commodity) {
             ValueRow(BenchmarkWords.yieldLabel(national)) {
                 Text(BenchmarkWords.yieldValue(national))
-            }
-        }
-        ForEach(figures?.rates(for: commodity) ?? []) { rate in
-            if let cents = rate.perDaEurCents {
-                ValueRow(BenchmarkWords.rateLabel(rate)) {
-                    Text(BenchmarkWords.perDa(cents))
-                }
-                Text(BenchmarkWords.rateNote(rate))
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
             }
         }
     }

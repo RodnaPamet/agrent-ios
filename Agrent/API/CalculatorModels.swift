@@ -31,6 +31,42 @@ struct CalculatorPayload: Decodable, Equatable, Sendable {
     let truncated: Bool
     /// What the store gave (agri-saas #3888). nil from a server before it.
     var stockUse: StockUse? = nil
+    /// What the support rates come to on each crop's land (agri-saas #3996).
+    /// nil from a server before it.
+    var support: FarmSupport? = nil
+}
+
+/// The published support on the farm's land, in euro. An estimate, and in no
+/// net worth: the server adds it to nothing.
+///
+/// Never the rate times the crop's area here: the redistributive payment is
+/// for the first 300 дка of the whole FARM, which only the server knows, and
+/// each crop has its share of them.
+struct FarmSupport: Decodable, Equatable, Sendable {
+    let currency: String
+    let amount: Double
+    let crops: [Crop]
+
+    struct Crop: Decodable, Equatable, Sendable {
+        let commodity: String
+        let amount: Double
+        let lines: [Line]
+    }
+
+    struct Line: Decodable, Equatable, Sendable, Identifiable {
+        let scheme: String
+        let label: AgroCalendar.Text
+        let campaign: Int
+        let amount: Double
+        /// The land the sum is for: the crop's own, or its share.
+        let areaDca: Double
+        let perDaEurCents: Int
+        let converted: Bool
+        let note: AgroCalendar.Text?
+        var id: String { scheme }
+    }
+
+    func crop(_ commodity: String) -> Crop? { crops.first { $0.commodity == commodity } }
 }
 
 /// How much to trust a figure.
