@@ -35,8 +35,8 @@ final class SupportFoldTests: XCTestCase {
                                     amount: 1114.92, areaDca: 92.36, perDaEurCents: 1207, converted: false,
                                     note: .init(bg: "Само за първите 30 ха (300 дка)."))
         let shared = SupportWords.explained(line, landDca: 444.78)
-        XCTAssertEqual(shared, "92,36 дка по 12,07 EUR на дка, по МЗХ (2025). Само за първите 30 ха (300 дка). \(SupportWords.shared)")
-        XCTAssertFalse(SupportWords.explained(line, landDca: 92.36).contains(SupportWords.shared))
+        XCTAssertEqual(shared, "92,36 дка по 12,07 EUR на дка, по МЗХ (2025). Само за първите 30 ха (300 дка). \(SupportWords.sharedByArea)")
+        XCTAssertFalse(SupportWords.explained(line, landDca: 92.36).contains(SupportWords.sharedByArea))
     }
 
     func testTheRowStartsFoldedAndMultipliesNothing() throws {

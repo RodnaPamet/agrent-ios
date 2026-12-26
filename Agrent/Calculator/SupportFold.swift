@@ -65,14 +65,14 @@ enum SupportWords {
     static let title = "Субсидии"
     /// ДФЗ decides what is eligible, and the sum is in none of the figures.
     static let estimate = "Ориентировъчно, по площта от очертанията. Не влиза в стойността и маржа."
-    static let shared = "Първите 300 дка са за цялото стопанство и се делят между културите по площ."
+    static let sharedByArea = "Първите 300 дка са за цялото стопанство и се делят между културите по площ."
 
     /// «444,78 дка по 10,23 EUR на дка, по МЗХ (2025). За всяка …»
     static func explained(_ line: FarmSupport.Line, landDca: Double) -> String {
         let source = AgroWords.sourceNote(year: String(line.campaign), converted: line.converted)
         var parts = ["\(Num.text(line.areaDca)) дка по \(AgroWords.perDa(line.perDaEurCents)), \(source)."]
         if let note = line.note?.bg?.recorded { parts.append(note) }
-        if line.areaDca < landDca - 0.01 { parts.append(shared) }
+        if line.areaDca < landDca - 0.01 { parts.append(sharedByArea) }
         return parts.joined(separator: " ")
     }
 }
