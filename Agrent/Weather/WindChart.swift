@@ -28,7 +28,16 @@ struct WindChart: View {
             }
         }
         .chartForegroundStyleScale(["Вятър": Palette.ChartSeries.colors[0], "Пориви": Palette.ChartSeries.colors[1]])
-        .chartXAxis { WeatherAxis.halfDays }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
+                AxisGridLine()
+                if let date = value.as(Date.self) {
+                    AxisValueLabel {
+                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
+                    }
+                }
+            }
+        }
         .chartYAxis { WeatherAxis.numbers }
         .frame(height: height)
         .chartScrub(dates: hours.map(\.date), label: Self.summary(hours), startsAtFirst: true) { date in
@@ -53,20 +62,9 @@ struct WindChart: View {
     }
 }
 
-/// The axes the 48-hour charts share.
+/// The figures up the side of the 48-hour charts.
 @MainActor
 enum WeatherAxis {
-    static var halfDays: some AxisContent {
-        AxisMarks(values: .stride(by: .hour, count: 12)) { value in
-            AxisGridLine()
-            if let date = value.as(Date.self) {
-                AxisValueLabel {
-                    Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
-                }
-            }
-        }
-    }
-
     static var numbers: some AxisContent {
         AxisMarks(values: .automatic(desiredCount: 4)) { value in
             AxisGridLine()

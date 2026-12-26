@@ -343,7 +343,16 @@ struct WeatherSheet: View {
         }
         // Fitted, not from zero: a low is a few hPa, invisible on 0…1030.
         .chartYScale(domain: ((values.min() ?? 1000) - 2)...((values.max() ?? 1030) + 2))
-        .chartXAxis { WeatherAxis.halfDays }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
+                AxisGridLine()
+                if let date = value.as(Date.self) {
+                    AxisValueLabel {
+                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
+                    }
+                }
+            }
+        }
         .chartYAxis { WeatherAxis.numbers }
         .frame(height: 160)
         .chartScrub(dates: hours.map(\.date), label: pressureSummary(hours), startsAtFirst: true) { date in
