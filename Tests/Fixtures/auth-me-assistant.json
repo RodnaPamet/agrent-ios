@@ -9,11 +9,11 @@
     "deletion": null,
     "aiConsent": {
       "consentedAt": "2026-12-22T08:00:00.000Z",
-      "version": "2026-12-22",
-      "currentVersion": "2026-12-22",
+      "version": "2026-12-26",
+      "currentVersion": "2026-12-26",
       "provider": "Anthropic",
       "required": false,
-      "extraData": { "enabled": true, "consentedAt": "2026-12-22T08:00:00.000Z", "version": "2026-12-22" }
+      "extraData": { "enabled": true, "consentedAt": "2026-12-22T08:00:00.000Z", "version": "2026-12-26" }
     }
   },
   "tenant": {

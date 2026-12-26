@@ -35,8 +35,8 @@ final class AIConsentTests: XCTestCase {
 
     func testTheStateDecodesAsTheServerSendsIt() throws {
         let json = Data("""
-        {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22","currentVersion":"2026-12-22","provider":"Anthropic","required":false,
-         "extraData":{"enabled":true,"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22"}}
+        {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-26","currentVersion":"2026-12-26","provider":"Anthropic","required":false,
+         "extraData":{"enabled":true,"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-26"}}
         """.utf8)
         let decoded = try JSONDecoder().decode(AIConsentState.self, from: json)
         XCTAssertFalse(decoded.required)
@@ -51,7 +51,7 @@ final class AIConsentTests: XCTestCase {
     func testTheSecondAnswerIsOptional() throws {
         for extra in ["", #","extraData":null"#, #","extraData":{"enabled":"yes"}"#] {
             let json = Data("""
-            {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-22","currentVersion":"2026-12-22","provider":"Anthropic","required":false\(extra)}
+            {"consentedAt":"2026-12-22T09:30:00.000Z","version":"2026-12-26","currentVersion":"2026-12-26","provider":"Anthropic","required":false\(extra)}
             """.utf8)
             let decoded = try JSONDecoder().decode(AIConsentState.self, from: json)
             XCTAssertFalse(decoded.required, extra)
@@ -59,14 +59,14 @@ final class AIConsentTests: XCTestCase {
             XCTAssertFalse(decoded.farmDataOn, extra)
         }
         // Switch 2 can't read as on while switch 1 is off.
-        let off = AIConsentState(consentedAt: nil, version: nil, currentVersion: "2026-12-22", provider: "Anthropic",
+        let off = AIConsentState(consentedAt: nil, version: nil, currentVersion: "2026-12-26", provider: "Anthropic",
                                  required: true, extraData: .init(enabled: true, consentedAt: nil, version: nil))
         XCTAssertFalse(off.farmDataOn)
     }
 
     func testMeCarriesItAndAnOlderServerDoesNot() throws {
         let with = Data("""
-        {"user":{"id":"u1","aiConsent":{"consentedAt":null,"version":null,"currentVersion":"2026-12-22","provider":"Anthropic","required":true,"extraData":{"enabled":false,"consentedAt":null,"version":null}}}}
+        {"user":{"id":"u1","aiConsent":{"consentedAt":null,"version":null,"currentVersion":"2026-12-26","provider":"Anthropic","required":true,"extraData":{"enabled":false,"consentedAt":null,"version":null}}}}
         """.utf8)
         XCTAssertEqual(try JSONDecoder().decode(CurrentUser.self, from: with).aiConsent?.required, true)
         let without = Data(#"{"user":{"id":"u1"}}"#.utf8)
@@ -80,7 +80,7 @@ final class AIConsentTests: XCTestCase {
         }
         let plain = try body(AIConsentAPI.Agree(version: AIConsentText.version, extraData: false))
         XCTAssertEqual(plain?["agree"] as? Bool, true)
-        XCTAssertEqual(plain?["version"] as? String, "2026-12-22")
+        XCTAssertEqual(plain?["version"] as? String, "2026-12-26")
         // The server requires it as a boolean: sent when false too.
         XCTAssertEqual(plain?.keys.sorted(), ["agree", "extraData", "version"])
         let second = try JSONSerialization.jsonObject(
@@ -537,10 +537,10 @@ final class AIConsentTests: XCTestCase {
             XCTAssertTrue(UserMessage.isBulgarianSentence(text), text)
             XCTAssertFalse(text.contains(".."), text)
         }
-        let state = AIConsentState(consentedAt: "2026-12-21T09:30:00.000Z", version: "2026-12-22",
-                                   currentVersion: "2026-12-22", provider: "Anthropic", required: false,
+        let state = AIConsentState(consentedAt: "2026-12-21T09:30:00.000Z", version: "2026-12-26",
+                                   currentVersion: "2026-12-26", provider: "Anthropic", required: false,
                                    extraData: .init(enabled: true, consentedAt: "2026-12-21T09:30:00.000Z",
-                                                    version: "2026-12-22"))
+                                                    version: "2026-12-26"))
         XCTAssertEqual(state.farmDataConsentedOn, day)
     }
 
