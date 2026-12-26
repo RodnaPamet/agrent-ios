@@ -19,8 +19,10 @@ enum AssistantDestination: String, CaseIterable, Sendable {
     case parcel = "map.open-parcel"
     case risk = "map.risk"
     case stock = "stock.open"
+    case stockProduct = "stock.open-one"
     case calculator = "grain.calculator"
     case costs = "grain.costs"
+    case cost = "grain.cost-open"
     case calendars = "planning.calendar"
     case support = "planning.schemes"
     case exchange = "market.exchange"
@@ -35,6 +37,7 @@ enum AssistantDestination: String, CaseIterable, Sendable {
     case notifications = "messages.notifications"
     case machines = "machines.open"
     case machine = "machines.open-one"
+    case documents = "documents.open"
     case library = "knowledge.library"
     case news = "knowledge.news"
     case trends = "knowledge.trends"
@@ -57,6 +60,8 @@ enum AssistantDestination: String, CaseIterable, Sendable {
         case surface(AppSurface)
         case route(AppRoute)
         case page(MenuPage)
+        /// An expense in its form, over the conversation: it has no page.
+        case cost(id: String)
     }
 
     /// The screen for this destination, or nil when it is one record's page
@@ -72,6 +77,9 @@ enum AssistantDestination: String, CaseIterable, Sendable {
         case .map: .surface(.locations)
         case .risk: .surface(.farmRisk)
         case .stock: .surface(.inventory)
+        case .stockProduct: id.map { .route(.stockProductID($0)) }
+        case .cost: id.map { .cost(id: $0) }
+        case .documents: .surface(.documents)
         case .calculator, .costs: .surface(.calculator)
         case .exchange, .ownListings, .ownInquiries: .surface(.exchange)
         case .promotions: .surface(.promotions)

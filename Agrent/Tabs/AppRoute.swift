@@ -67,6 +67,8 @@ enum AppRoute: Hashable, Sendable {
     case forYou
     /// A machine's day, from its alert push (#574).
     case machineID(String)
+    /// A product of the store named by id alone: the assistant's.
+    case stockProductID(String)
     /// A personal conversation (#593); `title` is the inbox row's name, for
     /// the title before the first page lands.
     case directConversation(id: String, title: String?)
@@ -97,6 +99,7 @@ enum AppRoute: Hashable, Sendable {
         case .channelID(let id, let post): hasher.combine("channelID"); hasher.combine(id); hasher.combine(post)
         case .forYou: hasher.combine("forYou")
         case .machineID(let id): hasher.combine("machineID"); hasher.combine(id)
+        case .stockProductID(let id): hasher.combine("stockProductID"); hasher.combine(id)
         case .directConversation(let id, _): hasher.combine("directConversation"); hasher.combine(id)
         case .districtMap(let title, let ids): hasher.combine("districtMap"); hasher.combine(title); hasher.combine(ids)
         case .publicProfileEditor: hasher.combine("publicProfileEditor")
@@ -125,6 +128,7 @@ enum AppRoute: Hashable, Sendable {
         // The machines live on the farm's map; «Машини» itself is a menu
         // sheet, not a tab.
         case .machineID: .locations
+        case .stockProductID: .inventory
         case .districtMap: .locations
         // Asked for on «Дом», and never opened from a link.
         case .publicProfileEditor: .dashboard
@@ -165,6 +169,7 @@ enum AppRoute: Hashable, Sendable {
         case .channelID(let id, let post): ChannelLinkView(channelID: id, postID: post)
         case .forYou: ForYouView()
         case .machineID(let id): MachineLinkView(assetID: id)
+        case .stockProductID(let id): StockProductLinkView(id: id)
         case .directConversation(let id, let title): DirectConversationView(conversationID: id, title: title)
         case .districtMap(let title, let ids): DistrictFieldsMap(title: title, fieldIDs: Set(ids))
         case .publicProfileEditor: PublicProfileView()

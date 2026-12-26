@@ -2825,3 +2825,10 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - A pack or a table is an export and asks for that right; a saved document asks
   for its own. What was opened is removed when it is closed.
 
+### Matched — one product or one expense, by name (2026-12-26, agri-saas #3927)
+
+- «Колко селитра имам» opens the product with its lots; «покажи разхода към …»
+  opens the expense in its form, over the conversation. Several matches are
+  buttons. «Отвори документите» opens «Документи».
+- A person who may only look gets the list of expenses: one opens as a form.
+

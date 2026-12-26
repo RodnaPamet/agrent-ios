@@ -37,16 +37,12 @@ struct AssistantPageContext: Encodable, Equatable, Sendable {
     /// so a crop's or a block's name is never one of these.
     var filters: [String: String]? = nil
 
-    /// A bar or menu surface: its web page's template, or nothing for a
-    /// surface the web has no page for — a route outside the server's set
-    /// is refused, and no context is better than a 400.
-    static func surface(_ surface: AppSurface) -> AssistantPageContext? {
-        Self.unserved.contains(surface) ? nil : AssistantPageContext(route: template(surface))
+    /// A bar or menu surface: its web page's template. Every surface has one
+    /// since the web got «Документи» (2026-12-25); a route outside the
+    /// server's set is refused, which `AssistantTests` holds.
+    static func surface(_ surface: AppSurface) -> AssistantPageContext {
+        AssistantPageContext(route: template(surface))
     }
-
-    /// Surfaces with no web page template in agri-saas #2591's generated
-    /// set: «Документи» is the phone's and the web has no page for it yet.
-    static let unserved: Set<AppSurface> = [.documents]
 
     /// `AppSurface` is the web page without its farm; the template puts the
     /// farm back as the template's own placeholder.
