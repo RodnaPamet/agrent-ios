@@ -18,6 +18,16 @@ final class LandscapeFeaturesTests: XCTestCase {
         "areaM2":300,"lengthM":80,"widthM":4,"maxHeightM":3,"imageryDate":null,"source":"farmer"}]}
     """#
 
+    /// The row's height is never animated: a List keeps the content in the
+    /// middle while it grows, and the title slid through the text (2026-12-26).
+    func testAFoldingTitleMovesOnlyItsArrow() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Design/FoldingTitle.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(source.contains("withAnimation"))
+        XCTAssertTrue(source.contains(".animation(still ? nil : .easeInOut(duration: 0.2)) {"))
+    }
+
     /// Folded until the title is pressed (owner, 2026-12-26), and what a
     /// button of the section could not do is said either way.
     func testTheLandSectionsStartFolded() throws {

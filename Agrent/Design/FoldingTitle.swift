@@ -5,6 +5,10 @@ import SwiftUI
 ///
 /// Not a `DisclosureGroup`: in a List that makes a row of every line it holds,
 /// and these sections are one row each of a drawn box.
+///
+/// The height changes AT ONCE, and only the arrow turns. A List resizes its row
+/// on its own clock and keeps the row's content in the middle meanwhile, so an
+/// animated change slid the title down through the text (owner, 2026-12-26).
 struct FoldingTitle: View {
     let title: String
     let font: Font
@@ -19,7 +23,7 @@ struct FoldingTitle: View {
 
     var body: some View {
         Button {
-            withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            open.toggle()
         } label: {
             HStack(spacing: 12) {
                 SectionTitle(title, font: font)
@@ -28,7 +32,10 @@ struct FoldingTitle: View {
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.secondaryText)
-                    .rotationEffect(.degrees(open ? 180 : 0))
+                    // Scoped to the turn: the arrow's place moves with the title.
+                    .animation(still ? nil : .easeInOut(duration: 0.2)) {
+                        $0.rotationEffect(.degrees(open ? 180 : 0))
+                    }
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)
