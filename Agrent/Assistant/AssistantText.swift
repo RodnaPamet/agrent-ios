@@ -31,6 +31,8 @@ enum AssistantText {
         case "analyze_block_risk": "Проверявам риска по парцелите…"
         case "grain_calculator": "Смятам в калкулатора…"
         case "list_cost_entries": "Чета разходите…"
+        case "list_stock": "Гледам какво има в склада…"
+        case "offer_file", "offer_diary_document": "Търся файла…"
         case "list_exchange_listings": "Чета обявите в Борса…"
         case "price_trends": "Проверявам цените…"
         case "list_promotions": "Чета офертите…"
@@ -39,10 +41,9 @@ enum AssistantText {
         case "lunar_calendar": "Проверявам лунния календар…"
         case "soil_guide": "Чета за почвите…"
         case "open_screen": "Търся страницата…"
-        case "propose_activity", "propose_treatment", "propose_stock_receipt", "propose_cost_entry",
-             "propose_task", "propose_field_note", "propose_weeds", "propose_crop_season", "propose_task_close",
-             "propose_change": "Подготвям записа…"
-        default: reading
+        case "propose_message": "Подготвям съобщението…"
+        // Every form's: the server adds one more often than the app does.
+        default: tool.hasPrefix("propose_") ? "Подготвям записа…" : reading
         }
     }
 
