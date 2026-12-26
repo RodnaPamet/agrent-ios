@@ -89,8 +89,8 @@ final class SpatialImportRun {
     private let createBlock: (String, String) async throws -> Location
     private var blockKey = CreateKey<String>()
     private let upload: (String, SpatialImportFile, String?, _ asks: Bool) async throws -> SpatialImportAccepted
-    /// What `goOn` sends again.
-    private var asked: (locationID: String, file: SpatialImportFile, cropType: String?)?
+    /// The same upload again without the question, for `goOn`.
+    private var sendAgain: (@MainActor (_ changed: @escaping () -> Void) async -> Void)?
     private let job: (String, String) async throws -> ImportJobStatus
     private let pause: () async -> Void
 
@@ -148,19 +148,21 @@ final class SpatialImportRun {
             changed()
         }
 
+        sendAgain = { [weak self] in
+            await self?.send(file, to: locationID, cropType: cropType, asks: false, changed: $0)
+        }
         await send(file, to: locationID, cropType: cropType, asks: true, changed: changed)
     }
 
     /// «Импортирай въпреки това»: the same file, and the parcels it leaves out
     /// are kept and marked.
     func goOn(changed: @escaping () -> Void) async {
-        guard case .leavesOut = phase, let asked else { return }
-        await send(asked.file, to: asked.locationID, cropType: asked.cropType, asks: false, changed: changed)
+        guard case .leavesOut = phase, let sendAgain else { return }
+        await sendAgain(changed)
     }
 
     private func send(_ file: SpatialImportFile, to locationID: String, cropType: String?, asks: Bool,
                       changed: () -> Void) async {
-        asked = (locationID, file, cropType)
         phase = .uploading
         do {
             let accepted = try await upload(locationID, file, cropType, asks)
