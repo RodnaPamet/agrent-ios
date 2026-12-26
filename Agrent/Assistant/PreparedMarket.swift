@@ -12,7 +12,8 @@ extension AssistantProposal {
     struct ListingFields: Decodable, Equatable, Sendable {
         var side: String?
         var kind: String?
-        /// The crop's canonical slug, as the wire has it.
+        /// The crop's canonical slug, the wire's `commodity`. Named `crop`
+        /// because it is data: what shows it goes through `CommodityName`.
         var crop: String?
         var quantityTonnes: WireDecimal?
         var pricePerTonne: WireDecimal?
@@ -22,7 +23,8 @@ extension AssistantProposal {
         var expiresOn: String?
 
         private enum CodingKeys: String, CodingKey {
-            case side, kind, commodity, quantityTonnes, pricePerTonne, regionCode, description, expiresOn
+            case side, kind, quantityTonnes, pricePerTonne, regionCode, description, expiresOn
+            case crop = "commodity"
         }
 
         init(side: String? = nil, kind: String? = nil, crop: String? = nil, quantityTonnes: WireDecimal? = nil,
@@ -41,7 +43,7 @@ extension AssistantProposal {
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.init(side: c.lossy(String.self, .side), kind: c.lossy(String.self, .kind),
-                      crop: c.lossy(String.self, .commodity), quantityTonnes: c.lossy(WireDecimal.self, .quantityTonnes),
+                      crop: c.lossy(String.self, .crop), quantityTonnes: c.lossy(WireDecimal.self, .quantityTonnes),
                       pricePerTonne: c.lossy(WireDecimal.self, .pricePerTonne),
                       regionCode: c.lossy(String.self, .regionCode), details: c.lossy(String.self, .description),
                       expiresOn: c.lossy(String.self, .expiresOn))
