@@ -60,6 +60,10 @@ final class SpatialImportRun {
         /// Optional rather than required: the counts are a summary, and a
         /// finished import with no summary is still a finished import.
         case done(SpatialImportDetails?)
+        /// The file leaves out parcels this block has, as a file for another
+        /// block does (agri-saas #3973). NOTHING was changed: the farmer is
+        /// asked, and `goOn` sends the file again.
+        case leavesOut(String)
         case failed(String)
     }
 
@@ -84,15 +88,17 @@ final class SpatialImportRun {
 
     private let createBlock: (String, String) async throws -> Location
     private var blockKey = CreateKey<String>()
-    private let upload: (String, SpatialImportFile, String?) async throws -> SpatialImportAccepted
+    private let upload: (String, SpatialImportFile, String?, _ asks: Bool) async throws -> SpatialImportAccepted
+    /// What `goOn` sends again.
+    private var asked: (locationID: String, file: SpatialImportFile, cropType: String?)?
     private let job: (String, String) async throws -> ImportJobStatus
     private let pause: () async -> Void
 
     init(
         createBlock: @escaping (String, String) async throws -> Location = LocationsAPI.create(name:idempotencyKey:),
-        upload: @escaping (String, SpatialImportFile, String?) async throws -> SpatialImportAccepted = {
+        upload: @escaping (String, SpatialImportFile, String?, Bool) async throws -> SpatialImportAccepted = {
             try await SpatialImportAPI.upload(
-                locationID: $0, file: $1.bytes, fileName: $1.name, format: $1.format, cropType: $2)
+                locationID: $0, file: $1.bytes, fileName: $1.name, format: $1.format, cropType: $2, asksAboutMissing: $3)
         },
         job: @escaping (String, String) async throws -> ImportJobStatus = SpatialImportAPI.job(locationID:jobID:),
         pause: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(2)) }
@@ -142,9 +148,22 @@ final class SpatialImportRun {
             changed()
         }
 
+        await send(file, to: locationID, cropType: cropType, asks: true, changed: changed)
+    }
+
+    /// «Импортирай въпреки това»: the same file, and the parcels it leaves out
+    /// are kept and marked.
+    func goOn(changed: @escaping () -> Void) async {
+        guard case .leavesOut = phase, let asked else { return }
+        await send(asked.file, to: asked.locationID, cropType: asked.cropType, asks: false, changed: changed)
+    }
+
+    private func send(_ file: SpatialImportFile, to locationID: String, cropType: String?, asks: Bool,
+                      changed: () -> Void) async {
+        asked = (locationID, file, cropType)
         phase = .uploading
         do {
-            let accepted = try await upload(locationID, file, cropType)
+            let accepted = try await upload(locationID, file, cropType, asks)
             phase = .working(jobId: accepted.jobId, stage: .waiting)
             // The poll names the block the file went to: the job route
             // answers 404 for any other (`IMPORT_JOB_NOT_FOUND`).
@@ -176,7 +195,8 @@ final class SpatialImportRun {
                     changed()
                     return
                 case .failed:
-                    phase = .failed(status.failureText)
+                    phase = status.failedCode == SpatialJobFailure.leavesOut
+                        ? .leavesOut(status.failureText) : .failed(status.failureText)
                     return
                 case .waiting, .running, .unknown:
                     continue

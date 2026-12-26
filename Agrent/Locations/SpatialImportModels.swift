@@ -354,6 +354,8 @@ extension ImportJobStatus {
 enum SpatialJobFailure {
     static let serverFault = "Импортът не успя заради грешка на сървъра. Опитайте отново по-късно."
     /// A coded refusal this build has no sentence for, its reason English.
+    /// Not a failure: the question before parcels are marked as missing.
+    static let leavesOut = "SPATIAL_IMPORT_LEAVES_OUT"
     static let notAccepted = "Сървърът не прие файла. Проверете го и опитайте с друг."
 
     static func text(code: String, params: [String: String]) -> String? {
@@ -400,6 +402,12 @@ enum SpatialJobFailure {
                  + "в WGS84 (EPSG:4326) или добавете файла .prj и качете отново."
         case "SPATIAL_IMPORT_INTERNAL":
             return serverFault
+        case leavesOut:
+            let check = "Проверете дали това е правилният блок. Нищо не е променено."
+            guard let count = number("count"), let total = number("total") else {
+                return "Във файла ги няма част от парцелите на този блок. \(check)"
+            }
+            return "Във файла ги няма \(count) от \(total) парцела на този блок. \(check)"
         default:
             return fileProblem(code: code)
         }
