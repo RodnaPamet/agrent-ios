@@ -23,7 +23,8 @@ import SwiftUI
 /// sits outside the hidden map, so it is a control like any other.
 ///
 /// `onToggle` is nil on a map that only shows (#399): a tap there changes
-/// nothing.
+/// nothing. On a землище's map it opens the parcel instead of ticking it; the
+/// list has the same way in for VoiceOver.
 ///
 /// ── And the phone's place (#492) ──
 ///

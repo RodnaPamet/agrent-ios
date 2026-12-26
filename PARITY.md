@@ -2196,6 +2196,11 @@ be read outdoors fails before any parity gap matters.
 - **Fixtures** are EUR.
 - **What still shows another currency on the phone, and why:** data the server still holds in it. A cost total can read «… EUR и … BGN», and a Тенденции series can be quoted in leva. Neither is a conversion. Both go when the server holds nothing but EUR, which is backend 1's audit: every route, string, PDF and stored row, plus the invoice scan's original-in-leva note. Any rewrite of stored amounts needs the owner's direct OK.
 
+### Matched — a землище's parcels open (owner, 2026-12-26)
+
+- «Карта» → «По землища»: a parcel's row opens its history, as on a block's own
+  map. So do its row and its shape on «Всички на картата».
+
 ### Built — «Времето» on a block's map (owner, 2026-11-06, #551)
 
 "Add a weather button to the locations map - it needs to show the winds and the cyclones dynamics."
