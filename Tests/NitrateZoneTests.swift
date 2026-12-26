@@ -45,16 +45,21 @@ final class NitrateZoneTests: XCTestCase {
         XCTAssertEqual(card.headline, "Парцелът е в нитратно уязвима зона.")
         XCTAssertTrue(card.inZone)
         XCTAssertFalse(card.offersStatement)
-        XCTAssertTrue(card.source.contains("Зона: Северна Зона"))
-        XCTAssertTrue(card.source.contains { $0.contains("РД-900/21.10.2024") }, "\(card.source)")
+        XCTAssertTrue(card.explains.contains("Зона: Северна Зона"))
+        XCTAssertTrue(card.explains.contains { $0.contains("РД-900/21.10.2024") }, "\(card.explains)")
+        // Nothing of it stands under the title: the zone's rules are there.
+        XCTAssertEqual(card.notes, [])
+        XCTAssertTrue(card.impliedByRules)
+        XCTAssertEqual(card.spoken(headline: true), "Парцелът е в нитратно уязвима зона.")
     }
 
     /// Outside is not a pass: plain words and the ДЗЕС reminder.
     func testOutsideIsNotAPass() async throws {
         let card = NitrateZoneCard(try await coverage(body(status: "outside", share: "0", zones: "[]")))
         XCTAssertEqual(card.headline, "Парцелът е извън нитратно уязвимите зони.")
-        XCTAssertTrue(card.notes.contains("Правилата на ДЗЕС важат и извън зоните."))
+        XCTAssertTrue(card.explains.contains("Правилата на ДЗЕС важат и извън зоните."))
         XCTAssertFalse(card.inZone)
+        XCTAssertFalse(card.impliedByRules, "«outside» is an answer and stays in sight")
     }
 
     /// The share as a whole percent and the area with a decimal COMMA.
@@ -91,15 +96,16 @@ final class NitrateZoneTests: XCTestCase {
 
     func testAnExpiredDesignationIsCalledOut() async throws {
         let card = NitrateZoneCard(try await coverage(body(status: "inside", expired: true)))
-        XCTAssertTrue(card.source.contains { $0.contains("Проверете дали има нова заповед.") }, "\(card.source)")
-        XCTAssertTrue(card.source.contains { $0.contains("2028") && $0.contains("г. Проверете") && !$0.contains("г..") }, "\(card.source)")
+        // Something to do, so in sight and not behind «ⓘ».
+        XCTAssertTrue(card.notes.contains { $0.contains("Проверете дали има нова заповед.") }, "\(card.notes)")
+        XCTAssertTrue(card.notes.contains { $0.contains("2028") && $0.contains("г. Проверете") && !$0.contains("г..") }, "\(card.notes)")
     }
 
     /// The year's «г.» ends the sentence: the phone once showed «2028 г..».
     func testTheValidityDateEndsTheSentenceOnce() async throws {
         let card = NitrateZoneCard(try await coverage(body(status: "inside")))
-        XCTAssertTrue(card.source.contains { $0.contains("валидна до 21 октомври 2028") && $0.hasSuffix("г.") }, "\(card.source)")
-        XCTAssertFalse(card.source.contains { $0.contains("г..") }, "\(card.source)")
+        XCTAssertTrue(card.explains.contains { $0.contains("валидна до 21 октомври 2028") && $0.hasSuffix("г.") }, "\(card.explains)")
+        XCTAssertFalse(card.explains.contains { $0.contains("г..") }, "\(card.explains)")
     }
 
     private let square = #"{"type":"Polygon","coordinates":[[[25,42],[25.001,42],[25.001,42.001],[25,42.001],[25,42]]]}"#

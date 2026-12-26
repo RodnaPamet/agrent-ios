@@ -1943,6 +1943,16 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
 - **Owner steps** (in #494): an iOS project in the web's Sentry organisation, an organisation auth token with `project:releases`, and four `gh secret set` commands run in their own Terminal.
 - **Unverified:** a real crash reaching Sentry with readable stacks. That needs the secrets, then one TestFlight build.
 
+### Explanations behind «ⓘ» (owner, 2026-12-26)
+
+- «ⓘ» beside a title (`InfoToggle`) opens what explains the page: a source, a
+  legal reference, how a figure is worked out. What the person must act on, an
+  error, a warning, a price or a consent stays in sight.
+- A parcel's «История» has it on the nitrate zone and the landscape elements.
+  An expired zone order and a parcel at the zone's edge stay in sight.
+- The zone's legend on the parcel's map is its own short dashed line until it
+  is pressed. The website still shows these texts open.
+
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
 Under «Всички» each crop is one line, folded when the page opens: its name in gold, its net value («—» where the server declined to value it, the reason inside) and how sure that is. A tap opens its figures; nothing is remembered between visits. One crop chosen in the dropdown is the whole page and stays open.

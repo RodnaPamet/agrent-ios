@@ -32,25 +32,39 @@ struct NitrateZoneSection: View {
     }
 
     private func card(_ card: NitrateZoneCard) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FoldingTitle(NitrateZoneCard.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open)
-            if open { details(card) }
+        let parts = rules?.state.value.map(LandRuleLines.init)
+        let zoneRules = parts?.nitrate ?? []
+        let saysHeadline = zoneRules.isEmpty || !card.impliedByRules
+        return VStack(alignment: .leading, spacing: 6) {
+            FoldingTitle(NitrateZoneCard.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open,
+                         explains: (saysHeadline ? [] : [card.headline]) + card.explains + [parts?.asOf].compactMap { $0 })
+            if open { details(card, saysHeadline: saysHeadline, rules: zoneRules) }
         }
         .padding(.vertical, 4)
     }
 
     @ViewBuilder
-    private func details(_ card: NitrateZoneCard) -> some View {
+    private func details(_ card: NitrateZoneCard, saysHeadline: Bool, rules: [LandRuleLines.Line]) -> some View {
+        if saysHeadline || !card.notes.isEmpty || card.statement != nil {
+            answer(card, saysHeadline: saysHeadline)
+        }
+
+        // The zone's own rules (ceiling, winter ban) under its headline.
+        if !rules.isEmpty { LandRuleLinesView(lines: rules) }
+
+        if card.offersStatement {
+            NitrateZoneStatementControls(store: store, declared: card.declared)
+        }
+    }
+
+    private func answer(_ card: NitrateZoneCard, saysHeadline: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             // Warning ink in a zone; default ink otherwise — never the
             // success colour, because `outside` is not a compliance pass.
-            if card.inZone {
+            if saysHeadline {
                 Text(card.headline)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.warning)
-            } else {
-                Text(card.headline)
-                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(card.inZone ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
             }
             ForEach(card.notes, id: \.self) { note in
                 Text(note)
@@ -60,23 +74,9 @@ struct NitrateZoneSection: View {
             if let statement = card.statement {
                 Text(statement).font(.footnote)
             }
-            ForEach(card.source, id: \.self) { line in
-                Text(line)
-                    .font(.caption)
-                    .foregroundStyle(Palette.secondaryText)
-            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(card.spoken)
-
-        // The zone's own rules (ceiling, winter ban) under its headline.
-        if let rules = rules?.state.value, case let parts = LandRuleLines(rules), !parts.nitrate.isEmpty {
-            LandRuleLinesView(lines: parts.nitrate, footnote: parts.asOf)
-        }
-
-        if card.offersStatement {
-            NitrateZoneStatementControls(store: store, declared: card.declared)
-        }
+        .accessibilityLabel(card.spoken(headline: saysHeadline))
     }
 }

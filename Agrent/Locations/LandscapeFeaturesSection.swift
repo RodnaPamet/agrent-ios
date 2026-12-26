@@ -22,7 +22,8 @@ struct LandscapeFeaturesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FoldingTitle(LandscapeWords.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open)
+            FoldingTitle(LandscapeWords.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open,
+                         explains: store.answer == nil ? [] : [LandscapeWords.checkOnSite, LandscapeWords.credit])
             if open { details }
             // Of a button the person pressed, so said folded or not.
             if let failure = store.failure { muted(failure) }
@@ -52,7 +53,6 @@ struct LandscapeFeaturesSection: View {
             } else if store.features.isEmpty {
                 Text(LandscapeWords.none).font(.footnote)
             } else {
-                muted(LandscapeWords.checkOnSite)
                 ForEach(store.features) { feature in
                     LandscapeFeatureRow(
                         feature: feature,
@@ -73,10 +73,6 @@ struct LandscapeFeaturesSection: View {
                     .buttonStyle(.bordered)
                     .font(.subheadline)
             }
-            Text(LandscapeWords.credit)
-                .font(.caption2)
-                .foregroundStyle(Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
         } else if store.loadFailed {
             muted(LandscapeWords.loadFailed)
         }

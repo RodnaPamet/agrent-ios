@@ -26,7 +26,7 @@ struct LandRuleLines: Equatable {
     let tillage: Line?
     let nitrateSlope: Line?
     let nitrate: [Line]
-    /// «По заповедите, действащи към …», under the zone's rules.
+    /// «По заповедите, действащи към …», behind the zone's «ⓘ».
     let asOf: String?
 
     init(_ r: LandRules) {

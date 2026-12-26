@@ -5,7 +5,6 @@ import SwiftUI
 /// One element for VoiceOver, as the card around it is.
 struct LandRuleLinesView: View {
     let lines: [LandRuleLines.Line]
-    var footnote: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,12 +15,9 @@ struct LandRuleLinesView: View {
                 case .muted: Text(line.text).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             }
-            if let footnote {
-                Text(footnote).font(.caption).foregroundStyle(Palette.secondaryText)
-            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(A11y.sentence(lines.map(\.text) + [footnote].compactMap { $0 }))
+        .accessibilityLabel(A11y.sentence(lines.map(\.text)))
     }
 }
