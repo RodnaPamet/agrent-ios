@@ -60,6 +60,8 @@ struct AssistantActionRow: View {
     /// The note is something to see to, not a description.
     var warns = false
     var trailing = "chevron.right"
+    /// At work on it: a wheel in the mark's place, and no second tap.
+    var busy = false
     var spoken: [String]?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -88,7 +90,9 @@ struct AssistantActionRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !large {
+                if busy {
+                    ProgressView()
+                } else if !large {
                     Image(systemName: trailing)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Palette.secondaryText)
@@ -104,6 +108,7 @@ struct AssistantActionRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
+        .disabled(busy)
         .accessibilityLabel(title)
         .accessibilityHint(note ?? "")
         .accessibilityInputLabels(spoken ?? A11y.spokenNames(title))

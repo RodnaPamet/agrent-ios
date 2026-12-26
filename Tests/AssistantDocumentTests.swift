@@ -12,7 +12,7 @@ final class AssistantDocumentTests: XCTestCase {
     }
 
     private func document(of event: AssistantEvent) -> AssistantDocument? {
-        if case .answer(_, _, _, _, let document, _, _, _) = event { return document }
+        if case .answer(_, _, _, _, let documents, _, _, _) = event { return documents.first }
         return nil
     }
 
@@ -46,7 +46,7 @@ final class AssistantDocumentTests: XCTestCase {
             let event = try answer(#"{"type":"answer","text":"Да.","document":"# + broken + "}")
             guard case .answer(let text, _, _, _, let document, _, _, _) = event else { return XCTFail(broken) }
             XCTAssertEqual(text, "Да.", broken)
-            XCTAssertNil(document, broken)
+            XCTAssertTrue(document.isEmpty, broken)
         }
         // No document at all is none, as before.
         XCTAssertNil(document(of: try answer(#"{"type":"answer","text":"Да."}"#)))
@@ -57,7 +57,7 @@ final class AssistantDocumentTests: XCTestCase {
                                       target: .campaign(FarmRecordAPI.Campaign(startYear: 2026)))
         let store = AssistantStore { _ in
             AsyncThrowingStream { c in
-                c.yield(.answer(text: "Ето.", links: [], proposal: nil, document: offer))
+                c.yield(.answer(text: "Ето.", links: [], proposal: nil, documents: [offer]))
                 c.yield(.done(truncatedAny: false))
                 c.finish()
             }
@@ -66,7 +66,7 @@ final class AssistantDocumentTests: XCTestCase {
         store.send(context: .surface(.tasks))
         await store.settled()
         guard case .answered(_, _, _, _, _, let kept) = store.turns[0].phase else { return XCTFail("not answered") }
-        XCTAssertEqual(kept, offer)
+        XCTAssertEqual(kept, [offer])
     }
 
     func testTheBlockRegisterGoesToItsOwnRouteWithTheBlockInThePath() {
@@ -80,5 +80,38 @@ final class AssistantDocumentTests: XCTestCase {
         let block = AssistantDocument(label: "Х", target: .block(locationID: "l", from: "2026-01-01", to: "2026-02-01"))
         XCTAssertEqual(AssistantDocumentAPI.failure(empty, for: campaign), FarmRecordAPI.emptyCampaignText)
         XCTAssertEqual(AssistantDocumentAPI.failure(empty, for: block), FarmRecordAPI.emptyPeriodText)
+    }
+
+    /// Any file, and several under one answer (agri-saas #3900): one this
+    /// build does not know, or whose path leaves the farm, is left out.
+    func testEveryFileOfTheAnswerIsRead() throws {
+        let event = try answer(#"""
+        {"type":"answer","text":"Готови са.","document":{"kind":"farm-campaign","label":"Дневник 2026–2027","campaign":"2026-2027"},
+         "documents":[
+          {"kind":"farm-campaign","label":"Дневник 2025–2026","campaign":"2025-2026"},
+          {"kind":"farm-campaign","label":"Дневник 2026–2027","campaign":"2026-2027"},
+          {"kind":"file","label":"Файлове за СЕУ","method":"GET","path":"/agro/exports/seu","fileType":"zip"},
+          {"kind":"file","label":"Годината","method":"POST","path":"/reports/year-on-farm","fileType":"pdf"},
+          {"kind":"file","label":"Чужд","method":"GET","path":"//example.com/x","fileType":"pdf"},
+          {"kind":"file","label":"Нагоре","method":"GET","path":"/../other/documents","fileType":"pdf"},
+          {"kind":"hologram","label":"Ново"}]}
+        """#)
+        guard case .answer(_, _, _, _, let documents, _, _, _) = event else { return XCTFail("no answer") }
+        XCTAssertEqual(documents.map(\.label), ["Дневник 2025–2026", "Дневник 2026–2027", "Файлове за СЕУ", "Годината"])
+        XCTAssertEqual(documents[2].target, .file(path: "/agro/exports/seu", posts: false, type: "zip"))
+        XCTAssertEqual(documents[3].target, .file(path: "/reports/year-on-farm", posts: true, type: "pdf"))
+    }
+
+    /// A document kept in «Документи» is no export; the packs are.
+    func testOnlyAnExportAsksForTheExportRight() {
+        func file(_ path: String) -> AssistantDocument { .init(label: "Х", target: .file(path: path, posts: false, type: "other")) }
+        XCTAssertFalse(file("/documents/d1/content").isExport)
+        XCTAssertTrue(file("/agro/exports/seu").isExport)
+        XCTAssertTrue(AssistantDocument(label: "Х", target: .treatment(handle: "t")).isExport)
+    }
+
+    func testAFileWithNoNameIsNamedAfterItsButton() {
+        XCTAssertEqual(AssistantDocumentAPI.fallbackName("Файлове за СЕУ: блок „Север“", "zip"), "Файлове за СЕУ- блок „Север“.zip")
+        XCTAssertEqual(AssistantDocumentAPI.fallbackName("Договор.pdf", "pdf"), "Договор.pdf")
     }
 }

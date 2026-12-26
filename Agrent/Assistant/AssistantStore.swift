@@ -31,7 +31,7 @@ final class AssistantStore {
             /// The answer, the screens it points at, and what stopped it
             /// short, if anything did.
             case answered(String, links: [AssistantLink] = [], note: String?, proposal: AssistantProposal? = nil,
-                          promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil)
+                          promotions: [AssistantPromotion] = [], documents: [AssistantDocument] = [])
             /// Refused or failed: the sentence that says why.
             case unanswered(String)
         }
@@ -250,7 +250,7 @@ final class AssistantStore {
         var answerLinks: [AssistantLink] = []
         var answerProposal: AssistantProposal?
         var answerPromotions: [AssistantPromotion] = []
-        var answerDocument: AssistantDocument?
+        var answerDocuments: [AssistantDocument] = []
         // The halt that was said, if any: `done` follows it (agri-saas: answer,
         // then halt, then done) and may add what the halt did not say.
         var halted: (code: String, note: String)?
@@ -277,15 +277,15 @@ final class AssistantStore {
                     if !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         turns[index].phase = .streaming(shown)
                     }
-                case .answer(let text, let links, let proposal, let promotions, let document, let open, let choices,
+                case .answer(let text, let links, let proposal, let promotions, let documents, let open, let choices,
                              let proposals):
                     answer = text
                     answerLinks = links
                     answerProposal = proposal
                     answerPromotions = promotions
-                    answerDocument = document
+                    answerDocuments = documents
                     turns[index].phase = .answered(text, links: links, note: nil, proposal: proposal,
-                                                   promotions: promotions, document: document)
+                                                   promotions: promotions, documents: documents)
                     turns[index].choices = choices
                     turns[index].prepared = Self.prepared(proposals, or: proposal, turn: turns[index].id)
                     turns[index].open = open
@@ -307,7 +307,7 @@ final class AssistantStore {
                     }
                     turns[index].phase = answer.map {
                         .answered($0, links: answerLinks, note: note, proposal: answerProposal,
-                                  promotions: answerPromotions, document: answerDocument)
+                                  promotions: answerPromotions, documents: answerDocuments)
                     } ?? .unanswered(note)
                 case .done(let truncatedAny, let partialAny):
                     // A turn that was partial AND ran out of time is halted
@@ -324,7 +324,7 @@ final class AssistantStore {
                     if let answer {
                         let note = notes.isEmpty ? nil : notes.joined(separator: " ")
                         turns[index].phase = .answered(answer, links: answerLinks, note: note, proposal: answerProposal,
-                                                       promotions: answerPromotions, document: answerDocument)
+                                                       promotions: answerPromotions, documents: answerDocuments)
                     } else if halted == nil {
                         turns[index].phase = .unanswered(AssistantText.noAnswer)
                     }

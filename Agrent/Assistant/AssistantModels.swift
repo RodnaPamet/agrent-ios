@@ -87,7 +87,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     /// order they were said. `proposal` stays the last of them, for the
     /// builds from before; a server that sends no list has only that one.
     case answer(text: String, links: [AssistantLink], proposal: AssistantProposal?,
-                promotions: [AssistantPromotion] = [], document: AssistantDocument? = nil,
+                promotions: [AssistantPromotion] = [], documents: [AssistantDocument] = [],
                 open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [],
                 proposals: [PreparedForm] = [])
     /// No answer, and not a fault: the reason is a CODE, and `message` the
@@ -106,11 +106,22 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case type, name, ok, truncated, text, links, proposal, code, reason, outcome, truncatedAny, partialAny, message
         case promotions
-        case document
+        case document, documents
         case open, choices
         case proposals
         case conversationId
         case seq, restarted
+    }
+
+    /// Every download of the answer (agri-saas #3900), or the one an older
+    /// server sends. One this build does not know is left out, never the rest.
+    private static func documents(_ c: KeyedDecodingContainer<CodingKeys>) -> [AssistantDocument] {
+        struct Lossy: Decodable {
+            let value: AssistantDocument?
+            init(from decoder: any Decoder) throws { value = try? AssistantDocument(from: decoder) }
+        }
+        if let all = (try? c.decodeIfPresent([Lossy].self, forKey: .documents)) ?? nil { return all.compactMap(\.value) }
+        return ((try? c.decodeIfPresent(AssistantDocument.self, forKey: .document)) ?? nil).map { [$0] } ?? []
     }
 
     init(from decoder: Decoder) throws {
@@ -148,7 +159,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
                            proposal: try? c.decodeIfPresent(AssistantProposal.self, forKey: .proposal),
                            promotions: ((try? c.decodeIfPresent([AssistantPromotion.Lossy].self, forKey: .promotions))
                                ?? nil)?.compactMap(\.value) ?? [],
-                           document: try? c.decodeIfPresent(AssistantDocument.self, forKey: .document),
+                           documents: Self.documents(c),
                            open: ((try? c.decodeIfPresent(AssistantScreenTarget.Lossy.self, forKey: .open))
                                ?? nil)?.value,
                            choices: ((try? c.decodeIfPresent([AssistantScreenTarget.Lossy].self, forKey: .choices))

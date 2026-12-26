@@ -59,11 +59,12 @@ final class StockReceiptProposalTests: XCTestCase {
     /// nobody sees, or a proposal nobody is sent.
     func testTheHeaderSaysExactlyWhatTheDecoderOpens() throws {
         let header = try XCTUnwrap(AssistantProposal.requestHeader["X-Agrent-Proposals"])
-        XCTAssertEqual(header, "several, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
+        XCTAssertEqual(header, "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
         // `several` is no kind: it promises every form of an answer is shown.
+        // `files` promises every download is: `AssistantDocumentTests`.
         // `change.…` names a record, not a kind: `PreparedChangeTests`. A web
         // form without its page is no form: `FarmWebTests`.
-        for kind in header.components(separatedBy: ", ") where kind != "several" && kind != "page_form" && !kind.contains(".") {
+        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && kind != "page_form" && !kind.contains(".") {
             let read = try proposal(#"{"kind":"\#(kind)","draft":{}}"#)
             XCTAssertNotNil(read.draft, "\(kind) is promised and not opened")
         }
@@ -76,7 +77,7 @@ final class StockReceiptProposalTests: XCTestCase {
         let request = try APIClient.streamRequest(for: "/api/t/x/assistant/stream", body: Data("{}".utf8),
                                                   headers: AssistantProposal.requestHeader, accessToken: "a")
         XCTAssertEqual(request.value(forHTTPHeaderField: "X-Agrent-Proposals"),
-                       "several, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
+                       "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, crop_season, task_close, change.task, change.expense, change.product, change.stock_count, change.diary_record, page_form, " + Self.webForms)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
         XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
         let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
