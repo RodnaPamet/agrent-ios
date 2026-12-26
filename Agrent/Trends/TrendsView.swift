@@ -136,7 +136,7 @@ struct TrendsView: View {
     /// payload carried: twenty-four for wheat, each with a price, a day and an
     /// amber age, some in the EC feed's English. The owner asked for a clear
     /// price above the graph and at most one info row below it. Which price,
-    /// and why the others are not here, is `Array.lead()`.
+    /// and why the others are not here, is `Array.lead(asOf:)`.
     private func priceCard(_ lead: PriceSeries, latest: PricePoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             headline(lead, latest: latest)

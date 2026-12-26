@@ -154,7 +154,7 @@ final class DashboardScreenTests: XCTestCase {
         let lead = [
             series("ec-agrifood", region: "BG", unit: "EUR/t", lastObserved: "2026-09-25", points: 20),
             series("platform", region: "BG", unit: "EUR/t", lastObserved: "2026-09-01", points: 1),
-        ].lead()
+        ].lead(asOf: Date(timeIntervalSince1970: 1_790_000_000))
         XCTAssertEqual(lead?.source, "platform")
     }
 
@@ -181,6 +181,6 @@ final class DashboardScreenTests: XCTestCase {
             series("ec", region: "EL", lastObserved: "2026-09-25", points: 10),
             series("ec", region: "RO", lastObserved: "2026-09-26", points: 10),
         ]
-        XCTAssertEqual(foreign.lead()?.region, "RO")
+        XCTAssertEqual(foreign.lead(asOf: Date(timeIntervalSince1970: 1_790_000_000))?.region, "RO")
     }
 }

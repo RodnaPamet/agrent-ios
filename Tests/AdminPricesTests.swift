@@ -39,6 +39,23 @@ final class AdminPricesTests: XCTestCase {
         XCTAssertTrue(row.apiFeed.exists)
     }
 
+    /// A typed price waits while ZarnoBorsa has a current one (owner,
+    /// 2026-12-26), and the row says which of the two farms see.
+    func testATypedPriceSaysWhenZarnoBorsaIsBeforeIt() throws {
+        func row(_ inUse: String?) throws -> AdminPricesAPI.Overrides.Row {
+            let quote = #"{"value":190.1,"currency":"EUR","unit":"EUR/t","date":"2026-12-24","source":"zarnoborsa"}"#
+            let json = #"{"commodity":"wheat","typed":\#(quote),"api":\#(quote),"apiFeed":"ec-agrifood","entryUnit":"EUR/t","entryCurrency":"EUR"\#(inUse.map { #","inUse":"\#($0)""# } ?? "")}"#
+            return try JSONDecoder().decode(AdminPricesAPI.Overrides.Row.self, from: Data(json.utf8))
+        }
+        XCTAssertTrue(try row("api").typedWaits)
+        XCTAssertFalse(try row("typed").typedWaits)
+        XCTAssertFalse(try row(nil).typedWaits, "an older server: a typed price always stood")
+        let quote = try XCTUnwrap(try row("api").typed)
+        XCTAssertTrue(AdminPriceRow.typedText(quote, waits: true).hasPrefix("Въведена, но сега не важи: 190,1"))
+        XCTAssertTrue(AdminPriceRow.typedText(quote, waits: false).hasPrefix("В сила: "))
+        XCTAssertTrue(AdminPriceRow.apiText(quote, standsBeforeTyped: true).hasPrefix("Сега важи ZarnoBorsa: "))
+    }
+
     // MARK: - What would be sent
 
     /// Unit and currency are the server's to derive (#1587 §5d), so a body
