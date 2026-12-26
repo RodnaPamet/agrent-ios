@@ -41,6 +41,26 @@ struct PreparedFormCard: Equatable {
             icon = "checkmark.circle"
             spoken = "Завърши"
             note = AssistantText.preparedTaskCloseNote(fields.task?.label ?? "")
+        case .listing(let fields):
+            title = AssistantText.openListing
+            icon = "arrow.left.arrow.right"
+            spoken = "Обява"
+            note = AssistantText.preparedListingNote(Self.name(fields))
+        case .insurance(let fields):
+            title = AssistantText.openInsurance
+            icon = "checkmark.shield"
+            spoken = "Застраховка"
+            note = AssistantText.preparedInsuranceNote(fields.parcel?.label ?? "")
+        case .offerRequest(let fields):
+            title = AssistantText.openOfferRequest
+            icon = "tag"
+            spoken = "Оферта"
+            note = AssistantText.preparedOfferNote(fields.offer?.said ?? "")
+        case .message(let fields):
+            title = AssistantText.openMessage
+            icon = "envelope"
+            spoken = "Съобщение"
+            note = AssistantText.preparedMessageNote(fields.recipient.said)
         case .change(let fields):
             title = AssistantText.openChange
             icon = "pencil"
@@ -70,9 +90,29 @@ struct PreparedFormCard: Equatable {
         case .weeds(let fields): "плевели" + place(fields.parcel)
         case .cropSeason(let fields): "култура" + place(fields.parcel)
         case .taskClose(let fields): fields.task?.label ?? "задача"
+        case .listing(let fields): name(fields)
+        case .insurance(let fields): "застраховка" + place(fields.parcel)
+        case .offerRequest(let fields): fields.offer.map { "заявка до „\($0.said)“" } ?? "заявка"
+        case .message(let fields): "съобщение до „\(fields.recipient.said)“"
         case .change(let fields): fields.label
         case .webForm(let prepared): prepared.form.title
         }
+    }
+
+    /// It goes to somebody outside the farm: «Изпратено», not «Записано».
+    static func isSent(_ proposal: AssistantProposal) -> Bool {
+        switch proposal.draft {
+        case .insurance, .offerRequest, .message: true
+        default: false
+        }
+    }
+
+    /// «продава пшеница, 20 т».
+    private static func name(_ fields: AssistantProposal.ListingFields) -> String {
+        let side = fields.side.flatMap(ExchangeSide.init(rawValue:)).map { $0.label.lowercased() } ?? "обява"
+        let crop = fields.crop.flatMap(CommodityName.canonical)?.lowercased()
+        let what = [side, crop].compactMap { $0 }.joined(separator: " ")
+        return [what, fields.quantityTonnes.map { "\(NewListingView.fieldText($0.value)) т" }].compactMap { $0 }.joined(separator: ", ")
     }
 
     private static func place(_ parcel: AssistantProposal.NamedRecord?) -> String {

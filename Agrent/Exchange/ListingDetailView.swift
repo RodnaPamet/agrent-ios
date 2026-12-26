@@ -19,6 +19,7 @@ struct ListingDetailView: View {
     /// for free — its destination left with the listing; a push onto the
     /// stack doesn't.
     @State private var isShown = false
+    @Environment(\.preparedMessage) private var prepared
     @State private var user = CurrentUserStore.shared
     @State private var flags = FeatureFlags.shared
     /// The seller's farm page, while it's open.
@@ -239,6 +240,12 @@ struct ListingDetailView: View {
             }
             .disabled(opener.opening)
             .accessibilityInputLabels(A11y.spokenNames(label.bulgarian, label.english))
+            if prepared != nil {
+                Text(AssistantText.messageReady)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let failure = opener.failure {
                 Text(failure)
                     .font(.footnote)

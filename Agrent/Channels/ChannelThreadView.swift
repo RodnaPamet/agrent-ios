@@ -233,7 +233,19 @@ struct ChannelComposer: View {
     let mode: Mode
     let onSent: () -> Void
 
-    @State private var text = ""
+    /// Said in the form where nothing behind it says which channel it is.
+    private let channelName: String?
+
+    static let newPost = "Нова публикация"
+
+    init(mode: Mode, starting: String = "", channelName: String? = nil, onSent: @escaping () -> Void) {
+        self.mode = mode
+        self.onSent = onSent
+        self.channelName = channelName
+        _text = State(initialValue: starting)
+    }
+
+    @State private var text: String
     @State private var asQuestion = false
     @State private var alsoToChannel = false
     @State private var sending = false
@@ -279,6 +291,9 @@ struct ChannelComposer: View {
         NavigationStack {
             PageForm {
                 namePrompt
+                if let channelName {
+                    Section { ValueRow("Канал") { Text(channelName) } }
+                }
                 Section {
                     TextField("Текст", text: $text, prompt: .fieldPrompt(isReply ? "Вашият отговор" : "Какво искате да споделите?"),
                               axis: .vertical)
@@ -311,7 +326,7 @@ struct ChannelComposer: View {
                         : "Въпросът може да бъде отбелязан като решен от вас.")
                 }
             }
-            .inlineTitle(isReply ? "Отговор" : "Нова публикация")
+            .inlineTitle(isReply ? "Отговор" : Self.newPost)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отказ") { dismiss() }

@@ -2888,6 +2888,16 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   it. A record still opens as a form to check and save.
 - Still to come: talking without touching the phone.
 
+### Matched — the market's forms, filled by Агрент (2026-12-26, #907, agri-saas #3891)
+
+- A new listing, a change to one's own, a request to the insurer, a request
+  about a supplier's offer, and a message about a listing, in a conversation or
+  in a channel. As on the web, the person publishes and sends; the consent and
+  the contact are never filled in.
+- **The phone's own:** a message about a listing opens the listing first, with
+  the text waiting. The website opens its inquiry form, which the phone does
+  not have (owner, 2026-10-01).
+
 ### Matched — when each farm notifies the person (2026-12-26, #926)
 
 - «Профил» → «Кога да Ви известяваме»: at once, once a day or not at all, for
