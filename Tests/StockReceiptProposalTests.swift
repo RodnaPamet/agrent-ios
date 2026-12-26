@@ -24,6 +24,8 @@ final class StockReceiptProposalTests: XCTestCase {
     func testPreparingARecordIsSaid() {
         XCTAssertEqual(AssistantText.reading("propose_stock_receipt"), "Подготвям записа…")
         XCTAssertEqual(AssistantText.reading("propose_cost_entry"), "Подготвям записа…")
+        XCTAssertEqual(AssistantText.reading("propose_rent_form"), "Подготвям записа…", "a form this build has no name for")
+        XCTAssertEqual(AssistantText.reading("list_stock"), "Гледам какво има в склада…")
         XCTAssertEqual(AssistantText.reading("propose_treatment"), "Подготвям записа…", "positive control")
     }
 
