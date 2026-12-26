@@ -224,8 +224,8 @@ final class VoiceDictationTests: XCTestCase {
     /// The version sent is the one of the words shown.
     func testTheAgreementNamesTheWordsShown() throws {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(VoiceConsent.Agreement(version: VoiceText.version)))
-        XCTAssertEqual(body as? NSDictionary, ["agree": true, "version": "2026-12-24"])
+        XCTAssertEqual(body as? NSDictionary, ["agree": true, "version": "2026-12-27"])
         let words = VoiceText.sent.joined(separator: " ")
-        for said in ["Google", "Европейския съюз", "хората", "не пази"] { XCTAssertTrue(words.contains(said), said) }
+        for said in ["Google", "Европейския съюз", "хората", "текстът на отговорите", "не пази"] { XCTAssertTrue(words.contains(said), said) }
     }
 }

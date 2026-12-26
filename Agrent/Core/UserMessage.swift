@@ -319,6 +319,12 @@ enum UserMessage {
             // the provider the server names.
             guard let provider = params?["provider"], !provider.isEmpty else { return nil }
             return "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, \(provider)."
+        case "SPEAK_LIMIT_REACHED":
+            switch params?["reason"] {
+            case "person_day": return "Използвахте гласа на Агрент за днес. Пак от утре."
+            case "farm_month": return "Стопанството използва гласа на Агрент за този месец. Пак от 1-во число на следващия месец."
+            default: return nil
+            }
         case "VOICE_LIMIT_REACHED":
             // Whose time it is, because the two come back at different times.
             switch params?["reason"] {
@@ -1391,6 +1397,10 @@ enum UserMessage {
         // the server catalogue's words: shown to an `en` account, since the
         // server sends a `bg` one these itself.
         // Dictation (#912, agri-saas #3902), in the server's words.
+        "SPEAK_DISABLED_FOR_FARM": "Гласът на Агрент е изключен за това стопанство. Собственикът може да го включи.",
+        "SPEAK_LIMIT_REACHED": "Времето за гласа на Агрент свърши. Отговорът е написан.",
+        "SPEAK_SERVICE_FAILED": "Гласът на Агрент не отговаря в момента. Отговорът е написан.",
+        "SPEAK_UNAVAILABLE": "Гласът на Агрент не е настроен тук. Отговорът е написан.",
         "VOICE_CONSENT_REQUIRED": "Първо се съгласете гласът Ви да се изпраща за разпознаване.",
         "VOICE_CONSENT_NOT_GIVEN": "Диктуването иска Вашето съгласие.",
         "VOICE_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е обновен. Обновете приложението, за да го прочетете и потвърдите.",

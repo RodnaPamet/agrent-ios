@@ -139,6 +139,7 @@
 /api/t/{tenantSlug}/agro/signals
 /api/t/{tenantSlug}/assets
 /api/t/{tenantSlug}/assistant/file-kind
+/api/t/{tenantSlug}/assistant/speak
 /api/t/{tenantSlug}/assistant/stream
 /api/t/{tenantSlug}/assistant/transcribe
 /api/t/{tenantSlug}/cadastre/parcels/by-locality

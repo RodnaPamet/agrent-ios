@@ -66,6 +66,7 @@ struct VoiceConsentSheet: View {
 /// Draws nothing until the server has said; Профил's own `.task` asks.
 struct VoiceConsentSettings: View {
     @State private var speaksBack = AnswerSpeaker.speaksBack
+    @State private var speaker = AnswerSpeaker.shared
     @State private var consent = VoiceConsent.shared
     @State private var flags = FeatureFlags.shared
     @State private var asking = false
@@ -77,7 +78,8 @@ struct VoiceConsentSettings: View {
                     get: { consent.given },
                     set: { on in if on { asking = true } else { Task { await consent.set(false) } } }))
                     .accessibilityInputLabels(A11y.spokenNames(VoiceText.personSwitch, "Диктуване", "Dictation"))
-                if AnswerSpeaker.voice() != nil {
+                // Only where the farm has the AI voice on.
+                if speaker.offered {
                     Toggle(VoiceText.speaksBack, isOn: $speaksBack)
                         .onChange(of: speaksBack) { _, on in AnswerSpeaker.speaksBack = on }
                         .accessibilityInputLabels(A11y.spokenNames(VoiceText.speaksBack, "Отговаряй с глас", "Speak back"))
@@ -90,50 +92,6 @@ struct VoiceConsentSettings: View {
             .disabled(consent.saving)
             .sheet(isPresented: $asking) { VoiceConsentSheet {} }
             .onDisappear { consent.clearFailure() }
-        }
-    }
-}
-
-/// «Диктуване в стопанството» in Админ: the farm's own switch.
-struct FarmVoiceRow: View {
-    @State private var on: Bool?
-    @State private var saving = false
-    @State private var failure: String?
-
-    var body: some View {
-        Section {
-            Toggle(VoiceText.farmSwitch, isOn: Binding(get: { on ?? false }, set: { set($0) }))
-                .disabled(on == nil || saving)
-                .accessibilityInputLabels(A11y.spokenNames(VoiceText.farmSwitch, "Диктуване", "Dictation"))
-        } footer: {
-            SectionFooter {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(VoiceText.farmNote)
-                    if let failure { Text(failure).foregroundStyle(Palette.error) }
-                }
-            }
-        }
-        .task {
-            do { on = try await VoiceAPI.farmSwitch().enabled } catch where !Task.isCancelled {
-                failure = UserMessage.text(for: error)
-            } catch {}
-        }
-        .onChange(of: failure) { _, failure in
-            if let failure { AccessibilityNotification.Announcement(failure).post() }
-        }
-    }
-
-    private func set(_ value: Bool) {
-        let before = on
-        on = value
-        saving = true
-        failure = nil
-        Task {
-            defer { saving = false }
-            do { on = try await VoiceAPI.setFarmSwitch(value).enabled } catch {
-                on = before
-                failure = UserMessage.text(for: error)
-            }
         }
     }
 }

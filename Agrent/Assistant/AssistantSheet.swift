@@ -179,6 +179,7 @@ struct AssistantSheet: View {
         .task {
             await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag),
                                   mayManage: people.user?.permissions?.canAdmin == true)
+            AnswerSpeaker.shared.offer(dictation.speaks)
         }
         .confirmationDialog(VoiceText.farmOffTitle, isPresented: $dictation.askingFarm, titleVisibility: .visible) {
             Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
@@ -314,12 +315,13 @@ struct AssistantSheet: View {
         keyboardAway += 1
     }
 
-    /// Reads the answer to a question that was spoken, once. VoiceOver has a
+    /// Reads the answer to a question that was spoken, once, where the farm has
+    /// the AI voice on. VoiceOver has a
     /// voice of its own and reads the same words.
     private func speakBack() {
         guard let turn = store.turns.last, turn.id == spokenTurn else { return }
         spokenTurn = nil
-        guard AnswerSpeaker.speaksBack, !UIAccessibility.isVoiceOverRunning, let text = turn.aloud else { return }
+        guard AnswerSpeaker.speaksBack, VoiceConsent.shared.givenToVoice, !UIAccessibility.isVoiceOverRunning, let text = turn.aloud else { return }
         AnswerSpeaker.shared.speak(text, for: turn.id)
     }
 
@@ -623,26 +625,38 @@ extension AssistantStore.Turn {
     }
 }
 
-/// «Прочети на глас» under an answer, on a phone with a Bulgarian voice.
+/// «Прочети на глас» under an answer, where the farm has the AI voice on.
 private struct ReadAloudButton: View {
     let turn: AssistantStore.Turn
     @State private var speaker = AnswerSpeaker.shared
+    @State private var consent = VoiceConsent.shared
+    @State private var asking = false
 
     private var reading: Bool { speaker.speaking == turn.id }
 
     var body: some View {
-        if AnswerSpeaker.voice() != nil, let text = turn.aloud {
-            Button {
-                if reading { speaker.stop() } else { speaker.speak(text, for: turn.id) }
-            } label: {
-                Label(reading ? VoiceText.stopReading : VoiceText.readAloud, systemImage: reading ? "stop.circle" : "speaker.wave.2")
-                    .font(.footnote)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+        if speaker.offered, let text = turn.aloud {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    if reading { speaker.stop() } else if consent.givenToVoice { speaker.speak(text, for: turn.id) } else { asking = true }
+                } label: {
+                    Label(reading ? VoiceText.stopReading : VoiceText.readAloud, systemImage: reading ? "stop.circle" : "speaker.wave.2")
+                        .font(.footnote)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityInputLabels(reading
+                    ? A11y.spokenNames(VoiceText.stopReading, "Спри", "Stop reading")
+                    : A11y.spokenNames(VoiceText.readAloud, "Прочети", "Read aloud"))
+                if let failure = speaker.failure, failure.turn == turn.id {
+                    Text(failure.text)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .accessibilityInputLabels(reading
-                ? A11y.spokenNames(VoiceText.stopReading, "Спри", "Stop reading")
-                : A11y.spokenNames(VoiceText.readAloud, "Прочети", "Read aloud"))
+            // The answer's text goes to Google: agreed to first, once.
+            .sheet(isPresented: $asking) { VoiceConsentSheet { speaker.speak(text, for: turn.id) } }
         }
     }
 }

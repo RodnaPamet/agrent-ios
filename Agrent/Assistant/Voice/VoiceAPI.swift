@@ -1,6 +1,6 @@
 import Foundation
 
-/// Dictation (#912; agri-saas #3902): a recording goes to the server, which
+/// Dictation and the AI voice (#912, #913; agri-saas #3902): a recording goes to the server, which
 /// sends it to Google and answers the text. Nothing is asked and nothing is
 /// recorded by it: the text it answers is asked as the person's question.
 enum VoiceAPI {
@@ -8,6 +8,7 @@ enum VoiceAPI {
     static let flag = "assistant.voice"
 
     static var transcribePath: String { "\(FarmPath.root)/assistant/transcribe" }
+    static var speakPath: String { "\(FarmPath.root)/assistant/speak" }
     static var farmPath: String { "\(FarmPath.root)/admin/voice" }
     static let consentPath = "/api/account/voice-consent"
 
@@ -15,6 +16,8 @@ enum VoiceAPI {
         let available: Bool
         /// Why not: `farm_off`, or no service on this installation.
         let reason: String?
+        /// The farm has the AI voice on. Nil from a server before it.
+        var speaks: Bool? = nil
 
         var farmIsOff: Bool { !available && reason == "farm_off" }
     }
@@ -26,9 +29,27 @@ enum VoiceAPI {
         let message: String?
     }
 
-    /// The farm's own switch, its owner's and administrators'.
-    struct FarmSwitch: Codable, Equatable, Sendable {
+    /// The farm's own switches, its owner's and administrators'.
+    struct FarmSwitches: Decodable, Equatable, Sendable {
+        /// Dictation: on unless they turn it off.
         let enabled: Bool
+        /// The AI voice: off until they turn it on. Nil from a server before it.
+        var aiVoice: Bool? = nil
+    }
+
+    /// One of the two; what is not named stays as it is.
+    enum FarmChange: Encodable, Equatable, Sendable {
+        case dictation(Bool), aiVoice(Bool)
+
+        private enum CodingKeys: String, CodingKey { case enabled, aiVoice }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .dictation(let on): try c.encode(on, forKey: .enabled)
+            case .aiVoice(let on): try c.encode(on, forKey: .aiVoice)
+            }
+        }
     }
 
     static func availability() async throws -> Availability {
@@ -42,12 +63,20 @@ enum VoiceAPI {
         return try await APIClient.shared.decode(data, as: Transcript.self)
     }
 
-    static func farmSwitch() async throws -> FarmSwitch {
-        try await APIClient.shared.get(farmPath, as: FarmSwitch.self)
+    /// SENDS AN ANSWER'S TEXT to the server and on to Google, which makes the
+    /// sound of it: only on a farm that has the AI voice on, after the person
+    /// agreed. An MP3.
+    static func speak(_ text: String) async throws -> Data {
+        struct Body: Encodable { let text: String }
+        return try await APIClient.shared.postReturningData(speakPath, body: Body(text: text), idempotencyKey: nil)
+    }
+
+    static func farmSwitches() async throws -> FarmSwitches {
+        try await APIClient.shared.get(farmPath, as: FarmSwitches.self)
     }
 
     /// A write, by the person's tap only.
-    static func setFarmSwitch(_ on: Bool) async throws -> FarmSwitch {
-        try await APIClient.shared.put(farmPath, body: FarmSwitch(enabled: on), as: FarmSwitch.self)
+    static func set(_ change: FarmChange) async throws -> FarmSwitches {
+        try await APIClient.shared.put(farmPath, body: change, as: FarmSwitches.self)
     }
 }
