@@ -28,6 +28,8 @@ struct AssistantSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showingSoilGuide = false
     @State private var webPage: OpenedWebPage?
+    /// An expense asked for by name (agri-saas #3927).
+    @State private var openedCost: OpenedCost?
     /// The file on the paperclip (#911).
     @State private var attachment = AttachmentStore()
     @State private var people = CurrentUserStore.shared
@@ -168,6 +170,7 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
+        .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
         .onAppear {
             leavingForPage = false
             held = nil
@@ -194,6 +197,10 @@ struct AssistantSheet: View {
         }
         guard let router, target.unavailable(for: .current(router)) == nil,
               let opening = target.opening else { return }
+        if case .cost(let id) = opening {
+            openedCost = OpenedCost(id: id)
+            return
+        }
         if router.waitsForAForm { held = turn }
         switch opening {
         case .surface(let surface):
@@ -201,6 +208,7 @@ struct AssistantSheet: View {
             router.open(surface: surface)
         case .route(let route): router.open(route)
         case .page(let page): router.open(page: page)
+        case .cost: break // Shown above, over the conversation.
         }
     }
 
@@ -526,6 +534,10 @@ private struct OpenedWebPage: Identifiable {
     let title: String
     let page: String
     var id: String { page }
+}
+
+private struct OpenedCost: Identifiable {
+    let id: String
 }
 
 private struct PreparedCost: Identifiable {

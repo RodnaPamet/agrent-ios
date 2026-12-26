@@ -6,7 +6,8 @@ import XCTest
 @MainActor
 final class AssistantDestinationTests: XCTestCase {
     /// Pages of one record: nothing to open without its id.
-    private let ofOneRecord: Set<AssistantDestination> = [.diaryRecord, .task, .block, .parcel, .channel, .machine]
+    private let ofOneRecord: Set<AssistantDestination> = [.diaryRecord, .task, .block, .parcel, .channel, .machine,
+                                                          .stockProduct, .cost]
 
     private func answer(_ rest: String) throws -> (open: AssistantScreenTarget?, choices: [AssistantScreenTarget]) {
         let json = #"{"type":"answer","text":"Ето."\#(rest)}"#
@@ -46,10 +47,8 @@ final class AssistantDestinationTests: XCTestCase {
     /// left out is named here with the reason.
     func testEveryScreenOfTheMenuCanBeAskedFor() {
         let openings = AssistantDestination.allCases.compactMap { $0.opening(id: "r1", name: nil) }
-        // The server has no screen for the farm's file library yet.
-        let unasked: Set<AppSurface> = [.documents]
         for surface in AppSurface.allCases {
-            XCTAssertEqual(openings.contains(.surface(surface)), !unasked.contains(surface), "\(surface)")
+            XCTAssertTrue(openings.contains(.surface(surface)), "\(surface)")
         }
         for page in MenuPage.allCases {
             XCTAssertTrue(openings.contains(.page(page)), "\(page)")

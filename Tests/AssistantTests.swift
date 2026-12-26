@@ -143,9 +143,9 @@ final class AssistantTests: XCTestCase {
             "/t/[tenantSlug]/locations", "/t/[tenantSlug]/farm-tasks", "/t/[tenantSlug]/trends",
             "/t/[tenantSlug]/news", "/t/[tenantSlug]/farm-risk", "/t/[tenantSlug]/dashboard",
             "/t/[tenantSlug]/notifications", "/t/[tenantSlug]/offers",
-            "/t/[tenantSlug]/inventory",
+            "/t/[tenantSlug]/inventory", "/t/[tenantSlug]/documents",
         ]
-        for surface in AppSurface.allCases where !AssistantPageContext.unserved.contains(surface) {
+        for surface in AppSurface.allCases {
             XCTAssertTrue(served.contains(AssistantPageContext.template(surface)), "\(surface)")
         }
         // A parcel's history asks about its own page (the risk analysis,
@@ -153,9 +153,6 @@ final class AssistantTests: XCTestCase {
         let parcel = RiskAnalysisSheet.context("par_1")
         XCTAssertEqual(parcel.route, "/t/[tenantSlug]/parcels/[parcelId]", "agri-saas page-routes.ts has it (line 132)")
         XCTAssertEqual(parcel.selectedIds, ["par_1"])
-        // A surface the web has no page for sends no context at all.
-        XCTAssertNil(AssistantPageContext.surface(.documents))
-        XCTAssertFalse(served.contains(AssistantPageContext.template(.documents)), "positive control")
     }
 
     // MARK: - A turn

@@ -65,3 +65,13 @@ struct PreparedCostEdit: View {
         }
     }
 }
+
+/// The expense opened by itself, with nothing prepared in it and so nothing to
+/// report back to a conversation.
+struct CostEditByHand: View {
+    let recordID: String
+
+    var body: some View {
+        PreparedCostEdit(recordID: recordID, onSaved: {})
+    }
+}
