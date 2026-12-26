@@ -35,19 +35,51 @@ enum VoiceAPI {
         let enabled: Bool
         /// The AI voice: off until they turn it on. Nil from a server before it.
         var aiVoice: Bool? = nil
+        /// Whose voice it is. Nil from a server before the choice, and for a
+        /// voice this build does not know.
+        var voice: Voice? = nil
+
+        private enum CodingKeys: String, CodingKey { case enabled, aiVoice, voice }
+
+        init(enabled: Bool, aiVoice: Bool? = nil, voice: Voice? = nil) {
+            self.enabled = enabled
+            self.aiVoice = aiVoice
+            self.voice = voice
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = try c.decode(Bool.self, forKey: .enabled)
+            aiVoice = try c.decodeIfPresent(Bool.self, forKey: .aiVoice)
+            voice = try c.decodeIfPresent(String.self, forKey: .voice).flatMap(Voice.init(rawValue:))
+        }
     }
 
-    /// One of the two; what is not named stays as it is.
-    enum FarmChange: Encodable, Equatable, Sendable {
-        case dictation(Bool), aiVoice(Bool)
+    /// The voices to choose from (owner, 2026-12-26), by the server's names.
+    enum Voice: String, CaseIterable, Sendable {
+        case sulafat, kore, charon
 
-        private enum CodingKeys: String, CodingKey { case enabled, aiVoice }
+        var label: String {
+            switch self {
+            case .sulafat: "Сулафат, жена"
+            case .kore: "Кора, жена"
+            case .charon: "Харон, мъж"
+            }
+        }
+    }
+
+    /// One of the three; what is not named stays as it is.
+    enum FarmChange: Encodable, Equatable, Sendable {
+        case dictation(Bool), aiVoice(Bool), voice(Voice)
+
+        private enum CodingKeys: String, CodingKey { case enabled, aiVoice, voice }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             switch self {
             case .dictation(let on): try c.encode(on, forKey: .enabled)
             case .aiVoice(let on): try c.encode(on, forKey: .aiVoice)
+            case .voice(let voice): try c.encode(voice.rawValue, forKey: .voice)
             }
         }
     }
