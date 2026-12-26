@@ -486,11 +486,15 @@ struct ParcelMapView: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
+                // The next parcel first and «Цял екран» last (owner, 2026-12-26).
                 VStack(spacing: 0) {
-                    fullScreenToggle
+                    // Its padding is for the foot of a column, where the
+                    // other maps have it; here the next disc brings the gap.
+                    targetButton(drawable)
+                        .padding(.bottom, -16)
                     windToggle
                     MapLocationButton { centre(on: $0) }
-                    targetButton(drawable)
+                    fullScreenToggle
                 }
             }
             // At the TOP: the bottom corners are the buttons' and Apple's
@@ -613,7 +617,7 @@ struct ParcelMapView: View {
     // MARK: - Full screen (owner, 2026-12-19)
 
     /// «Цял екран» and back: the map over the whole screen, then into its
-    /// framed place in the page again. Top of the column of discs.
+    /// framed place in the page again. The foot of the column of discs.
     private var fullScreenToggle: some View {
         Button {
             withAnimation(.snappy) { mapFullScreen.toggle() }
@@ -623,7 +627,7 @@ struct ParcelMapView: View {
                 .mapDisc()
         }
         .buttonStyle(.plain)
-        .padding([.horizontal, .top], 16)
+        .padding(16)
         .accessibilityLabel(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen)
         .accessibilityInputLabels(A11y.spokenNames(mapFullScreen ? ParcelMapWords.exitFullScreen : ParcelMapWords.fullScreen,
                                                    "Цял екран", "Full screen"))

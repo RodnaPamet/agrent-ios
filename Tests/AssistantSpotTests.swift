@@ -102,4 +102,15 @@ final class AssistantSpotTests: XCTestCase {
             XCTAssertTrue(claimants.contains(owner), "\(owner) no longer claims the corner — drop its entry")
         }
     }
+
+    /// The block map's column, top to bottom (owner, 2026-12-26).
+    func testTheMapsButtonsStandInTheOwnersOrder() throws {
+        let map = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Locations/ParcelMapView.swift"), encoding: .utf8)
+        let column = try XCTUnwrap(map.components(separatedBy: ".overlay(alignment: .bottomTrailing) {").dropFirst().first)
+        let places = try ["targetButton(drawable)", "windToggle", "MapLocationButton {", "fullScreenToggle"].map {
+            try XCTUnwrap(column.range(of: $0), $0).lowerBound
+        }
+        XCTAssertEqual(places, places.sorted())
+    }
 }
