@@ -28,6 +28,7 @@ struct AssistantSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingSoilGuide = false
+    @State private var showingSettings = false
     @State private var webPage: OpenedWebPage?
     /// An expense asked for by name (agri-saas #3927).
     @State private var openedCost: OpenedCost?
@@ -51,7 +52,13 @@ struct AssistantSheet: View {
     /// Asked first (#852): until the person agrees to send AI requests to
     /// the provider, the question stands in the conversation's place.
     var body: some View {
-        AIConsentGate { conversation }
+        AIConsentGate(settings: offersSettings ? $showingSettings : nil) { conversation }
+            // Turned on or off there: the microphone and the voice follow at once.
+            .sheet(isPresented: $showingSettings, onDismiss: { Task { await checkVoice() } }) { AssistantSettingsSheet() }
+    }
+
+    private var offersSettings: Bool {
+        AssistantSettingsSheet.isOffered(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag), person: people.user)
     }
 
     private var conversation: some View {
@@ -164,6 +171,9 @@ struct AssistantSheet: View {
                         .accessibilityInputLabels(A11y.spokenNames(AssistantText.newConversation, "New conversation"))
                     }
                 }
+                if offersSettings {
+                    ToolbarItem(placement: .primaryAction) { AssistantSettingsButton(open: $showingSettings) }
+                }
             }
         }
         .presentationDetents([.large])
@@ -176,11 +186,7 @@ struct AssistantSheet: View {
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .sheet(isPresented: $dictation.asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
-        .task {
-            await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag),
-                                  mayManage: people.user?.permissions?.canAdmin == true)
-            AnswerSpeaker.shared.offer(dictation.speaks)
-        }
+        .task { await checkVoice() }
         .confirmationDialog(VoiceText.farmOffTitle, isPresented: $dictation.askingFarm, titleVisibility: .visible) {
             Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
             Button(VoiceText.notNow, role: .cancel) {}
@@ -214,6 +220,12 @@ struct AssistantSheet: View {
             leavingForPage = true
             store.leftForPage()
         }
+    }
+
+    private func checkVoice() async {
+        await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag),
+                              mayManage: people.user?.permissions?.canAdmin == true)
+        AnswerSpeaker.shared.offer(dictation.speaks)
     }
 
     /// A page the answer opens (#909), through the router as `follow` does.

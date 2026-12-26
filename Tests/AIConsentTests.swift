@@ -635,7 +635,7 @@ final class AIConsentTests: XCTestCase {
     }
 
     func testEachAIFeatureIsGated() throws {
-        XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AIConsentGate { conversation }"),
+        XCTAssertTrue(try read("Agrent/Assistant/AssistantSheet.swift").contains("AIConsentGate(settings: offersSettings ? $showingSettings : nil) { conversation }"),
                       "the assistant, «Анализ на риска» and a past conversation share this sheet")
         XCTAssertTrue(try read("Agrent/Knowledge/PhotoHintView.swift").contains("AIConsentGate { hintSheet }"))
         XCTAssertTrue(try read("Agrent/Assistant/RiskAnalysisSheet.swift").contains("!consent.needsConsent && consent.farmDataOn"),
