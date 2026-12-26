@@ -52,7 +52,7 @@ struct RainChart: View {
             }
             .frame(height: height)
             .reportsPlot(report)
-            .chartScrub(dates: hours.map(\.date), label: WeatherWords.rainSummary(hours)) { date in
+            .chartScrub(dates: hours.map(\.date), label: WeatherWords.rainSummary(hours), startsAtFirst: true) { date in
                 guard let hour = hours.first(where: { $0.date == date }) else { return nil }
                 return ChartReading(date: date, title: BgDate.weekdayHour(date), values: [
                     .init(text: WeatherWords.rain(hour.precipitationMM), y: hour.precipitationMM),

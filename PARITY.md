@@ -2212,10 +2212,10 @@ be read outdoors fails before any parity gap matters.
   - 48 h wind and gust chart, and 48 h pressure chart;
   - ten days.
 - **The temperature chart (#713), the owner's defaults of 2026-12-03:**
-  - hourly over the same 48 hours and on the same axis («14 ч», every 12 hours) as wind and pressure;
+  - hourly («14 ч», every 6 hours, a day's name at midnight), over the same hours as the rain;
   - one line in the pressure chart's colour, and no feels-like line;
   - a scale fitted to the hours, like the pressure chart's. The dashed 0° line, with 0° in the scale, appears only when the hours come within about 2° of 0° (`WeatherWords.nearsFrost`). A warm spell, or a hard freeze far under 0°, keeps its own scale and no line;
-  - VoiceOver says «Температура през следващите 48 часа: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
+  - VoiceOver says «Температура през следващите 10 дни: от 12° до 3°, най-ниско −2°.»: the first hour, the last, then the lowest, as the pressure chart says its own;
   - no new request: the hourly temperature comes in the same single WeatherKit call as before, so no extra quota.
 - **The rain chart (owner, 2026-12-25: «there is no way to see rain by hour»):**
   - a bar an hour in millimetres, over the same hours, right under the temperature (`RainChart`);

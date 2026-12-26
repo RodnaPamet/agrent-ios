@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Decoration only. The page says the weather in words, so VoiceOver never
 /// meets this, and the words' contrast is measured against the gradient WITH
-/// the clouds over it (`SkyTests`). Reduce Motion holds the rain still.
+/// the clouds over it (`WeatherPageTests`). Reduce Motion holds the rain still.
 struct SkyBackground: View {
     let sky: Sky
 

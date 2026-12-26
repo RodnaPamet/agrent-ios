@@ -136,6 +136,8 @@ final class ChartScrubRatchetTests: XCTestCase {
         XCTAssertEqual(ChartScrub.step(from: dates[0], by: -1, in: dates), dates[0])
         XCTAssertEqual(ChartScrub.step(from: dates[1], by: 1, in: dates), dates[2])
         XCTAssertNil(ChartScrub.step(from: nil, by: 1, in: []))
+        XCTAssertEqual(ChartScrub.step(from: nil, by: 1, in: dates, startsAtFirst: true), dates[0], "a forecast starts now")
+        XCTAssertEqual(ChartScrub.step(from: dates[0], by: 1, in: dates, startsAtFirst: true), dates[1])
 
         // Left half: the card goes right of the line; right half: left.
         XCTAssertEqual(ChartScrub.cardLeading(x: 50, width: 300, card: 80), 58)

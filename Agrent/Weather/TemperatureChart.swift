@@ -58,7 +58,8 @@ struct TemperatureChart: View {
             }
             .frame(height: height)
             .reportsPlot(report)
-            .chartScrub(dates: hours.map(\.date), label: WeatherWords.temperatureSummary(hours), onTap: onTap) { date in
+            .chartScrub(dates: hours.map(\.date), label: WeatherWords.temperatureSummary(hours),
+                        startsAtFirst: true, onTap: onTap) { date in
                 guard let hour = hours.first(where: { $0.date == date }) else { return nil }
                 return ChartReading(date: date, title: BgDate.weekdayHour(date),
                                     values: [.init(text: WeatherWords.temperature(hour.temperatureC),

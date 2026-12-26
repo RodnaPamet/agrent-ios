@@ -333,7 +333,11 @@ final class DashboardStore {
             // Read after the wait: the person may have chosen meanwhile.
             let saved = preferences.weatherPlace(farm: FarmPath.openSlug)
             // One that is gone (its blocks deleted) falls back to «Около вас».
-            chosenPlace = places.first { $0.id == saved }?.id
+            let next = places.first { $0.id == saved }?.id
+            if next != chosenPlace {
+                chosenPlace = next
+                weather = .loading
+            }
             await showWeather()
         } else {
             async let named: Void = loadPlaces(again: again)
@@ -352,8 +356,11 @@ final class DashboardStore {
     }
 
     /// «Около вас» with the phone's position, «В стопанството» without it.
+    /// Over figures on screen it is what THEY are for: a fix that has just
+    /// arrived, or gone, must not rename them before they change.
     var hereTitle: String {
-        WeatherPlace.current(blocks: blocks)?.isPhone == true ? DashboardWords.nearYou : DashboardWords.onTheFarm
+        let shown = chosenPlace == nil && weather.value != nil ? place : WeatherPlace.current(blocks: blocks)
+        return shown?.isPhone == true ? DashboardWords.nearYou : DashboardWords.onTheFarm
     }
 
     private var weatherPoint: WeatherPlace.Point? {
@@ -373,9 +380,11 @@ final class DashboardStore {
     /// Remembered for this farm. The old place's figures go at once: under
     /// the new name they would be wrong.
     func choosePlace(_ id: String?) async {
+        // Saved even when nothing changes on screen: «Около вас» may be
+        // showing only because the saved place could not be read.
+        preferences.setWeatherPlace(id, farm: FarmPath.openSlug)
         guard id != chosenPlace else { return }
         chosenPlace = id
-        preferences.setWeatherPlace(id, farm: FarmPath.openSlug)
         weather = .loading
         await showWeather()
     }
@@ -394,6 +403,8 @@ final class DashboardStore {
             place = point
             weather = .loaded(r, .fresh)
         case .failure(let error):
+            // Forgotten, so the phone's next fix tries again.
+            askedPlace = nil
             if weather.value == nil { weather = .failed(UserMessage.text(for: error)) }
         }
     }
@@ -409,7 +420,8 @@ final class DashboardStore {
     /// weather was shown: show the phone's. Not over a chosen землище.
     func placeMayHaveChanged() async {
         guard preferences.shown(in: permitted()).contains(.weather), chosenPlace == nil,
-              preferences.weatherPlace(farm: FarmPath.openSlug) == nil || districtsRead,
+              // A saved place still being looked up will ask for its own.
+              preferences.weatherPlace(farm: FarmPath.openSlug) == nil || weather.value != nil || weather.isFailed,
               let point = WeatherPlace.current(blocks: blocks), point != askedPlace else { return }
         await loadWeather(at: point)
     }

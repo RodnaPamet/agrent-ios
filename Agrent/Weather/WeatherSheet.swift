@@ -104,7 +104,8 @@ struct WeatherSheet: View {
             sky = report.now.sky
             state = .loaded(report, .fresh)
         } catch {
-            guard asked == point else { return }
+            // A request dropped for another place is not a failure.
+            guard !Task.isCancelled, asked == point else { return }
             // WeatherKit's errors are English, and the owner's rule is no
             // English prose: one Bulgarian sentence, and «Опитай пак».
             // On the plain page: its words are not measured on a sky.
@@ -121,7 +122,7 @@ struct WeatherSheet: View {
             guard asked == point else { return }
             rainfall = .loaded(read, .fresh)
         } catch {
-            guard asked == point, rainfall.value == nil else { return }
+            guard !Task.isCancelled, asked == point, rainfall.value == nil else { return }
             rainfall = .failed(RainfallWords.failed)
         }
     }
@@ -353,7 +354,7 @@ struct WeatherSheet: View {
         }
         .chartYAxis { numberAxis }
         .frame(height: 180)
-        .chartScrub(dates: hours.map(\.date), label: windSummary(hours)) { date in
+        .chartScrub(dates: hours.map(\.date), label: windSummary(hours), startsAtFirst: true) { date in
             guard let hour = hours.first(where: { $0.date == date }) else { return nil }
             return ChartReading(date: date, title: BgDate.weekdayHour(date), values: [
                 .init(text: "Вятър \(WeatherWords.speed(hour.windMS))", y: hour.windMS,
@@ -389,7 +390,7 @@ struct WeatherSheet: View {
         }
         .chartYAxis { numberAxis }
         .frame(height: 160)
-        .chartScrub(dates: hours.map(\.date), label: pressureSummary(hours)) { date in
+        .chartScrub(dates: hours.map(\.date), label: pressureSummary(hours), startsAtFirst: true) { date in
             guard let hour = hours.first(where: { $0.date == date }) else { return nil }
             return ChartReading(date: date, title: BgDate.weekdayHour(date),
                                 values: [.init(text: WeatherWords.pressure(hour.pressureHPa), y: hour.pressureHPa)])

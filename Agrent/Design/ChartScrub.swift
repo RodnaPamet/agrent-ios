@@ -36,10 +36,13 @@ enum ChartScrub {
     }
 
     /// One point on from `from`, for VoiceOver's swipe: the first swipe lands
-    /// on the latest point, and the ends hold rather than wrap.
-    static func step(from: Date?, by offset: Int, in dates: [Date]) -> Date? {
+    /// on the latest point (on a forecast, on the first: now, not ten days
+    /// out), and the ends hold rather than wrap.
+    static func step(from: Date?, by offset: Int, in dates: [Date], startsAtFirst: Bool = false) -> Date? {
         guard !dates.isEmpty else { return nil }
-        guard let from, let here = dates.firstIndex(of: from) else { return dates.last }
+        guard let from, let here = dates.firstIndex(of: from) else {
+            return startsAtFirst ? dates.first : dates.last
+        }
         return dates[min(max(here + offset, 0), dates.count - 1)]
     }
 
@@ -71,18 +74,21 @@ extension View {
     /// swiping up or down steps through the points — the held finger's
     /// reading for VoiceOver.
     ///
+    /// `startsAtFirst` is for a forecast, whose first point is now.
+    ///
     /// `onTap`, when given, is what a short tap on the chart does: a chart on
     /// «Дом» opens its screen, and a tap must not be eaten by the hold.
     func chartScrub(
         dates: [Date],
         label: String,
         value: String? = nil,
+        startsAtFirst: Bool = false,
         onTap: (() -> Void)? = nil,
         reading: @escaping (Date) -> ChartReading?
     ) -> some View {
         modifier(ChartScrubModifier(
             dates: Array(Set(dates)).sorted(), label: label, value: value,
-            onTap: onTap, reading: reading))
+            startsAtFirst: startsAtFirst, onTap: onTap, reading: reading))
     }
 }
 
@@ -90,6 +96,7 @@ private struct ChartScrubModifier: ViewModifier {
     let dates: [Date]
     let label: String
     let value: String?
+    let startsAtFirst: Bool
     let onTap: (() -> Void)?
     let reading: (Date) -> ChartReading?
 
@@ -122,7 +129,7 @@ private struct ChartScrubModifier: ViewModifier {
             .accessibilityValue(held.flatMap(reading)?.spoken ?? value ?? "")
             .accessibilityAdjustableAction { direction in
                 let by = direction == .increment ? 1 : (direction == .decrement ? -1 : 0)
-                held = ChartScrub.step(from: held, by: by, in: dates)
+                held = ChartScrub.step(from: held, by: by, in: dates, startsAtFirst: startsAtFirst)
             }
             .modifier(TapAction(onTap: onTap))
     }

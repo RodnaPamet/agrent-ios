@@ -123,7 +123,7 @@ enum Palette {
     /// The weather page's sky (owner, 2026-12-26), top to bottom. Not tokens:
     /// like the map's colours they picture something, and the web has no such
     /// page. The page is always in the dark arm, whatever the phone is set to,
-    /// so its white and gold are the ones measured here (`SkyTests`): white on
+    /// so its white and gold are the ones measured here (`WeatherPageTests`): white on
     /// every stop with the clouds over it, and gold and secondary text on
     /// `card`, all 4.5:1 or more.
     enum SkyTones {
