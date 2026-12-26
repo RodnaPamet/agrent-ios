@@ -25,6 +25,7 @@ final class LandscapeFeaturesTests: XCTestCase {
             .appendingPathComponent("Agrent/Design/FoldingTitle.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         XCTAssertFalse(source.contains("withAnimation"))
+        XCTAssertTrue(source.contains(".geometryGroup()"), "the press's own animation carries the title along")
         XCTAssertTrue(source.contains(".animation(still ? nil : .easeInOut(duration: 0.2)) {"))
     }
 
