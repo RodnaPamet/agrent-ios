@@ -400,6 +400,8 @@ final class SeriesVocabularyTests: XCTestCase {
 @MainActor
 final class LeadSeriesTests: XCTestCase {
 
+    private let today = ISO8601DateFormatter().date(from: "2026-09-22T09:00:00Z")!
+
     private func series(_ source: String = "ec-agrifood", region: String = "BG", stage: String? = nil,
                         unit: String = "EUR/t", currency: String = "EUR", label: String? = nil,
                         observed: String, prices: [Double] = [180]) -> PriceSeries {
@@ -433,14 +435,14 @@ final class LeadSeriesTests: XCTestCase {
     /// The owner's choice over the freshest quotation, which here is three
     /// weeks newer: the national average answers "what is wheat worth".
     func testTheNationalAverageLeads() {
-        let lead = wheat().lead()
+        let lead = wheat().lead(asOf: today)
         XCTAssertEqual(lead?.stage, "National Average - Not Specified")
         XCTAssertEqual(SeriesSource.name(of: lead!), "Средна за България")
     }
 
     /// Without one (sunflower has none), the freshest Bulgarian quotation.
     func testWithoutItTheFreshestBulgarianOne() {
-        let lead = wheat(national: false).lead()
+        let lead = wheat(national: false).lead(asOf: today)
         XCTAssertEqual(lead?.region, "BG")
         XCTAssertTrue(lead?.stage?.hasPrefix("Departure from farm") ?? false)
         XCTAssertEqual(SeriesSource.name(of: lead!), "България · франко стопанство")
@@ -449,9 +451,9 @@ final class LeadSeriesTests: XCTestCase {
     /// Bulgaria, then the EU average, then whichever group reported last.
     func testRegionsInOrder() {
         let noBulgaria = wheat().filter { $0.region != "BG" }
-        XCTAssertEqual(noBulgaria.lead()?.region, "EU")
+        XCTAssertEqual(noBulgaria.lead(asOf: today)?.region, "EU")
         let onlyGlobal = wheat().filter { $0.region == "GLOBAL" }
-        XCTAssertEqual(onlyGlobal.lead()?.currency, "USD", "something rather than nothing")
+        XCTAssertEqual(onlyGlobal.lead(asOf: today)?.currency, "USD", "something rather than nothing")
     }
 
     /// Our own users' asking prices are not the market, unless they are all
@@ -459,20 +461,20 @@ final class LeadSeriesTests: XCTestCase {
     func testOwnListingsAreALastResort() {
         let listings = series("listings", observed: "2026-09-20")
         let withQuote = [listings, series(region: "EU", observed: "2026-07-01")]
-        XCTAssertEqual(withQuote.lead()?.source, "ec-agrifood")
-        XCTAssertEqual([listings].lead()?.source, "listings")
+        XCTAssertEqual(withQuote.lead(asOf: today)?.source, "ec-agrifood")
+        XCTAssertEqual([listings].lead(asOf: today)?.source, "listings")
     }
 
     func testNothingToQuote() {
-        XCTAssertNil([series(observed: "2026-09-01", prices: [])].lead())
-        XCTAssertNil([PriceSeries]().lead())
+        XCTAssertNil([series(observed: "2026-09-01", prices: [])].lead(asOf: today))
+        XCTAssertNil([PriceSeries]().lead(asOf: today))
     }
 
     /// A tie resolves the same way whatever order the server sent.
     func testATieIsStable() {
         let a = series(stage: "Burgas - DEPPROD", observed: "2026-07-20")
         let b = series(stage: "Varna - DEPPROD", observed: "2026-07-20")
-        XCTAssertEqual([a, b].lead()?.id, [b, a].lead()?.id)
+        XCTAssertEqual([a, b].lead(asOf: today)?.id, [b, a].lead(asOf: today)?.id)
     }
 
     // MARK: - The change over the period

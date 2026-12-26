@@ -113,13 +113,11 @@ struct PriceSeries: Decodable, Identifiable, Equatable, Sendable {
     /// on the screen a farmer uses to plan a season's costs.
     var id: String { "\(source)|\(region)|\(stage ?? "")" }
 
-    /// The platform's typed price (agri-saas #1587; the owner's ruling,
-    /// 2026-10-10, option A): published as its own series while it is in
-    /// force, and absent from the payload once cleared. It is the price every
-    /// farm's figures use that day, so where a screen shows ONE price it
-    /// shows this one — across units and ahead of every observed series.
-    /// Otherwise Табло could show the feed's price beside a calculator that
-    /// uses the typed one: two prices for one commodity on one day.
+    /// The platform's typed price (agri-saas #1587): published as its own
+    /// series while it is in force, and absent from the payload once cleared.
+    /// Where a screen shows ONE price, it comes before every feed except a
+    /// current ZarnoBorsa (owner, 2026-12-26; `PriceChoice`), as it does in
+    /// every farm's figures.
     var isPlatformPrice: Bool { source == Self.platformSource }
 
     static let platformSource = "platform"
@@ -167,43 +165,26 @@ extension Array where Element == PriceSeries {
     /// above Тенденции's chart, its one line, and Табло's price block. One
     /// rule, so the two screens cannot answer "the price of wheat" differently.
     ///
-    /// The web's rule (agri-saas `trends-helpers.ts`: `selectPrimaryGroup`,
-    /// `chartSeriesFor`, `leadSeriesOf`), in this order:
+    /// The web's rule, in this order:
     ///
-    /// 1. **Agrent's typed price**, whatever its unit or region: typed ALWAYS
-    ///    wins until it is cleared (owner, 2026-10-10, #1587). Typed diesel is
-    ///    per litre and the bulletin per 1000 litres, so ranking inside a group
-    ///    would never see it. Then **ZarnoBorsa's EXW for Bulgaria** (#627).
-    /// 2. **One group**, by (region, currency, unit), preferring Bulgaria, then
-    ///    the EU average, then whichever group reported last. Grouped before
-    ///    anything is compared, because wheat arrives in USD from Alpha Vantage
-    ///    and EUR from the EC feed, and a "best" series across those would hand
-    ///    back a number in another currency. A group of only our own listings is
-    ///    a last resort: the median of our users' ASKING prices is not the
-    ///    market.
-    /// 3. **The national average** inside it, where EC publishes one (wheat,
-    ///    maize, barley). EC quotes nine Bulgarian delivery points that disagree
-    ///    by tens of euros, and a farm is not tied to one depot. The owner chose
-    ///    it over the freshest quotation, which changes from week to week.
-    /// 4. **Otherwise the freshest**, then the longest record, then the id, so
-    ///    the choice is the same on every open for the same payload.
+    /// 1. **The price that stands for the crop** (`PriceChoice`): ZarnoBorsa
+    ///    while it is current, then Agrent's typed price, then the best feed
+    ///    for Bulgaria. The typed one whatever its unit: typed diesel is per
+    ///    litre and the bulletin per 1000 litres.
+    /// 2. For the rest (diesel, urea, a crop with no Bulgarian price), **one
+    ///    group**, by (region, currency, unit), preferring Bulgaria, then the
+    ///    EU average, then whichever group reported last. Grouped before
+    ///    anything is compared, so a "best" series never hands back a number
+    ///    in another currency. A group of only our own listings is a last
+    ///    resort: the median of our users' ASKING prices is not the market.
+    /// 3. **The national average** inside it, else the freshest, then the
+    ///    longest record, then the id, so the choice is the same on every
+    ///    open for the same payload.
     ///
     /// Series with no points cannot lead: a screen quotes a latest price.
-    func lead() -> PriceSeries? {
+    func lead(asOf now: Date) -> PriceSeries? {
+        if let chosen = PriceChoice.choose(self, asOf: now) { return chosen }
         let withPoints = filter { !$0.points.isEmpty }
-        if let typed = withPoints.first(where: \.isPlatformPrice) { return typed }
-        // Then ZarnoBorsa's Bulgarian farm-gate price (owner, 2026-11-15:
-        // it fills every crop not typed), ahead of the EC national average.
-        let zarnoborsa = withPoints.filter {
-            $0.isZarnoBorsa && $0.region.uppercased() == "BG" && ($0.stage ?? "").uppercased() == "EXW"
-        }
-        if let local = zarnoborsa.freshest() { return local }
-        // Then МЗХ's Bulgarian purchase price (owner, 2026-11-16: typed >
-        // ZarnoBorsa EXW > МЗХ > EC), ahead of the EC average.
-        let mzh = withPoints.filter {
-            $0.isMZH && $0.region.uppercased() == "BG" && ($0.stage ?? "").uppercased() == "PURCHASE"
-        }
-        if let national = mzh.freshest() { return national }
 
         var order: [String] = []
         var groups: [String: [PriceSeries]] = [:]
@@ -337,8 +318,8 @@ struct PricesResponse: Decodable, Equatable, Sendable {
 /// `lastObservedAt` is a bare day, so they are only comparable in one fixed
 /// zone, and the device's zone is exactly the input being excluded.
 extension PricesResponse {
-    /// The one series Тенденции and Табло quote — see `lead()`.
-    var lead: PriceSeries? { series.lead() }
+    /// The one series Тенденции and Табло quote — see `lead(asOf:)`.
+    var lead: PriceSeries? { series.lead(asOf: generatedAt) }
     var fob: PriceSeries? { series.fobBeside(lead) }
 
     /// How old the lead's last observation is, both ends server-side.

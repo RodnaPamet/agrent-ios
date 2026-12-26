@@ -111,11 +111,11 @@ struct AdminPricesView: View {
     }
 
     private static let dayNote =
-        "Въведената цена заменя цената от външния източник за всички стопанства, докато не бъде изчистена."
+        "Въведената цена важи за всички стопанства, докато не бъде изчистена. Преди нея е само цена от ZarnoBorsa от последните 7 дни."
 }
 
 /// One commodity: its field, what it is typed in, and what it would replace.
-private struct AdminPriceRow: View {
+struct AdminPriceRow: View {
     let row: AdminPricesAPI.Overrides.Row
     @Binding var text: String
     let problem: AdminPricesStore.Problem?
@@ -146,7 +146,7 @@ private struct AdminPriceRow: View {
     private var typedLine: some View {
         if let typed = row.typed {
             AdaptiveRow {
-                Text("В сила: \(Self.quote(typed))")
+                Text(Self.typedText(typed, waits: row.typedWaits))
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -178,7 +178,7 @@ private struct AdminPriceRow: View {
     }
 
     private var apiText: String {
-        if let api = row.api { return "Източник: \(Self.quote(api))" }
+        if let api = row.api { return Self.apiText(api, standsBeforeTyped: row.typedWaits) }
         return row.apiFeed.exists
             ? "Източникът няма текуща цена."
             : "Няма външен източник: ръчната цена е единствената."
@@ -197,6 +197,14 @@ private struct AdminPriceRow: View {
                 .foregroundStyle(Palette.warning)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    static func typedText(_ typed: AdminPricesAPI.Overrides.Quote, waits: Bool) -> String {
+        "\(waits ? "Въведена, но сега не важи" : "В сила"): \(quote(typed))"
+    }
+
+    static func apiText(_ api: AdminPricesAPI.Overrides.Quote, standsBeforeTyped: Bool) -> String {
+        "\(standsBeforeTyped ? "Сега важи ZarnoBorsa" : "Източник"): \(quote(api))"
     }
 
     /// «212,50 €/т, 9 октомври».

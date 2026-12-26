@@ -1591,7 +1591,8 @@ agri-saas #1951 is live.
 ### «Цени» — the superuser's daily prices (#258, owner 2026-10-10)
 
 The owner's fallback for the market feeds: a superuser types the day's prices
-and they win over the API, for every farm, until cleared. Server: agri-saas
+and they stand for every farm until cleared, after a current ZarnoBorsa
+price and before every other feed. Server: agri-saas
 #1587 (contract), built in #1618 (live e4f567145, 2026-10-11).
 
 **iOS:**
@@ -1606,9 +1607,11 @@ and they win over the API, for every farm, until cleared. Server: agri-saas
   the server takes no unit from the phone. A retry is safe because each price
   upserts on its series and date. Clearing is per commodity, and clearing
   nothing is not an error.
-- **Табло and Тенденции** put the typed series (`source: "platform"`) first,
-  across unit groups (#266). Since #409 it's simply THE price on both: see
-  «Тенденции and Табло's price».
+- **Табло and Тенденции** show one price per crop, chosen as the web's
+  calculator chooses it (owner, 2026-12-26; `PriceChoice`): ZarnoBorsa's
+  Bulgarian EXW while it is at most seven days old, then the typed series
+  (`source: "platform"`) across unit groups, then the best feed. `inUse` on the
+  form's row says when a typed price waits behind ZarnoBorsa.
 
 **Unverified:** no price has been typed from the app. Nothing can be until
 the owner creates the platform farm and `PLATFORM_TENANT_SLUG` names it; the
@@ -2031,16 +2034,17 @@ them, and listed every quotation in the payload underneath: 24 for wheat,
 each with a price, a day and an amber age. Some of those names were in the
 EC feed's English.
 
-**Which price, as on the web.** It follows agri-saas `trends-helpers.ts`
-(`selectPrimaryGroup`, `chartSeriesFor`, `leadSeriesOf`), implemented once as
-`Array.lead()`:
-1. Agrent's typed price comes first (#1587).
-2. Then one (region, currency, unit) group: Bulgaria, then the EU average,
-   then whichever reported last. A group of only our own listings is a last
-   resort.
-3. Inside the group, the national average where EC publishes one (wheat,
-   maize, barley). The owner chose it over the freshest quotation.
-4. Otherwise the freshest.
+**Which price, as on the web.** `PriceChoice` mirrors agri-saas
+`src/lib/market/price-choice.ts`, which the calculator uses too (owner,
+2026-12-26):
+1. ZarnoBorsa's Bulgarian EXW, while it is at most seven days old.
+2. Agrent's typed price, until it is cleared.
+3. The best Bulgarian feed per tonne: a current price before an old one, then
+   ZarnoBorsa, МЗХ, EC. EC's national average before its delivery points.
+
+For diesel, urea and a crop with no Bulgarian price, `Array.lead(asOf:)` then
+takes one (region, currency, unit) group: Bulgaria, then the EU average, then
+whichever reported last. A group of only our own listings is a last resort.
 
 Табло quotes the same series, so the two screens show one number.
 

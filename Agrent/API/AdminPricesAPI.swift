@@ -4,8 +4,9 @@ import Foundation
 /// as built in agri-saas #1618.
 ///
 /// The owner, 2026-10-10: price fields, filled daily, that update the price
-/// for every farm. A typed price ALWAYS wins over the API's for its commodity
-/// until it is cleared, in the calculator, the net worth and contracts alike.
+/// for every farm. Since 2026-12-26 a typed price comes before every feed but a
+/// ZarnoBorsa price from the last seven days, until it is cleared, in the
+/// calculator, the net worth and contracts alike.
 ///
 /// ── Global, so gated twice on the server ──
 ///
@@ -55,8 +56,21 @@ enum AdminPricesAPI {
             /// unit itself and refuses one from a client.
             let entryUnit: String
             let entryCurrency: String
+            /// Which of the two farms see now. Absent from a server older than
+            /// 2026-12-26, where a typed price always stood.
+            var inUse: InUse? = nil
+
+            /// A price is typed and a current ZarnoBorsa one is before it.
+            var typedWaits: Bool { typed != nil && api != nil && inUse == .api }
 
             var id: String { commodity }
+        }
+
+        enum InUse: String, LenientDecodable, Sendable {
+            case typed, api
+            case unknown = "__UNKNOWN__"
+
+            static var unknownCase: Self { .unknown }
         }
 
         /// One price as stored: the value, its denomination, and its day.
