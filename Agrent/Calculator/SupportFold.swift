@@ -1,0 +1,78 @@
+import SwiftUI
+
+/// «Субсидии» under a crop: one line with the sum, folded until it is pressed
+/// (owner, 2026-12-26: «folded by default and show the sum only to the
+/// right»). Opened, each payment with its own sum and what it is for.
+///
+/// One row of the box, as `FoldingTitle`'s sections are; a `DisclosureGroup`
+/// would make a row of every line.
+struct SupportFold: View {
+    let crop: FarmSupport.Crop
+    let currency: String
+    /// The crop's land: a payment for less of it says why.
+    let landDca: Double
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                withAnimation(still ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(SupportWords.title)
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    Text(Money.text(crop.amount, currency))
+                        .foregroundStyle(Palette.ListChrome.value)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            // Its own tap area in the row, as `FoldingTitle`'s.
+            .buttonStyle(.borderless)
+            .accessibilityLabel(A11y.sentence([SupportWords.title, Money.text(crop.amount, currency)]))
+            .accessibilityValue(open ? "Разгънато" : "Свито")
+            .accessibilityInputLabels(A11y.spokenNames(SupportWords.title, "Subsidies"))
+            if open {
+                ForEach(crop.lines) { line in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ValueRow(line.label.bg ?? line.scheme) {
+                            Text(Money.text(line.amount, currency))
+                        }
+                        note(SupportWords.explained(line, landDca: landDca))
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                note(SupportWords.estimate)
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+enum SupportWords {
+    static let title = "Субсидии"
+    /// ДФЗ decides what is eligible, and the sum is in none of the figures.
+    static let estimate = "Ориентировъчно, по площта от очертанията. Не влиза в стойността и маржа."
+    static let sharedByArea = "Първите 300 дка са за цялото стопанство и се делят между културите по площ."
+
+    /// «444,78 дка по 10,23 EUR на дка, по МЗХ (2025). За всяка …»
+    static func explained(_ line: FarmSupport.Line, landDca: Double) -> String {
+        let source = AgroWords.sourceNote(year: String(line.campaign), converted: line.converted)
+        var parts = ["\(Num.text(line.areaDca)) дка по \(AgroWords.perDa(line.perDaEurCents)), \(source)."]
+        if let note = line.note?.bg?.recorded { parts.append(note) }
+        if line.areaDca < landDca - 0.01 { parts.append(sharedByArea) }
+        return parts.joined(separator: " ")
+    }
+}

@@ -204,5 +204,79 @@
     "totalAmount": 2976,
     "refusalCode": null
   },
+  "support": {
+    "currency": "EUR",
+    "amount": 3755.99,
+    "crops": [
+      {
+        "commodity": "WHEAT",
+        "amount": 2752.31,
+        "lines": [
+          {
+            "scheme": "opdu",
+            "label": {
+              "bg": "Основно подпомагане на доходите (ОПДУ)"
+            },
+            "campaign": 2025,
+            "amount": 1262.63,
+            "areaDca": 123.4,
+            "perDaEurCents": 1023,
+            "converted": false,
+            "note": {
+              "bg": "За всяка допустима площ, на която стопанинът извършва земеделска дейност."
+            }
+          },
+          {
+            "scheme": "dp-opdu",
+            "label": {
+              "bg": "Допълнително преразпределително подпомагане"
+            },
+            "campaign": 2025,
+            "amount": 1489.68,
+            "areaDca": 123.4,
+            "perDaEurCents": 1207,
+            "converted": false,
+            "note": {
+              "bg": "Само за първите 30 ха (300 дка) на стопанства до 600 ха."
+            }
+          }
+        ]
+      },
+      {
+        "commodity": "SUNFLOWER",
+        "amount": 1003.68,
+        "lines": [
+          {
+            "scheme": "opdu",
+            "label": {
+              "bg": "Основно подпомагане на доходите (ОПДУ)"
+            },
+            "campaign": 2025,
+            "amount": 460.44,
+            "areaDca": 45,
+            "perDaEurCents": 1023,
+            "converted": false,
+            "note": {
+              "bg": "За всяка допустима площ, на която стопанинът извършва земеделска дейност."
+            }
+          },
+          {
+            "scheme": "dp-opdu",
+            "label": {
+              "bg": "Допълнително преразпределително подпомагане"
+            },
+            "campaign": 2025,
+            "amount": 543.24,
+            "areaDca": 45,
+            "perDaEurCents": 1207,
+            "converted": false,
+            "note": {
+              "bg": "Само за първите 30 ха (300 дка) на стопанства до 600 ха."
+            }
+          }
+        ]
+      }
+    ]
+  },
   "truncated": false
 }
