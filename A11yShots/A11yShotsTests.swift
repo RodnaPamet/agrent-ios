@@ -3330,7 +3330,11 @@ final class A11yShotsTests: XCTestCase {
         openJournal(app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Тестов хербицид'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no fixture treatment on Дневник")
+        Thread.sleep(forTimeInterval: 1)
+        capture("01d-journal", app: app)
         row.tap()
+        Thread.sleep(forTimeInterval: 2)
+        capture("01e-journal-entry", app: app)
         let open = app.buttons["Виж на картата"]
         XCTAssertTrue(open.waitForExistence(timeout: 10), "the treatment has no «Виж на картата»\n\(app.debugDescription)")
         open.tap()

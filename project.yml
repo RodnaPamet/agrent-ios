@@ -175,9 +175,6 @@ targets:
         # Read by `CrashReporting`; see AGRENT_SENTRY_DSN above.
         AgrentSentryDSN: "$(AGRENT_SENTRY_DSN)"
         UILaunchScreen: {}
-        # The journal's hand (#770): Balsamiq Sans since 2026-12-19, SIL OFL, licence beside it.
-        UIAppFonts:
-          - BalsamiqSans-Regular.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
