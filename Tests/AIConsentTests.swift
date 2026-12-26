@@ -517,7 +517,11 @@ final class AIConsentTests: XCTestCase {
                        "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, Anthropic.")
         XCTAssertNil(UserMessage.interpolated(code: "AI_EXTRA_DATA_CONSENT_REQUIRED", params: nil))
         // The sentences #3789 changed before it went live (merge f6a767457).
-        XCTAssertEqual(AIConsentText.sent[3], "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за днес и утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.")
+        // What the paperclip sends, and what the assistant reads of the stock (2026-12-26).
+        XCTAssertTrue(AIConsentText.sent[2].hasPrefix("Файл, прикачен към въпрос"))
+        XCTAssertTrue(AIConsentText.sent[3].contains("стокова разписка"))
+        XCTAssertTrue(AIConsentText.farmDataBody("Anthropic").contains("продуктите в „Склад“ (количествата и цените)"))
+        XCTAssertEqual(AIConsentText.sent[4], "Обяснение на предупреждение: културите на блока, времето за последните дни и прогнозата за днес и утре, оставащите подходящи часове за пръскане и самото предупреждение с причините.")
         XCTAssertEqual(AIConsentText.aiLead, "Изпраща се само следното:")
         let body = AIConsentText.farmDataBody("Доставчик")
         XCTAssertEqual(body.components(separatedBy: "Доставчик").count - 1, 2, "the provider is named twice")

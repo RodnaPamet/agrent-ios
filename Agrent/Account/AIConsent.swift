@@ -477,6 +477,8 @@ final class AIConsent {
 /// The words, from agri-saas `messages/bg/app.json` `aiConsent.*` at #3789's
 /// merge f6a767457 (live 2026-12-22), word for word, so the phone and the
 /// web ask the same question.
+/// Version 2026-12-26 is agri-saas #3977's, and went out here first: a server
+/// that asks for a wording this build lacks switches its AI off.
 ///
 /// The phone's own, where the web's is about a web page: `newerWording` and
 /// `olderServer` (the web says to reload the page; the phone needs a newer
