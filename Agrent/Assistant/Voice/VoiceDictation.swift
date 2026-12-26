@@ -37,8 +37,16 @@ final class VoiceDictation {
     static let limit: TimeInterval = 58
 
     private(set) var phase: Phase = .idle
-    /// The microphone is drawn: the flag, the farm's switch and a service.
+    /// The microphone is drawn: the flag, the farm's switch and a service. For
+    /// somebody who may turn the farm's switch on it is drawn before that too:
+    /// the owner looked for it and nothing said why it was missing.
     private(set) var offered = false
+    private(set) var farmIsOff = false
+    /// Asked whether to turn dictation on for the farm.
+    var askingFarm = false
+    private(set) var savingFarm = false
+    /// The question in the field was spoken, so its answer is.
+    private(set) var dictated = false
     /// The agreement stands in the way of the recording just asked for.
     var asking = false
     /// What was heard, for the field. Taken once.
@@ -49,7 +57,8 @@ final class VoiceDictation {
 
     @ObservationIgnored private let recorder: any DictationRecorder
     @ObservationIgnored private let consent: VoiceConsent
-    @ObservationIgnored private let available: @MainActor () async throws -> Bool
+    @ObservationIgnored private let available: @MainActor () async throws -> VoiceAPI.Availability
+    @ObservationIgnored private let turnFarmOn: @MainActor () async throws -> Bool
     @ObservationIgnored private let transcribe: @MainActor (Data) async throws -> VoiceAPI.Transcript
     @ObservationIgnored private var sending: Task<Void, Never>?
     /// Moves with every start and cancel, so what a cancelled one brings back
@@ -57,19 +66,22 @@ final class VoiceDictation {
     @ObservationIgnored private var round = 0
 
     init(recorder: (any DictationRecorder)? = nil, consent: VoiceConsent? = nil,
-         available: @escaping @MainActor () async throws -> Bool = { try await VoiceAPI.availability().available },
+         available: @escaping @MainActor () async throws -> VoiceAPI.Availability = { try await VoiceAPI.availability() },
+         turnFarmOn: @escaping @MainActor () async throws -> Bool = { try await VoiceAPI.setFarmSwitch(true).enabled },
          transcribe: @escaping @MainActor (Data) async throws -> VoiceAPI.Transcript = { try await VoiceAPI.transcribe($0) }) {
         self.recorder = recorder ?? VoiceNoteRecorder(limit: Self.limit)
         self.consent = consent ?? .shared
         self.available = available
+        self.turnFarmOn = turnFarmOn
         self.transcribe = transcribe
         self.recorder.endedByItself = { [weak self] in self?.finish() }
     }
 
     /// Asked when the conversation opens. Unknown is no microphone.
-    func check(flagOn: Bool) async {
-        guard flagOn else { offered = false; return }
-        offered = (try? await available()) ?? false
+    func check(flagOn: Bool, mayManage: Bool) async {
+        guard flagOn, let answer = try? await available() else { offered = false; return }
+        farmIsOff = answer.farmIsOff
+        offered = answer.available || (farmIsOff && mayManage)
         if offered { await consent.refreshIfUnknown() }
     }
 
@@ -77,6 +89,7 @@ final class VoiceDictation {
     /// permission after it, each asked once.
     func speak() async {
         guard !busy else { return }
+        guard !farmIsOff else { askingFarm = true; return }
         await consent.refreshIfUnknown()
         guard consent.given else { asking = true; return }
         round += 1
@@ -89,6 +102,21 @@ final class VoiceDictation {
         case .denied: phase = .denied
         default: phase = .failed(VoiceText.failed, again: false)
         }
+    }
+
+    /// «Включи за стопанството»: a write, by the tap of its owner or an
+    /// administrator. Then on to what they were about to say.
+    func enableForFarm() async {
+        guard !savingFarm else { return }
+        savingFarm = true
+        defer { savingFarm = false }
+        do {
+            farmIsOff = !(try await turnFarmOn())
+        } catch {
+            phase = .failed(UserMessage.text(for: error), again: false)
+            return
+        }
+        if !farmIsOff { await speak() }
     }
 
     /// «Готово», the minute's end, or «Изпрати пак».
@@ -152,7 +180,14 @@ final class VoiceDictation {
 
     func takeHeard() -> String? {
         defer { heard = nil }
+        if heard != nil { dictated = true }
         return heard
+    }
+
+    /// The question left the field, sent or wiped: whether it was spoken.
+    func takeDictated() -> Bool {
+        defer { dictated = false }
+        return dictated
     }
 
     /// Thrown away: «Откажи записа», the conversation closed, the app left.

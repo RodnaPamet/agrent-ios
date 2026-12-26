@@ -28,6 +28,13 @@ enum VoiceText {
     ]
     static let change = "Можете да спрете диктуването по всяко време в „Профил“."
 
+    static let farmOffTitle = "Диктуването е изключено за стопанството"
+    static let farmOn = "Включи за стопанството"
+
+    static let readAloud = "Прочети на глас"
+    static let stopReading = "Спри четенето"
+    static let speaksBack = "Отговаряй с глас на въпрос с глас"
+
     static let personSwitch = "Диктуване с глас"
     static let farmSwitch = "Диктуване в стопанството"
     static let farmNote = "Хората в стопанството могат да говорят на Агрент, след като всеки от тях се съгласи. "

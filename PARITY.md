@@ -2849,3 +2849,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   not be sent waits for «Изпрати пак».
 - The website has no microphone yet.
 
+### The phone first — Агрент speaks back (2026-12-26, #913)
+
+- **A question that was spoken is answered aloud** by the phone's own Bulgarian
+  voice, and every answer has «Прочети на глас». Units, money and dates are said
+  as words. Off in «Профил»; quiet while VoiceOver is on.
+- **An owner or administrator sees the microphone while the farm's switch is
+  off**, and can turn it on there.
+- Still to come: talking without touching the phone.
+

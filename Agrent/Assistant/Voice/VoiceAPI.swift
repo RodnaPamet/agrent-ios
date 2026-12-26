@@ -13,6 +13,10 @@ enum VoiceAPI {
 
     struct Availability: Decodable, Equatable, Sendable {
         let available: Bool
+        /// Why not: `farm_off`, or no service on this installation.
+        let reason: String?
+
+        var farmIsOff: Bool { !available && reason == "farm_off" }
     }
 
     struct Transcript: Decodable, Equatable, Sendable {

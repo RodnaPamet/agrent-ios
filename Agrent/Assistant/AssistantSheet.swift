@@ -35,6 +35,8 @@ struct AssistantSheet: View {
     @State private var attachment = AttachmentStore()
     /// Speaking instead of typing (#912).
     @State private var dictation = VoiceDictation()
+    /// The question that was spoken, until its answer is read (#913).
+    @State private var spokenTurn: UUID?
     @State private var people = CurrentUserStore.shared
     @State private var consent = AIConsent.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
@@ -174,10 +176,28 @@ struct AssistantSheet: View {
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .sheet(isPresented: $dictation.asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
-        .task { await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag)) }
+        .task {
+            await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag),
+                                  mayManage: people.user?.permissions?.canAdmin == true)
+        }
+        .confirmationDialog(VoiceText.farmOffTitle, isPresented: $dictation.askingFarm, titleVisibility: .visible) {
+            Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
+            Button(VoiceText.notNow, role: .cancel) {}
+        } message: { Text(VoiceText.farmNote) }
+        // The answer is whole, or there is none: a spoken question hears it.
+        .onChange(of: store.asking) { _, asking in if !asking { speakBack() } }
+        // Wiped by hand: what is typed next was not spoken.
+        .onChange(of: store.draft) { _, draft in if draft.isEmpty { _ = dictation.takeDictated() } }
+        .onChange(of: dictation.phase) { _, phase in if phase == .recording { AnswerSpeaker.shared.stop() } }
         // Nothing is listened to from the background, nor after the chat closed.
-        .onChange(of: scenePhase) { _, phase in if phase == .background { dictation.cancel() } }
-        .onDisappear { dictation.cancel() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { dictation.cancel(); AnswerSpeaker.shared.stop() }
+        }
+        .onDisappear {
+            dictation.cancel()
+            // Closed for a page it opened, it finishes what it was saying.
+            if !leavingForPage { AnswerSpeaker.shared.stop() }
+        }
         .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
         .onAppear {
             leavingForPage = false
@@ -287,8 +307,20 @@ struct AssistantSheet: View {
 
     /// Sent, and the keyboard goes: what comes next is to be read.
     private func ask() {
+        AnswerSpeaker.shared.stop()
+        let spoken = dictation.takeDictated()
         store.send(context: context)
+        spokenTurn = spoken ? store.turns.last?.id : nil
         keyboardAway += 1
+    }
+
+    /// Reads the answer to a question that was spoken, once. VoiceOver has a
+    /// voice of its own and reads the same words.
+    private func speakBack() {
+        guard let turn = store.turns.last, turn.id == spokenTurn else { return }
+        spokenTurn = nil
+        guard AnswerSpeaker.speaksBack, !UIAccessibility.isVoiceOverRunning, let text = turn.aloud else { return }
+        AnswerSpeaker.shared.speak(text, for: turn.id)
     }
 
     private var composer: some View {
@@ -411,6 +443,7 @@ private struct AssistantTurnView: View {
                 ForEach(documents.filter { !$0.isExport || people.user?.mayExport ?? true }, id: \.self) { document in
                     AssistantDocumentButton(document: document)
                 }
+                ReadAloudButton(turn: turn)
                 if let note {
                     Label(note, systemImage: "exclamationmark.circle")
                         .font(.footnote)
@@ -573,5 +606,40 @@ enum AssistantRendering {
             rendered[run.range].link = nil
         }
         return rendered
+    }
+}
+
+extension AssistantStore.Turn {
+    /// What is said of it: the answer with its note, or why there is none.
+    var aloud: String? {
+        switch phase {
+        case .answered(let text, _, let note, _, _, _): SpokenAnswer.text(text, note: note)
+        case .unanswered(let why): SpokenAnswer.text(why)
+        case .working, .streaming: nil
+        }
+    }
+}
+
+/// «Прочети на глас» under an answer, on a phone with a Bulgarian voice.
+private struct ReadAloudButton: View {
+    let turn: AssistantStore.Turn
+    @State private var speaker = AnswerSpeaker.shared
+
+    private var reading: Bool { speaker.speaking == turn.id }
+
+    var body: some View {
+        if AnswerSpeaker.voice() != nil, let text = turn.aloud {
+            Button {
+                if reading { speaker.stop() } else { speaker.speak(text, for: turn.id) }
+            } label: {
+                Label(reading ? VoiceText.stopReading : VoiceText.readAloud, systemImage: reading ? "stop.circle" : "speaker.wave.2")
+                    .font(.footnote)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityInputLabels(reading
+                ? A11y.spokenNames(VoiceText.stopReading, "Спри", "Stop reading")
+                : A11y.spokenNames(VoiceText.readAloud, "Прочети", "Read aloud"))
+        }
     }
 }

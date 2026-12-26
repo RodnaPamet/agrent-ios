@@ -42,7 +42,7 @@ final class VoiceDictationTests: XCTestCase {
     }
 
     private func dictation(_ microphone: Microphone, _ wire: Wire, _ consent: VoiceConsent) -> VoiceDictation {
-        VoiceDictation(recorder: microphone, consent: consent, available: { true },
+        VoiceDictation(recorder: microphone, consent: consent, available: { .init(available: true, reason: nil) },
                        transcribe: { _ in wire.sent += 1; return try wire.answers.removeFirst().get() })
     }
 
@@ -166,14 +166,53 @@ final class VoiceDictationTests: XCTestCase {
         let voice = dictation(microphone, Wire(), consent(given: true))
         await voice.speak()
         XCTAssertEqual(voice.phase, .denied)
-        await voice.check(flagOn: false)
+        await voice.check(flagOn: false, mayManage: true)
         XCTAssertFalse(voice.offered)
-        await voice.check(flagOn: true)
+        await voice.check(flagOn: true, mayManage: false)
         XCTAssertTrue(voice.offered)
         let unreachable = VoiceDictation(recorder: Microphone(), consent: consent(given: true),
                                          available: { throw URLError(.timedOut) }, transcribe: { _ in throw URLError(.timedOut) })
-        await unreachable.check(flagOn: true)
+        await unreachable.check(flagOn: true, mayManage: false)
         XCTAssertFalse(unreachable.offered)
+    }
+
+    /// The owner looked for the microphone while the farm's switch was off.
+    func testWhoMayTurnItOnForTheFarmSeesTheMicrophoneAndIsAskedFirst() async {
+        let off = VoiceAPI.Availability(available: false, reason: "farm_off")
+        var turnedOn = 0
+        let microphone = Microphone()
+        let voice = VoiceDictation(recorder: microphone, consent: consent(given: true), available: { off },
+                                   turnFarmOn: { turnedOn += 1; return true }, transcribe: { _ in throw URLError(.timedOut) })
+        await voice.check(flagOn: true, mayManage: false)
+        XCTAssertFalse(voice.offered)
+        await voice.check(flagOn: true, mayManage: true)
+        XCTAssertTrue(voice.offered)
+        await voice.speak()
+        XCTAssertTrue(voice.askingFarm)
+        XCTAssertEqual(turnedOn, 0, "only their own tap turns it on")
+        XCTAssertEqual(microphone.state, .idle)
+        await voice.enableForFarm()
+        XCTAssertEqual(turnedOn, 1)
+        XCTAssertEqual(voice.phase, .recording)
+
+        let none = VoiceDictation(recorder: Microphone(), consent: consent(given: true),
+                                  available: { .init(available: false, reason: "not_configured") }, transcribe: { _ in throw URLError(.timedOut) })
+        await none.check(flagOn: true, mayManage: true)
+        XCTAssertFalse(none.offered, "nobody can turn that on")
+    }
+
+    /// Only a question that was spoken is answered aloud.
+    func testAQuestionIsKnownToHaveBeenSpokenOnce() async {
+        let wire = Wire()
+        wire.answers = [.success(transcript("Колко карбамид имам?"))]
+        let voice = dictation(Microphone(), wire, consent(given: true))
+        XCTAssertFalse(voice.takeDictated())
+        await voice.speak()
+        voice.finish()
+        await voice.settled()
+        _ = voice.takeHeard()
+        XCTAssertTrue(voice.takeDictated())
+        XCTAssertFalse(voice.takeDictated())
     }
 
     /// The version sent is the one of the words shown.
