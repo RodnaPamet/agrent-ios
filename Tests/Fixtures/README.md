@@ -501,6 +501,9 @@ its settings, one year, Drive on and connected (the server sends no account addr
 
 ## The assistant's answer
 
+`auth-me-assistant.json` has given both AI answers, so the conversation opens
+with its suggested questions (2026-12-26).
+
 `assistant-stream-answer.txt`: a canned server-sent stream for
 `POST /assistant/stream`. It holds a tool call, then an answer with a Markdown
 table and a list, then `done`. It is served only under `AGRENT_UITEST_ASSISTANT`, the

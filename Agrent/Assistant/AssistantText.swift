@@ -5,10 +5,14 @@ import Foundation
 /// refusals and stops, never prose, so each has its sentence here.
 enum AssistantText {
     static let title = "Агрент"
-    static let prompt = "Попитайте за стопанството…"
-    static let intro = "Питайте за задачите, Дневника, разходите, склада, Калкулатора, Риска, Борсата и цените. "
-        + "Агрент отваря страници и подготвя записи, задачи, бележки, плевели, култури, разходи и доставки. "
-        + "Вие проверявате и записвате."
+    static let prompt = "Попитайте Агрент"
+    static let ask = "Попитай"
+    static let stop = "Спри отговора"
+    /// Where the answer was stopped by the person.
+    static let stopped = "Спряхте отговора."
+    static let welcome = "Какво проверяваме?"
+    static let intro = "Отговарям от записите на стопанството: задачи, дневник, склад, разходи, риск и цени. "
+        + "Подготвям и формите. Вие проверявате и записвате."
 
     // MARK: - While a turn runs
 
@@ -144,12 +148,12 @@ enum AssistantText {
     static let openEntry = "Отвори в «Нов запис»"
     /// An expense the assistant prepared (owner, 2026-11-20).
     static let openCost = "Отвори разхода"
-    static let preparedCostNote = "Агрент попълни разхода. Проверете сумата и вида и го запишете."
-    static let preparedNote = "Агрент попълни записа. Проверете го, изберете парцелите и мерната единица и го запазете."
+    static let preparedCostNote = "Проверете сумата и вида и запишете."
+    static let preparedNote = "Изберете парцелите и мерната единица и запазете."
 
     /// A delivery the assistant prepared (#905).
     static let openDelivery = "Отвори доставката"
-    static let preparedDeliveryNote = "Агрент попълни доставката. Проверете продукта и количеството и я запишете."
+    static let preparedDeliveryNote = "Проверете продукта и количеството и запишете."
     /// Under its button after a save whose answer was lost: the form it
     /// opens is the same one, still able to ask again.
     static let deliveryUnknown = "Може вече да е записана. Отворете я и натиснете „Опитай пак“ или проверете в „Склад“."
@@ -169,33 +173,33 @@ enum AssistantText {
 
     static let openTask = "Отвори задачата"
     static func preparedTaskNote(_ title: String) -> String {
-        "Агрент попълни задача „\(title)“. Проверете я и я запишете."
+        "„\(title)“. Проверете и запишете."
     }
     static let openFieldNote = "Отвори бележката"
     static func preparedFieldNoteNote(_ parcel: String) -> String {
-        "Агрент попълни бележка за „\(parcel)“. Проверете я и я запишете."
+        "За „\(parcel)“. Проверете и запишете."
     }
     static let openWeeds = "Отвори плевелите"
     static func preparedWeedsNote(_ parcel: String) -> String {
-        "Агрент попълни плевелите за „\(parcel)“. Проверете ги и ги запишете."
+        "За „\(parcel)“. Проверете и запишете."
     }
     static let openCropSeason = "Отвори културата"
     static func preparedCropSeasonNote(_ parcel: String) -> String {
-        "Агрент попълни културата за „\(parcel)“. Проверете годината и културата и я запишете."
+        "За „\(parcel)“. Проверете годината и културата и запишете."
     }
     static let openTaskClose = "Завърши задачата"
     static func preparedTaskCloseNote(_ task: String) -> String {
-        "Агрент попълни отговорите за „\(task)“. Проверете ги и завършете задачата."
+        "„\(task)“. Проверете отговорите и завършете."
     }
 
     static let openWebForm = "Отвори формата"
     static func preparedWebFormNote(_ form: String) -> String {
-        "Агрент попълни „\(form)“. Проверете данните и ги запишете."
+        "„\(form)“. Проверете данните и запишете."
     }
 
     static let openChange = "Отвори промените"
     static func preparedChangeNote(_ record: String) -> String {
-        "Агрент попълни промените за „\(record)“. Проверете ги и ги запишете."
+        "„\(record)“. Проверете промените и запишете."
     }
     /// Over the changed fields in the form itself.
     static let changesHeading = "Промени от Агрент"
