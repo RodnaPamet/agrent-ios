@@ -2814,6 +2814,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   that corner belongs to the conversation.
 - **Its voice** is the server's (agri-saas #3969): the answer first, briefly.
 
+### The phone first — wind and rain as blocks of «Дом» (owner, 2026-12-26)
+
+- «Вятър, 48 часа», «Валежи по часове» and «Валежи по дни» can be added under
+  «Още блокове», with the weather page's own charts and the same place. Off until
+  added.
+
 ### Matched — a table into the farm (2026-12-26, #934)
 
 - **«От таблица»**: a .xlsx or .csv on the paperclip, or opened with Agrent,
