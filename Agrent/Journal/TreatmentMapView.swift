@@ -5,8 +5,14 @@ import SwiftUI
 /// parcels were treated, and where. All of them highlighted on the map, with
 /// the target button to jump between them (#398), and listed by block below.
 /// A row frames its parcel, so the map can be walked from the list as well.
+///
+/// With `onOpen` a parcel opens instead, from its row and from its shape on the
+/// map (the землище's map; owner, 2026-12-26). The target button still frames
+/// one parcel at a time.
 struct TreatmentMapView: View {
     let title: String
+    /// Opens a parcel; nil on a map that only shows.
+    private let onOpen: ((TreatmentPlace.Field) -> Void)?
     @State private var store: TreatmentMapStore
     @State private var camera: MapCameraPosition = .region(.bulgaria)
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -15,12 +21,15 @@ struct TreatmentMapView: View {
     /// From the journal: read by the treatment's handle.
     init(handle: String, title: String) {
         self.title = title
+        self.onOpen = nil
         _store = State(initialValue: TreatmentMapStore(handle: handle))
     }
 
-    /// From the saved screen, which holds the parcels already.
-    init(fields: [TreatmentPlace.Field], title: String) {
+    /// From the saved screen or a землище, which hold the parcels already.
+    init(fields: [TreatmentPlace.Field], title: String,
+         onOpen: ((TreatmentPlace.Field) -> Void)? = nil) {
         self.title = title
+        self.onOpen = onOpen
         _store = State(initialValue: TreatmentMapStore(fields: fields))
     }
 
@@ -46,7 +55,7 @@ struct TreatmentMapView: View {
             VStack(spacing: 0) {
                 if fields.contains(where: { $0.parcel.isDrawable }) {
                     TreatmentParcelMap(fields: fields, outlines: store.outlines,
-                                       chosen: Set(fields.map(\.id)), camera: $camera, onToggle: nil)
+                                       chosen: Set(fields.map(\.id)), camera: $camera, onToggle: tapped(fields))
                         .frame(height: mapHeight)
                 }
                 list(fields)
@@ -54,6 +63,14 @@ struct TreatmentMapView: View {
             .onChange(of: fields.map(\.id), initial: true) { _, _ in
                 camera = .region(MKCoordinateRegion(fitting: fields.map(\.parcel)) ?? .bulgaria)
             }
+        }
+    }
+
+    /// A tap on a shape opens that parcel; nil where the map only shows.
+    private func tapped(_ fields: [TreatmentPlace.Field]) -> ((String) -> Void)? {
+        guard let onOpen else { return nil }
+        return { id in
+            if let field = fields.first(where: { $0.id == id }) { onOpen(field) }
         }
     }
 
@@ -71,27 +88,42 @@ struct TreatmentMapView: View {
     private func row(_ field: TreatmentPlace.Field) -> some View {
         let area = field.parcel.areaHa.map { Area(hectares: $0) }
         return Button {
-            if let region = MKCoordinateRegion(fitting: [field.parcel]) { camera = .region(region) }
+            if let onOpen {
+                onOpen(field)
+            } else if let region = MKCoordinateRegion(fitting: [field.parcel]) { camera = .region(region) }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(field.parcel.name)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                MetaRow {
-                    Text(field.blockName)
-                    if let area { MetaSeparator(); Text(area.text) }
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(field.parcel.name)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    MetaRow {
+                        Text(field.blockName)
+                        if let area { MetaSeparator(); Text(area.text) }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
                 }
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if onOpen != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!field.parcel.isDrawable)
+        // A parcel with no outline still has a history to open.
+        .disabled(onOpen == nil && !field.parcel.isDrawable)
         .accessibilityLabel(A11y.sentence([field.parcel.name, field.blockName, area?.spoken]))
-        .accessibilityHint(field.parcel.isDrawable ? "Показва парцела на картата" : "")
+        .accessibilityHint(hint(field))
         .accessibilityInputLabels([field.parcel.name])
+    }
+
+    private func hint(_ field: TreatmentPlace.Field) -> String {
+        if onOpen != nil { return "Отваря историята на парцела" }
+        return field.parcel.isDrawable ? "Показва парцела на картата" : ""
     }
 
     private func footer(_ fields: [TreatmentPlace.Field]) -> String {

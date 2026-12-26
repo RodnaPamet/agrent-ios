@@ -2835,6 +2835,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - A pack or a table is an export and asks for that right; a saved document asks
   for its own. What was opened is removed when it is closed.
 
+### Matched — a землище's parcels open (owner, 2026-12-26)
+
+- «Карта» → «По землища» → «Всички на картата»: a parcel's row and its shape on
+  the map open its history, as on a block's own map.
+
 ### Matched — one product or one expense, by name (2026-12-26, agri-saas #3927)
 
 - «Колко селитра имам» opens the product with its lots; «покажи разхода към …»
@@ -2868,4 +2873,3 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 - «Профил» → «Кога да Ви известяваме»: at once, once a day or not at all, for
   each farm, as on the web's profile (agri-saas #3923).
-

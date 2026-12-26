@@ -154,11 +154,20 @@ struct FieldsByDistrictView: View {
 }
 
 /// «Всички на картата»: the землище's fields on the treatment map, which
-/// already frames a set of fields from several blocks and walks them.
+/// already frames a set of fields from several blocks and walks them. A parcel
+/// opens its history, from its row or its shape (owner, 2026-12-26).
 struct DistrictFieldsMap: View {
     let title: String
     let fieldIDs: Set<String>
     @State private var farm = FarmParcelsStore()
+    @Environment(\.pushRoute) private var pushRoute
+
+    /// The same screen as from the block's own map: the parcel in its block, so
+    /// «Ново мероприятие» and «Нова задача» are there too.
+    static func history(of field: TreatmentPlace.Field) -> AppRoute {
+        .parcelHistory(parcelID: field.parcel.id, parcelName: field.parcel.title,
+                       recordIn: ParcelInBlock(locationID: field.blockID, parcel: field.parcel))
+    }
 
     var body: some View {
         Group {
@@ -167,7 +176,7 @@ struct DistrictFieldsMap: View {
                     (farm.parcels[block.id] ?? []).filter { fieldIDs.contains($0.id) }
                         .map { TreatmentPlace.Field(parcel: $0, blockID: block.id, blockName: block.name) }
                 }
-                TreatmentMapView(fields: fields, title: title)
+                TreatmentMapView(fields: fields, title: title) { pushRoute(Self.history(of: $0)) }
             } else if case .failed(let message) = farm.blocks {
                 ErrorState(message: message) { await farm.load() }
             } else {

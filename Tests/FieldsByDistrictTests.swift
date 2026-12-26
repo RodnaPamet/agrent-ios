@@ -60,4 +60,33 @@ final class FieldsByDistrictTests: XCTestCase {
         await first.load(year: nil)
         if case .failed = first.state {} else { XCTFail("nothing to keep: the screen says it failed") }
     }
+
+    /// A parcel on the землище's map opens the history it has from «Карта»: in
+    /// its own block, named as the farmer names it (owner, 2026-12-26).
+    func testAParcelOnTheMapOpensItsHistoryInItsBlock() throws {
+        let parcel = try JSONDecoder().decode(
+            Parcel.self, from: Data(#"{"id":"p2","name":"99871.2.1","displayName":"Долната"}"#.utf8))
+        let field = TreatmentPlace.Field(parcel: parcel, blockID: "l1", blockName: "Синтетичен блок")
+        guard case .parcelHistory(let id, let name, let recordIn, _) = DistrictFieldsMap.history(of: field) else {
+            return XCTFail("not the history")
+        }
+        XCTAssertEqual(id, "p2")
+        XCTAssertEqual(name, "Долната")
+        XCTAssertEqual(recordIn, ParcelInBlock(locationID: "l1", parcel: parcel))
+    }
+
+    /// The row and the shape are both a way in, and the treated parcels' map,
+    /// which is the same screen, still only shows.
+    func testBothTheRowAndTheShapeOpenIt() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent")
+        func code(_ path: String) throws -> String {
+            SignOutHygieneTests.code(try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8))
+        }
+        let map = try code("Journal/TreatmentMapView.swift")
+        XCTAssertTrue(map.contains("onToggle: tapped(fields)"), "the shape")
+        XCTAssertTrue(map.contains("onOpen(field)\n            } else if let region"), "the row")
+        XCTAssertTrue(try code("Locations/FieldsByDistrictView.swift").contains("pushRoute(Self.history(of: $0))"))
+        XCTAssertFalse(try code("Journal/Treatment/TreatmentEntryFlow.swift").contains("onOpen"))
+    }
 }
