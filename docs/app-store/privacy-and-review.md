@@ -22,6 +22,8 @@ The owner ruled on Q1–Q5 and Q7 on 2026-12-21, and on Q6 and Q8 on 2026-12-22 
 | # | Question | Evidence | Recommendation |
 |---|---|---|---|
 | Q9 | **Age rating: is there a control to set 18+?** | The service is 18+ (OD33, 2026-12-21; `AgeConfirmation`). The age-rating questionnaire below calculates a rating from the answers, and the answers alone may come out lower than 18+. | In App Store Connect → Age Rating, **set the rating to 18+** with the "higher age rating" option, if the page offers one. If it doesn't, keep the calculated rating and let the in-app declaration enforce 18+. Check this on the page. |
+| Q10 | **Landowners' phone numbers and addresses** (2026-12-26). | «Собственици» in «Аренда» is a page of our website that Агрент can now open inside the app. It takes a landowner's address and phone number, both optional. Apple counts "data collected via web traffic" and asks for the specific type when a field asks for that type. | **Declared: Phone Number and Physical Address**, linked, not tracking, App Functionality. Declaring more is the safe direction, as the owner ruled for location (2026-11-26) and finances (2026-12-21). |
+| Q11 | **Permission to show other people's data** (Guideline 5.2.2, 2026-12-26). | App Review may ask for proof that we may show ZarnoBorsa's prices, the Ministry's orthophoto map and the news publishers' headlines and summaries. | **Have ZarnoBorsa's and the Ministry's in writing before submitting.** Without the Ministry's, turn `agro.orthophoto` off for **everyone** and take the map out of the listing and the notes. Off for the review account alone would hide from App Review something users have (2.3.1). |
 
 ### Decided (owner, 2026-12-21 and 2026-12-22)
 
@@ -75,16 +77,16 @@ Paste these. For every row the answers are **Used for tracking: No**, and **Purp
 |---|---|---|---|---|
 | Contact Info → **Name** *(new)* | Yes | Yes | App Functionality | The name a person publishes for «Канали» and messages: `ChannelsAPI.setDisplayName` → `PUT /api/social/profile`. Also the name Google sign-in gives the server (`User.name`, stored encrypted). |
 | Contact Info → **Email Address** | Yes | Yes | App Functionality | Sign in with Apple `requestedScopes = [.email]` (`AuthClient.swift`). Google sign-in gives the server the account's address. A mechanisator invitation sends the invitee's address (`MechanisatorInviteAPI`). |
-| Contact Info → Phone Number | **No** | — | — | Nothing the app sends carries a phone number. The only phone field in the app is `contactPhone` on a supplier company, typed by the platform operator in `AdminCompaniesView` (operator-only). It is a business's number, not the user's. The referral lead form with a phone is web-only. |
-| Contact Info → Physical Address | **No** *(see note)* | — | — | The farm profile has the registered business address (`FarmProfileText.address`). It is the farm's address for the legally required spray diary (БАБХ), so it is declared under Other User Content. |
+| Contact Info → **Phone Number** *(new)* | Yes | Yes | App Functionality | The app never asks for the user's own number. The register of landowners, a page of our website shown inside the app (`FarmWebPage`), has an optional phone for a landowner (Q10). A supplier company's `contactPhone` is typed by the platform operator only. The referral form with a phone is web-only. |
+| Contact Info → **Physical Address** *(new)* | Yes | Yes | App Functionality | A landowner's optional address on the same page (Q10), and the farm's registered business address (`FarmProfileText.address`), which the legally required spray diary (БАБХ) carries. |
 | User Content → **Emails or Text Messages** | No | — | — | Messages are declared under Other User Content (owner, 2026-10-20). |
-| User Content → **Photos or Videos** | Yes | Yes | App Functionality | Account picture (`AccountPicture`), farm logo (`FarmLogo`), photo on a map marker (`FarmMarkersAPI`), photo on a channel post (`ChannelsAPI.postMedia`), scanned documents (`DocumentsAPI`), invoices (`InvoiceScan`). «Подсказка по снимка» (`PhotoHintAPI`) sends one photo that the server **does not keep** (agri-saas `usecases/photo-hint.ts`, "Nothing is stored"). |
-| User Content → **Audio Data** | Yes | Yes | App Functionality | Voice notes on channel posts (`Channels/VoiceNote.swift`, `ChannelsAPI.postMedia`), sent only when the person posts one. |
-| User Content → **Other User Content** | Yes | Yes | App Functionality | Farm records (journal, treatments, tasks, costs, parcels, crop seasons, drawn landscape features, map markers), the farm profile, the public farm page (`FarmBrandAPI`), channel posts and replies, Борса listings and messages, personal messages, reports filed (`SafetyAPI.report`), conversations with the assistant and what it remembers (`AssistantMemoryAPI`), insurance and supplier enquiries (`CreateLead`, `PromotionsAPI.sendLead`). |
+| User Content → **Photos or Videos** | Yes | Yes | App Functionality | Account picture (`AccountPicture`), farm logo (`FarmLogo`), photo on a map marker (`FarmMarkersAPI`), photo on a channel post (`ChannelsAPI.postMedia`), scanned documents (`DocumentsAPI`), invoices (`InvoiceScan`). Three things send a photo that the server **does not keep**: «Подсказка по снимка» (`PhotoHintAPI`), recognising a photo attached in the conversation with Агрент (`FileKindAPI`, #927), and reading a delivery note (`DeliveryNoteAPI`, #931). A photo is drawn again from its pixels first, so the place it was taken stays on the phone (`AttachedFile.photo`). |
+| User Content → **Audio Data** | Yes | Yes | App Functionality | Voice notes on channel posts (`Channels/VoiceNote.swift`, `ChannelsAPI.postMedia`), sent only when the person posts one. Since 2026-12-25 also **dictation to Агрент** (`Assistant/Voice/VoiceAPI.transcribe`, #943): a recording of up to a minute, which our server sends to Google Speech-to-Text in the EU and does not keep (agri-saas `usecases/voice-transcription.ts`, "Nothing is kept"). Behind the `assistant.voice` flag, the farm's own switch and the person's own agreement. Agrent's spoken answers are read by the phone's own voice (`AnswerSpeaker`) and send nothing. |
+| User Content → **Other User Content** | Yes | Yes | App Functionality | Farm records (journal, treatments, tasks, costs, parcels, crop seasons, drawn landscape features, map markers), the farm profile, the public farm page (`FarmBrandAPI`), channel posts and replies, Борса listings and messages, personal messages, reports filed (`SafetyAPI.report`), conversations with the assistant and what it remembers (`AssistantMemoryAPI`), PDFs, tables and boundary files the person attaches (`AttachedFile`, `TablesAPI`), stock (`Inventory/`), insurance and supplier enquiries (`CreateLead`, `PromotionsAPI.sendLead`). |
 | User Content → Gameplay Content / Customer Support | **No** | — | — | No games, and no support form in the app. |
 | Identifiers → **User ID** | Yes | Yes | App Functionality | The account id in the session and on every record. |
 | Identifiers → Device ID | No | — | — | The APNs token. Not declared (owner, 2026-12-21, Q4). Sentry runs with `sendDefaultPii = false`. |
-| Location → **Precise Location** | Yes | **No** | App Functionality | The weather and rainfall on «Дом». `WeatherPlace.rounded` cuts the position to a 0.05° grid (about 5 km, at most two decimals) **on the phone**, then sends it to Apple Weather and Open-Meteo directly, with no account attached. Strictly this is *Coarse* (fewer than three decimals), but the owner chose to declare it as Precise on 2026-11-26 ("declaring more than is sent is the safe direction"). The precise position never leaves the phone: the map dot, the parcel you're standing in and the treatment place tick are all worked out on the device, and `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` holds the readers to the map files. |
+| Location → **Precise Location** | Yes | **No** | App Functionality | The weather on «Дом» and on its own page. `WeatherPlace.rounded` cuts the position to a 0.05° grid (about 5 km, at most two decimals) **on the phone**, then sends it to Apple Weather and Open-Meteo directly, with no account attached. Strictly this is *Coarse* (fewer than three decimals), but the owner chose to declare it as Precise on 2026-11-26 ("declaring more than is sent is the safe direction"). The weather opened from a block's map is for the middle of the map, rounded the same way (`WeatherPoint.mapCentre`), because right after «Моето местоположение» that is where the person is. The orthophoto map asks our server for the part of the map on the screen, as any map does. The precise position is never sent as such: the map dot, the parcel you're standing in and the treatment place tick are all worked out on the device, and `PrivacyManifestTests.testTheDeviceLocationNeverLeavesThePhone` holds the readers to the map files. |
 | Location → Coarse Location | No | — | — | Covered by the Precise answer above. Don't declare both. |
 | Usage Data → **Product Interaction** | Yes | Yes | **Analytics** | `UsageEvents` → `POST /api/t/{slug}/usage-events`. Event names come from a closed list, with no record ids and no typed text. The server stores them as `UsageEvent` with `userId` (agri-saas `telemetry.prisma`) and keeps them 90 days. Sent only while the server's `usage.events` flag is on. |
 | Usage Data → Advertising Data / Other Usage Data | No | — | — | — |
@@ -101,12 +103,14 @@ Paste these. For every row the answers are **Used for tracking: No**, and **Purp
 Notes on borderline items:
 
 - **Machines.** For a GPS tracker on a machine (`MachinesAPI.NewTracker`), the user sends the tracker's IMEI and a label. The positions come to the server from the tracker vendor, not from this app. Apple's label covers data the app collects, so tracker positions are not declared. The privacy notice already covers them (`RAW_POSITION_RETENTION_DAYS`).
+- **The land's coordinates.** The weather for a chosen землище or block sends that place's coordinates to Apple Weather and Open-Meteo; a parcel's rainfall and weather history send the parcel's to Open-Meteo. It is where the farm's land is, not where the person is, so it isn't Location. The privacy policy names the parcel and the blocks' centre; the chosen place is still to be added there (agri-saas).
+- **Our website inside the app** (`Web/FarmWebPage`, #924). Rent, contracts, silos and some other pages open our own site, signed in as the person. What is typed there is the same kind of farm record, declared under Other User Content, except a landowner's phone and address, which have their own rows (Q10).
 - **Viber referrals.** The app builds a link and hands it to the share sheet. Nothing about who it was sent to comes back.
 - **Google Drive copy** («Копие в Google Drive», `GoogleDriveConnect`). The server stores the Google access keys, encrypted. That's an integration credential, not a data type.
 
 ### Manifest (`Agrent/Resources/PrivacyInfo.xcprivacy`)
 
-Checked 2026-12-21:
+Checked 2026-12-21, and again on 2026-12-26 against everything merged since (two new types, Phone Number and Physical Address, Q10; no new required-reason API):
 
 | Check | Result |
 |---|---|
@@ -121,7 +125,7 @@ Checked 2026-12-21:
 | Required reason: Active keyboards | Not used. |
 | Third-party SDK manifests | Sentry 9.32.0 ships `PrivacyInfo.xcprivacy` inside its xcframework. Xcode merges it into the privacy report. |
 
-**App Store Connect needs two additions:** **Contact Info → Name** and **Financial Info → Other Financial Info**, each linked, not tracking, App Functionality. Do it before submitting for review. TestFlight doesn't check the labels.
+**App Store Connect needs four additions:** **Contact Info → Name**, **Contact Info → Phone Number**, **Contact Info → Physical Address** and **Financial Info → Other Financial Info**, each linked, not tracking, App Functionality. Do it before submitting for review. TestFlight doesn't check the labels.
 
 ---
 
@@ -140,13 +144,13 @@ Checked 2026-12-21:
 Paste into the review notes (added to `review-notes.md` in this PR):
 
 > USER-GENERATED CONTENT
-> Channels («Канали», menu), personal messages («Съобщения») and the exchange («Борса») show content from other users. On any other person's post, message or listing, «Сигнализирай» (Report) files a notice to our moderation queue, which a person reviews within 24 hours. «Блокирай потребителя» (Block user) hides that person's posts and stops them contacting you. Blocked people are listed in Профил → «Блокирани потребители», where you can unblock them. Reports a person has sent, and whether we acted, are in Профил → «Моите сигнали». A person can delete their own channel post or reply from its menu. Moderators can remove a post, a listing, an exchange message or a farm's public page, and can suspend or close an account. Every user accepts the terms of service, which do not tolerate objectionable content or abuse, before using the app. Contact: https://app.agrent.bg/dsa-contact
+> Channels («Канали», menu), personal messages («Съобщения») and the exchange («Борса») show content from other users. On another person's post, message or listing, «Сигнализирай» (Report) files a notice that a person reviews within 24 hours. «Блокирай потребителя» (Block user) hides that person's posts and stops them contacting you; Профил → «Блокирани потребители» unblocks. Профил → «Моите сигнали» shows your reports and whether we acted. You can delete your own post from its menu. Moderators can remove a post, a listing, an exchange message or a farm's public page, and can suspend or close an account. Every user accepts the terms of service, which do not tolerate objectionable content or abuse, before using the app. Contact: https://app.agrent.bg/dsa-contact
 
 ("Within 24 hours" is the target. The owner moderates alone (Q8, 2026-12-21).)
 
 ### Guideline 5.1.1(v): account deletion
 
-✔ **The path exists:** Меню (top left) → «Админ» → the account row (Профил) → «Изтриване на профила» → «Изтрий профила». `ProfileView` → `DeleteAccountView` → `AuthClient` → `AccountDeletionAPI`. It's available for every role, mechanisators included («Админ» is in every menu, `AppMenu.swift`), and on the no-farm screens through Профил in the corner (`FarmGate.OutsideAFarm`). The account is frozen at once, can be restored for 30 days, and is then deleted (`DELETION_GRACE_DAYS`). App Review accepts a grace period when the app says so, and `DeleteAccountView` does. `review-notes.md` already documents it.
+✔ **The path exists:** Меню (top left) → «Админ» → the account row (Профил) → «Изтрий профила». `ProfileView` → `DeleteAccountView` → `AuthClient` → `AccountDeletionAPI`. It's available for every role, mechanisators included («Админ» is in every menu, `AppMenu.swift`), and on the no-farm screens through Профил in the corner (`FarmGate.OutsideAFarm`). The account is frozen at once, can be restored for 30 days, and is then deleted (`DELETION_GRACE_DAYS`). App Review accepts a grace period when the app says so, and `DeleteAccountView` does. `review-notes.md` already documents it.
 
 **Sign in with Apple, on deletion: the person removes the link, not the server.** The server stores no Apple token (no refresh or access token), so it has nothing to call Apple's `/auth/revoke` with, and it does not call it. The deletion screen therefore tells the person how to do it: «Настройки» → their name → «Вход с Apple» → Agrent (`AccountDeletionText.explanation`). That is the route Apple's TN3194 gives an app that holds no token: delete the data, and direct the person to revoke access themselves. The account and its data are deleted either way. Automatic revocation is planned after launch.
 
@@ -172,7 +176,10 @@ Paste into the review notes (added to `review-notes.md` in this PR):
   - The assistant, «Анализ на риска» and a past conversation show the question in place of the feature.
   - «Подсказка по снимка» does the same.
   - The invoice reader asks before the scanner opens.
+  - A file attached to the conversation is behind the assistant's own question.
   - On «Дом», the field briefing block offers «Включване» instead of the briefing: the first question while switch one is off, switch two while only that one is.
+- **The text is version 2026-12-26.** It now also names an attached file, delivery notes and the stock (#944), so everyone is asked again.
+- **Dictation is a separate question, about a different company.** Before the first recording the app names Google, says the recording is processed in the European Union and that Agrent keeps neither it nor the farm's names sent with it (`VoiceText`, version 2026-12-24). It is taken back in Профил → «Диктуване с глас». The server refuses a recording without it.
 - **The server is the gate.** Every AI route answers `403 AI_CONSENT_REQUIRED` until the person agrees. An older build with no screen sends nothing, and this build shows the question when it meets that answer.
 - **Withdrawal.** Профил → «Функции с изкуствен интелект» shows the same two switches, each changeable at any time. Turning switch one off withdraws both, and the server never refuses that. Switch two can be turned off alone.
 
@@ -180,7 +187,7 @@ Paste into the review notes (added to `review-notes.md` in this PR):
 
 - Privacy Policy URL: **`https://app.agrent.bg/privacy`** (public, 200 on 2026-12-21).
 - In the app: linked from `DeleteAccountView` and the supplier enquiry sheet, and the terms screen links to the terms. Профил now lists «Политика за поверителност», «Общи условия» and «Контакт» (`PolicyLinks`, #853).
-- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, Viber, tracker positions, usage events and Google Drive. The AI processing paragraph (agri-saas #3728) is live and names Anthropic (United States), checked 2026-12-22 (Q1).
+- What the policy must cover for this label: it already covers Sentry, Open-Meteo, Apple Weather, «Покани земеделец» requests, tracker positions, usage events and Google Drive. It does not name Viber or WhatsApp and does not need to: the app hands them only text and a link. The AI processing paragraph (agri-saas #3728) is live and names Anthropic (United States), checked 2026-12-22 (Q1). It also covers attached files, delivery notes and dictation (Google, in the EU), checked 2026-12-26.
 
 ### Age rating questionnaire
 
@@ -190,7 +197,7 @@ App Store Connect → the app → App Information → Age Rating. The answers, f
 |---|---|---|
 | Parental Controls | No | — |
 | Age Assurance | No | There is an 18+ **declaration** (`AgeConfirmation`, OD33), not verification. |
-| Unrestricted Web Access | No | The in-app web views open fixed pages: the farm's public page (`InAppBrowser`) and ЕПОРД (`EpordWebView`). Other links open in Safari. |
+| Unrestricted Web Access | No | The in-app web views open fixed pages: the farm's public page (`InAppBrowser`), ЕПОРД (`EpordWebView`) and our own site's farm pages (`FarmWebPage`), which stay on Agrent's address and never show the subscription (`FarmWebAddress.step`). Other links open in Safari. |
 | User-Generated Content | **Yes** | Channels, Борса listings, the public farm page. |
 | Messaging and Chat | **Yes** | Personal and Борса messages, channel replies. |
 | Advertising | No | No ads. Supplier offers («Промоции») are content the operator publishes, not an ad network. |
@@ -226,8 +233,8 @@ now says so.
 What to create:
 
 1. **A Google account just for review** (no 2-step verification). Apple can't use a passkey or an SMS code. Sign it in once on the web, accept the terms, and declare 18+.
-2. **A demo farm** with synthetic data: a few blocks and parcels, crop-protection records, tasks, costs. The account is its **OWNER** (so «Админ» and account deletion are visible). Don't turn on the farm's second factor (`FarmSecondFactor`) for it.
-3. **Flags on for that account:** `social.channels`, `social.direct-messages`, `social.person-blocks`, `social.public-profile`, `usage.events` as production has it, and the AI features you want reviewed (`ai.photo-hint` …). Reporting needs no flag.
+2. **A demo farm** with synthetic data: a few blocks and parcels, crop-protection records, tasks, costs, some stock. The account is its **OWNER** (so «Админ» and account deletion are visible). Don't turn on the farm's second factor (`FarmSecondFactor`) for it.
+3. **Flags on for that account:** `social.channels`, `social.direct-messages`, `social.person-blocks`, `social.public-profile`, `usage.events` as production has it, and the AI features you want reviewed (`ai.photo-hint`, `assistant.voice` …). Both of those are on for the owner only (2026-12-26). What is off for the review account must not be promised in the listing, and the notes say that dictation is turned on farm by farm. Reporting needs no flag.
 4. **Something to report and block:** a second synthetic account that has posted in a channel the demo account belongs to, has sent it a personal message and has a Борса listing. Otherwise the reviewer can't find «Сигнализирай» or «Блокирай».
 5. A published name for the demo account (Профил), so its posts show a name.
 6. Put the Google address and password in App Review Information → Sign-in. Don't put them in this public repo.

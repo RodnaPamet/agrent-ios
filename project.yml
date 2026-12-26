@@ -264,9 +264,9 @@ targets:
         NSMicrophoneUsageDescription: Микрофонът се използва за гласови съобщения в каналите и за диктуване на въпроси към Агрент.
         # The «you are here» dot on the farm's maps (#492): When In Use only,
         # asked from a map's location button. Says that it stays on the
-        # phone, which is the owner's choice and why App Privacy has no
-        # Location entry.
-        NSLocationWhenInUseUsageDescription: Местоположението се показва на картата, за да виждате в кой парцел се намирате. За времето на «Начало» се изпраща само закръглено, с точност около 5 км.
+        # phone, which is the owner's choice; the weather's rounded position
+        # (#671) is what App Privacy declares.
+        NSLocationWhenInUseUsageDescription: Местоположението се показва на картата, за да виждате в кой парцел се намирате. За прогнозата за времето се изпраща само закръглено, с точност около 5 км.
 
   # The app shipped with NO tests at all. Two bugs this week were decode
   # failures that a decode test would have caught before a device did:

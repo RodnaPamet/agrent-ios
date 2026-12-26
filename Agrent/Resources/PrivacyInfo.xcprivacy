@@ -40,19 +40,30 @@
                      Google sign-in hands the server. Shown to
                      other people, so linked by definition (P11.6,
                      2026-12-21).
+    Phone Number, Physical Address
+                     a landowner's, both optional, typed into the register of
+                     landowners: a page of our website shown inside the app
+                     (FarmWebPage, #924; P11.6 Q10, 2026-12-26). And the
+                     farm's registered address, for its spray diary. Never
+                     the user's own number.
     Photos or Videos photos the person picks or takes and sends: the account
                      picture (AccountPicture, #333/#344), the farm's logo,
                      a photo on a map marker, a photo on a channel post,
-                     scanned documents and invoices. «Подсказка по снимка»
-                     sends one photo that the server does not keep.
+                     scanned documents and invoices. «Подсказка по снимка»,
+                     recognising a file attached to Агрент (#927) and
+                     reading a delivery note (#931) send a photo that the
+                     server does not keep.
                      Nothing else from the photo library leaves the phone.
     Audio Data       a voice note on a channel post (#598), sent only when
-                     the person posts it.
+                     the person posts it; and a question spoken to Агрент
+                     (#943), which the server has Google turn into text in
+                     the EU and does not keep.
     Other User Content
                      the farm records the user enters (journal, tasks,
                      costs, parcels and map markers), channel posts, Борса
-                     listings and messages, personal messages, and the
-                     assistant's conversations. Messages stay here rather
+                     listings and messages, personal messages, the
+                     assistant's conversations, and the PDFs, tables and
+                     boundary files attached to them. Messages stay here rather
                      than under Emails or Text Messages (owner, 2026-10-20,
                      #350).
     Other Financial Info
@@ -144,6 +155,30 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhoneNumber</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhysicalAddress</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

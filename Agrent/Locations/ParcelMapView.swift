@@ -765,8 +765,7 @@ struct ParcelMapView: View {
             || visible.center.longitude != WindGrid.bulgaria.center.longitude
         guard let centre = reported ? visible.center : weatherCentre else { return nil }
         let parcels = store.state.value?.parcels.filter(\.isDrawable) ?? []
-        return WeatherPoint(place: WeatherPoint.place(at: centre, parcels: parcels, block: location.name),
-                            latitude: centre.latitude, longitude: centre.longitude)
+        return WeatherPoint.mapCentre(centre, parcels: parcels, block: location.name)
     }
 
     /// The block's centre, for its weather: the middle of its drawn parcels,
