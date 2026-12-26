@@ -305,6 +305,34 @@ final class AssistantDestinationTests: XCTestCase {
         XCTAssertFalse(JournalFilter(asked: ["recordType": "MOON"], crops: own).isActive)
     }
 
+    /// «Покажи пръсканията през ноември» (agri-saas #3897).
+    func testTheDiaryOpensOnAPeriod() throws {
+        var sofia = Calendar(identifier: .gregorian)
+        sofia.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Sofia"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-26T10:00:00Z"))
+        func bounds(_ asked: [String: String]) -> [String?] {
+            let filter = JournalFilter(asked: asked, crops: [], now: now, calendar: sofia)
+            let (from, to) = filter.bounds(now: now, calendar: sofia)
+            return [from, to].map { $0.map { ISO8601DateFormatter().string(from: $0) } }
+        }
+        XCTAssertEqual(bounds(["recordType": "INPUT_APPLICATION", "from": "2026-11-01", "to": "2026-11-30"]),
+                       ["2026-10-31T22:00:00Z", "2026-11-30T21:59:59Z"])
+        XCTAssertEqual(bounds(["from": "2026-12-20"]), ["2026-12-19T22:00:00Z", "2026-12-26T21:59:59Z"])
+        XCTAssertEqual(bounds(["to": "2026-11-30"]), ["1999-12-31T22:00:00Z", "2026-11-30T21:59:59Z"])
+        XCTAssertEqual(bounds(["from": "2026-02-30"]), [nil, nil], "a day that is none asks for nothing")
+        XCTAssertFalse(ScreenAsk.leavesOut(AssistantScreenTarget(destination: .diary, label: "Дневник", params: ["from": "2026-11-01"])))
+    }
+
+    func testThePricesOpenOnTheCrop() {
+        defer { TrendsFocus.shared.reset() }
+        let ask = ScreenAsk()
+        ask.request(["crop": "barley"], on: .trends)
+        XCTAssertEqual(TrendsFocus.shared.take(), .barley)
+        XCTAssertNil(ask.pending, "nothing is left waiting for a list")
+        ask.request(["crop": "rapeseed"], on: .trends)
+        XCTAssertNil(TrendsFocus.shared.pending)
+    }
+
     func testTasksAreNarrowedAsOnTheWeb() throws {
         let now = Date()
         func task(_ status: String, dueIn days: Double?) throws -> WorkItemSummary {
