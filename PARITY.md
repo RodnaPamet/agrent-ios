@@ -2841,6 +2841,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - A pack or a table is an export and asks for that right; a saved document asks
   for its own. What was opened is removed when it is closed.
 
+### The phone first — two sections of a parcel's «История» are folded (owner, 2026-12-26)
+
+- «Нитратно уязвима зона» and «Елементи на ландшафта (ДЗЕС 8)» open and close
+  by their titles. On the website they are always open.
+
 ### Matched — one product or one expense, by name (2026-12-26, agri-saas #3927)
 
 - «Колко селитра имам» opens the product with its lots; «покажи разхода към …»

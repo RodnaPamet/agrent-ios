@@ -10,6 +10,8 @@ struct LandscapeFeaturesSection: View {
     /// «Очертай» (#778).
     var parcel: Parcel? = nil
     @State private var drawing: DrawTarget?
+    /// Folded until its title is pressed (owner, 2026-12-26).
+    @State private var open = false
 
     /// What the editor is open for: a new feature, or one to redraw.
     private enum DrawTarget: Identifiable {
@@ -20,41 +22,9 @@ struct LandscapeFeaturesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(LandscapeWords.title, font: ParcelHistoryCopy.sectionTitleFont)
-            if let answer = store.answer {
-                if answer.scannedAt == nil {
-                    muted(answer.scanPending ? LandscapeWords.scanning : LandscapeWords.notScanned)
-                } else if store.features.isEmpty {
-                    Text(LandscapeWords.none).font(.footnote)
-                } else {
-                    muted(LandscapeWords.checkOnSite)
-                    ForEach(store.features) { feature in
-                        LandscapeFeatureRow(
-                            feature: feature,
-                            confirming: store.confirming == feature.id,
-                            confirm: { Task { await store.confirm(feature) } },
-                            delete: { store.delete(feature) },
-                            redraw: parcel != nil && feature.geometry?.firstRing != nil
-                                ? { drawing = .redraw(feature) } : nil,
-                            setKind: { kind in Task { await store.setKind(feature, to: kind) } }
-                        )
-                    }
-                }
-                if answer.woodlandM2 > 0 { muted(LandscapeWords.woodland(answer.woodlandM2)) }
-                Text(LandscapeWords.keep).font(.footnote)
-                Text(LandscapeWords.noCutting(answer.noCutting)).font(.footnote)
-                if parcel != nil {
-                    Button(LandscapeWords.add, systemImage: "plus") { drawing = .new }
-                        .buttonStyle(.bordered)
-                        .font(.subheadline)
-                }
-                Text(LandscapeWords.credit)
-                    .font(.caption2)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if store.loadFailed {
-                muted(LandscapeWords.loadFailed)
-            }
+            FoldingTitle(LandscapeWords.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open)
+            if open { details }
+            // Of a button the person pressed, so said folded or not.
             if let failure = store.failure { muted(failure) }
         }
         .padding(.vertical, 4)
@@ -71,6 +41,44 @@ struct LandscapeFeaturesSection: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if let answer = store.answer {
+            if answer.scannedAt == nil {
+                muted(answer.scanPending ? LandscapeWords.scanning : LandscapeWords.notScanned)
+            } else if store.features.isEmpty {
+                Text(LandscapeWords.none).font(.footnote)
+            } else {
+                muted(LandscapeWords.checkOnSite)
+                ForEach(store.features) { feature in
+                    LandscapeFeatureRow(
+                        feature: feature,
+                        confirming: store.confirming == feature.id,
+                        confirm: { Task { await store.confirm(feature) } },
+                        delete: { store.delete(feature) },
+                        redraw: parcel != nil && feature.geometry?.firstRing != nil
+                            ? { drawing = .redraw(feature) } : nil,
+                        setKind: { kind in Task { await store.setKind(feature, to: kind) } }
+                    )
+                }
+            }
+            if answer.woodlandM2 > 0 { muted(LandscapeWords.woodland(answer.woodlandM2)) }
+            Text(LandscapeWords.keep).font(.footnote)
+            Text(LandscapeWords.noCutting(answer.noCutting)).font(.footnote)
+            if parcel != nil {
+                Button(LandscapeWords.add, systemImage: "plus") { drawing = .new }
+                    .buttonStyle(.bordered)
+                    .font(.subheadline)
+            }
+            Text(LandscapeWords.credit)
+                .font(.caption2)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if store.loadFailed {
+            muted(LandscapeWords.loadFailed)
         }
     }
 
