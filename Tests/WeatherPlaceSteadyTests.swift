@@ -10,7 +10,7 @@ final class WeatherPlaceSteadyTests: XCTestCase {
     private let further = WeatherPlace.Point(latitude: 43.5, longitude: 24.3, isPhone: true)
     private let farm = WeatherPlace.Point(latitude: 42.9, longitude: 24.1, isPhone: false)
 
-    private final class World {
+    @MainActor private final class World {
         var now: WeatherPlace.Point?
         var allowed = true
         var asked: [Double] = []
