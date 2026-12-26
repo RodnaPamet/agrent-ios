@@ -90,25 +90,40 @@ struct FieldsByDistrictView: View {
         .accessibilityInputLabels(A11y.spokenNames("Реколта", "Година", "Year"))
     }
 
+    static func history(of field: FieldsByDistrict.Field) -> AppRoute {
+        .parcelInBlockID(parcelID: field.id, name: field.title, blockID: field.locationId)
+    }
+
+    /// Opens the field's history (owner, 2026-12-26).
     private func fieldRow(_ field: FieldsByDistrict.Field) -> some View {
         let crop = FieldsByDistrictWords.crops(field)
         let area = field.areaHa.map { Area(hectares: $0) }
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(field.title).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                if let area { Text(area.text).foregroundStyle(Palette.secondaryText) }
+        return Button { pushRoute(Self.history(of: field)) } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(field.title).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        if let area { Text(area.text).foregroundStyle(Palette.secondaryText) }
+                    }
+                    MetaRow {
+                        if let locality = field.locality { Text(locality) }
+                        if field.locality != nil { MetaSeparator() }
+                        Text(crop)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.secondaryText)
             }
-            MetaRow {
-                if let locality = field.locality { Text(locality) }
-                if field.locality != nil { MetaSeparator() }
-                Text(crop)
-            }
-            .font(.footnote)
-            .foregroundStyle(Palette.secondaryText)
+            .contentShape(Rectangle())
         }
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
         .accessibilityLabel(A11y.sentence([field.title, field.locality, crop, area?.spoken]))
+        .accessibilityHint("Отваря историята на парцела")
+        .accessibilityInputLabels([field.title])
     }
 
     /// The землище's total, and «Всички на картата».
@@ -184,6 +199,48 @@ struct DistrictFieldsMap: View {
             }
         }
         .task { await farm.load() }
+    }
+}
+
+/// A field of «По землища» opened from its row. The report has no outlines, so
+/// its block's parcels are read first — cache first, as «Карта» reads them —
+/// and then it is the page the block's map opens. A parcel the block no longer
+/// lists still has a history, without «Ново мероприятие».
+struct ParcelInBlockLinkView: View {
+    let parcelID: String
+    let name: String
+    let blockID: String
+
+    @State private var state: LoadState<ParcelsResponse> = .loading
+
+    var body: some View {
+        Group {
+            switch state {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Зареждане на парцела")
+            case .failed(let message):
+                ErrorState(message: message) { await load() }
+            case .loaded(let response, _):
+                let place = Self.place(parcelID, in: response, blockID: blockID)
+                ParcelHistoryView(parcelID: parcelID, parcelName: name, recordIn: place)
+                    // The page takes its block once, when it is made. A parcel
+                    // newer than the kept copy arrives with the second answer.
+                    .id(place == nil)
+            }
+        }
+        .task { if state.value == nil { await load() } }
+    }
+
+    static func place(_ parcelID: String, in response: ParcelsResponse, blockID: String) -> ParcelInBlock? {
+        response.parcels.first { $0.id == parcelID }.map { ParcelInBlock(locationID: blockID, parcel: $0) }
+    }
+
+    private func load() async {
+        await CachedResource.loadShowingCacheFirst(LocationsAPI.parcelsPath(blockID)) {
+            try await LocationsAPI.decodeParcels(from: $0)
+        } publish: { state = $0 }
     }
 }
 

@@ -75,6 +75,9 @@ enum AppRoute: Hashable, Sendable {
     /// «Всички на картата» in «По землища» (#807): one землище's fields on
     /// the map, from every block they are in.
     case districtMap(title: String, fieldIDs: [String])
+    /// A field's row in «По землища»: its history, in its block. The report
+    /// names the field and the block; the outline is read on the way in.
+    case parcelInBlockID(parcelID: String, name: String, blockID: String)
     /// «Публичен профил», the farm's page as its admins edit it, from the
     /// publish prompt on «Дом» (#2782). Admin's own row pushes it with a
     /// link of its own; this is the way in from another stack.
@@ -102,6 +105,7 @@ enum AppRoute: Hashable, Sendable {
         case .stockProductID(let id): hasher.combine("stockProductID"); hasher.combine(id)
         case .directConversation(let id, _): hasher.combine("directConversation"); hasher.combine(id)
         case .districtMap(let title, let ids): hasher.combine("districtMap"); hasher.combine(title); hasher.combine(ids)
+        case .parcelInBlockID(let id, _, let blockID): hasher.combine("parcelInBlockID"); hasher.combine(id); hasher.combine(blockID)
         case .publicProfileEditor: hasher.combine("publicProfileEditor")
         }
     }
@@ -129,7 +133,7 @@ enum AppRoute: Hashable, Sendable {
         // sheet, not a tab.
         case .machineID: .locations
         case .stockProductID: .inventory
-        case .districtMap: .locations
+        case .districtMap, .parcelInBlockID: .locations
         // Asked for on «Дом», and never opened from a link.
         case .publicProfileEditor: .dashboard
         }
@@ -172,6 +176,8 @@ enum AppRoute: Hashable, Sendable {
         case .stockProductID(let id): StockProductLinkView(id: id)
         case .directConversation(let id, let title): DirectConversationView(conversationID: id, title: title)
         case .districtMap(let title, let ids): DistrictFieldsMap(title: title, fieldIDs: Set(ids))
+        case .parcelInBlockID(let id, let name, let blockID):
+            ParcelInBlockLinkView(parcelID: id, name: name, blockID: blockID)
         case .publicProfileEditor: PublicProfileView()
         }
     }

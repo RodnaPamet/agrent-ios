@@ -2837,8 +2837,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 ### Matched — a землище's parcels open (owner, 2026-12-26)
 
-- «Карта» → «По землища» → «Всички на картата»: a parcel's row and its shape on
-  the map open its history, as on a block's own map.
+- «Карта» → «По землища»: a parcel's row opens its history, as on a block's own
+  map. So do its row and its shape on «Всички на картата».
 
 ### Matched — one product or one expense, by name (2026-12-26, agri-saas #3927)
 

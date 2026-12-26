@@ -75,6 +75,21 @@ final class FieldsByDistrictTests: XCTestCase {
         XCTAssertEqual(recordIn, ParcelInBlock(locationID: "l1", parcel: parcel))
     }
 
+    /// A row of the list opens it too: the report names the field and its block,
+    /// and the block's parcels give the outline.
+    func testARowOfTheListOpensTheHistoryInItsBlock() throws {
+        let report = try JSONDecoder().decode(FieldsByDistrict.self, from: Data(Self.json.utf8))
+        guard case .parcelInBlockID(let id, let name, let blockID)
+                = FieldsByDistrictView.history(of: report.districts[0].fields[1]) else { return XCTFail("not the history") }
+        XCTAssertEqual([id, name, blockID], ["p2", "Долната", "l1"])
+
+        let block = try JSONDecoder().decode(ParcelsResponse.self, from: Data(
+            #"{"locationId":"l1","parcels":[{"id":"p1","name":"99871.1.1"},{"id":"p2","name":"99871.2.1"}]}"#.utf8))
+        XCTAssertEqual(ParcelInBlockLinkView.place("p2", in: block, blockID: "l1"),
+                       ParcelInBlock(locationID: "l1", parcel: block.parcels[1]))
+        XCTAssertNil(ParcelInBlockLinkView.place("gone", in: block, blockID: "l1"), "its history still opens")
+    }
+
     /// The row and the shape are both a way in, and the treated parcels' map,
     /// which is the same screen, still only shows.
     func testBothTheRowAndTheShapeOpenIt() throws {
