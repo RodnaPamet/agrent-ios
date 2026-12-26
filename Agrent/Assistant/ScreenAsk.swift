@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// The filters the assistant opened a screen with (#909): «покажи
