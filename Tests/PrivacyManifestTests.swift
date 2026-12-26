@@ -52,7 +52,9 @@ final class PrivacyManifestTests: XCTestCase {
             "NSPrivacyCollectedDataTypeOtherFinancialInfo",
             "NSPrivacyCollectedDataTypeOtherUserContent",
             "NSPrivacyCollectedDataTypePerformanceData",
+            "NSPrivacyCollectedDataTypePhoneNumber",
             "NSPrivacyCollectedDataTypePhotosorVideos",
+            "NSPrivacyCollectedDataTypePhysicalAddress",
             "NSPrivacyCollectedDataTypePreciseLocation",
             "NSPrivacyCollectedDataTypeProductInteraction",
             "NSPrivacyCollectedDataTypeUserID",
@@ -107,6 +109,15 @@ final class PrivacyManifestTests: XCTestCase {
         // sent only when they post it.
         let channels = try read("Agrent/Channels/ChannelsAPI.swift")
         XCTAssertTrue(channels.contains("static func postMedia"), "positive control: the media upload moved")
+        // A landowner's phone and address, on the website's page this app opens.
+        let webPages = try read("Agrent/Assistant/AssistantWebScreen.swift")
+        XCTAssertTrue(webPages.contains("case landOwners"), "positive control: the landowners' page moved")
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypePhoneNumber"))
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypePhysicalAddress"))
+
+        // And a question spoken to Агрент (#943), which goes on to Google.
+        let voice = try read("Agrent/Assistant/Voice/VoiceAPI.swift")
+        XCTAssertTrue(voice.contains("postSound(transcribePath"), "positive control: the dictation upload moved")
         XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeAudioData"))
 
         // The name a person publishes for «Канали» and personal messages

@@ -15,4 +15,12 @@ struct WeatherPoint: Identifiable, Equatable {
         }
         return "\(block), центъра на картата"
     }
+
+    /// The middle of the map, ROUNDED as the phone's position is: right after
+    /// «Моето местоположение» the two are the same point, and that one leaves
+    /// the phone only rounded. Named by the exact point, here on the phone.
+    static func mapCentre(_ centre: CLLocationCoordinate2D, parcels: [Parcel], block: String) -> WeatherPoint {
+        WeatherPoint(place: place(at: centre, parcels: parcels, block: block),
+                     latitude: WeatherPlace.rounded(centre.latitude), longitude: WeatherPlace.rounded(centre.longitude))
+    }
 }

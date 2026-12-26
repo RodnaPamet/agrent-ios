@@ -2236,6 +2236,7 @@ be read outdoors fails before any parity gap matters.
   - **Not checked on a phone yet:** the sliding under a finger beside the hold that reads a value, and how each sky looks.
 - **Required attribution:** Apple Weather's mark and its sources' link.
 - **What leaves the phone:** the place's coordinates, a block's or a землище's, go to Apple's weather service and, for the rain by the day, to Open-Meteo. The device's position goes only from «Дом», rounded to about 5 km (`WeatherPlace`).
+- **From a block's map** (2026-12-26): «Времето» asks about the middle of the map, now rounded to the same 5 km as the phone's position. Right after «Моето местоположение» the two were the same point, and it went to Apple exact.
 - **Owner step:** WeatherKit ticked under both Capabilities and App Services for `bg.agrent.app`. Until then, a TestFlight archive with the entitlement cannot be signed.
 ### Built — «Вятър и налягане», an Open-Meteo map (owner, 2026-11-06)
 

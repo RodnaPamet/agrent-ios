@@ -36,4 +36,21 @@ final class WeatherPointTests: XCTestCase {
         XCTAssertEqual(WeatherPoint.place(at: at(42.5, 26.5), parcels: parcels, block: "Блок А"),
                        "Блок А, центъра на картата")
     }
+
+    /// After «Моето местоположение» the map's middle IS the phone, so the
+    /// weather gets it as rounded as the phone's own position. The name still
+    /// comes from the exact point.
+    func testTheMapsCentreLeavesThePhoneRounded() throws {
+        let centre = CLLocationCoordinate2D(latitude: 42.51234, longitude: 27.48765)
+        let point = WeatherPoint.mapCentre(centre, parcels: [], block: "Блок А")
+        XCTAssertEqual(point.latitude, WeatherPlace.rounded(42.51234))
+        XCTAssertEqual(point.longitude, WeatherPlace.rounded(27.48765))
+        XCTAssertNotEqual(point.latitude, centre.latitude)
+        XCTAssertEqual(point.place, "Блок А, центъра на картата")
+
+        let map = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Locations/ParcelMapView.swift"), encoding: .utf8)
+        XCTAssertTrue(map.contains("WeatherPoint.mapCentre("), "the block's map asks for the rounded point")
+        XCTAssertFalse(map.contains("WeatherPoint(place:"), "the block's map builds an unrounded point")
+    }
 }
