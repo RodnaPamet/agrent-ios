@@ -175,7 +175,7 @@ struct NewListingView: View {
         return own.isEmpty || known.contains(own) ? known : known + [own]
     }
 
-    static func regionName(_ code: String) -> String { BulgarianRegion.name(code: code) ?? code }
+    static func oblast(_ code: String) -> String { BulgarianRegion.name(code: code) ?? code }
 
     /// An edited listing's stored expiry, while the form still holds its
     /// day: the server's own instant, to go back as it came. Re-deriving it
@@ -313,9 +313,9 @@ struct NewListingView: View {
 
                 Section {
                     PagePicker("Област", english: "Region", selection: $regionCode,
-                               value: regionCode.isEmpty ? "Изберете" : Self.regionName(regionCode),
+                               value: regionCode.isEmpty ? "Изберете" : Self.oblast(regionCode),
                                choices: Self.regionCodes(with: regionCode).map {
-                                   PickerChoice(value: $0, label: Self.regionName($0))
+                                   PickerChoice(value: $0, label: Self.oblast($0))
                                })
                 }
 

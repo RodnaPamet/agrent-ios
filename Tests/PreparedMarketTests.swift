@@ -61,8 +61,8 @@ final class PreparedMarketTests: XCTestCase {
     func testTheRegionIsChosenByName() {
         let codes = NewListingView.regionCodes(with: "BG-15")
         XCTAssertEqual(codes.count, 28)
-        XCTAssertEqual(codes.first.map(NewListingView.regionName), "Благоевград")
-        XCTAssertEqual(NewListingView.regionName("BG-15"), "Плевен")
+        XCTAssertEqual(codes.first.map(NewListingView.oblast), "Благоевград")
+        XCTAssertEqual(NewListingView.oblast("BG-15"), "Плевен")
         XCTAssertEqual(NewListingView.regionCodes(with: "BG-PVN").last, "BG-PVN")
         XCTAssertEqual(NewListingView.regionCodes(with: "").count, 28)
     }
