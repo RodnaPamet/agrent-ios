@@ -57,6 +57,12 @@ final class VoiceNoteRecorder {
 
     static var limit: TimeInterval { TimeInterval(ChannelMedia.maxVoiceMs) / 1000 }
 
+    /// How long this one may be: a channel's two minutes, or less.
+    @ObservationIgnored private let longest: TimeInterval
+    @ObservationIgnored var endedByItself: (() -> Void)?
+
+    init(limit: TimeInterval = VoiceNoteRecorder.limit) { longest = limit }
+
     func start() async {
         guard await AVAudioApplication.requestRecordPermission() else {
             state = .denied
@@ -74,7 +80,7 @@ final class VoiceNoteRecorder {
                 attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
             try? FileManager.default.removeItem(at: url)
             let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
-            guard recorder.record(forDuration: Self.limit) else {
+            guard recorder.record(forDuration: longest) else {
                 state = .failed("Записът не може да започне.")
                 return
             }
@@ -99,6 +105,7 @@ final class VoiceNoteRecorder {
                     self.elapsed = recorder.currentTime
                 } else {
                     self.finish()
+                    self.endedByItself?()
                     return
                 }
             }
@@ -135,6 +142,12 @@ final class VoiceNoteRecorder {
         return ChannelMedia(kind: .voice(durationMs: ms), data: data)
     }
 
+    /// The recording's bytes, for dictation: read, sent and thrown away.
+    func sound() -> Data? {
+        guard case .recorded = state, let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        return data
+    }
+
     var recordingURL: URL? { if case .recorded = state { url } else { nil } }
 
     func discard() {
@@ -146,6 +159,8 @@ final class VoiceNoteRecorder {
         state = .idle
     }
 }
+
+extension VoiceNoteRecorder: DictationRecorder {}
 
 /// Plays a voice note — a recording about to be sent, or one fetched from a
 /// post. One at a time; pausing keeps the place.

@@ -857,6 +857,12 @@ actor APIClient {
                        idempotencyKey: idempotencyKey)
     }
 
+    /// A recording as the body itself (#912): the route reads the bytes, not a
+    /// form. No idempotency key: it writes nothing.
+    func postSound(_ path: String, body: Data) async throws -> Data {
+        try await send(path: path, method: "POST", body: body, idempotencyKey: nil, contentType: "audio/mp4")
+    }
+
     /// PATCH a body that is ALREADY ENCODED, under the optimistic lock.
     ///
     /// The parcel-line mark (agrent-ios#138), live and replayed: the outbox

@@ -319,6 +319,13 @@ enum UserMessage {
             // the provider the server names.
             guard let provider = params?["provider"], !provider.isEmpty else { return nil }
             return "Първо включете „Асистентът да вижда данните на стопанството“ в „Профил“ → „Функции с изкуствен интелект“. Тази функция изпраща данни на стопанството на нашия доставчик на ИИ, \(provider)."
+        case "VOICE_LIMIT_REACHED":
+            // Whose time it is, because the two come back at different times.
+            switch params?["reason"] {
+            case "person_day": return "Използвахте времето си за диктуване за днес. Напишете текста."
+            case "farm_month": return "Стопанството използва времето за диктуване за този месец. Напишете текста."
+            default: return nil
+            }
         case "MODULE_DISABLED":
             // `params.reason` says which half of AVAILABLE refused (agri-saas
             // #1688): the remedies differ, and only "tenant" has someone who
@@ -1383,6 +1390,17 @@ enum UserMessage {
         // An invoice read into expenses (#482, agri-saas invoice-scan), in
         // the server catalogue's words: shown to an `en` account, since the
         // server sends a `bg` one these itself.
+        // Dictation (#912, agri-saas #3902), in the server's words.
+        "VOICE_CONSENT_REQUIRED": "Първо се съгласете гласът Ви да се изпраща за разпознаване.",
+        "VOICE_CONSENT_NOT_GIVEN": "Диктуването иска Вашето съгласие.",
+        "VOICE_CONSENT_VERSION_MISMATCH": "Текстът на съгласието е обновен. Обновете приложението, за да го прочетете и потвърдите.",
+        "VOICE_DISABLED_FOR_FARM": "Диктуването е изключено за това стопанство. Собственикът може да го включи.",
+        "VOICE_FORMAT_NOT_SUPPORTED": "Този запис не може да бъде разчетен. Запишете отново.",
+        "VOICE_LIMIT_REACHED": "Времето за диктуване свърши. Напишете текста.",
+        "VOICE_SERVICE_FAILED": "Услугата за диктуване не отговаря в момента. Опитайте след малко или напишете текста.",
+        "VOICE_TOO_LARGE": "Записът е твърде голям. Кажете го по-кратко.",
+        "VOICE_TOO_LONG": "Записът е твърде дълъг. Кажете го на части.",
+        "VOICE_UNAVAILABLE": "Диктуването не е включено тук. Напишете текста.",
         "INVOICE_SCAN_INPUT_AMBIGUOUS": "Изпратете или файла с фактурата, или номера на вече качен файл, но не и двете.",
         // Not read as an invoice: a better photo helps.
         // A delivery note read into deliveries (agri-saas #3899).

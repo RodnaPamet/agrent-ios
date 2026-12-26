@@ -26,12 +26,15 @@ struct AssistantSheet: View {
     var incoming: IncomingFiles? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingSoilGuide = false
     @State private var webPage: OpenedWebPage?
     /// An expense asked for by name (agri-saas #3927).
     @State private var openedCost: OpenedCost?
     /// The file on the paperclip (#911).
     @State private var attachment = AttachmentStore()
+    /// Speaking instead of typing (#912).
+    @State private var dictation = VoiceDictation()
     @State private var people = CurrentUserStore.shared
     @State private var consent = AIConsent.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
@@ -170,6 +173,11 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
+        .sheet(isPresented: $dictation.asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
+        .task { await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag)) }
+        // Nothing is listened to from the background, nor after the chat closed.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { dictation.cancel() } }
+        .onDisappear { dictation.cancel() }
         .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
         .onAppear {
             leavingForPage = false
@@ -286,7 +294,7 @@ struct AssistantSheet: View {
     private var composer: some View {
         AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
                           letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
-                          attach: attach)
+                          attach: attach, dictation: dictation)
     }
 
     /// The suggested questions are the app's own words and are answered from
