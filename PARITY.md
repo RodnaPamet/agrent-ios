@@ -1964,7 +1964,7 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
 - The server's sums over the land from the parcels' boundaries, per crop. The
   redistributive payment is for the first 300 дка of the farm, shared between
   the crops by area. An estimate: in no net worth, value or margin.
-- The website has the figures in the same answer and does not show them yet.
+- The website shows the same line since the same evening.
 
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
