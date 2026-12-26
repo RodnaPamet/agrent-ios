@@ -132,7 +132,7 @@ final class AIVoiceTests: XCTestCase {
         }
         XCTAssertFalse(try source("Admin/AdminView.swift").contains("FarmVoiceRows"))
         let page = try source("Assistant/AssistantSheet.swift")
-        XCTAssertTrue(page.contains("AssistantSettingsButton(open: $showingSettings)"))
+        XCTAssertTrue(page.contains("BarActions([offersSettings ? AssistantSettingsSheet.gear($showingSettings) : nil])"))
         // Over the question «do you agree to AI» too: who has not agreed can
         // still turn the farm's voice off.
         XCTAssertTrue(page.contains("AIConsentGate(settings: offersSettings ? $showingSettings : nil)"))

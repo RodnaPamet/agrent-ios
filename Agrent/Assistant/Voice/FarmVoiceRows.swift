@@ -12,6 +12,13 @@ struct AssistantSettingsSheet: View {
         flagOn && person?.permissions?.canAdmin == true
     }
 
+    static func gear(_ open: Binding<Bool>) -> BarAction {
+        BarAction(VoiceText.assistantSettings, systemImage: "gearshape",
+                  spoken: A11y.spokenNames(VoiceText.settings, VoiceText.assistantSettings, "Settings")) {
+            open.wrappedValue = true
+        }
+    }
+
     var body: some View {
         NavigationStack {
             PageForm { FarmVoiceRows() }
@@ -19,16 +26,6 @@ struct AssistantSettingsSheet: View {
                 .floatingClose { dismiss() }
         }
         .closesForRoutes()
-    }
-}
-
-struct AssistantSettingsButton: View {
-    @Binding var open: Bool
-
-    var body: some View {
-        Button(VoiceText.assistantSettings, systemImage: "gearshape") { open = true }
-            .labelStyle(.iconOnly)
-            .accessibilityInputLabels(A11y.spokenNames(VoiceText.settings, VoiceText.assistantSettings, "Settings"))
     }
 }
 

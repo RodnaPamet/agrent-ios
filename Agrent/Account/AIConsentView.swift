@@ -148,11 +148,7 @@ struct AIConsentGate<Content: View>: View {
                         AIConsentSections(notNow: { dismiss() })
                     }
                     .inlineTitle(AIConsentText.title)
-                    .toolbar {
-                        if let settings {
-                            ToolbarItem(placement: .primaryAction) { AssistantSettingsButton(open: settings) }
-                        }
-                    }
+                    .toolbar { BarActions([settings.map { AssistantSettingsSheet.gear($0) }]) }
                     .floatingClose { dismiss() }
                 }
                 .interactiveDismissDisabled(consent.saving)

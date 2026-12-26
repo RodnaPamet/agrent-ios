@@ -161,18 +161,16 @@ struct AssistantSheet: View {
                         .labelStyle(.iconOnly)
                         .accessibilityInputLabels(A11y.spokenNames(FloatingCornerButton.close, "Close"))
                 }
+                BarActions([offersSettings ? AssistantSettingsSheet.gear($showingSettings) : nil])
                 // A fresh conversation: the next question no longer follows
-                // the ones on screen (#507). The server keeps them all.
+                // the ones on screen (#507). The server keeps them all. A «+»,
+                // last, as on every screen (#846), so the gear beside it is not
+                // put behind «⋯».
                 if !store.turns.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(AssistantText.newConversation, systemImage: "square.and.pencil") {
-                            store.newConversation()
-                        }
-                        .accessibilityInputLabels(A11y.spokenNames(AssistantText.newConversation, "New conversation"))
+                    ScreenAction(title: AssistantText.newConversation,
+                                 spoken: A11y.spokenNames(AssistantText.newConversation, "New conversation")) {
+                        store.newConversation()
                     }
-                }
-                if offersSettings {
-                    ToolbarItem(placement: .primaryAction) { AssistantSettingsButton(open: $showingSettings) }
                 }
             }
         }
