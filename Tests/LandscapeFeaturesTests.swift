@@ -18,6 +18,21 @@ final class LandscapeFeaturesTests: XCTestCase {
         "areaM2":300,"lengthM":80,"widthM":4,"maxHeightM":3,"imageryDate":null,"source":"farmer"}]}
     """#
 
+    /// Folded until the title is pressed (owner, 2026-12-26), and what a
+    /// button of the section could not do is said either way.
+    func testTheLandSectionsStartFolded() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Agrent/Locations")
+        for file in ["NitrateZoneSection.swift", "LandscapeFeaturesSection.swift"] {
+            let source = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(source.contains("@State private var open = false"), file)
+            XCTAssertTrue(source.contains("FoldingTitle("), file)
+        }
+        let landscape = try String(contentsOf: folder.appendingPathComponent("LandscapeFeaturesSection.swift"), encoding: .utf8)
+        let body = try XCTUnwrap(landscape.components(separatedBy: "private var details").first)
+        XCTAssertTrue(body.contains("if let failure = store.failure"), "a refusal would be hidden with the section")
+    }
+
     private func answer() async throws -> ParcelLandscapeFeatures {
         try await LandscapeFeaturesAPI.decode(from: Data(json.utf8))
     }

@@ -29,6 +29,13 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// block of its own until 2026-12-26, when the owner moved it to the
     /// weather page; a saved arrangement that still names it drops it.
     case weather
+    /// The weather page's wind and rain, for whoever wants them on «Дом» too
+    /// (owner, 2026-12-26). Off until added. Not named `rainfall`: an old
+    /// arrangement still holds that name, and the rain left «Дом» for everyone
+    /// the same morning.
+    case windByHour
+    case rainByHour
+    case rainByDay
     case briefing
     case grainPrice
     /// «Разходи» (#715): this campaign's costs, with a graph by month and
@@ -54,6 +61,9 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .news: "Новини"
         case .weather: "Времето"
+        case .windByHour: "Вятър, 48 часа"
+        case .rainByHour: "Валежи по часове, мм"
+        case .rainByDay: "Валежи по дни, мм"
         case .briefing: "Сателитно обобщение"
         case .grainPrice: "Цени на моите култури"
         case .costs: "Разходи"
@@ -73,6 +83,9 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .news: "newspaper"
         case .weather: "cloud.sun"
+        case .windByHour: "wind"
+        case .rainByHour: "cloud.rain"
+        case .rainByDay: "drop"
         case .briefing: "sparkles"
         case .grainPrice: "chart.line.uptrend.xyaxis"
         case .costs: "eurosign.circle"
@@ -109,8 +122,8 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .costs: .calculator
         case .news: .news
-        case .weather, .briefing, .grainPrice, .mzhDocuments, .campaign, .journal,
-             .taskTrend, .tasks, .lowStock, .achievements: nil
+        case .weather, .windByHour, .rainByHour, .rainByDay, .briefing, .grainPrice, .mzhDocuments, .campaign,
+             .journal, .taskTrend, .tasks, .lowStock, .achievements: nil
         // «Борса», where the inbox and the channels live. The server says a
         // flag is off through each block's `state`, but it refuses
         // `/dashboard/home` outright to a MECHANISATOR (`isOperatorAllowedPath`
@@ -172,7 +185,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .journal: "JOURNAL"
         case .lowStock: "INVENTORY"
         case .costs: "GRAIN"
-        case .news, .weather, .briefing, .grainPrice, .mzhDocuments, .campaign,
+        case .news, .weather, .windByHour, .rainByHour, .rainByDay, .briefing, .grainPrice, .mzhDocuments, .campaign,
              .taskTrend, .tasks, .achievements: nil
         // Their gating is in the server's `state`, which says it better.
         case .awaitingAnswer, .topThreads: nil
@@ -198,7 +211,8 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// onto it once (`DashboardPreferences`); the briefing, the journal, the
     /// task trend, low stock and achievements stay off and in the picker.
     ///
-    /// The rainfall left it on 2026-12-26, for the weather page (owner).
+    /// The rainfall left it on 2026-12-26, for the weather page (owner), and
+    /// is offered in the picker with the wind since the same evening.
     ///
     /// P10.4's two joined it on 2026-12-21 (owner ruling): what waits for
     /// the person's answer right under the news, the channels' busiest
@@ -208,6 +222,9 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         .news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
         .costs, .mzhDocuments, .campaign, .tasks,
     ]
+
+    /// The blocks of one forecast, for one place.
+    static let weatherBlocks: Set<DashboardBlock> = [.weather, .windByHour, .rainByHour, .rainByDay]
 
     /// P10.4's blocks, which `/dashboard/home` answers for.
     static let homeBlocks: Set<DashboardBlock> = [.awaitingAnswer, .topThreads]

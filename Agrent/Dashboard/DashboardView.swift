@@ -276,6 +276,8 @@ struct DashboardView: View {
         // From the moment it is asked for, so choosing a place does not
         // take the block, and the dropdown with it, off the screen.
         case .weather: store.place != nil || store.weather.isFailed
+        case .windByHour, .rainByHour: store.weather.isFailed ? leadsWeather(block) : store.place != nil
+        case .rainByDay: store.place != nil || (store.weather.isFailed && leadsWeather(block))
         case .grainPrice: !store.cropTiles.isEmpty
         // Nothing to say until МЗХ's bulletin carries a progress table: a
         // failed read hides too, since a national figure is not the farm's.
@@ -322,6 +324,8 @@ struct DashboardView: View {
         case .mzhDocuments: mzhSection
         case .briefing: briefingSection
         case .weather: weatherSection
+        case .windByHour, .rainByHour: hourlySection(block)
+        case .rainByDay: rainByDaySection
         case .grainPrice: priceSection
         case .campaign: campaignSection
         case .journal: journalSection
@@ -557,7 +561,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var weatherSection: some View {
         if let report = store.weather.value {
-            blockSection(DashboardBlock.weather.label, opens: openWeather, places: shownPlaces) {
+            blockSection(DashboardBlock.weather.label, opens: openWeather, places: places(for: .weather)) {
                 // No tap on the card itself (#733): the curve and the title
                 // open the weather; the days under the curve scroll.
                 WeatherCard(report: report, place: weatherPlaces.title, onTap: openWeather)
@@ -569,12 +573,12 @@ struct DashboardView: View {
                     .pageRow()
             }
         } else if store.weather.isFailed {
-            blockSection(DashboardBlock.weather.label, opens: nil, places: shownPlaces) {
+            blockSection(DashboardBlock.weather.label, opens: nil, places: places(for: .weather)) {
                 Text(store.weather.failureText ?? DashboardWords.noPlace)
                     .font(.footnote).foregroundStyle(Palette.secondaryText).leadsBlock().pageRow()
             }
         } else if store.place != nil {
-            blockSection(DashboardBlock.weather.label, opens: nil, places: shownPlaces) {
+            blockSection(DashboardBlock.weather.label, opens: nil, places: places(for: .weather)) {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .accessibilityLabel("Зареждане на времето")
@@ -582,6 +586,81 @@ struct DashboardView: View {
                     .pageRow()
             }
         }
+    }
+
+    /// The wind or the rain by the hour, from the forecast «Времето» shows.
+    @ViewBuilder
+    private func hourlySection(_ block: DashboardBlock) -> some View {
+        if let report = store.weather.value {
+            if !report.hours.isEmpty {
+                blockSection(block.label, opens: openWeather, places: places(for: block)) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if block == .windByHour {
+                            WindChart(hours: Array(report.hours.prefix(WindChart.hours)))
+                        } else {
+                            RainChart(hours: report.hours)
+                        }
+                        // Apple asks for its mark beside its data, and «Времето»
+                        // may be off or a screen away.
+                        WeatherAttribution(attribution: report.attribution)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    .leadsBlock()
+                    .pageRow()
+                }
+            }
+        } else if store.weather.isFailed {
+            if leadsWeather(block) { weatherNote(block, store.weather.failureText ?? DashboardWords.noPlace) }
+        } else if store.place != nil {
+            weatherWait(block)
+        }
+    }
+
+    @ViewBuilder
+    private var rainByDaySection: some View {
+        if let rainfall = store.rainfall.value {
+            blockSection(DashboardBlock.rainByDay.label, opens: openWeather, places: places(for: .rainByDay)) {
+                RainfallChart(rainfall: rainfall)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                    .leadsBlock()
+                    .pageRow()
+            }
+        } else if store.rainfall.isFailed {
+            weatherNote(.rainByDay, store.rainfall.failureText ?? RainfallWords.failed)
+        } else if store.place != nil {
+            weatherWait(.rainByDay)
+        } else if store.weather.isFailed, leadsWeather(.rainByDay) {
+            weatherNote(.rainByDay, store.weather.failureText ?? DashboardWords.noPlace)
+        }
+    }
+
+    private func weatherNote(_ block: DashboardBlock, _ text: String) -> some View {
+        blockSection(block.label, opens: nil, places: places(for: block)) {
+            Text(text).font(.footnote).foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true).leadsBlock().pageRow()
+        }
+    }
+
+    private func weatherWait(_ block: DashboardBlock) -> some View {
+        blockSection(block.label, opens: nil, places: places(for: block)) {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .accessibilityLabel("Зареждане на времето")
+                .leadsBlock()
+                .pageRow()
+        }
+    }
+
+    /// The first weather block on the screen. It carries the dropdown of
+    /// places and says what went wrong, once for all of them.
+    private func leadsWeather(_ block: DashboardBlock) -> Bool {
+        preferences.shown(in: tabs.permitted).first(where: DashboardBlock.weatherBlocks.contains) == block
+    }
+
+    private func places(for block: DashboardBlock) -> WeatherPlacePicker.Choices? {
+        leadsWeather(block) ? shownPlaces : nil
     }
 
     /// «Около вас» and the farm's землища, over the store's one choice.

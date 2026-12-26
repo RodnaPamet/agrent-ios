@@ -2196,6 +2196,11 @@ be read outdoors fails before any parity gap matters.
 - **Fixtures** are EUR.
 - **What still shows another currency on the phone, and why:** data the server still holds in it. A cost total can read «… EUR и … BGN», and a Тенденции series can be quoted in leva. Neither is a conversion. Both go when the server holds nothing but EUR, which is backend 1's audit: every route, string, PDF and stored row, plus the invoice scan's original-in-leva note. Any rewrite of stored amounts needs the owner's direct OK.
 
+### Matched — a землище's parcels open (owner, 2026-12-26)
+
+- «Карта» → «По землища»: a parcel's row opens its history, as on a block's own
+  map. So do its row and its shape on «Всички на картата».
+
 ### Built — «Времето» on a block's map (owner, 2026-11-06, #551)
 
 "Add a weather button to the locations map - it needs to show the winds and the cyclones dynamics."
@@ -2814,6 +2819,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   that corner belongs to the conversation.
 - **Its voice** is the server's (agri-saas #3969): the answer first, briefly.
 
+### The phone first — wind and rain as blocks of «Дом» (owner, 2026-12-26)
+
+- «Вятър, 48 часа», «Валежи по часове» and «Валежи по дни» can be added under
+  «Още блокове», with the weather page's own charts and the same place. Off until
+  added.
+
 ### Matched — a table into the farm (2026-12-26, #934)
 
 - **«От таблица»**: a .xlsx or .csv on the paperclip, or opened with Agrent,
@@ -2835,10 +2846,10 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - A pack or a table is an export and asks for that right; a saved document asks
   for its own. What was opened is removed when it is closed.
 
-### Matched — a землище's parcels open (owner, 2026-12-26)
+### The phone first — two sections of a parcel's «История» are folded (owner, 2026-12-26)
 
-- «Карта» → «По землища»: a parcel's row opens its history, as on a block's own
-  map. So do its row and its shape on «Всички на картата».
+- «Нитратно уязвима зона» and «Елементи на ландшафта (ДЗЕС 8)» open and close
+  by their titles. On the website they are always open.
 
 ### Matched — one product or one expense, by name (2026-12-26, agri-saas #3927)
 
