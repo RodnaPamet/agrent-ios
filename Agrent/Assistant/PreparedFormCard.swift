@@ -41,6 +41,11 @@ struct PreparedFormCard: Equatable {
             icon = "checkmark.circle"
             spoken = "Завърши"
             note = AssistantText.preparedTaskCloseNote(fields.task?.label ?? "")
+        case .taskComment(let fields):
+            title = AssistantText.openTaskComment
+            icon = "text.bubble"
+            spoken = "Коментар"
+            note = AssistantText.preparedTaskCloseNote(fields.task?.label ?? "")
         case .listing(let fields):
             title = AssistantText.openListing
             icon = "arrow.left.arrow.right"
@@ -90,6 +95,7 @@ struct PreparedFormCard: Equatable {
         case .weeds(let fields): "плевели" + place(fields.parcel)
         case .cropSeason(let fields): "култура" + place(fields.parcel)
         case .taskClose(let fields): fields.task?.label ?? "задача"
+        case .taskComment(let fields): "коментар към „\(fields.task?.label ?? "")“"
         case .listing(let fields): name(fields)
         case .insurance(let fields): "застраховка" + place(fields.parcel)
         case .offerRequest(let fields): fields.offer.map { "заявка до „\($0.said)“" } ?? "заявка"

@@ -55,7 +55,7 @@ final class StockReceiptProposalTests: XCTestCase {
     private static let webForms = PreparedWebForm.Form.allCases.map { "page_form.\($0.rawValue)" }.joined(separator: ", ")
 
     private static let promised = "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, "
-        + "crop_season, task_close, listing, insurance, offer_request, message, message.listing, message.thread, "
+        + "crop_season, task_close, task_comment, listing, insurance, offer_request, message, message.listing, message.thread, "
         + "message.conversation, message.channel, change.task, change.expense, change.product, change.listing, "
         + "change.stock_count, change.diary_record, page_form, " + webForms
 
@@ -71,8 +71,9 @@ final class StockReceiptProposalTests: XCTestCase {
         // `files` promises every download is: `AssistantDocumentTests`.
         // `change.…` names a record, not a kind: `PreparedChangeTests`. A web
         // form without its page is no form: `FarmWebTests`. Nor is a message
-        // without its text or its reader: `PreparedMarketTests`.
-        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && !["page_form", "message"].contains(kind) && !kind.contains(".") {
+        // without its text or its reader: `PreparedMarketTests`, nor a comment
+        // without its text: `OneTapTests`.
+        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && !["page_form", "message", "task_comment"].contains(kind) && !kind.contains(".") {
             let read = try proposal(#"{"kind":"\#(kind)","draft":{}}"#)
             XCTAssertNotNil(read.draft, "\(kind) is promised and not opened")
         }

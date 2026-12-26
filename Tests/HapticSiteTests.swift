@@ -203,6 +203,7 @@ final class HapticSiteTests: XCTestCase {
             "Agrent/Admin/FarmProfileView.swift": 2,          // page: saved; editor: refused
             "Agrent/Tasks/FieldOperationSection.swift": 1,    // parcel line marked / refused (#138)
             "Agrent/Journal/Treatment/TreatmentEntryFlow.swift": 1, // treatment recorded / refused (#293)
+            "Agrent/Assistant/AssistantSheet.swift": 1,       // one-tap save landed / refused (#907)
         ]
         var found: [String: Int] = [:]
         for (path, text) in try appSources() {
@@ -238,6 +239,10 @@ final class HapticSiteTests: XCTestCase {
             // #293: «Ново мероприятие» recorded, or refused on its last step.
             "Agrent/Journal/Treatment/TreatmentEntryFlow.swift save saved",
             "Agrent/Journal/Treatment/TreatmentEntryFlow.swift save refused",
+            // #907: «Запази» on a card in the conversation, five seconds after
+            // the tap; felt only while the conversation is on the screen.
+            "Agrent/Assistant/OneTap.swift commit saved",
+            "Agrent/Assistant/OneTap.swift commit refused",
         ]
         let regex = try NSRegularExpression(pattern: #"\w+\.(saved|refused)\(\)"#)
         var found: Set<String> = []

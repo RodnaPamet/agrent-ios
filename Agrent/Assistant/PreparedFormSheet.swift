@@ -29,7 +29,11 @@ struct PreparedFormSheet: View {
             }
         case .taskClose(let fields):
             if let task = fields.task {
-                PreparedTaskClose(taskID: task.id, answers: fields.answers, onSaved: onSaved)
+                PreparedTaskPage { TaskLinkView(id: task.id, closing: fields.answers, onClosed: onSaved) }
+            }
+        case .taskComment(let fields):
+            if let task = fields.task {
+                PreparedTaskPage { TaskLinkView(id: task.id, commenting: fields.text, onCommented: onSaved) }
             }
         case .listing(let fields):
             NewListingView(starting: fields.starting, onPosted: onSaved)
@@ -88,18 +92,16 @@ private struct PreparedCropSeason: View {
     }
 }
 
-/// The task with its closing form open over it, filled. It stays up once the
-/// task is closed: the page says so, and says it when the weeds did not reach
-/// every field.
-private struct PreparedTaskClose: View {
-    let taskID: String
-    let answers: TaskCloseAnswers
-    let onSaved: () -> Void
+/// The task's own page, with its closing form open over it, filled, or with a
+/// comment written in its box. It stays up once that is saved: the page says so,
+/// and says it when the weeds did not reach every field.
+private struct PreparedTaskPage<Page: View>: View {
+    @ViewBuilder let page: Page
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         RoutedStack {
-            TaskLinkView(id: taskID, closing: answers, onClosed: onSaved)
+            page
                 .floatingClose { dismiss() }
         }
         .environment(\.routedSurface, nil)

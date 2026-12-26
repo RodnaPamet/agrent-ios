@@ -200,6 +200,7 @@ enum AssistantText {
 
     // The forms that speak to somebody outside the farm: each says that the
     // person sends it, because nothing has gone yet.
+    static let openTaskComment = "Отвори коментара"
     static let openListing = "Отвори обявата"
     static func preparedListingNote(_ what: String) -> String { "„\(what)“. Проверете и публикувайте Вие." }
     static let openInsurance = "Отвори заявката"
