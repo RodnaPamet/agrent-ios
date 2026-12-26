@@ -2870,6 +2870,12 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   not be sent waits for «Изпрати пак».
 - The website has no microphone yet.
 
+### The phone first — one tap in the conversation (owner, 2026-12-26, #907)
+
+- A new task, a note on a field and a comment on a task are saved from the
+  conversation: «Запази», five seconds of «Отмени», then the request. The website
+  opens their forms. Everything else keeps its form on both.
+
 ### The phone first — Агрент speaks back (2026-12-26, #913)
 
 - **A question that was spoken is answered aloud**, and every answer has

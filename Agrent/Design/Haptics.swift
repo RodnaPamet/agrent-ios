@@ -50,6 +50,9 @@ import SwiftUI
 ///      and the sheet stays open on its saved screen rather than closing
 ///      onto a list that would show the new row. `.warning` for a refusal on
 ///      the last step, which keeps the person on it.
+///   7. A task, note or comment saved from the conversation (`AssistantSheet`
+///      ← `OneTapSaves`, #907). It lands five seconds after the tap, when the
+///      eye has moved on.
 ///
 /// The other writes — a cost, a listing, a journal entry, a product, an
 /// insurance request, a member invitation — close onto a list that shows the
