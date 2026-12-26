@@ -2864,3 +2864,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   it. A record still opens as a form to check and save.
 - Still to come: talking without touching the phone.
 
+### Matched — when each farm notifies the person (2026-12-26, #926)
+
+- «Профил» → «Кога да Ви известяваме»: at once, once a day or not at all, for
+  each farm, as on the web's profile (agri-saas #3923).
+

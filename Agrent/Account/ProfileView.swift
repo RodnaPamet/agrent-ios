@@ -141,6 +141,18 @@ struct ProfileView: View {
             }
             .pageRow()
 
+            // How each farm tells them (#926): the server's choice, on every
+            // device, where the switch above is this phone's.
+            Section {
+                NavigationLink {
+                    FarmNotificationsView().floatingBack()
+                } label: {
+                    Label(FarmNotificationsView.title, systemImage: "clock.badge")
+                }
+                .accessibilityInputLabels(A11y.spokenNames(FarmNotificationsView.title, "Кога", "When to notify"))
+            }
+            .pageRow()
+
             // The channels' morning recap (#620): the person's own, not a
             // farm's, and ADDITIVE, so it never reads as batching the
             // switch above. Drawn once `/me` says where it stands.

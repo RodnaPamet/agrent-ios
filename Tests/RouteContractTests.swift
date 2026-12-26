@@ -557,6 +557,7 @@ final class RouteContractTests: XCTestCase {
             ("VoiceAPI.swift", [VoiceAPI.transcribePath, VoiceAPI.farmPath, VoiceAPI.consentPath]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
+            ("FarmNotifications.swift", [FarmNotificationsAPI.path]),
             // «Напомняне за ЕПОРД», the person's own setting (#831, agri-saas #3654).
             ("EpordReminder.swift", [EpordReminderAPI.path]),
             // #611: «Лунен календар», agri-saas #3073.

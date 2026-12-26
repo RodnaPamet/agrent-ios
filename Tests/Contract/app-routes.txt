@@ -18,6 +18,7 @@
 /api/account/deletion/farms
 /api/account/deletion/handover
 /api/account/epord-reminder
+/api/account/notification-preferences
 /api/account/passkeys
 /api/account/passkeys/options
 /api/account/passkeys/{passkeyId}
