@@ -38,7 +38,7 @@ enum PriceChoice {
     /// Never ZarnoBorsa's FOB: that is what a buyer pays at Varna.
     private static func isFarmersPrice(_ series: PriceSeries) -> Bool {
         let unit = series.unit.trimmingCharacters(in: .whitespaces).lowercased()
-        return rank(series) != nil && series.region == "BG" && (unit == "t" || unit.hasSuffix("/t"))
+        return rank(series) != nil && series.region == "BG" && unit.split(separator: "/").last == "t"
             && (!series.isZarnoBorsa || series.stage == "EXW")
     }
 
