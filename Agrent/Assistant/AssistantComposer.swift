@@ -44,7 +44,10 @@ struct AssistantComposer: View {
         .padding(.bottom, 10)
         .background(Palette.Surface.page)
         .onChange(of: dictation.heard) {
-            if let words = dictation.takeHeard() { draft = VoiceDictation.joined(draft, words) }
+            guard let words = dictation.takeHeard() else { return }
+            let goes = VoiceDictation.goesByItself(over: draft)
+            draft = VoiceDictation.joined(draft, words)
+            if goes { send() }
         }
     }
 

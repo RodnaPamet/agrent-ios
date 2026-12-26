@@ -2845,11 +2845,22 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 ### The phone first — speaking to Агрент (2026-12-26, #912, agri-saas #3902)
 
 - **A microphone in the question's bar**: tap, speak up to a minute, tap «Готово».
-  The words land in the field, to be corrected and sent by the person.
+  The words are the question.
 - **Three switches**: `assistant.voice` for the installation, «Диктуване в
   стопанството» in Админ, and each person's own agreement, asked before their
   first recording and taken back in «Профил».
 - The recording is thrown away once read, cancelled or refused. One that could
   not be sent waits for «Изпрати пак».
 - The website has no microphone yet.
+
+### The phone first — Агрент speaks back (2026-12-26, #913)
+
+- **A question that was spoken is answered aloud** by the phone's own Bulgarian
+  voice, and every answer has «Прочети на глас». Units, money and dates are said
+  as words. Off in «Профил»; quiet while VoiceOver is on.
+- **An owner or administrator sees the microphone while the farm's switch is
+  off**, and can turn it on there.
+- **What was said is asked at once** (owner), unless something was typed before
+  it. A record still opens as a form to check and save.
+- Still to come: talking without touching the phone.
 

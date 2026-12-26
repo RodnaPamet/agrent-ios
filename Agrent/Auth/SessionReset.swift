@@ -214,6 +214,7 @@ enum SessionReset {
         // Whether this person agreed to AI processing (#852) is theirs.
         AIConsent.shared.reset()
         VoiceConsent.shared.reset()
+        AnswerSpeaker.shared.stop()
         // Usage events not yet sent were this person's (#493).
         UsageEvents.shared.reset()
         // A half-made farm's name does not stay on a shared phone after its

@@ -65,6 +65,7 @@ struct VoiceConsentSheet: View {
 /// «Диктуване с глас» in Профил: how the person takes the agreement back.
 /// Draws nothing until the server has said; Профил's own `.task` asks.
 struct VoiceConsentSettings: View {
+    @State private var speaksBack = AnswerSpeaker.speaksBack
     @State private var consent = VoiceConsent.shared
     @State private var flags = FeatureFlags.shared
     @State private var asking = false
@@ -76,6 +77,11 @@ struct VoiceConsentSettings: View {
                     get: { consent.given },
                     set: { on in if on { asking = true } else { Task { await consent.set(false) } } }))
                     .accessibilityInputLabels(A11y.spokenNames(VoiceText.personSwitch, "Диктуване", "Dictation"))
+                if AnswerSpeaker.voice() != nil {
+                    Toggle(VoiceText.speaksBack, isOn: $speaksBack)
+                        .onChange(of: speaksBack) { _, on in AnswerSpeaker.speaksBack = on }
+                        .accessibilityInputLabels(A11y.spokenNames(VoiceText.speaksBack, "Отговаряй с глас", "Speak back"))
+                }
             } footer: {
                 SectionFooter {
                     if !asking, let failure = consent.failure { Text(failure).foregroundStyle(Palette.error) }
