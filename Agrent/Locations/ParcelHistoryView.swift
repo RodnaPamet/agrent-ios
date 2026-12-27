@@ -250,7 +250,7 @@ struct ParcelHistoryView: View {
             case .yield: ParcelHistoryCopy.yieldAdd
             case .operation: "Ново мероприятие"
             case .weeds: ParcelHistoryCopy.weedsAdd
-            case .soil: SoilAnalysisSection.addTitle
+            case .soil: ParcelHistoryCopy.soilAdd
             case .task: "Нова задача"
             }
         }

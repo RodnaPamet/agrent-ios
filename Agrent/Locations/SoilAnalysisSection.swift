@@ -11,15 +11,12 @@ struct SoilAnalysisSection: View {
     let onAdd: () -> Void
     let onEdit: (SoilAnalysis) -> Void
 
-    static let title = "Почвен анализ"
-    static let addTitle = "Запиши почвен анализ"
-
     @State private var open = false
     @State private var opened: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            FoldingTitle(Self.title, font: ParcelHistoryCopy.sectionTitleFont, open: $open,
+            FoldingTitle(ParcelHistoryCopy.soil, font: ParcelHistoryCopy.sectionTitleFont, open: $open,
                          explains: ["Стойностите са от протоколите на лабораторията. Агрент не ги преизчислява и не дава норми за торене по тях."])
             if open {
                 if let newest = analyses.first {
@@ -36,7 +33,7 @@ struct SoilAnalysisSection: View {
                     Text(ParcelHistoryCopy.emptySection).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
                 if mayWrite {
-                    Button(Self.addTitle, systemImage: "plus", action: onAdd)
+                    Button(ParcelHistoryCopy.soilAdd, systemImage: "plus", action: onAdd)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Palette.Gold.text)
                         .buttonStyle(.borderless)

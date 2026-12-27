@@ -63,7 +63,7 @@ struct SoilAnalysisSheet: View {
                     }
                 }
             }
-            .inlineTitle(editing == nil ? SoilAnalysisSection.title : "Промени анализа")
+            .inlineTitle(editing == nil ? ParcelHistoryCopy.soil : "Промени анализа")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отказ") { dismiss() }
