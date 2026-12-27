@@ -69,6 +69,9 @@ final class LiveUpdates {
     /// Which `run` is current, so one that ends after a stop-and-start does
     /// not forget the newer one.
     private var generation = 0
+    /// A stream was open before, so there was a time nobody was listening: the
+    /// phone in a pocket, or a lost signal.
+    private var hasListened = false
 
     func start() {
         guard running == nil else { return }
@@ -87,13 +90,17 @@ final class LiveUpdates {
     }
 
     /// Part of `SessionReset`: the next account opens its own stream.
-    func reset() { stop() }
+    func reset() {
+        stop()
+        hasListened = false
+    }
 
     private func run(_ mine: Int) async {
         var attempt = 0
         while !Task.isCancelled {
             do {
                 let stream = try await APIClient.shared.eventStream(Self.path)
+                opened()
                 for try await payload in stream {
                     attempt = 0
                     if let frame = Self.frame(payload) { await deliver(frame) }
@@ -110,6 +117,16 @@ final class LiveUpdates {
             attempt += 1
         }
         if generation == mine { running = nil }
+    }
+
+    /// The stream is open. What Борса did while it was not is unknown, and its
+    /// lists have no other way to hear of it (#900); every other kind is read
+    /// again when the app comes back.
+    func opened() {
+        if hasListened {
+            NotificationCenter.default.post(name: Self.frameNotification, object: Frame(kind: .listing, id: nil, tenantId: nil))
+        }
+        hasListened = true
     }
 
     /// The stores this app keeps app-wide read again; an open screen hears
