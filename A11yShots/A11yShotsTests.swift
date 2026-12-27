@@ -3154,6 +3154,13 @@ final class A11yShotsTests: XCTestCase {
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
         capture("56c-soil-analysis-form-end\(suffix)", app: app)
+        app.buttons["Отказ"].firstMatch.tap()
+        // A new one, which may be read from the paper.
+        app.navigationBars["История"].buttons["Добави"].tap()
+        app.buttons["Запиши почвен анализ"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Прочети от снимка или PDF"].waitForExistence(timeout: 10), "no reading from the paper\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("56d-soil-analysis-new\(suffix)", app: app)
     }
 
     /// From low on the page: a swipe from the middle lands on a map and pans it.

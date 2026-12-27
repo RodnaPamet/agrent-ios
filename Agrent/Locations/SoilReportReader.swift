@@ -119,7 +119,7 @@ struct SoilReportReading: View {
                 }
             }
         } header: {
-            if reader.samples.count > 1 { SectionHeader("Коя проба е от този парцел") }
+            SectionHeader(reader.samples.count > 1 ? "Коя проба е от този парцел" : "От протокола")
         } footer: {
             SectionFooter {
                 if case .failed(let why) = reader.phase { Text(why).foregroundStyle(Palette.error) }
