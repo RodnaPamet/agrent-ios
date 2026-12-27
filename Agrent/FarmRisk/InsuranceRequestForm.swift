@@ -58,6 +58,9 @@ struct InsuranceRequestForm: View {
     /// The caller closes the form once the server has answered.
     private let closesItself: Bool
     private let hasQuestion: Bool
+    private let starting: Starting
+    /// The product the form opened on, to tell a choice from a default.
+    @State private var openedOn: String?
     @State private var question: String
 
     @State private var selectedID: String?
@@ -97,7 +100,8 @@ struct InsuranceRequestForm: View {
         self.closesItself = closesItself
         hasQuestion = starting.question != nil
         _question = State(initialValue: starting.question ?? "")
-        _wantsQuote = State(initialValue: starting.sumInsured != nil
+        self.starting = starting
+        _wantsQuote = State(initialValue: starting.sumInsured != nil || starting.instalments != nil
             || (starting.productKey != nil && catalogue?.hasRules != true))
         _sumInsuredText = State(initialValue: starting.sumInsured.map(NewListingView.fieldText) ?? "")
         _instalments = State(initialValue: min(max(starting.instalments ?? 1, 1), 4))
@@ -114,17 +118,11 @@ struct InsuranceRequestForm: View {
             ?? parcels.first { !alreadyAsked.contains($0.id) }
             ?? parcels.first
         _selectedID = State(initialValue: opening?.id)
-        let said = starting.productKey.flatMap { catalogue?.product(key: $0) }
-        let product: InsuranceCatalogue.Product?
-        if catalogue?.hasRules == true {
-            product = said.flatMap { $0.isCrop ? $0 : nil } ?? catalogue?.crop(for: opening?.cropType)
-        } else {
-            product = said ?? catalogue?.products.first
-        }
-        let season = InsuranceCatalogue.season(of: product, cropType: opening?.cropType)
-        _productKey = State(initialValue: product?.key)
-        _seasonKey = State(initialValue: season?.key)
-        _covers = State(initialValue: season?.withIncluded(starting.covers ?? []) ?? [])
+        let choice = catalogue?.opening(on: opening?.cropType, saidProduct: starting.productKey, saidCovers: starting.covers)
+        _openedOn = State(initialValue: choice?.product)
+        _productKey = State(initialValue: choice?.product)
+        _seasonKey = State(initialValue: choice?.season)
+        _covers = State(initialValue: choice?.covers ?? [])
         _areaText = State(initialValue: starting.areaDca.map(NewListingView.fieldText) ?? Self.areaText(for: opening))
     }
 
@@ -269,10 +267,35 @@ struct InsuranceRequestForm: View {
         covers = season?.withIncluded(covers) ?? []
     }
 
+    /// Another parcel brings its own crop. One the insurer's list does not name
+    /// takes away only the crop the LAST parcel brought, never one picked here.
+    private func followParcel(from before: Parcel?) {
+        guard let catalogue, catalogue.hasRules else { return }
+        if let crop = catalogue.crop(for: selected?.cropType) {
+            productKey = crop.key
+            choose(crop.key)
+        } else if productKey == catalogue.crop(for: before?.cropType)?.key {
+            productKey = nil
+            choose(nil)
+        }
+    }
+
+    /// What was asked for and this crop cannot have, by name.
+    private func refused(by season: InsuranceCatalogue.Season, in catalogue: InsuranceCatalogue) -> [String] {
+        InsuranceCatalogue.risks(product: starting.productKey, covers: starting.covers)
+            .filter { key in !season.covers.contains { $0.key == key } }
+            .compactMap { key in catalogue.covers?.first { $0.key == key }?.name }
+    }
+
     /// What was chosen, in words, for an enquiry with no calculation: the
     /// server takes the choice only inside one, and the insurer needs it.
     private var choiceInWords: String? {
-        guard wireQuote == nil, let catalogue, let product, let season else { return nil }
+        guard wireQuote == nil, let catalogue, catalogue.hasRules else { return nil }
+        guard let product, let season else {
+            // A draft from before the crops: «срещу градушка» with no crop yet.
+            return starting.productKey.flatMap { catalogue.product(key: $0) }
+                .flatMap { $0.isCrop ? nil : "За застраховане срещу: \($0.name)." }
+        }
         return Self.choice(product: product, season: season, covers: covers, deductiblePct: deductiblePct, in: catalogue)
     }
 
@@ -330,12 +353,9 @@ struct InsuranceRequestForm: View {
                                        choices: available.map {
                                            PickerChoice(value: Optional($0.id), label: parcelChoiceLabel($0))
                                        })
-                            .onChange(of: selectedID) { _, _ in
+                            .onChange(of: selectedID) { before, _ in
                                 areaText = Self.areaText(for: selected)
-                                if let crop = catalogue?.crop(for: selected?.cropType), catalogue?.hasRules == true {
-                                    productKey = crop.key
-                                    choose(crop.key)
-                                }
+                                followParcel(from: available.first { $0.id == before })
                             }
                         }
                     }
@@ -561,6 +581,17 @@ struct InsuranceRequestForm: View {
                     .accessibilityInputLabels(A11y.Spoken.send)
                 }
             }
+            // A fresh answer can land over a cached one that had no rules.
+            .onChange(of: catalogue?.hasRules) { _, rules in
+                guard rules == true, let catalogue else { return }
+                let choice = catalogue.opening(on: selected?.cropType,
+                                               saidProduct: productKey == openedOn ? starting.productKey : productKey,
+                                               saidCovers: starting.covers)
+                openedOn = choice.product
+                productKey = choice.product
+                seasonKey = choice.season
+                covers = choice.covers
+            }
             .sheet(item: $page) { InAppBrowser(url: $0.url).ignoresSafeArea() }
         }
     }
@@ -607,9 +638,16 @@ struct InsuranceRequestForm: View {
             } header: {
                 SectionHeader("Рискове")
             } footer: {
+                let missing = refused(by: season, in: catalogue)
                 SectionFooter {
-                    Text("До срока заявлението трябва да е при застрахователя. Вашата заявка минава "
-                         + "първо през Agrent, затова я изпратете няколко дни по-рано.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !missing.isEmpty {
+                            Text("Не се застрахова за тази култура: \(missing.joined(separator: ", ")).")
+                                .foregroundStyle(Palette.warning)
+                        }
+                        Text("До срока заявлението трябва да е при застрахователя. Вашата заявка минава "
+                             + "първо през Agrent, затова я изпратете няколко дни по-рано.")
+                    }
                 }
             }
 

@@ -34,6 +34,9 @@ final class InsuranceRulesTests: XCTestCase {
               {"key":"drought","includes":["storm","fire"],"lastDay":"2027-04-15"}]}]},
           {"key":"maizeSilage","kind":"crop","tariffBp":1000,"name":"Царевица за силаж","blurb":"B","group":"maize",
            "seasons":[{"key":"spring","name":"Пролетна","covers":[]}]},
+          {"key":"maizeSeed","kind":"crop","tariffBp":1000,"name":"Царевица за семена","blurb":"B","group":"maize","seasons":[]},
+          {"key":"fieldBeans","kind":"crop","tariffBp":1000,"name":"Полски фасул","blurb":"B","group":"maize","seasons":[]},
+          {"key":"drought","kind":"peril","tariffBp":1000,"name":"Засушаване","blurb":"B"},
           {"key":"hail","kind":"peril","tariffBp":1000,"name":"Градушка","blurb":"B"}]}
         """.utf8))
     }
@@ -67,6 +70,13 @@ final class InsuranceRulesTests: XCTestCase {
         XCTAssertEqual(c.crop(for: "Зимна пшеница")?.key, "wheat")
         XCTAssertEqual(c.crop(for: "Царевица за силаж")?.key, "maizeSilage")
         XCTAssertEqual(c.crop(for: "Царевица")?.key, "maize")
+        // The use decides, as on the server: only maize for grain has drought.
+        XCTAssertEqual(c.crop(for: "Силажна царевица")?.key, "maizeSilage")
+        XCTAssertEqual(c.crop(for: "Царевица за семепроизводство")?.key, "maizeSeed")
+        XCTAssertNil(c.crop(for: "Сладка царевица"))
+        XCTAssertEqual(c.crop(for: "Winter Wheat")?.key, "wheat")
+        XCTAssertEqual(c.crop(for: "Фасул")?.key, "fieldBeans")
+        XCTAssertNil(c.crop(for: "Зелен фасул"))
         XCTAssertNil(c.crop(for: "Лозя"))
         XCTAssertNil(c.crop(for: nil))
         // A danger is never a crop, whatever the parcel says.
@@ -75,7 +85,45 @@ final class InsuranceRulesTests: XCTestCase {
         let wheat = c.product(key: "wheat")
         XCTAssertEqual(InsuranceCatalogue.season(of: wheat, cropType: "Пролетна пшеница")?.key, "spring")
         XCTAssertEqual(InsuranceCatalogue.season(of: wheat, cropType: "Пшеница")?.key, "autumn")
+        XCTAssertEqual(InsuranceCatalogue.season(of: wheat, cropType: "Есенна пшеница")?.key, "autumn")
         XCTAssertNil(InsuranceCatalogue.season(of: c.product(key: "hail"), cropType: nil))
+    }
+
+    func testWhatADraftSaidIsWhatTheFormOpensOn() async throws {
+        let c = try await catalogue()
+        // Written before the crops: the danger was the product.
+        let old = c.opening(on: "Царевица", saidProduct: "drought", saidCovers: nil)
+        XCTAssertEqual(old.product, "maize")
+        XCTAssertEqual(old.covers, ["fire", "storm", "drought"])
+        let hail = c.opening(on: "Пшеница", saidProduct: "hail", saidCovers: nil)
+        XCTAssertEqual(hail.product, "wheat")
+        XCTAssertEqual(hail.covers, [])
+
+        let new = c.opening(on: "Пшеница", saidProduct: "maize", saidCovers: ["storm"])
+        XCTAssertEqual(new.product, "maize")
+        XCTAssertEqual(new.season, "spring")
+        XCTAssertEqual(new.covers, ["storm"])
+        // A crop this answer does not have never becomes another crop.
+        XCTAssertNil(c.opening(on: "Пшеница", saidProduct: "rye", saidCovers: nil).product)
+
+        let cached = try await InsuranceCatalogueAPI.decode(Data("""
+        {"engineVersion":1,"currencySymbol":"€","products":[
+          {"key":"wheat","kind":"crop","commodity":"wheat","tariffBp":1000,"name":"Пшеница","blurb":"B"}]}
+        """.utf8))
+        XCTAssertNil(cached.opening(on: nil, saidProduct: "rye", saidCovers: nil).product)
+        XCTAssertEqual(cached.opening(on: nil, saidProduct: nil, saidCovers: nil).product, "wheat")
+    }
+
+    /// The form hands the choice over in words when there is no calculation, and
+    /// «Риск» once dropped it: the operator got the parcel alone.
+    func testEveryCallerPassesOnWhatTheFormHandsOver() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for path in ["Agrent/FarmRisk/FarmRiskView.swift", "Agrent/Assistant/PreparedMarketForms.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            XCTAssertTrue(source.contains("InsuranceRequestForm("), path)
+            XCTAssertTrue(source.contains("quote, shown, question in"), path)
+            XCTAssertTrue(source.contains("question: question)"), path)
+        }
     }
 
     func testTheLastDayIsSaidAndAPastOneToo() {

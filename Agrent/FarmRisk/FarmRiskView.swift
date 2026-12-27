@@ -96,10 +96,12 @@ struct FarmRiskView: View {
                         alreadyAsked: store.askedParcelIDs,
                         preselected: target.parcel,
                         catalogue: store.catalogue.value
-                    ) { parcel, area, quote, shown, _ in
+                    ) { parcel, area, quote, shown, question in
                         Task {
+                            // What was chosen, when there is no calculation to
+                            // carry it.
                             await store.ask(parcel.id, area: area, quote: quote,
-                                            shownPremiumCents: shown)
+                                            shownPremiumCents: shown, question: question)
                         }
                     }
                 }

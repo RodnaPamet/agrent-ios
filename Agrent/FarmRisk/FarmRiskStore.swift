@@ -231,11 +231,13 @@ final class FarmRiskStore {
     /// replayed the first parcel's lead.
     static func fingerprint(parcelID: String, quote: CreateLead.Quote?) -> String {
         guard let quote else { return "\(parcelID)|message-only" }
-        return [parcelID, quote.productKey, String(quote.areaDca),
-                String(quote.sumInsuredCents), String(quote.instalments),
-                quote.areaScope ?? CreateLead.Quote.scopeParcel,
-                quote.season ?? "", (quote.covers ?? []).joined(separator: ","),
-                quote.deductiblePct.map(String.init) ?? ""].joined(separator: "|")
+        let covers = (quote.covers ?? []).joined(separator: ",")
+        let deductible = quote.deductiblePct.map { String($0) } ?? ""
+        let choice: [String] = [quote.season ?? "", covers, deductible]
+        let figures: [String] = [parcelID, quote.productKey, String(quote.areaDca),
+                                 String(quote.sumInsuredCents), String(quote.instalments),
+                                 quote.areaScope ?? CreateLead.Quote.scopeParcel]
+        return (figures + choice).joined(separator: "|")
     }
 
     /// Nil when there is nothing to explain.
