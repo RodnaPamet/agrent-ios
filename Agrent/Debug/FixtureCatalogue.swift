@@ -207,6 +207,9 @@ enum FixtureCatalogue {
         // parcels by an invented землище, for the current year.
         (FieldsReportAPI.path(year: nil), "fields-by-district"),
         (LocationsAPI.itemsPath, "items"),
+        // agri-saas #4007: what a treatment would take from «Склад»: more
+        // than is there. Invented, whatever the dose asked for.
+        (InventoryAPI.usePreviewPath("itm_fixture_7"), "stock-use-preview"),
         // #905 «Склад»: five invented products in six lots — one of them
         // under its minimum, one below zero, one without a price — and every
         // unit, for «Нова доставка». A count and a price are writes: 501.

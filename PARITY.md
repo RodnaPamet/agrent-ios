@@ -2894,6 +2894,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   not be sent waits for «Изпрати пак».
 - The website has no microphone yet.
 
+### Matched — what a treatment takes from «Склад», before it is saved (2026-12-27, agri-saas #4007)
+
+- «Проверка» shows «От склада» (before, after) and «Струва», the server's figures;
+  the website's review step has the same two rows. A correction shows neither yet.
+
 ### The phone first — one tap in the conversation (owner, 2026-12-26, #907)
 
 - A new task, a note on a field and a comment on a task are saved from the

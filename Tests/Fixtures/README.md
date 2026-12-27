@@ -592,6 +592,9 @@ sends it: «Преброй» reads its lot again before it sends anything.
 counted (#906), in the shape of agri-saas's `InventoryStockCountView`; the
 flag `stock.opening-count` in `auth-me.json` is what offers it.
 
+`stock-use-preview.json` is `GET …/items/[id]/use-preview` (agri-saas #4007) for
+the fixture's fertiliser, whatever the dose: more than there is, with its cost.
+
 `assistant-stream-delivery.txt` is the assistant's answer with a prepared
 delivery (`kind: "stock_receipt"`), and `inventory-receipt.json` the 201 of
 `POST …/inventory/receipts`: 120 kg before, 220 kg after. Both are answered

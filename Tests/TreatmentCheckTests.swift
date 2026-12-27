@@ -79,3 +79,60 @@ final class TreatmentCheckTests: XCTestCase {
         XCTAssertEqual(TreatmentCheckView.finalNote, "Проверете данните.")
     }
 }
+
+/// «От склада» and «Струва» on the check (agri-saas #4007).
+final class StockUsePreviewTests: XCTestCase {
+    private let gap = StockText.space
+
+    private func preview(_ json: String) async throws -> StockUsePreview {
+        try await APIClient.shared.decode(Data(json.utf8), as: StockUsePreview.self)
+    }
+
+    func testItSaysWhatIsThereBeforeAndAfterAndWhatItCosts() async throws {
+        let taken = try await preview(#"{"status":"DEDUCTED","used":30,"before":112,"after":82,"unit":{"key":"l","symbol":"L"},"cost":78}"#)
+        XCTAssertEqual(taken.change, "30\(gap)л. В склада: 112 → 82\(gap)л")
+        XCTAssertEqual(taken.costText, "78,00\(gap)EUR")
+        XCTAssertNil(taken.problem)
+        XCTAssertFalse(try XCTUnwrap(taken.spokenChange).contains("→"))
+    }
+
+    func testNotEnoughIsSaidAndAnUnknownPriceIsNoZero() async throws {
+        let short = try await preview(#"{"status":"SHORT","used":20,"before":10,"after":-10,"unit":{"key":"l","symbol":"L"},"cost":null}"#)
+        XCTAssertTrue(try XCTUnwrap(short.problem).contains("не достигат 10\(gap)л"))
+        XCTAssertEqual(short.costText, StockText.noPrice)
+    }
+
+    func testNothingTakenSaysWhyAndHasNoCost() async throws {
+        let none = #","used":null,"before":null,"after":null,"unit":null,"cost":null}"#
+        let missing = try await preview(#"{"status":"NO_STOCK""# + none)
+        XCTAssertNil(missing.change)
+        XCTAssertNil(missing.costText)
+        XCTAssertEqual(missing.problem, "Този продукт го няма в склада.")
+        for status in ["DIARY_OFF", "MODULE_OFF", "SOMETHING_NEW"] {
+            let silent = try await preview("{\"status\":\"\(status)\"" + none)
+            XCTAssertFalse(silent.saysSomething, status)
+        }
+    }
+
+    func testOnlyAUseKnownWholeIsAskedAbout() async throws {
+        let items = try await APIClient.shared.decode(Data(#"""
+        [{"id":"i1","name":"Тор","category":"FERTILIZER"}]
+        """#.utf8), as: [InputItem].self)
+        let unit = Unit(id: "u1", key: "kg-per-daa", name: nil, symbol: "кг/дка", measure: "RATE")
+        let calendar = Calendar(identifier: .gregorian)
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 27)))
+        func use(_ item: InputItem?, hectares: Double = 1.1 + 2.2, without: Int = 0) -> PlannedStockUse? {
+            let record = TreatmentRecord(
+                kind: .fertilize, date: day, productName: "Тор", newProduct: nil, quarantineDays: nil, pest: nil,
+                dose: Decimal(string: "0.4")!, doseUnitID: "u1", technique: nil, phenophase: nil, parcelIDs: ["p"],
+                treatedAreas: [:], parcelAreas: [:], activity: nil, harvestKg: nil)
+            return PlannedStockUse(record, item: item, doseUnit: unit,
+                                   total: .init(area: Area(hectares: hectares), parcels: 1, withoutArea: without))
+        }
+        let path = try XCTUnwrap(use(items[0])).path
+        XCTAssertTrue(path.hasSuffix("/items/i1/use-preview?dose=0.4&unit=kg-per-daa&areaHa=3.3&day=2026-12-27"), path)
+        XCTAssertNil(use(nil), "a product the farm does not have yet")
+        XCTAssertNil(use(items[0], without: 1), "a part would read as the whole")
+        XCTAssertNil(use(items[0], hectares: 0))
+    }
+}

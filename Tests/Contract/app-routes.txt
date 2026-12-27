@@ -200,6 +200,7 @@
 /api/t/{tenantSlug}/inventory/receipts
 /api/t/{tenantSlug}/items
 /api/t/{tenantSlug}/items/{itemId}
+/api/t/{tenantSlug}/items/{itemId}/use-preview
 /api/t/{tenantSlug}/journal
 /api/t/{tenantSlug}/journal/activities
 /api/t/{tenantSlug}/journal/activities/{treatmentGroupId}/campaign-diary

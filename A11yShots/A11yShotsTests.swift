@@ -2585,10 +2585,27 @@ final class A11yShotsTests: XCTestCase {
         walkToCheck(offline, named: "20b-treatment-check-offline")
     }
 
+    /// A product the farm has: «Проверка» says what it takes from «Склад» and
+    /// what it costs (agri-saas #4007), here more than there is.
+    func testTreatmentCheckSaysWhatItTakes() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        walkToCheck(app, named: "20c-treatment-check-stock", product: "Амониева селитра, синтетична") {
+            app.swipeUp()
+            let taken = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'В склада са 3'")).firstMatch
+            XCTAssertTrue(taken.waitForExistence(timeout: 5), "no «От склада» on «Проверка»\n\(app.debugDescription)")
+            self.capture("20d-treatment-check-stock-rows", app: app)
+        }
+    }
+
     /// Дневник → «Нов запис» → «Торене», a new fertiliser, a dose and a unit
     /// → «Напред» → the one crop's parcels, all chosen → «Продължи», then
     /// asserts that «Проверка» shows its read-back.
-    private func walkToCheck(_ app: XCUIApplication, named name: String) {
+    private func walkToCheck(_ app: XCUIApplication, named name: String, product typed: String = "Синтетичен тор",
+                             onCheck: () -> Void = {}) {
         let open = app.buttons["Нов запис"]
         let launched = Date()
         let found = open.waitForExistence(timeout: 30)
@@ -2611,7 +2628,7 @@ final class A11yShotsTests: XCTestCase {
         let product = app.textFields["Търговско наименование"]
         XCTAssertTrue(product.waitForExistence(timeout: 5), "no product field")
         product.tap()
-        product.typeText("Синтетичен тор")
+        product.typeText(typed)
 
         let dose = app.textFields["Количество"].exists ? app.textFields["Количество"] : app.textFields["0"]
         XCTAssertTrue(dose.waitForExistence(timeout: 5), "no dose field\n\(app.debugDescription)")
@@ -2619,7 +2636,10 @@ final class A11yShotsTests: XCTestCase {
         dose.typeText("10")
 
         let unit = app.buttons["Мерна единица"]
-        if !unit.isHittable { app.swipeUp() }
+        // A product the farm has adds a line above it, and the keyboard is then
+        // over the row though it counts as hittable.
+        let keyboard = app.keyboards.firstMatch
+        if !unit.isHittable || (keyboard.exists && unit.frame.maxY > keyboard.frame.minY) { app.swipeUp() }
         XCTAssertTrue(unit.waitForExistence(timeout: 5), "no unit picker\n\(app.debugDescription)")
         unit.tap()
         let kg = app.buttons["кг/дка"]
@@ -2651,6 +2671,7 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(shown, "«Проверка» is empty: no «Добави»\n\(app.debugDescription)")
         XCTAssertTrue(app.staticTexts["Изчислено"].exists || app.staticTexts["ИЗЧИСЛЕНО"].exists,
                       "«Проверка» has no read-back")
+        onCheck()
         let cancel = app.navigationBars.buttons["Отказ"]
         if cancel.exists { cancel.tap() }
     }
