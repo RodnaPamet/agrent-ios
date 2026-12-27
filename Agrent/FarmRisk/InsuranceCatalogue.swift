@@ -77,6 +77,8 @@ struct InsuranceCatalogue: Decodable, Equatable, Sendable {
         let group: String?
         /// The usual sowing first.
         let seasons: [Season]?
+        /// Its group in the ordinance on state aid. Nil where that leaves it open.
+        let aid: String?
 
         var id: String { key }
         var isCrop: Bool { kind == "crop" }
@@ -93,6 +95,23 @@ struct InsuranceCatalogue: Decodable, Equatable, Sendable {
     let covers: [Named]?
     let deductibles: [Deductible]?
     let about: About?
+    let stateAid: StateAid?
+
+    /// What the state gives back of the premium, and the words for it.
+    struct StateAid: Decodable, Equatable, Sendable {
+        let rateBp: Int
+        let capCentsPerHa: Int
+        let firstDca: Int
+        let title: String
+        /// For a crop with no `aid`.
+        let unclear: String
+        /// While fire is among the risks.
+        let withFire: String
+        /// Over `firstDca`.
+        let overFirst: String
+        let facts: [About.Fact]
+        let document: About.Document
+    }
 
     struct Group: Decodable, Equatable, Sendable {
         let key: String

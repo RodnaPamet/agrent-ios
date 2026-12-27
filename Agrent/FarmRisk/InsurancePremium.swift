@@ -91,6 +91,35 @@ enum InsurancePremium {
         }
     }
 
+    /// What the state gives back of a premium, at most, as the server's
+    /// `stateAid` (agri-saas `state-aid.ts`): the smaller of the rate and the
+    /// ceiling for the area, each rounded DOWN, so «до» is never too much.
+    static func stateAid(premiumCents: Int, areaDca: Double,
+                         rules: InsuranceCatalogue.StateAid) -> Aid? {
+        guard (1...maxSumInsuredCents).contains(premiumCents), areaDca > 0, areaDca <= 2_000_000,
+              (0...10_000).contains(rules.rateBp), (0...1_000_000).contains(rules.capCentsPerHa),
+              (1...2_000_000).contains(rules.firstDca) else { return nil }
+        // Three decimals of a decare are square metres, so the area is whole.
+        let squareMetres = Int((areaDca * 1_000).rounded())
+        guard squareMetres > 0 else { return nil }
+        let first = rules.firstDca * 1_000
+        let overFirst = squareMetres > first
+        let counted = overFirst
+            ? Int((Double(premiumCents) * (Double(first) / Double(squareMetres))).rounded(.down))
+            : premiumCents
+        return Aid(byRateCents: counted * rules.rateBp / 10_000,
+                   capCents: rules.capCentsPerHa * min(squareMetres, first) / 10_000,
+                   overFirst: overFirst)
+    }
+
+    struct Aid: Equatable, Sendable {
+        let byRateCents: Int
+        let capCents: Int
+        /// Only the first 1000 ha of a farm are paid for.
+        let overFirst: Bool
+        var cents: Int { min(byRateCents, capCents) }
+    }
+
     /// Cents as «10 000,00 EUR».
     ///
     /// ALWAYS TWO DECIMALS, unlike `Num.text`, which drops trailing zeros. A
