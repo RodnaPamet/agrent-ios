@@ -173,7 +173,7 @@ struct TreatmentEntryFlow: View {
         guard checking.record.activity == nil, checking.record.kind == .spray else { return nil }
         return SprayInRegister(itemID: ownItem?.id, product: checking.record.productName,
                                number: checking.record.newProduct?.pppRegistrationNo,
-                               crop: checking.fields.first?.parcel.cropType, dose: checking.record.dose,
+                               crop: CommodityName.freeText(checking.fields.first?.parcel.cropType), dose: checking.record.dose,
                                unitKey: draft.doseUnit?.key, periodDays: checking.record.quarantineDays)
     }
 
