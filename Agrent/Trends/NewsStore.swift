@@ -167,6 +167,15 @@ final class NewsStore {
     /// continues a list that is no longer there.
     @ObservationIgnored private var shownPages = 0
 
+    /// What the assistant was asked about, over every article: a subject is not
+    /// one of the person's topics because they asked for it. False: it named none.
+    func search(asked: [String: String]) -> Bool {
+        guard let words = asked["words"], !words.isEmpty else { return false }
+        query = words
+        scope = .all
+        return true
+    }
+
     /// The first page for the scope, the topics and the submitted search.
     func loadFeed() async {
         latestLoad += 1

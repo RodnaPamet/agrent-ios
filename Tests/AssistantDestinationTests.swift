@@ -291,6 +291,7 @@ final class AssistantDestinationTests: XCTestCase {
         XCTAssertTrue(ScreenAsk.leavesOut(target(.exchange, ["side": "BUY"])))
         XCTAssertFalse(ScreenAsk.leavesOut(target(.diaryRecord, id: "e1", ["recordType": "HARVEST"])))
         XCTAssertFalse(ScreenAsk.leavesOut(target(.stock, [:])))
+        XCTAssertFalse(ScreenAsk.leavesOut(target(.news, ["words": "субсидии"])))
     }
 
     func testTheDiaryIsFilteredByTheFarmsOwnCropSpelling() throws {

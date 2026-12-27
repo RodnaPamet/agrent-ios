@@ -9,6 +9,8 @@ import SwiftUI
 struct NewsView: View {
     @State private var store = NewsStore()
     @State private var choosing = false
+    /// What the assistant opened the news with (agri-saas #3897).
+    @State private var ask = ScreenAsk.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
@@ -53,6 +55,10 @@ struct NewsView: View {
         // `closeWhenPresentedFromMenu`. As a tab root it had one that did nothing.
         .closeWhenPresentedFromMenu()
         .task { if store.feed.value == nil { await store.start() } }
+        .onChange(of: ask.pending, initial: true) {
+            guard let asked = ask.take(for: .news), store.search(asked: asked) else { return }
+            Task { await store.loadFeed() }
+        }
         }
     }
 

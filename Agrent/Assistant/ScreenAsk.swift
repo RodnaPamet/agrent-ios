@@ -54,6 +54,7 @@ final class ScreenAsk {
         .calculator: ["costCategory"],
         .exchange: ["crop", "region"],
         .trends: ["crop"],
+        .news: ["words"],
     ]
 
     /// Some of the page's filters are ones this screen does not have. A

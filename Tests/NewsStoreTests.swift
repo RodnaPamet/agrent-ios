@@ -33,6 +33,18 @@ final class NewsStoreTests: XCTestCase {
             })
     }
 
+    /// «Какво пишат за субсидиите?» (agri-saas #3897): over everything, with
+    /// the words in the field; another filter leaves the feed as it was.
+    func testASubjectAskedForIsSearchedOverEveryArticle() {
+        let news = store(Wire())
+        XCTAssertFalse(news.search(asked: ["crop": "wheat"]))
+        XCTAssertEqual(news.scope, .mine)
+        XCTAssertTrue(news.search(asked: ["words": "субсидии"]))
+        XCTAssertEqual(news.query, "субсидии")
+        XCTAssertEqual(news.scope, .all)
+        XCTAssertEqual(news.requestedTags, [])
+    }
+
     /// `chosen` is nil both for «never chose» and for a read that failed, so
     /// a flip after a failed read would save a list built from nothing over
     /// the topics the person keeps. Before a read, a flip does nothing.
