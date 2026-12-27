@@ -56,8 +56,18 @@ enum EpordAPI {
         let timeProblem: String?
         let blocks: [Block]
         let unplaced: [ParcelRef]
+        /// Fields with an outline that lie in no ФБ. nil from a server before
+        /// agri-saas #4021; empty while `blocksUnavailable`, when nobody can say.
+        let outsideBlocks: [ParcelRef]?
+        /// МЗХ did not answer for every field: `blocks` are not all of them.
         let blocksUnavailable: Bool
         let products: [Product]
+
+        /// The server refuses the same (agri-saas #4021): a notice short of a
+        /// ФБ reads as «1 от 1» while a field was never announced.
+        var canSave: Bool {
+            timeProblem == nil && window.state != "tooLate" && !blocks.isEmpty && !blocksUnavailable
+        }
     }
 
     struct Notice: Decodable, Equatable, Sendable, Identifiable {

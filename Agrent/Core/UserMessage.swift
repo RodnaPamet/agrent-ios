@@ -1289,6 +1289,9 @@ enum UserMessage {
         // The GPS-terminal file for a block with more parcels than it holds
         // (agri-saas #3818); the numbers are said by `interpolated`.
         "TERMINAL_EXPORT_TOO_MANY_PARCELS": "Файлът за GPS побира ограничен брой парцели. Изтеглете го поотделно за всеки блок.",
+        // A beekeepers' notice the server refuses to keep (agri-saas #4021). The web's words.
+        "EPORD_BLOCKS_UNAVAILABLE": "Физическите блокове не се заредиха от МЗХ. Опитайте след малко.",
+        "EPORD_NO_BLOCKS": "Нито един от избраните парцели не е във физически блок.",
         "CHAT_MEDIA_QUOTA_EXCEEDED": "Мястото Ви за снимки и записи в съобщенията и каналите е запълнено. Изтрийте стари снимки от съобщенията си или се свържете с поддръжката.",
         "FILE_TOO_LARGE": "Файлът е твърде голям.",
         "FILE_TYPE_NOT_ALLOWED": "Този тип файл не се приема.",

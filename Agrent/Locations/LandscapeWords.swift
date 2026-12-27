@@ -89,7 +89,8 @@ enum LandscapeWords {
         case .clearedSuspect: "Вероятно изсечен — проверете на място. Миналото лято не е зелен като дървета (Sentinel-2)."
         case .present: "Зелен през последното лято (Sentinel-2)."
         case .tooSmall: "Твърде малък за сателитна проверка."
-        case .noData, .other, nil: nil
+        case .noData: "Няма достатъчно ясни сателитни снимки за проверка."
+        case .other, nil: nil
         }
     }
 
