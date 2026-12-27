@@ -132,6 +132,8 @@
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/landscape-features
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/nitrate-zone
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/slope
+/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses
+/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses/{analysisId}
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/tasks
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/water-strips
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/weed-observations

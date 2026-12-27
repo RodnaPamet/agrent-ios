@@ -202,6 +202,9 @@ final class RouteContractTests: XCTestCase {
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
         // Until the refresh that brings it in. A 404 shows nothing on the check.
         "/api/t/{tenantSlug}/items/{itemId}/use-preview": "agri-saas #4007: what a treatment takes from the store",
+        // Until the refresh after agri-saas #4012 is live.
+        "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses": "agri-saas #4012: a soil analysis",
+        "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses/{analysisId}": "agri-saas #4012: its correction and removal",
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
         // Google and Apple on an existing account (agri-saas #3872) and the
@@ -521,6 +524,8 @@ final class RouteContractTests: XCTestCase {
             ("ParcelHistoryAPI.swift", [
                 ParcelHistoryAPI.cropSeasonsPath(parcel),
                 ParcelHistoryAPI.weedObservationsPath(parcel),
+                ParcelHistoryAPI.soilAnalysesPath(parcel),
+                ParcelHistoryAPI.soilAnalysisPath(parcelID: parcel, analysisID: "{analysisId}"),
                 ParcelHistoryAPI.cropSeasonPath(parcelID: parcel, seasonID: "{seasonId}"),
                 ParcelHistoryAPI.weedObservationPath(parcelID: parcel, observationID: "{observationId}"),
                 ParcelHistoryAPI.historyPath(parcelID: parcel),

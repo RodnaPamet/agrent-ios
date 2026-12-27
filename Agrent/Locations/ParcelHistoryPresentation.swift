@@ -50,6 +50,8 @@ enum ParcelHistoryCopy {
     // The «+» forms' words, the web's (`ag.parcelHistory`).
     static let cropsAdd = "Запиши култура"
     static let weedsAdd = "Запиши плевели"
+    static let soil = "Почвен анализ"
+    static let soilAdd = "Запиши почвен анализ"
     /// A row opened to correct it (#542).
     static let cropsEdit = "Промени културата"
     /// The РЕКОЛТИ «+»'s second choice (owner, 2026-11-06).

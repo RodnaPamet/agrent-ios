@@ -13,5 +13,10 @@
   ],
   "cropSeasonsCursor": null,
   "operationsCursor": null,
-  "weedObservationsCursor": null
+  "weedObservationsCursor": null,
+  "soilAnalyses": [
+    {"id": "soil_fixture_1", "sampledOn": "2026-09-14", "laboratory": "Лаборатория за проба", "depthFromCm": 0, "depthToCm": 30, "phWater": null, "phKcl": 5.6, "humusPct": 2.35, "mineralNitrogen": 24.8, "totalNitrogenPct": 0.145, "phosphorus": 8.4, "phosphorusUnit": "P2O5_MG_100G", "potassium": 27, "potassiumUnit": "K2O_MG_100G", "notes": null},
+    {"id": "soil_fixture_2", "sampledOn": "2023-10-02", "laboratory": null, "depthFromCm": null, "depthToCm": null, "phWater": 6.4, "phKcl": null, "humusPct": 2.1, "mineralNitrogen": null, "totalNitrogenPct": null, "phosphorus": null, "phosphorusUnit": null, "potassium": null, "potassiumUnit": null, "notes": "Проба от горния край."}
+  ],
+  "soilAnalysesCursor": null
 }

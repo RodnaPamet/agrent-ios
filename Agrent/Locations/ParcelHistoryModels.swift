@@ -698,6 +698,11 @@ struct ParcelHistory: Decodable, Equatable, Sendable {
     let operationsCursor: String?
     let weedObservationsCursor: String?
 
+    /// «Почвен анализ», newest first (agri-saas #4012). nil from a server, or a
+    /// kept copy, of before it.
+    var soilAnalyses: [SoilAnalysis]? = nil
+    var soilAnalysesCursor: String? = nil
+
     /// The parcel this archive belongs to, as the route projects it.
     struct ParcelRef: Decodable, Equatable, Sendable {
         let id: String

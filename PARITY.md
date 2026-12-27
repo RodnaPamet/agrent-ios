@@ -2913,6 +2913,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   conversation: «Запази», five seconds of «Отмени», then the request. The website
   opens their forms. Everything else keeps its form on both.
 
+### Matched — «Почвен анализ» on a parcel (owner, 2026-12-27, agri-saas #4012)
+
+- The laboratory's figures with the units of its report, in «Грижа» on «История»
+  and on the website's parcel page: add, correct, delete. No doses are advised.
+
 ### The phone first — Агрент speaks back (2026-12-26, #913)
 
 - **A question that was spoken is answered aloud**, and every answer has
