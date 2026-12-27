@@ -2957,6 +2957,10 @@ final class A11yShotsTests: XCTestCase {
         let risk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Риск,'")).firstMatch
         // In «Какво», under «Къде» (#801).
         _ = app.navigationBars["История"].waitForExistence(timeout: 15)
+        // Folded until its title is pressed (owner, 2026-12-26).
+        let folded = app.buttons["Риск"].firstMatch
+        for _ in 0..<5 where !(folded.exists && folded.isHittable) { app.swipeUp(velocity: .slow) }
+        folded.tap()
         for _ in 0..<5 where !risk.exists { app.swipeUp() }
         XCTAssertTrue(risk.waitForExistence(timeout: 15), "«Риск» is not a button\n\(app.debugDescription)")
         // The app's own words under the readings (owner, 2026-11-07).
@@ -3206,14 +3210,20 @@ final class A11yShotsTests: XCTestCase {
     /// planned harvest too early, with the task and the diary record behind it.
     func testWhatFollowsOnTheParcel() {
         let app = XCUIApplication()
-        app.launchArguments.append(Self.seamArgument)
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT"]
         app.launch()
         assertSeamActive(app)
-        XCTAssertTrue(openMenu(app), "no «Меню» button on the root")
-        XCTAssertTrue(tapMenuRow("Риск", in: app), "«Риск» is not in the menu")
-        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'История на парцел'")).firstMatch
-        XCTAssertTrue(history.waitForExistence(timeout: 20), "no «История» on a risk row")
-        history.tap()
+        app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
+        app.cells.firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "SYNTH-1")).firstMatch
+        for _ in 0..<4 where !(row.exists && row.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no SYNTH-1 row")
+        row.tap()
         XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10))
         let plan = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Планираното за'")).firstMatch
         for _ in 0..<4 where !(plan.exists && plan.isHittable) { app.swipeUp(velocity: .slow) }
@@ -3252,6 +3262,7 @@ final class A11yShotsTests: XCTestCase {
         // (owner, 2026-11-07).
         XCTAssertTrue(app.navigationBars["История"].buttons["Добави"].waitForExistence(timeout: 5),
                       "no «+» on the history from Риск")
+        app.buttons["Риск"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Риск,'")).firstMatch.waitForExistence(timeout: 10),
                       "no risk card on the history from Риск\n\(app.debugDescription)")

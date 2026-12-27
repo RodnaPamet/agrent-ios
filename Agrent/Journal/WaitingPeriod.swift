@@ -34,8 +34,8 @@ struct WaitingPeriods: Decodable, Equatable, Sendable {
     var saysSomething: Bool { !waiting.isEmpty || !unknown.isEmpty }
 
     var title: String {
-        guard let day = Self.day(harvestFrom) else { return "Няма записан карантинен срок" }
-        return "Карантинният срок не е изтекъл. Прибиране от \(day)."
+        guard let day = Self.dayEnding(harvestFrom) else { return "Няма записан карантинен срок" }
+        return "Карантинният срок не е изтекъл. Прибиране от \(day)"
     }
 
     var lines: [String] { (waiting + unknown).map(Self.line) }
@@ -45,12 +45,14 @@ struct WaitingPeriods: Decodable, Equatable, Sendable {
     private static func line(_ spray: Spray) -> String {
         let sprayed = "\(spray.product), пръскано на \(day(spray.sprayedOn) ?? spray.sprayedOn)"
         let parcels = "Парцели: \(spray.parcels.map(\.name).joined(separator: ", "))."
-        guard let days = spray.periodDays, let from = day(spray.harvestFrom) else {
+        guard let days = spray.periodDays, let from = dayEnding(spray.harvestFrom) else {
             return "\(sprayed), е без записан карантинен срок. Проверете етикета. \(parcels)"
         }
-        return "\(sprayed): \(Plural.bg(days, "ден", "дни")) карантинен срок, може да се прибира от \(from). \(parcels)"
+        return "\(sprayed): \(Plural.bg(days, "ден", "дни")) карантинен срок, може да се прибира от \(from) \(parcels)"
     }
 
+    /// Closing its sentence: the year's «г.» is the full stop.
+    private static func dayEnding(_ iso: String?) -> String? { iso.flatMap(BgDate.parseISODay).map(BgDate.fullEndingSentence) }
     private static func day(_ iso: String?) -> String? { iso.flatMap(BgDate.parseISODay).map(BgDate.full) }
 }
 

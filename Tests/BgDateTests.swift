@@ -220,4 +220,19 @@ final class CipherEnvelopeTests: XCTestCase {
         newYork.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
         XCTAssertEqual(BgDate.isoDay(summer, in: newYork), "2026-07-14")
     }
+
+    /// «… на 10 ноември 2026 г..»: `full` ends in the year's «г.», so a sentence
+    /// it closes is written with `fullEndingSentence` (met again in agri-saas #4036).
+    func testNoSentenceEndsADateTwice() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Agrent")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 200)
+        let twice = try NSRegularExpression(pattern: #"\\\(BgDate\.full\((?:[^()"]|\([^()"]*\))*\)\)\."#)
+        func offends(_ text: String) -> Bool { twice.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
+        XCTAssertTrue(offends(#""от \(BgDate.full(day))." "#), "the scan sees such a one")
+        XCTAssertFalse(offends(#""от \(BgDate.full(day)) нататък." "#))
+        let offenders = try files.filter { try offends(String(contentsOf: $0, encoding: .utf8)) }.map(\.lastPathComponent)
+        XCTAssertEqual(offenders, [])
+    }
 }

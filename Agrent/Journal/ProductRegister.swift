@@ -132,8 +132,8 @@ struct RegisterCheck: Decodable, Equatable, Sendable {
     }
 
     var asOf: String {
-        let day = registerOf.flatMap(BgDate.parseISODay).map(BgDate.full) ?? ""
-        return "По регистъра от \(day). Записът може да се направи и така."
+        let day = registerOf.flatMap(BgDate.parseISODay).map(BgDate.fullEndingSentence) ?? ""
+        return "По регистъра от \(day) Записът може да се направи и така."
     }
 }
 

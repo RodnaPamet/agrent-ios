@@ -34,6 +34,12 @@ final class ProductRegisterTests: XCTestCase {
         for sentence in said { XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence) }
     }
 
+    func testTheRegistersDayClosesItsSentenceOnce() async throws {
+        let check = try await APIClient.shared.decode(Data(#"{"registerOf":"2026-12-27","findings":[]}"#.utf8), as: RegisterCheck.self)
+        XCTAssertFalse(check.asOf.contains(".."), check.asOf)
+        XCTAssertTrue(check.asOf.hasSuffix("Записът може да се направи и така."))
+    }
+
     func testAFarmsOwnProductIsAskedByItsId() throws {
         let own = try XCTUnwrap(SprayInRegister(itemID: "i1", product: "Проба", number: "1", crop: "Wheat", dose: 80, unitKey: "ml-per-dca", periodDays: 14))
         XCTAssertTrue(own.path.hasSuffix("/journal/register-check?itemId=i1&crop=Wheat&dose=80&unit=ml-per-dca&periodDays=14"), own.path)

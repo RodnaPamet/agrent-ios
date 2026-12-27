@@ -16,6 +16,7 @@ final class FieldConclusionsTests: XCTestCase {
         let line = try XCTUnwrap(answer.lines.first)
         XCTAssertTrue(line.text.hasPrefix("Планираното за \(BgDate.full(BgDate.parseISODay("2026-06-15")!)) прибиране"), line.text)
         XCTAssertTrue(line.text.contains(BgDate.full(BgDate.parseISODay("2026-06-22")!)))
+        XCTAssertFalse(([line.text] + line.because.compactMap(\.text)).contains { $0.contains("..") }, "the year's «г.» is the full stop")
         XCTAssertEqual(line.because.map(\.route), [.taskID("t1"), .journalEntryID("e1")])
         XCTAssertTrue(try XCTUnwrap(line.because[1].text).hasSuffix("карантинен срок. Парцели: Юг 1, Юг 2."))
     }

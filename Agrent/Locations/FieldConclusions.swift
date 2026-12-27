@@ -39,7 +39,7 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
         var text: String? {
             let on = FieldConclusions.day(day)
             switch kind {
-            case "TASK": return title.map { "Задача „\($0)“ за \(on)." }
+            case "TASK": return title.map { "Задача „\($0)“ за \(FieldConclusions.dayEnding(day))" }
             case "SPRAY":
                 guard let product else { return nil }
                 let period = periodDays.map { "\(Plural.bg($0, "ден", "дни")) карантинен срок" } ?? "без записан карантинен срок"
@@ -63,10 +63,10 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
             let text: String? = switch one.code {
             case "HARVEST_WAITS": one.from.map { "Прибиране от \(Self.day($0)): карантинният срок не е изтекъл." }
             case "PLAN_TOO_EARLY": one.planned.flatMap { planned in one.from.map {
-                "Планираното за \(Self.day(planned)) прибиране е преди края на карантинния срок. Възможно е от \(Self.day($0))."
+                "Планираното за \(Self.day(planned)) прибиране е преди края на карантинния срок. Възможно е от \(Self.dayEnding($0))"
             } }
             case "PERIOD_NOT_RECORDED": "Пръскано е, а карантинният срок не е записан. Проверете етикета."
-            case "NOT_IN_REGISTER": registerOf.map { "Записано пръскане не съвпада с регистъра на БАБХ от \(Self.day($0))." }
+            case "NOT_IN_REGISTER": registerOf.map { "Записано пръскане не съвпада с регистъра на БАБХ от \(Self.dayEnding($0))" }
             default: nil
             }
             guard let text else { return nil }
@@ -81,6 +81,8 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
     static let checked = "Проверени са записаните пръскания, планираните задачи и регистърът на БАБХ. Незаписаното не се знае."
     static let notAll = "Записите са много и не всичко е проверено."
 
+    /// Closing its sentence: the year's «г.» is the full stop.
+    fileprivate static func dayEnding(_ iso: String) -> String { BgDate.parseISODay(iso).map(BgDate.fullEndingSentence) ?? "\(iso)." }
     fileprivate static func day(_ iso: String) -> String { BgDate.parseISODay(iso).map(BgDate.full) ?? iso }
 }
 
@@ -124,10 +126,15 @@ private struct FieldConclusionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(line.text, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(Palette.warning)
+            Label {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(line.text).foregroundStyle(Palette.warning)
+                    ForEach(line.more, id: \.self) { Text($0).foregroundStyle(.primary) }
+                }
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(line.more, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.warning)
+            }
             Button { open.toggle() } label: {
                 Label("Защо?", systemImage: open ? "chevron.up" : "chevron.down")
                     .font(.footnote)
