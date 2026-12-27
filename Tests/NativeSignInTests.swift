@@ -328,6 +328,24 @@ final class TermsAcceptanceTests: XCTestCase {
         XCTAssertEqual(server.sent.map(\.ageConfirmed), [true])
     }
 
+    /// Somebody who accepted an older version is told that the terms changed
+    /// (#904). A server that does not say asks the plain way.
+    func testAChangeIsSaidOnlyWhenTheServerSaysSo() async throws {
+        for (json, isChange) in [
+            (#"{"version":"v2","url":"/terms","changed":true}"#, true),
+            (#"{"version":"v2","url":"/terms","changed":false}"#, false),
+            (#"{"version":"v2","url":"/terms"}"#, false),
+        ] {
+            let terms = TermsStore(fetch: {
+                try await APIClient.shared.decode(Data(json.utf8), as: TermsAPI.Current.self)
+            }, send: { TermsAPI.Accepted(ok: true, version: $0.termsVersion) })
+            XCTAssertFalse(terms.isChange, "nothing is said before it is known")
+            await terms.load()
+            XCTAssertEqual(terms.isChange, isChange, json)
+        }
+        XCTAssertTrue(UserMessage.isBulgarianSentence(TermsText.changedWhy))
+    }
+
     func testTheShownVersionIsTheOneAccepted() async {
         let server = Server(["v1"])
         let terms = store(server)

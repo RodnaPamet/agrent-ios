@@ -33,6 +33,9 @@ enum TermsAPI {
     struct Current: Decodable, Equatable, Sendable {
         let version: String
         let url: String
+        /// The person accepted a version no longer valid (#904). nil from a
+        /// server that does not say.
+        var changed: Bool? = nil
 
         /// `url` on the API host when relative; as given when absolute.
         var page: URL? {
@@ -104,6 +107,12 @@ final class TermsStore {
     @ObservationIgnored private let fetch: @MainActor () async throws -> TermsAPI.Current
     @ObservationIgnored private let send: @MainActor (TermsAPI.Accept) async throws -> TermsAPI.Accepted
 
+    /// Asked again because the terms changed, and not for the first time.
+    var isChange: Bool {
+        guard case .ready(let terms) = state else { return false }
+        return terms.changed == true
+    }
+
     init(
         fetch: @escaping @MainActor () async throws -> TermsAPI.Current = { try await TermsAPI.current() },
         send: @escaping @MainActor (TermsAPI.Accept) async throws -> TermsAPI.Accepted = {
@@ -157,6 +166,11 @@ final class TermsStore {
 enum TermsText {
     static let title = "Условия за ползване"
     static let lead = "За да продължите, прочетете условията за ползване на Agrent и ги приемете."
+    /// The website's words (`acceptTerms.changedTitle`, `changedWhy`), for
+    /// somebody who accepted an older version.
+    static let changedTitle = "Условията са променени"
+    static let changedWhy = "Условията за ползване са променени, откакто ги приехте. Моля, прочетете новата версия: "
+        + "продължаването да ползвате услугата не означава, че я приемате, затова питаме."
     static let read = "Прочетете условията"
     static let accept = "Приемам условията"
     static let changed = "Условията се промениха, докато ги четяхте. Прочетете новата версия и ги приемете отново."
