@@ -228,10 +228,8 @@ struct ParcelHistoryView: View {
                 }
             }
             .sheet(item: $correctingSoil) { analysis in
-                SoilAnalysisSheet(parcelID: parcelID, editing: analysis) {
-                    feedback.saved()
-                    Task { await store.refresh() }
-                }
+                // Saved as a new one is: the same vibration, the same read again.
+                SoilAnalysisSheet(parcelID: parcelID, editing: analysis, onSaved: creatingSheets(on: nil).onRecorded)
             }
             .modifier(creatingSheets(on: nil))
             .writeFeedback(feedback)

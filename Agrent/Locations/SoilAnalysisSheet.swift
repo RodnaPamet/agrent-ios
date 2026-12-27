@@ -106,7 +106,8 @@ struct SoilAnalysisSheet: View {
     }
 
     private func unitPicker(_ kind: SoilAnalysis.Value) -> some View {
-        Picker("\(kind.label), мярка", selection: Binding(get: { draft.units[kind] }, set: { draft.units[kind] = $0 })) {
+        MenuPicker("\(kind.label), мярка", selection: Binding(get: { draft.units[kind] }, set: { draft.units[kind] = $0 }),
+                   value: draft.units[kind]?.label ?? "—") {
             Text("—").tag(SoilAnalysis.Unit?.none)
             ForEach(kind.units, id: \.self) { unit in
                 Text(unit.label).accessibilityLabel(unit.spoken).tag(SoilAnalysis.Unit?.some(unit))
