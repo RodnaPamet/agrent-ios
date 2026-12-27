@@ -90,6 +90,7 @@ struct PastConversationsList: View {
                 .pageRow()
             }
             .listStyle(.insetGrouped)
+            .pageBackground()
             .refreshable { await PullToRefresh.bounded { await past.load() } }
         }
     }
