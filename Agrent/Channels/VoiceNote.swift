@@ -60,6 +60,7 @@ final class VoiceNoteRecorder {
     /// How long this one may be: a channel's two minutes, or less.
     @ObservationIgnored private let longest: TimeInterval
     @ObservationIgnored var endedByItself: (() -> Void)?
+    @ObservationIgnored var onLevel: ((Float, TimeInterval) -> Void)?
 
     init(limit: TimeInterval = VoiceNoteRecorder.limit) { longest = limit }
 
@@ -80,6 +81,7 @@ final class VoiceNoteRecorder {
                 attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
             try? FileManager.default.removeItem(at: url)
             let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
+            recorder.isMeteringEnabled = onLevel != nil
             guard recorder.record(forDuration: longest) else {
                 state = .failed("Записът не може да започне.")
                 return
@@ -99,10 +101,14 @@ final class VoiceNoteRecorder {
         ticking?.cancel()
         ticking = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(200))
+                try? await Task.sleep(for: .milliseconds(self?.onLevel == nil ? 200 : 80))
                 guard let self, let recorder = self.recorder else { return }
                 if recorder.isRecording {
                     self.elapsed = recorder.currentTime
+                    if let onLevel = self.onLevel {
+                        recorder.updateMeters()
+                        onLevel(recorder.averagePower(forChannel: 0), self.elapsed)
+                    }
                 } else {
                     self.finish()
                     self.endedByItself?()

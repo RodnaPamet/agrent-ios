@@ -35,7 +35,9 @@ struct AssistantSheet: View {
     /// The file on the paperclip (#911).
     @State private var attachment = AttachmentStore()
     /// Speaking instead of typing (#912).
-    @State private var dictation = VoiceDictation()
+    private var dictation: VoiceDictation { conversation.dictation }
+    /// Hands-free: it listens again after each answer (#913).
+    @State private var conversation = VoiceConversation()
     /// The question that was spoken, until its answer is read (#913).
     @State private var spokenTurn: UUID?
     @State private var people = CurrentUserStore.shared
@@ -83,7 +85,7 @@ struct AssistantSheet: View {
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
-                                              onSaved: { store.markSaved($0) })
+                                              onSaved: { store.markSaved($0) }, onForm: { conversation.leave() })
                                 .padding(.top, 12)
                                 .id(turn.id)
                         }
@@ -183,14 +185,20 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
-        .sheet(isPresented: $dictation.asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
+        .sheet(isPresented: Bindable(dictation).asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
         .task { await checkVoice() }
-        .confirmationDialog(VoiceText.farmOffTitle, isPresented: $dictation.askingFarm, titleVisibility: .visible) {
+        .confirmationDialog(VoiceText.farmOffTitle, isPresented: Bindable(dictation).askingFarm, titleVisibility: .visible) {
             Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
             Button(VoiceText.notNow, role: .cancel) {}
         } message: { Text(VoiceText.farmNote) }
         // The answer is whole, or there is none: a spoken question hears it.
-        .onChange(of: store.asking) { _, asking in if !asking { speakBack() } }
+        .onChange(of: store.asking) { _, asking in
+            if asking { conversation.forgetWhy() } else if conversation.on { goOn() } else { speakBack() }
+        }
+        .onChange(of: AnswerSpeaker.shared.speaking) { before, now in
+            if before != nil, now == nil { conversation.stoppedSpeaking() }
+        }
+        .sheet(isPresented: Bindable(conversation).asking) { VoiceConsentSheet { Task { await conversation.start() } } }
         // Wiped by hand: what is typed next was not spoken.
         .onChange(of: store.draft) { _, draft in if draft.isEmpty { _ = dictation.takeDictated() } }
         // Once for the sheet: a card that has just been saved is gone by then.
@@ -198,17 +206,24 @@ struct AssistantSheet: View {
         .onChange(of: OneTapSaves.shared.saved) { before, now in
             if now.count > before.count { AccessibilityNotification.Announcement(AssistantText.saved).post() }
         }
-        .onChange(of: dictation.phase) { _, phase in if phase == .recording { AnswerSpeaker.shared.stop() } }
+        .onChange(of: dictation.phase) { _, phase in
+            if phase == .recording { AnswerSpeaker.shared.stop() }
+            conversation.dictationFailed(phase)
+        }
         // Nothing is listened to from the background, nor after the chat closed.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { dictation.cancel(); AnswerSpeaker.shared.stop() }
+            if phase == .background { conversation.end(); dictation.cancel(); AnswerSpeaker.shared.stop() }
         }
         .onDisappear {
+            // Closed for a page, the answer is still heard over it; the ear is not left open.
+            if leavingForPage { conversation.leave() } else { conversation.end() }
             dictation.cancel()
             // Closed for a page it opened, it finishes what it was saying.
             if !leavingForPage { AnswerSpeaker.shared.stop() }
         }
         .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
+        // Whatever covers the conversation: the answer is heard to its end, and nobody is listened to under it.
+        .onChange(of: isCovered) { _, covered in if covered { conversation.leave() } }
         .onAppear {
             leavingForPage = false
             held = nil
@@ -342,10 +357,21 @@ struct AssistantSheet: View {
         AnswerSpeaker.shared.speak(text, for: turn.id)
     }
 
+    private var isCovered: Bool {
+        webPage != nil || openedCost != nil || showingSoilGuide || showingSettings || attachment.opened != nil
+    }
+
+    /// A conversation's answer, with what it prepared.
+    private func goOn() {
+        guard let turn = store.turns.last else { return conversation.end() }
+        spokenTurn = nil
+        conversation.answered(VoiceConversation.words(turn.aloud, prepared: turn.prepared.map(\.proposal)), turn: turn.id)
+    }
+
     private var composer: some View {
         AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
                           letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
-                          attach: attach, dictation: dictation)
+                          attach: attach, dictation: dictation, conversation: conversation)
     }
 
     /// The suggested questions are the app's own words and are answered from
@@ -388,6 +414,8 @@ private struct AssistantTurnView: View {
     let held: Bool
     /// The form that was saved, by its own id: an answer can hold several.
     let onSaved: (UUID) -> Void
+    /// A form went up over the conversation.
+    let onForm: () -> Void
     @State private var people = CurrentUserStore.shared
     @Environment(AppRouter.self) private var router: AppRouter?
     /// A prepared expense the person chose to open. Over the conversation,
@@ -407,6 +435,11 @@ private struct AssistantTurnView: View {
     static func preparedID(_ form: UUID) -> String { "prepared-\(form.uuidString)" }
 
     var body: some View {
+        content
+            .onChange(of: opened != nil || delivery != nil || costReview != nil) { _, up in if up { onForm() } }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             // The question, on the right, as a sent message is.
             Text(turn.question)

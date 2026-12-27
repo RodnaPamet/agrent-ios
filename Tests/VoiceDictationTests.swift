@@ -10,6 +10,7 @@ final class VoiceDictationTests: XCTestCase {
         var state: VoiceNoteRecorder.State = .idle
         var elapsed: TimeInterval = 3
         var endedByItself: (() -> Void)?
+        var onLevel: ((Float, TimeInterval) -> Void)?
         var comesTo: VoiceNoteRecorder.State = .recording
         var kept: Data?
         var discarded = 0
