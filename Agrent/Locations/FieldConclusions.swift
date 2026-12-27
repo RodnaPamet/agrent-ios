@@ -74,6 +74,10 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
         }
     }
 
+    static let title = "Какво следва от записаното"
+    /// No box when nothing follows: one that always says something is not read.
+    var saysSomething: Bool { cut || !lines.isEmpty }
+
     static let checked = "Проверени са записаните пръскания, планираните задачи и регистърът на БАБХ. Незаписаното не се знае."
     static let notAll = "Записите са много и не всичко е проверено."
 
@@ -100,21 +104,17 @@ final class FieldConclusionsStore {
     }
 }
 
-/// The box, or nothing when nothing follows: one that always says something is not read.
-struct FieldConclusionsSection: View {
-    let answer: FieldConclusions?
+/// The rows of the page's box for them.
+struct FieldConclusionRows: View {
+    let answer: FieldConclusions
 
     var body: some View {
-        if let answer, case let lines = answer.lines, !lines.isEmpty || answer.cut {
-            FormListSection("Какво следва от записаното") {
-                ForEach(lines) { FieldConclusionRow(line: $0) }
-                if answer.cut { Text(FieldConclusions.notAll).foregroundStyle(Palette.warning) }
-                Text(FieldConclusions.checked)
-                    .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        ForEach(answer.lines) { FieldConclusionRow(line: $0) }
+        if answer.cut { Text(FieldConclusions.notAll).foregroundStyle(Palette.warning) }
+        Text(FieldConclusions.checked)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

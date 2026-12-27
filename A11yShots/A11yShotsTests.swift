@@ -3202,6 +3202,29 @@ final class A11yShotsTests: XCTestCase {
 
     // MARK: - Риск: «История» opens the history (agrent-ios#386)
 
+    /// What follows from a field's records, and «Защо?» (agri-saas #4041): a
+    /// planned harvest too early, with the task and the diary record behind it.
+    func testWhatFollowsOnTheParcel() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        XCTAssertTrue(openMenu(app), "no «Меню» button on the root")
+        XCTAssertTrue(tapMenuRow("Риск", in: app), "«Риск» is not in the menu")
+        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'История на парцел'")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "no «История» on a risk row")
+        history.tap()
+        XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10))
+        let plan = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Планираното за'")).firstMatch
+        for _ in 0..<4 where !(plan.exists && plan.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(plan.exists, "no conclusion on the parcel\n\(app.debugDescription)")
+        capture("05e-what-follows", app: app)
+        app.buttons.matching(NSPredicate(format: "label == 'Защо?'")).firstMatch.tap()
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Задача „Жътва'")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "«Защо?» opened nothing\n\(app.debugDescription)")
+        capture("05f-what-follows-why", app: app)
+    }
+
     /// The owner tapped «История» on a risk row and nothing happened
     /// (2026-10-21). The button pushed through a `pushRoute` read from
     /// outside the stack. This opens Риск from the menu, as the owner does,

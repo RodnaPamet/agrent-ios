@@ -454,7 +454,9 @@ struct ParcelHistoryView: View {
                             .formPageRow()
                     }
                 }
-                FieldConclusionsSection(answer: conclusions.answer)
+                if let follows = conclusions.answer, follows.saysSomething {
+                    FormListSection(FieldConclusions.title) { FieldConclusionRows(answer: follows) }
+                }
                 // Three boxes (owner, 2026-12-22): the land and the rules on
                 // it; the care, with what threatens the field and what is
                 // done to it; what it gave, season by season. The sections are
