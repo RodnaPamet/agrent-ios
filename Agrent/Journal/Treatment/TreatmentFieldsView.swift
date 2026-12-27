@@ -14,6 +14,7 @@ struct TreatmentFieldsView: View {
     @Binding var draft: TreatmentDraft
     let reference: OperationReferenceStore
     let onNext: () -> Void
+    @State private var register = RegisterProductsStore()
 
     private var catalogue: [InputItem]? { reference.items.value }
     private var units: [Unit] { reference.units.value ?? [] }
@@ -141,6 +142,21 @@ struct TreatmentFieldsView: View {
             draft.applySaidUnit(units: now)
         }
         .task { await reference.load() }
+        .task { await register.load() }
+    }
+
+    /// The register's names for what is typed so far (agri-saas #4037). None once
+    /// the text is one of them, or a product the farm has.
+    private var hints: [RegisterProduct] {
+        guard draft.kind == .spray, draft.activity == nil else { return [] }
+        if case .existing = typed { return [] }
+        let found = RegisterProduct.hints(for: draft.productText, in: register.products)
+        return found.contains { $0.name == draft.productText } ? [] : found
+    }
+
+    private func take(_ product: RegisterProduct) {
+        draft.productText = product.name
+        draft.registrationText = product.number
     }
 
     @ViewBuilder
@@ -149,6 +165,8 @@ struct TreatmentFieldsView: View {
             TextField(draft.kind.productField, text: $draft.productText,
                       prompt: .fieldPrompt(draft.kind.productField))
                 .autocorrectionDisabled()
+
+            if !hints.isEmpty { RegisterHintsRow(hints: hints, onPick: take) }
 
             // The farm's own products the typed text is part of — a tap takes
             // the stored name rather than a near-copy.

@@ -209,6 +209,8 @@
 /api/t/{tenantSlug}/journal/activities/{treatmentGroupId}/campaign-diary
 /api/t/{tenantSlug}/journal/activities/{treatmentGroupId}/corrections
 /api/t/{tenantSlug}/journal/activities/{treatmentGroupId}/definition
+/api/t/{tenantSlug}/journal/register-check
+/api/t/{tenantSlug}/journal/register-products
 /api/t/{tenantSlug}/journal/treatments
 /api/t/{tenantSlug}/journal/treatments/{treatmentGroupId}
 /api/t/{tenantSlug}/journal/treatments/{treatmentGroupId}/corrections
