@@ -38,6 +38,9 @@ enum VoiceText {
     static let speaksBack = "Отговаряй с глас на въпрос с глас"
 
     static let aiVoiceSwitch = "Глас на Агрент (ИИ)"
+    static let whichVoice = "Чий глас"
+    static let hearVoice = "Чуй гласа"
+    static let voiceSample = "Здравейте, аз съм Агрент. За утре имате една задача: преглед на комбайна."
     static let aiVoiceNote = "Агрент изговаря отговорите си с глас, създаден от изкуствен интелект. Текстът на отговора се обработва "
         + "от Google в Европейския съюз. Agrent не пази звука."
 

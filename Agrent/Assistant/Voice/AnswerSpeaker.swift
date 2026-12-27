@@ -54,6 +54,13 @@ final class AnswerSpeaker: NSObject {
         if !on { stop() }
     }
 
+    /// Another voice from now on: the sound kept of the last answer is the old
+    /// one's.
+    func voiceChanged() {
+        stop()
+        kept = nil
+    }
+
     func speak(_ text: String, for turn: UUID) {
         stop()
         let parts = Self.parts(of: text)

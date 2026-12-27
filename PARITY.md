@@ -2906,6 +2906,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   «Прочети на глас», in an AI voice, on a farm whose owner or administrator
   turned «Глас на Агрент (ИИ)» on behind the same gear. Units, money and dates are said as
   words. Off for oneself in «Профил»; quiet while VoiceOver is on.
+- **Whose voice it is** is chosen under that switch: two women's and a man's
+  (owner, 2026-12-26), heard as soon as it is chosen.
 - **An owner or administrator sees the microphone while the farm's switch is
   off**, and can turn it on there.
 - **What was said is asked at once** (owner), unless something was typed before

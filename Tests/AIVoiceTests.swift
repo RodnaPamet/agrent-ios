@@ -104,6 +104,45 @@ final class AIVoiceTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(VoiceAPI.Availability.self, from: Data(#"{"available":true,"reason":null}"#.utf8)).speaks)
     }
 
+    /// Two women's voices and a man's (owner, 2026-12-26).
+    func testTheVoicesAreTheServersThree() throws {
+        XCTAssertEqual(VoiceAPI.Voice.allCases.map(\.rawValue), ["sulafat", "kore", "charon"])
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: JSONEncoder().encode(VoiceAPI.FarmChange.voice(.charon))) as? NSDictionary,
+                       ["voice": "charon"])
+        func read(_ json: String) throws -> VoiceAPI.FarmSwitches { try JSONDecoder().decode(VoiceAPI.FarmSwitches.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try read(#"{"enabled":true,"aiVoice":true,"voice":"kore"}"#).voice, .kore)
+        // A server before the choice, or one with a voice this build lacks: no
+        // choice is shown, and the switches still work.
+        XCTAssertNil(try read(#"{"enabled":true,"aiVoice":true}"#).voice)
+        let newer = try read(#"{"enabled":true,"aiVoice":true,"voice":"another"}"#)
+        XCTAssertNil(newer.voice)
+        XCTAssertEqual(newer.aiVoice, true)
+    }
+
+    /// The same words after a change are asked for again, not played from the
+    /// sound the old voice made.
+    func testAnotherVoiceForgetsTheOldSound() async {
+        var asked = 0
+        let speaker = AnswerSpeaker(fetch: { _ in asked += 1; return Data() })
+        let store = FarmVoiceStore(read: { .init(enabled: true, aiVoice: true, voice: .sulafat) }, send: { change in
+            guard case .voice(let voice) = change else { throw URLError(.badURL) }
+            return .init(enabled: true, aiVoice: true, voice: voice)
+        }, speaker: speaker)
+        await store.load()
+        XCTAssertTrue(speaker.offered, "the sample can be heard as soon as the switches are read")
+        speaker.speak("Готово.", for: UUID())
+        await speaker.settled()
+        let took = await store.set(.voice(.charon))
+        XCTAssertTrue(took)
+        XCTAssertEqual(store.switches?.voice, .charon)
+        speaker.speak("Готово.", for: UUID())
+        await speaker.settled()
+        XCTAssertEqual(asked, 2)
+        let refused = await store.set(.aiVoice(false))
+        XCTAssertFalse(refused)
+        XCTAssertEqual(store.switches, .init(enabled: true, aiVoice: true, voice: .charon))
+    }
+
     func testASwitchIsShownAtOnceAndPutBackWhenRefused() async {
         let speaker = AnswerSpeaker(fetch: { _ in Data() })
         let refuse = Flag()
