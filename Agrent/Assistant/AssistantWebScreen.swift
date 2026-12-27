@@ -36,9 +36,13 @@ enum AssistantWebScreen: String, CaseIterable, Sendable {
     case callRequests = "platform.call-requests"
     case moderation = "platform.moderation"
 
+    /// No screen: «Задачи» here can show «днес» and «утре» alone (agri-saas
+    /// #4001). Without it the server asks for the next seven days.
+    static let tasksByDay = "tasks.by-day"
+
     /// `X-Agrent-Actions`: every screen this build opens, its own and these.
     static let header = [
-        "X-Agrent-Actions": (AssistantDestination.allCases.map(\.rawValue) + allCases.map(\.rawValue))
+        "X-Agrent-Actions": (AssistantDestination.allCases.map(\.rawValue) + allCases.map(\.rawValue) + [tasksByDay])
             .joined(separator: ", "),
     ]
 }
