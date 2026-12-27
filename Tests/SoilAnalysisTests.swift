@@ -97,7 +97,7 @@ final class SoilAnalysisTests: XCTestCase {
     private let sample = #"{"place":"Горно поле","analysis":{"sampledOn":"2026-09-14","laboratory":"Лаборатория","phKcl":5.6,"phosphorus":null,"phosphorusUnit":null},"leftOut":["phosphorus"]}"#
     private let dayless = #"{"place":null,"analysis":{"sampledOn":null,"humusPct":2.1},"leftOut":[]}"#
 
-    private func reader(_ answer: @escaping () throws -> SoilReportScan) -> SoilReportReader { SoilReportReader { _ in try answer() } }
+    @MainActor private func reader(_ answer: @escaping () throws -> SoilReportScan) -> SoilReportReader { SoilReportReader { _ in try answer() } }
     private func paper() throws -> AttachedFile {
         try XCTUnwrap(AttachedFile.photo(UIGraphicsImageRenderer(size: .init(width: 40, height: 40)).image { $0.fill(.init(x: 0, y: 0, width: 40, height: 40)) }))
     }
