@@ -60,6 +60,11 @@ struct FarmSupport: Decodable, Equatable, Sendable {
         let amount: Double
         /// The land the sum is for: the crop's own, or its share.
         let areaDca: Double
+        /// Why it is less than the crop's land: only a share of the farm's
+        /// first hectares, or parcels too small for this payment. Absent in
+        /// an answer kept from before the server said so (agri-saas #4014).
+        var shared: Bool?
+        var smallParcelsDca: Double?
         let perDaEurCents: Int
         let converted: Bool
         let note: AgroCalendar.Text?

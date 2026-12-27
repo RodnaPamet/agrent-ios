@@ -39,6 +39,18 @@ final class SupportFoldTests: XCTestCase {
         XCTAssertFalse(SupportWords.explained(line, landDca: 92.36).contains(SupportWords.sharedByArea))
     }
 
+    /// A parcel under 1 дка is left out by the server: the 300 дка have
+    /// nothing to do with it, and the sentence about them would be untrue.
+    func testLandLeftOutForSmallParcelsIsNotCalledShared() throws {
+        let json = """
+        {"scheme":"protein","label":{"bg":"Протеинови култури"},"campaign":2025,"amount":131.9,"areaDca":10,
+         "shared":false,"smallParcelsDca":0.5,"perDaEurCents":1319,"converted":false,"note":null}
+        """
+        let line = try JSONDecoder().decode(FarmSupport.Line.self, from: Data(json.utf8))
+        XCTAssertEqual(SupportWords.explained(line, landDca: 10.5),
+                       "10 дка по 13,19 EUR на дка, по МЗХ (2025). Без 0,5 дка в парцели под 1 дка.")
+    }
+
     func testTheRowStartsFoldedAndMultipliesNothing() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let fold = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/SupportFold.swift"), encoding: .utf8)

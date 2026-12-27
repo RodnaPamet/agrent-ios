@@ -76,7 +76,11 @@ enum SupportWords {
         let source = AgroWords.sourceNote(year: String(line.campaign), converted: line.converted)
         var parts = ["\(Num.text(line.areaDca)) дка по \(AgroWords.perDa(line.perDaEurCents)), \(source)."]
         if let note = line.note?.bg?.recorded { parts.append(note) }
-        if line.areaDca < landDca - 0.01 { parts.append(sharedByArea) }
+        // An answer kept from before the server said why has no `shared`.
+        if line.shared ?? (line.areaDca < landDca - 0.01) { parts.append(sharedByArea) }
+        if let small = line.smallParcelsDca, small > 0 {
+            parts.append("Без \(Num.text(small)) дка в парцели под 1 дка.")
+        }
         return parts.joined(separator: " ")
     }
 }

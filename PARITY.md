@@ -1966,6 +1966,14 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
   the crops by area. An estimate: in no net worth, value or margin.
 - The website shows the same line since the same evening.
 
+### Калкулатор: a subsidy leaves out parcels under 1 дка (2026-12-27, agri-saas #4014)
+
+The server now says why a payment is for less than the crop's land: `shared`
+(the first 300 дка of the farm) or `smallParcelsDca` (parcels under 1 дка). The
+phone reads both and adds «Без … дка в парцели под 1 дка.»; an answer kept from
+before has neither, and the old rule applies to it. The 2025 protein rate
+(131,90 €/ха) comes with the server's figures: no rate is held here.
+
 ### Калкулатор «Всички»: each crop folded (owner, 2026-11-06)
 
 Under «Всички» each crop is one line, folded when the page opens: its name in gold, its net value («—» where the server declined to value it, the reason inside) and how sure that is. A tap opens its figures; nothing is remembered between visits. One crop chosen in the dropdown is the whole page and stays open.
