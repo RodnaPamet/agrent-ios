@@ -6,6 +6,8 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
     case invoice
     /// Read into deliveries for the store (`DeliveryNoteAPI`).
     case delivery
+    /// A laboratory's soil report, for a parcel the person names (`SoilReportAPI`).
+    case soil
     /// A hint about a sick plant (`PhotoHintAPI`).
     case plant
     /// Kept in «Документи».
@@ -22,6 +24,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .invoice: "Фактура"
         case .delivery: "Стокова разписка"
+        case .soil: "Почвен анализ"
         case .plant: "Болно растение"
         case .document: "Запази в „Документи“"
         case .boundaries: "Граници на полета"
@@ -33,6 +36,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .invoice: "eurosign.circle"
         case .delivery: "shippingbox"
+        case .soil: "testtube.2"
         case .plant: "leaf"
         case .document: "doc"
         case .boundaries: "map"
@@ -45,6 +49,7 @@ enum AttachedForm: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .invoice: "Invoice"
         case .delivery: "Delivery"
+        case .soil: "Soil analysis"
         case .plant: "Plant"
         case .document: "Document"
         case .boundaries: "Boundaries"

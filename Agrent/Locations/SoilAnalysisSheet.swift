@@ -5,6 +5,10 @@ import SwiftUI
 struct SoilAnalysisSheet: View {
     let parcelID: String
     var editing: SoilAnalysis? = nil
+    /// Said on top when the form was not opened from the parcel itself.
+    var parcelName: String? = nil
+    /// A report attached in the conversation, read as soon as this opens.
+    var paper: AttachedFile? = nil
     let onSaved: () -> Void
 
     @State private var draft = SoilAnalysisDraft()
@@ -27,7 +31,8 @@ struct SoilAnalysisSheet: View {
     var body: some View {
         NavigationStack {
             PageForm {
-                if editing == nil { SoilReportReading(reader: reader) { fill($0) } }
+                if let parcelName { PreparedPlace(name: parcelName) }
+                if editing == nil { SoilReportReading(reader: reader, paper: paper) { fill($0) } }
                 Section {
                     DatePicker("Проба от", selection: $draft.day, in: ...Date(), displayedComponents: .date)
                         .tint(Palette.DatePill.tint)

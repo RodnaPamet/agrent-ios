@@ -71,6 +71,14 @@ final class AttachmentTests: XCTestCase {
         func set(_ words: String) { self.words = words }
     }
 
+    /// A laboratory's report (agri-saas #4012) opens the choice of its parcel.
+    func testASoilReportIsKnown() async throws {
+        let store = answering(#"{"kind":"soil","opens":["invoice","soil","document"]}"#)
+        await store.take(try photo(), words: "", person: farmer)
+        XCTAssertEqual(store.opened, .soil)
+        XCTAssertEqual(store.attached?.phase, .known(.soil, [.invoice, .soil, .document]))
+    }
+
     // MARK: - Asked
 
     func testADoubtIsAQuestion() async throws {
@@ -92,7 +100,7 @@ final class AttachmentTests: XCTestCase {
     func testAFailureIsAQuestionToo() async throws {
         let store = AttachmentStore { _, _ in throw URLError(.notConnectedToInternet) }
         await store.take(try photo(), words: "", person: farmer)
-        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .plant, .document]))
+        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .soil, .plant, .document]))
         XCTAssertNil(store.refusal)
     }
 
@@ -230,7 +238,7 @@ final class AttachmentTests: XCTestCase {
 
     func testAFarmWithoutTheCalculatorIsNotOfferedAnInvoice() throws {
         let person = AttachedFile.Person(mayWrite: true, hasCosts: false, hasStock: false, hasPlantHints: false)
-        XCTAssertEqual(try photo().possible(for: person), [.document])
+        XCTAssertEqual(try photo().possible(for: person), [.soil, .document], "a soil report needs no module: it is of a parcel")
     }
 
     // MARK: - What leaves the phone

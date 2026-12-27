@@ -56,6 +56,7 @@ struct AttachedFile: Equatable, Sendable {
         if isTable, person.mayWrite { forms.append(.table) }
         if isPhoto || isPDF, person.mayWrite, person.hasCosts { forms.append(.invoice) }
         if isPhoto || isPDF, person.mayWrite, person.hasStock { forms.append(.delivery) }
+        if isPhoto || isPDF, person.mayWrite { forms.append(.soil) }
         if isPhoto, person.hasPlantHints { forms.append(.plant) }
         if person.mayWrite { forms.append(.document) }
         return forms
