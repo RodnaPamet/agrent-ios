@@ -2942,6 +2942,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the text waiting. The website opens its inquiry form, which the phone does
   not have (owner, 2026-10-01).
 
+### The phone first — a hands-free conversation with Агрент (owner, 2026-12-27, #913)
+
+- «Разговор» listens again by itself after each answer. The website has the
+  microphone and no such loop.
+
 ### Matched — when each farm notifies the person (2026-12-26, #926)
 
 - «Профил» → «Кога да Ви известяваме»: at once, once a day or not at all, for

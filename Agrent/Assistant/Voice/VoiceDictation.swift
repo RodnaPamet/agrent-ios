@@ -9,6 +9,9 @@ protocol DictationRecorder: AnyObject {
     /// Called when the recording ended by itself: a minute has passed, or a
     /// call came in.
     var endedByItself: (() -> Void)? { get set }
+    /// How loud it is, in decibels under full scale, and the second it is. Only
+    /// measured while somebody asks.
+    var onLevel: ((Float, TimeInterval) -> Void)? { get set }
     func start() async
     func stop()
     func sound() -> Data?
@@ -51,6 +54,8 @@ final class VoiceDictation {
     private(set) var dictated = false
     /// The agreement stands in the way of the recording just asked for.
     var asking = false
+    /// The last recording had no words in it.
+    private(set) var heardNothing = false
     /// What was heard, for the field. Taken once.
     private(set) var heard: String?
 
@@ -63,6 +68,9 @@ final class VoiceDictation {
     @ObservationIgnored private let turnFarmOn: @MainActor () async throws -> Bool
     @ObservationIgnored private let transcribe: @MainActor (Data) async throws -> VoiceAPI.Transcript
     @ObservationIgnored private var sending: Task<Void, Never>?
+    /// Nobody began to speak, in a recording that ends by itself. It was thrown away.
+    @ObservationIgnored var nobodySpoke: (() -> Void)?
+    @ObservationIgnored private var end: SpeechEnd?
     /// Moves with every start and cancel, so what a cancelled one brings back
     /// is dropped.
     @ObservationIgnored private var round = 0
@@ -79,6 +87,21 @@ final class VoiceDictation {
         self.recorder.endedByItself = { [weak self] in self?.finish() }
     }
 
+    /// The end of what the person says, by the quiet after it (#913).
+    private func listenForTheEnd(_ on: Bool) {
+        end = on ? SpeechEnd() : nil
+        recorder.onLevel = !on ? nil : { [weak self] level, time in
+            guard let self, self.phase == .recording, let verdict = self.end?.hear(level, at: time) else { return }
+            switch verdict {
+            case .listening: break
+            case .finished: self.finish()
+            case .nobody:
+                self.cancel()
+                self.nobodySpoke?()
+            }
+        }
+    }
+
     /// Asked when the conversation opens. Unknown is no microphone.
     func check(flagOn: Bool, mayManage: Bool) async {
         guard flagOn, let answer = try? await available() else {
@@ -93,14 +116,17 @@ final class VoiceDictation {
     }
 
     /// The microphone's tap. The agreement first, and the phone's own
-    /// permission after it, each asked once.
-    func speak() async {
+    /// permission after it, each asked once. `untilQuiet`: it ends when the
+    /// person has, without «Готово».
+    func speak(untilQuiet: Bool = false) async {
         guard !busy else { return }
         guard !farmIsOff else { askingFarm = true; return }
         await consent.refreshIfUnknown()
         guard consent.given else { asking = true; return }
         round += 1
         let mine = round
+        heardNothing = false
+        listenForTheEnd(untilQuiet)
         await recorder.start()
         // Left while iOS was asking.
         guard mine == round else { recorder.discard(); return }
@@ -154,6 +180,7 @@ final class VoiceDictation {
             recorder.discard()
             let text = answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard answer.heard, !text.isEmpty else {
+                heardNothing = true
                 phase = .failed(answer.message ?? VoiceText.notHeard, again: false)
                 return
             }

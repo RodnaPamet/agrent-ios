@@ -13,6 +13,7 @@ struct AssistantComposer: View {
     let stop: () -> Void
     let attach: AttachmentButton
     let dictation: VoiceDictation
+    let conversation: VoiceConversation
 
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -20,8 +21,17 @@ struct AssistantComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VoiceNotice(dictation: dictation)
+            if let why = conversation.ended {
+                Label(why, systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onAppear { AccessibilityNotification.Announcement(why).post() }
+            }
             Group {
-                if dictation.busy { VoiceBar(dictation: dictation) } else { bar }
+                if conversation.on {
+                    ConversationBar(conversation: conversation, dictation: dictation, answering: answering)
+                } else if dictation.busy { VoiceBar(dictation: dictation) } else { bar }
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
@@ -30,11 +40,11 @@ struct AssistantComposer: View {
             .background {
                 RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
                     .fill(Palette.Field.fill)
-                    .onTapGesture { focused = !dictation.busy }
+                    .onTapGesture { focused = !dictation.busy && !conversation.on }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                    .strokeBorder(focused || dictation.busy ? Palette.accent : Palette.Field.edge, lineWidth: 1)
+                    .strokeBorder(focused || dictation.busy || conversation.on ? Palette.accent : Palette.Field.edge, lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .animation(.easeOut(duration: 0.15), value: focused)
@@ -44,7 +54,7 @@ struct AssistantComposer: View {
         .padding(.bottom, 10)
         .background(Palette.Surface.page)
         .onChange(of: dictation.heard) {
-            guard let words = dictation.takeHeard() else { return }
+            guard let words = dictation.takeHeard(), conversation.isQuestion(words) else { return }
             let goes = VoiceDictation.goesByItself(over: draft)
             draft = VoiceDictation.joined(draft, words)
             if goes { send() }
@@ -73,7 +83,11 @@ struct AssistantComposer: View {
                     attach
                     Spacer()
                 }
-                if dictation.offered, !answering { microphone }
+                if dictation.offered, !answering {
+                    // A conversation begins on an empty field: words begun by hand wait for the hand.
+                    if !canSend, VoiceConversation.isOffered(dictation: dictation) { talk }
+                    microphone
+                }
                 // With a microphone there, nothing written leaves nothing to send.
                 if !dictation.offered || answering || canSend { action }
             }
@@ -93,6 +107,22 @@ struct AssistantComposer: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityInputLabels(A11y.spokenNames(VoiceText.speak, "Микрофон", "Dictate"))
+    }
+
+    private var talk: some View {
+        Button {
+            focused = false
+            Task { await conversation.start() }
+        } label: {
+            Label(VoiceText.converse, systemImage: "waveform.badge.mic")
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityHint("Агрент слуша отново след всеки отговор")
+        .accessibilityInputLabels(A11y.spokenNames(VoiceText.converse, "Разговор", "Conversation"))
     }
 
     private static let radius: CGFloat = 26
