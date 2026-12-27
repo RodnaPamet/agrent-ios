@@ -96,6 +96,10 @@ final class FeatureFlags {
 
     init() {}
 
+    /// The server has answered this session: until then off means "not known",
+    /// and nobody should be told that a thing is not enabled for them.
+    var isKnown: Bool { lastFreshAt != nil }
+
     /// On only when the server sent this key, and sent it as `true`.
     func isOn(_ key: String) -> Bool { resolved[key] == true }
 

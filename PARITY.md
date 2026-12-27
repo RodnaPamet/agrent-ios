@@ -2948,6 +2948,9 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 
 ### The phone first — a hands-free conversation with Агрент (owner, 2026-12-27, #913)
 
+- It starts from the iPhone's Action button too, or from Spotlight and a shortcut:
+  «Разговор с Агрент» opens the app, the chat and the microphone. The phone's own;
+  the press is the person's, as the tap is.
 - «Разговор» listens again by itself after each answer. The website has the
   microphone and no such loop.
 

@@ -18,6 +18,23 @@ enum AssistantAPI {
 
     static func offered(flag: Bool, isOperator: Bool) -> Bool { flag && !isOperator }
 
+    enum Offer: Equatable, Sendable { case yes, no, unknown }
+
+    /// For what comes from outside the app and may have started it: the farm
+    /// opens from the phone's own memory, before `/me` has said what this person
+    /// has. A file sent to a closed app was refused for that alone.
+    @MainActor
+    static func offerOnceKnown(
+        offered: @MainActor () -> Bool = { isOffered },
+        load: @MainActor () async -> Void = { _ = await CurrentUserStore.shared.load() },
+        isKnown: @MainActor () -> Bool = { FeatureFlags.shared.isKnown }
+    ) async -> Offer {
+        if offered() { return .yes }
+        await load()
+        guard isKnown() else { return .unknown }
+        return offered() ? .yes : .no
+    }
+
     static var streamPath: String { "\(FarmPath.root)/assistant/stream" }
 
     /// One turn, as its events arrive. Refusals decided before the stream

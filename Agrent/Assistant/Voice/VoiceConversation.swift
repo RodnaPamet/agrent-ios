@@ -75,6 +75,16 @@ final class VoiceConversation {
         return dictation.phase == .recording ? .listening : .thinking
     }
 
+    /// Asked for from outside the chat (`ConversationCall`). There is no button
+    /// here to be missing, so what stands in the way is said.
+    func start(calledWithVoiceOver voiceOver: Bool = UIAccessibility.isVoiceOverRunning) async {
+        guard Self.isOffered(dictation: dictation, voiceOver: voiceOver) else {
+            ended = voiceOver ? VoiceText.noConversationOverVoiceOver : VoiceText.noConversation
+            return
+        }
+        await start()
+    }
+
     /// The person's tap.
     func start() async {
         guard !on else { return }

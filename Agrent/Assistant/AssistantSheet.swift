@@ -24,6 +24,8 @@ struct AssistantSheet: View {
     var checkAgain: (() -> Void)? = nil
     /// Where a file sent to the app waits (#911), when this opened for one.
     var incoming: IncomingFiles? = nil
+    /// «Разговор» asked for from outside the app (#913), for the same sheet.
+    var call: ConversationCall? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -186,7 +188,10 @@ struct AssistantSheet: View {
         }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .sheet(isPresented: Bindable(dictation).asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
-        .task { await checkVoice() }
+        .task {
+            await checkVoice()
+            if call?.take() == true { await talk.start(calledWithVoiceOver: UIAccessibility.isVoiceOverRunning) }
+        }
         .confirmationDialog(VoiceText.farmOffTitle, isPresented: Bindable(dictation).askingFarm, titleVisibility: .visible) {
             Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
             Button(VoiceText.notNow, role: .cancel) {}
