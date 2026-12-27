@@ -302,13 +302,15 @@ struct AssistantSheet: View {
     /// first button to what it prepared. The button in
     /// the middle, with some of the answer over it and the note under it: at
     /// the largest sizes the note alone fills the screen, and a promotion or
-    /// a warning can stand under it at any size.
+    /// a warning can stand under it at any size. A one-tap card is read before
+    /// it is saved, and at those sizes is taller than the screen: from its top.
     private func show(_ turn: AssistantStore.Turn, in proxy: ScrollViewProxy) {
         withAnimation {
             proxy.scrollTo(turn.id, anchor: .top)
             // Not there for somebody who may not write: the question stands.
             if let first = turn.prepared.first {
-                proxy.scrollTo(AssistantTurnView.preparedID(first.id), anchor: .center)
+                let isRead = typeSize.isAccessibilitySize && OneTap(first.proposal) != nil
+                proxy.scrollTo(AssistantTurnView.preparedID(first.id), anchor: isRead ? .top : .center)
             }
         }
     }
