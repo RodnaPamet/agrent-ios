@@ -47,7 +47,7 @@ final class VoiceConversation {
         watch = Watch([
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
                 let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
-                if began { MainActor.assumeIsolated { self?.end(VoiceText.endedByCall) } }
+                if began { MainActor.assumeIsolated { self?.endForACall() } }
             },
             center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
                 let gone = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
@@ -97,6 +97,9 @@ final class VoiceConversation {
         dictation.cancel()
         speaker.stop()
     }
+
+    /// Only words that were being said are lost with it.
+    private func endForACall() { end(dictation.busy ? VoiceText.endedByCallMidWord : VoiceText.endedByCall) }
 
     /// The chat closed for the page an answer opened. The answer is heard to its
     /// end there, and nothing listens after it.
