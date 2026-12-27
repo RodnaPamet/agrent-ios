@@ -2925,6 +2925,15 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   conversation: «Запази», five seconds of «Отмени», then the request. The website
   opens their forms. Everything else keeps its form on both.
 
+### Matched — a new and the old conversations with Агрент (owner, 2026-12-27)
+
+- «×» and «≡» on the left of its bar, «+» on the right, on both; on the phone
+  beside the gear. «≡» opens «Минали разговори»: a chosen one takes the place of
+  the one on screen and the next question continues it. A swipe deletes one.
+- One had in another farm is read, and continued only there, on both.
+- «+» is always shown, and works once something has been asked.
+- «Какво помни Агрент» in «Профил» keeps the list too, and «Изтрий всички».
+
 ### Matched — «Почвен анализ» on a parcel (owner, 2026-12-27, agri-saas #4012)
 
 - The laboratory's figures with the units of its report, in «Грижа» on «История»

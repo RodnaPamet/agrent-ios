@@ -429,6 +429,37 @@ final class AssistantMemoryTests: XCTestCase {
                        "Разговорът не беше намерен. Може да е изтрит.")
     }
 
+    // MARK: - From the assistant itself (owner, 2026-12-27)
+
+    /// The website sends the farm of each; an older answer without it reads too.
+    func testAConversationSaysWhichFarmItIsFrom() async throws {
+        let json = Data("""
+        {"conversations":[
+          {"id":"a","opening":"Кога?","turns":2,"farm":{"slug":"tuk","name":"Тестово"}},
+          {"id":"b","opening":"Къде?","turns":2,"farm":{"slug":"tam","name":"Друго тестово"}},
+          {"id":"c","opening":"Какво?","turns":2}]}
+        """.utf8)
+        let farms = try await AssistantMemoryAPI.decodeConversations(from: json).map(\.farm)
+        XCTAssertEqual(farms.map { AssistantMemoryAPI.Farm.elsewhere($0, open: "tuk") }, [nil, "Друго тестово", nil])
+        XCTAssertNil(AssistantMemoryAPI.Farm.elsewhere(farms[1], open: nil), "no farm open: nothing to compare with")
+        XCTAssertTrue(UserMessage.isBulgarianSentence(AssistantText.otherFarm("Тестово")))
+        XCTAssertTrue(UserMessage.isBulgarianSentence(AssistantMemoryText.swipeToDelete))
+    }
+
+    /// × and then ≡ in one group on the left; the gear and then «+» on the
+    /// right, and «+» is there before anything was asked (a source read: a bar
+    /// has no runtime hook).
+    func testTheAssistantsBarHasTheOldOnesAndANewOne() throws {
+        let sheet = SignOutHygieneTests.code(try source("Agrent/Assistant/AssistantSheet.swift"))
+        let marks = ["ToolbarItemGroup(placement: .topBarLeading)", "FloatingCornerButton.close, systemImage: \"xmark\"",
+                     "if offersPast {", "systemImage: \"line.3.horizontal\"", "BarActions([offersSettings",
+                     "ScreenAction(title: AssistantText.newConversation"]
+        let places = try marks.map { try XCTUnwrap(sheet.range(of: $0), $0).lowerBound }
+        XCTAssertEqual(places, places.sorted())
+        XCTAssertTrue(sheet.contains("disabled: store.turns.isEmpty"))
+        XCTAssertTrue(sheet.contains("FeatureFlags.shared.isOn(AssistantMemoryAPI.flag)"), "the list answers 404 while it is off")
+    }
+
     // MARK: - Helpers
 
     /// Lets the unstructured send that `flush` and a second swipe start run.

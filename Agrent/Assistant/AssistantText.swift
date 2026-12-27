@@ -53,6 +53,12 @@ enum AssistantText {
 
     /// The sheet's button for a fresh conversation (#507).
     static let newConversation = "Нов разговор"
+    /// A past conversation of another farm: read, not continued, as on the web.
+    static func fromFarm(_ name: String) -> String { "Стопанство: \(name)" }
+    static func otherFarm(_ name: String) -> String {
+        "Този разговор е за стопанство „\(name)“ и може да бъде продължен само там. Тук можете да го прочетете или да започнете нов."
+    }
+    static let openNow = "Отворен сега"
     /// A past conversation (#525): a turn the server holds but could not
     /// read, an answer that was never kept, an answer whose question the
     /// cap left out, and the note above a transcript that lost its start.

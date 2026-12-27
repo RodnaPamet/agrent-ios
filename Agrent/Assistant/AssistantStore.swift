@@ -58,6 +58,9 @@ final class AssistantStore {
     /// A past conversation opened with its oldest turns left out (#525):
     /// the sheet says so above the first one shown.
     private(set) var earlierLeftOut = false
+    /// The farm a past conversation belongs to, when it is not the one that is
+    /// open: read here, continued there.
+    private(set) var otherFarm: String?
     /// The prepared forms the person has SAVED: «Записано» stands where the
     /// button was, so closing and opening the conversation does not offer
     /// the same delivery twice (#905). The form's id (`PreparedForm`) and
@@ -172,6 +175,7 @@ final class AssistantStore {
         forgetPrepared()
         conversationId = nil
         earlierLeftOut = false
+        otherFarm = nil
     }
 
     /// A past conversation, opened from «Минали разговори» (#525): its turns
@@ -185,6 +189,7 @@ final class AssistantStore {
         forgetPrepared()
         conversationId = past.id
         earlierLeftOut = past.truncated
+        otherFarm = AssistantMemoryAPI.Farm.elsewhere(past.farm)
     }
 
     /// A transcript as the sheet's turns: each question with the answer

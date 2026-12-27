@@ -32,6 +32,8 @@ struct ScreenAction: ToolbarContent {
     var systemImage: String? = "plus"
     /// `A11y.Spoken`'s names for it, Cyrillic first.
     let spoken: [String]
+    /// Shown, but not pressable now: there is nothing to begin anew.
+    var disabled = false
     let action: () -> Void
 
     var body: some ToolbarContent {
@@ -45,6 +47,7 @@ struct ScreenAction: ToolbarContent {
             }
             .accessibilityLabel(title)
             .accessibilityInputLabels(spoken)
+            .disabled(disabled)
         }
     }
 }

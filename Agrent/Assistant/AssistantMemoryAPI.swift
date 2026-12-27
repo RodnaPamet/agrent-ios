@@ -90,6 +90,20 @@ enum AssistantMemoryAPI {
     static let conversationsPath = "/api/account/assistant-conversations"
     static func conversationPath(_ id: String) -> String { "\(conversationsPath)/\(URLEscape.segment(id))" }
 
+    /// The farm an exchange was had in. Only that farm can continue it: the
+    /// server starts a new one for an id from another (agri-saas
+    /// `resolveConversation`), so the phone reads it and says so.
+    struct Farm: Decodable, Equatable, Sendable {
+        let slug: String
+        let name: String
+
+        /// Its name, when it is not the farm that is open.
+        static func elsewhere(_ farm: Farm?, open: String? = FarmPath.openSlug) -> String? {
+            guard let farm, let open, farm.slug != open else { return nil }
+            return farm.name
+        }
+    }
+
     /// One past exchange, recognisable by the person's own first question
     /// (`opening`), never a generated summary. Nil for an exchange abandoned
     /// before a question landed.
@@ -99,8 +113,9 @@ enum AssistantMemoryAPI {
         let lastTurnAt: Date?
         /// The turns it holds, the assistant's answers included.
         let turns: Int
+        var farm: Farm? = nil
 
-        private enum CodingKeys: String, CodingKey { case id, opening, lastTurnAt, turns }
+        private enum CodingKeys: String, CodingKey { case id, opening, lastTurnAt, turns, farm }
 
         /// An encryption envelope (`v2:` and base64), never words. Turn text
         /// is sealed under the FARM's key, and a read across a person's
@@ -113,11 +128,12 @@ enum AssistantMemoryAPI {
             text.range(of: #"^v[0-9]+:[A-Za-z0-9+/=_-]{16,}$"#, options: .regularExpression) != nil
         }
 
-        init(id: String, opening: String?, lastTurnAt: Date?, turns: Int) {
+        init(id: String, opening: String?, lastTurnAt: Date?, turns: Int, farm: Farm? = nil) {
             self.id = id
             self.opening = opening
             self.lastTurnAt = lastTurnAt
             self.turns = turns
+            self.farm = farm
         }
 
         init(from decoder: Decoder) throws {
@@ -127,6 +143,7 @@ enum AssistantMemoryAPI {
             opening = said.flatMap { Self.isSealed($0) ? nil : $0 }
             lastTurnAt = try? c.decodeIfPresent(Date.self, forKey: .lastTurnAt)
             turns = (try? c.decodeIfPresent(Int.self, forKey: .turns)) ?? 0
+            farm = try? c.decodeIfPresent(Farm.self, forKey: .farm)
         }
     }
 
@@ -154,6 +171,7 @@ enum AssistantMemoryAPI {
         /// The exchange is longer than `items`: the OLDEST turns were left
         /// out, so the end always agrees with the list's day.
         let truncated: Bool
+        var farm: Farm? = nil
 
         struct Item: Decodable, Equatable, Sendable {
             let role: Role
@@ -179,12 +197,13 @@ enum AssistantMemoryAPI {
             }
         }
 
-        private enum CodingKeys: String, CodingKey { case id, items, truncated }
+        private enum CodingKeys: String, CodingKey { case id, items, truncated, farm }
 
-        init(id: String, items: [Item], truncated: Bool) {
+        init(id: String, items: [Item], truncated: Bool, farm: Farm? = nil) {
             self.id = id
             self.items = items
             self.truncated = truncated
+            self.farm = farm
         }
 
         /// A turn that does not read costs that turn, never the exchange.
@@ -197,6 +216,7 @@ enum AssistantMemoryAPI {
             id = try c.decode(String.self, forKey: .id)
             items = try c.decode([Lossy].self, forKey: .items).compactMap(\.value)
             truncated = (try? c.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
+            farm = try? c.decodeIfPresent(Farm.self, forKey: .farm)
         }
     }
 
