@@ -58,7 +58,9 @@ final class AssistantDestinationTests: XCTestCase {
     func testTheHeaderNamesEveryScreenOnce() throws {
         let value = try XCTUnwrap(AssistantWebScreen.header["X-Agrent-Actions"])
         let names = value.components(separatedBy: ", ")
-        XCTAssertEqual(names.count, AssistantDestination.allCases.count + AssistantWebScreen.allCases.count)
+        // And one word that is no screen: this build's «Задачи» knows single days.
+        XCTAssertEqual(names.count, AssistantDestination.allCases.count + AssistantWebScreen.allCases.count + 1)
+        XCTAssertTrue(names.contains("tasks.by-day"))
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertTrue(names.contains("diary.open") && names.contains("map.open-parcel"))
     }
@@ -355,6 +357,32 @@ final class AssistantDestinationTests: XCTestCase {
         XCTAssertFalse(blocked.includes(try task("OPEN", dueIn: nil), now: now))
         XCTAssertEqual(blocked.facts, ["Статус: Блокирана"])
         XCTAssertFalse(TaskFilter(asked: ["taskStatus": "MOON"]).isActive)
+    }
+
+    /// «Какво имаме за утре?» (agri-saas #4001): whole days, so a task due this
+    /// morning is today's in the afternoon too.
+    func testTodayAndTomorrowAreWholeDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Sofia"))
+        func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))
+        }
+        func task(_ due: Date, _ status: String = "OPEN") throws -> WorkItemSummary {
+            let json = """
+            {"id":"t1","title":"Задача","type":"FIELD_OPERATION","severity":"MEDIUM","status":"\(status)","dueAt":"\(BgDate.isoInstant(due))"}
+            """
+            return try APIClientTestDecoder.decode(WorkItemSummary.self, from: json)
+        }
+        let now = try at(2026, 12, 31, 16)
+        let today = TaskFilter(asked: ["due": "today"]), tomorrow = TaskFilter(asked: ["due": "tomorrow"])
+        XCTAssertTrue(today.includes(try task(at(2026, 12, 31, 7)), now: now, calendar: calendar))
+        XCTAssertFalse(today.includes(try task(at(2026, 12, 30, 23)), now: now, calendar: calendar))
+        XCTAssertFalse(today.includes(try task(at(2026, 12, 31, 7), "CLOSED"), now: now, calendar: calendar))
+        // Over the end of the year.
+        XCTAssertTrue(tomorrow.includes(try task(at(2027, 1, 1, 0)), now: now, calendar: calendar))
+        XCTAssertFalse(tomorrow.includes(try task(at(2026, 12, 31, 23)), now: now, calendar: calendar))
+        XCTAssertFalse(tomorrow.includes(try task(at(2027, 1, 2, 0)), now: now, calendar: calendar))
+        XCTAssertEqual(tomorrow.facts, ["Срок: Утре"])
     }
 
     private func source(_ path: String) throws -> String {
