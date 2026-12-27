@@ -1951,13 +1951,16 @@ Owner, 2026-11-01: "Sentry, like the web". It is the app's only third-party code
 - A parcel's «История» has it on the nitrate zone and the landscape elements.
   An expired zone order and a parcel at the zone's edge stay in sight.
 - The zone's legend on the parcel's map is its own short dashed line until it
-  is pressed. The website still shows these texts open.
+  is pressed. The website folds its explanations the same way since 2026-12-27
+  (agri-saas #4019).
 - Every other page the same evening: `InfoHeader` beside a section's title,
   `FoldedNote` where there is none. A text that only repeated its title is gone.
 - **In sight on purpose**, though they read like explanations: what an empty
   area field writes in the diary, the duty to announce a spraying in ЕПОРД,
   «не го събирайте с платеното» on the stock, how long conversations are kept,
-  the agronomic calendar's approximate dates, a slope's approximate figures.
+  the agronomic calendar's approximate dates, a slope's approximate figures,
+  and beside «Изтегли за GPS» that the file does not stop the machine
+  (agri-saas #4021).
 
 ### Калкулатор: «Субсидии», one folded line with the sum (owner, 2026-12-26, agri-saas #3996)
 
