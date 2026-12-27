@@ -334,7 +334,7 @@ final class RouteContractTests: XCTestCase {
             // delivery, and every unit.
             ("InventoryAPI.swift", [
                 InventoryAPI.lotsPath(), InventoryAPI.lotsPath(cursor: id), InventoryAPI.lotPath("{lotId}"),
-                InventoryAPI.productPath("{itemId}"),
+                InventoryAPI.productPath("{itemId}"), InventoryAPI.usePreviewPath("{itemId}"),
                 InventoryAPI.adjustPath("{lotId}"), InventoryAPI.receiptsPath, InventoryAPI.unitsPath,
             ]),
             // A parcel's comments and closing notes (#465).

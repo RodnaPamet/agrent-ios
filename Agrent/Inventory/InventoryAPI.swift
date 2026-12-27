@@ -17,6 +17,8 @@ enum InventoryAPI {
     static func lotPath(_ id: String) -> String { "\(base)/lots/\(URLEscape.segment(id))" }
     static func adjustPath(_ id: String) -> String { "\(lotPath(id))/adjust" }
     static var receiptsPath: String { "\(base)/receipts" }
+    /// What a treatment would take of a product, before it is saved.
+    static func usePreviewPath(_ itemID: String) -> String { "\(productPath(itemID))/use-preview" }
 
     /// Every unit. `LocationsAPI.rateUnitsPath` is the four dose rates only.
     static var unitsPath: String { "\(FarmPath.root)/units" }

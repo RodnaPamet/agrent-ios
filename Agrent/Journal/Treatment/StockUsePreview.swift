@@ -65,7 +65,7 @@ struct PlannedStockUse: Hashable, Sendable {
     var path: String {
         // A sum of areas carries the noise of its additions.
         let area = (hectares * 1_000_000).rounded() / 1_000_000
-        return "\(FarmPath.root)/items/\(URLEscape.segment(itemID))/use-preview"
+        return InventoryAPI.usePreviewPath(itemID)
             + "?dose=\(dose.description)&unit=\(URLEscape.queryValue(doseUnitKey))&areaHa=\(area)&day=\(BgDate.isoDay(day))"
     }
 }
