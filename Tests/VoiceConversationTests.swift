@@ -77,7 +77,7 @@ final class VoiceConversationTests: XCTestCase {
     }
 
     private func scene(answers: [Result<VoiceAPI.Transcript, any Error>] = [], agreed: Bool = true) async -> Scene {
-        let microphone: Microphone
+        let microphone = Microphone()
         var left = answers, awake: [Bool] = []
         let consent = VoiceConsent(
             read: { VoiceConsentState(required: !agreed, currentVersion: VoiceText.version, version: agreed ? VoiceText.version : nil) },
