@@ -81,6 +81,8 @@ struct ParcelHistoryView: View {
 
     /// The «+» that is open, and which screen it is on (`creatingSheets`).
     @State private var creating: Creating?
+    /// The soil analysis being corrected (agri-saas #4012).
+    @State private var correctingSoil: SoilAnalysis?
     /// Who is signed in: which «+» to offer.
     @State private var people = CurrentUserStore.shared
     /// «Преименувай» (#667).
@@ -225,6 +227,12 @@ struct ParcelHistoryView: View {
                     ThresholdsSheet(cropName: crop.label, thresholds: thresholds.state.value?.for(crop.slug) ?? [])
                 }
             }
+            .sheet(item: $correctingSoil) { analysis in
+                SoilAnalysisSheet(parcelID: parcelID, editing: analysis) {
+                    feedback.saved()
+                    Task { await store.refresh() }
+                }
+            }
             .modifier(creatingSheets(on: nil))
             .writeFeedback(feedback)
     }
@@ -236,7 +244,7 @@ struct ParcelHistoryView: View {
     /// entry". РЕКОЛТИ a crop season, ДЕЙНОСТИ an operation, ПЛЕВЕЛИ a weed
     /// observation, Задачи a task for this parcel. In the screen's order.
     fileprivate enum Create: Hashable, CaseIterable {
-        case season, yield, operation, weeds, task
+        case season, yield, operation, weeds, soil, task
 
         var title: String {
             switch self {
@@ -244,6 +252,7 @@ struct ParcelHistoryView: View {
             case .yield: ParcelHistoryCopy.yieldAdd
             case .operation: "Ново мероприятие"
             case .weeds: ParcelHistoryCopy.weedsAdd
+            case .soil: SoilAnalysisSection.addTitle
             case .task: "Нова задача"
             }
         }
@@ -254,6 +263,7 @@ struct ParcelHistoryView: View {
             case .yield: A11y.Spoken.addYield
             case .operation: A11y.Spoken.newOperation
             case .weeds: A11y.Spoken.addWeeds
+            case .soil: A11y.spokenNames("Почвен анализ", "Анализ на почвата", "Soil analysis")
             case .task: A11y.Spoken.newTask
             }
         }
@@ -281,7 +291,7 @@ struct ParcelHistoryView: View {
     /// did); the rest for someone who may write, as «Задачи»'s + is.
     private func offers(_ kind: Create) -> Bool {
         switch kind {
-        case .season, .yield, .weeds: people.user?.mayWrite ?? true
+        case .season, .yield, .weeds, .soil: people.user?.mayWrite ?? true
         case .operation: recordIn != nil && (people.user?.mayCreateOperations ?? true)
         case .task: recordIn != nil && (people.user?.mayWrite ?? true)
         }
@@ -355,7 +365,7 @@ struct ParcelHistoryView: View {
         CreatingSheets(
             season: shows(.season, on: drillIn), yield: shows(.yield, on: drillIn),
             operation: shows(.operation, on: drillIn),
-            weeds: shows(.weeds, on: drillIn), task: shows(.task, on: drillIn),
+            weeds: shows(.weeds, on: drillIn), soil: shows(.soil, on: drillIn), task: shows(.task, on: drillIn),
             parcelID: parcelID,
             recordIn: recordIn,
             seasons: store.state.value?.seasons.items ?? [],
@@ -459,6 +469,9 @@ struct ParcelHistoryView: View {
                 }
                 FormListSection(ParcelHistoryCopy.care) {
                     if let risk { riskSection(risk) }
+                    SoilAnalysisSection(
+                        analyses: archive.soil, isPartial: archive.soilIsPartial, mayWrite: offers(.soil),
+                        onAdd: { creating = Creating(kind: .soil, on: nil) }, onEdit: { correctingSoil = $0 })
                     if let tasks { tasksCard(tasks, inList: true) }
                     commentsCard(inList: true)
                     cardRow(ParcelHistoryCard(title: ParcelHistoryCopy.operations, section: archive.operations,
@@ -1007,6 +1020,7 @@ private struct CreatingSheets: ViewModifier {
     @Binding var yield: Bool
     @Binding var operation: Bool
     @Binding var weeds: Bool
+    @Binding var soil: Bool
     @Binding var task: Bool
     let parcelID: String
     let recordIn: ParcelInBlock?
@@ -1038,6 +1052,7 @@ private struct CreatingSheets: ViewModifier {
             .sheet(isPresented: $weeds) {
                 NewWeedObservationSheet(parcelID: parcelID, onSaved: onRecorded)
             }
+            .sheet(isPresented: $soil) { SoilAnalysisSheet(parcelID: parcelID, onSaved: onRecorded) }
             .newTaskComposer(isPresented: $task, preset: recordIn, reload: reloadTasks)
     }
 }

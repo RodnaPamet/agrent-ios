@@ -73,12 +73,17 @@ final class ParcelHistoryStore {
         var seasons: Section<CropSeason>
         var operations: Section<ParcelHistoryOperation>
         var weeds: Section<WeedObservation>
+        /// Not paged: a parcel has a report every few years, and a page holds 100.
+        var soil: [SoilAnalysis]
+        var soilIsPartial: Bool
 
         init(_ page: ParcelHistory) {
             parcel = page.parcel
             seasons = Section(items: page.cropSeasons, cursor: page.cropSeasonsCursor)
             operations = Section(items: page.operations, cursor: page.operationsCursor)
             weeds = Section(items: page.weedObservations, cursor: page.weedObservationsCursor)
+            soil = page.soilAnalyses ?? []
+            soilIsPartial = page.soilAnalysesCursor != nil
         }
 
         /// Nothing recorded at all — which is a real state for a parcel that

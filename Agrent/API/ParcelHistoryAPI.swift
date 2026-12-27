@@ -29,6 +29,14 @@ enum ParcelHistoryAPI {
         "\(base)/\(URLEscape.segment(parcelID))/weed-observations"
     }
 
+    static func soilAnalysesPath(_ parcelID: String) -> String {
+        "\(base)/\(URLEscape.segment(parcelID))/soil-analyses"
+    }
+
+    static func soilAnalysisPath(parcelID: String, analysisID: String) -> String {
+        "\(soilAnalysesPath(parcelID))/\(URLEscape.segment(analysisID))"
+    }
+
     static func cropSeasonPath(parcelID: String, seasonID: String) -> String {
         "\(cropSeasonsPath(parcelID))/\(URLEscape.segment(seasonID))"
     }
@@ -108,6 +116,20 @@ enum ParcelHistoryAPI {
             weedObservationsPath(parcelID), body: observation, idempotencyKey: idempotencyKey
         )
         return try await APIClient.shared.decode(data, as: Created.self)
+    }
+
+    static func createSoilAnalysis(parcelID: String, _ analysis: SoilAnalysisBody, idempotencyKey: String) async throws {
+        _ = try await APIClient.shared.postReturningData(
+            soilAnalysesPath(parcelID), body: analysis, idempotencyKey: idempotencyKey)
+    }
+
+    static func updateSoilAnalysis(parcelID: String, analysisID: String, _ analysis: SoilAnalysisBody) async throws {
+        _ = try await APIClient.shared.patchReturningData(
+            soilAnalysisPath(parcelID: parcelID, analysisID: analysisID), body: analysis)
+    }
+
+    static func deleteSoilAnalysis(parcelID: String, analysisID: String) async throws {
+        try await deleteTreatingMissingAsDone(soilAnalysisPath(parcelID: parcelID, analysisID: analysisID))
     }
 
     // MARK: - Corrections (#542)

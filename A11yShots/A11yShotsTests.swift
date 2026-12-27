@@ -3111,6 +3111,46 @@ final class A11yShotsTests: XCTestCase {
             .firstMatch.waitForExistence(timeout: 5), "«Следваща глава» did not move on")
     }
 
+    // MARK: - «Почвен анализ» in a parcel's history (agri-saas #4012)
+
+    func testSoilAnalysis() { walkSoilAnalysis(at: nil) }
+    func testSoilAnalysisAtTheLargestText() { walkSoilAnalysis(at: "UICTContentSizeCategoryAccessibilityXXXL") }
+
+    /// Риск → SYNTH-1's history → the folded title → the newest report, the
+    /// earlier one by its day, and the correction's form. Nothing is saved.
+    private func walkSoilAnalysis(at size: String?) {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+        app.launch()
+        assertSeamActive(app)
+        let suffix = size == nil ? "" : "-largest"
+        XCTAssertTrue(openMenu(app), "no «Меню» button on the root")
+        XCTAssertTrue(tapMenuRow("Риск", in: app), "«Риск» is not in the menu")
+        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'История на парцел'")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "no «История» on a risk row\n\(app.debugDescription)")
+        history.tap()
+        XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10), "no history")
+        let title = app.buttons["Почвен анализ"]
+        for _ in 0..<12 where !(title.exists && title.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "no «Почвен анализ» in «Грижа»\n\(app.debugDescription)")
+        title.tap()
+        let earlier = app.buttons["2 октомври 2023 г."]
+        for _ in 0..<8 where !(earlier.exists && earlier.isHittable) { app.swipeUp(velocity: .slow) }
+        Thread.sleep(forTimeInterval: 1)
+        capture("56a-soil-analysis\(suffix)", app: app)
+        XCTAssertTrue(earlier.exists, "the earlier report is not there\n\(app.debugDescription)")
+        let correct = app.buttons["Коригирай анализа от 14 септември 2026 г."]
+        for _ in 0..<8 where !(correct.exists && correct.isHittable) { app.swipeDown(velocity: .slow) }
+        correct.tap()
+        XCTAssertTrue(app.navigationBars["Промени анализа"].waitForExistence(timeout: 10), "no form\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("56b-soil-analysis-form\(suffix)", app: app)
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        capture("56c-soil-analysis-form-end\(suffix)", app: app)
+    }
+
     // MARK: - Риск: «История» opens the history (agrent-ios#386)
 
     /// The owner tapped «История» on a risk row and nothing happened
