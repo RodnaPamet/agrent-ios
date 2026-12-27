@@ -93,6 +93,8 @@ final class SoilReportReader {
 /// «Прочети протокола» over a new analysis.
 struct SoilReportReading: View {
     let reader: SoilReportReader
+    /// Attached in the conversation: read without being chosen again.
+    var paper: AttachedFile? = nil
     let fill: (SoilReportScan.Sample) -> Void
 
     @State private var consent = AIConsent.shared
@@ -132,7 +134,11 @@ struct SoilReportReading: View {
             if let file = waiting { read(file) }
             waiting = nil
         }
-        .task { await consent.refreshIfUnknown() }
+        .task {
+            await consent.refreshIfUnknown()
+            // Once: a paper already read, or refused, is not read again by itself.
+            if let paper, reader.phase == .idle { take(paper) }
+        }
     }
 
     private func take(_ file: AttachedFile) {
