@@ -16,6 +16,8 @@ struct FoldingTitle: View {
     /// What explains the section, behind an «ⓘ» shown while it is open.
     let explains: [String]
     @State private var explained = false
+    /// The arrow grows with the text, and the «ⓘ» keeps clear of it.
+    @ScaledMetric(relativeTo: .footnote) private var arrow: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var still
 
     init(_ title: String, font: Font, open: Binding<Bool>, explains: [String] = []) {
@@ -31,7 +33,7 @@ struct FoldingTitle: View {
         VStack(alignment: .leading, spacing: 6) {
             fold
                 .overlay(alignment: .trailing) {
-                    if offersInfo { InfoToggle(about: title, open: $explained).padding(.trailing, 20) }
+                    if offersInfo { InfoToggle(about: title, open: $explained).padding(.trailing, arrow) }
                 }
                 // The 44 points are for the finger; the first line stands by its title.
                 .padding(.bottom, open ? -10 : 0)
@@ -46,7 +48,7 @@ struct FoldingTitle: View {
             HStack(spacing: 12) {
                 SectionTitle(title, font: font)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: offersInfo ? 40 : 0)
+                Spacer(minLength: offersInfo ? arrow * 2 : 0)
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.secondaryText)
