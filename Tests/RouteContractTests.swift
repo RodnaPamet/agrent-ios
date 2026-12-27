@@ -200,6 +200,8 @@ final class RouteContractTests: XCTestCase {
         // `farm-tasks` reads with main f529bd6, once stage 3b (bd13985) was
         // live the same day; unlinking with main c1d8a78, once agri-saas
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
+        // Until the refresh that brings it in. A 404 shows nothing on the check.
+        "/api/t/{tenantSlug}/items/{itemId}/use-preview": "agri-saas #4007: what a treatment takes from the store",
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
         // Google and Apple on an existing account (agri-saas #3872) and the

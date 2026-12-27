@@ -38,11 +38,14 @@ struct RecordStock: Decodable, Equatable, Sendable {
     /// Why less came off than was used, or nothing. nil when all is well, when
     /// the farm does not deduct, and for a word this build does not know: the
     /// screen would have nothing true to say.
-    var problem: String? {
+    var problem: String? { Self.problem(status, shortBy: shortBy, unit: used?.unit) }
+
+    /// The same words before it is saved (`StockUsePreview`) and after.
+    static func problem(_ status: String, shortBy: Double?, unit: Unit?) -> String? {
         switch status {
         case "SHORT":
-            guard let shortBy, let unit = used?.unit else { return "В склада не достига от този продукт." }
-            return "В склада не достигат \(Self.amount(shortBy, unit)). Запишете доставката, ако липсва."
+            guard let shortBy, let unit else { return "В склада не достига от този продукт." }
+            return "В склада не достигат \(amount(shortBy, unit)). Запишете доставката, ако липсва."
         case "NO_STOCK": return "Този продукт го няма в склада."
         case "UNIT_MISMATCH": return "Мярката не съвпада с тази в склада."
         case "NO_QUANTITY": return "Няма доза или площ, затова складът не се промени."
@@ -55,7 +58,7 @@ struct RecordStock: Decodable, Equatable, Sendable {
     var hasUnpricedLot: Bool { lots.contains { !$0.priced } }
     var saysSomething: Bool { !lots.isEmpty || problem != nil }
 
-    private static func amount(_ value: Double, _ unit: Unit) -> String {
+    static func amount(_ value: Double, _ unit: Unit) -> String {
         StockText.number(Decimal(value)) + StockText.space + unit.word
     }
 }

@@ -115,7 +115,8 @@ struct TreatmentEntryFlow: View {
                 case .check(let checking):
                     TreatmentCheckView(
                         record: checking.record, fields: checking.fields, cropLabel: cropLabel,
-                        doseUnitSymbol: draft.doseUnit?.symbol, saving: saving, failure: failure,
+                        doseUnitSymbol: draft.doseUnit?.symbol, stockUse: stockUse(checking),
+                        saving: saving, failure: failure,
                         onEdit: {
                             // Back to the fields, everything kept: the
                             // parcels stay ticked for the way forward.
@@ -162,6 +163,12 @@ struct TreatmentEntryFlow: View {
     }
 
     private var cropLabel: String? { place.state.value?.first { $0.key == cropKey }?.label }
+
+    private func stockUse(_ checking: Checking) -> PlannedStockUse? {
+        let item: InputItem? = if case .existing(let known) = draft.typed(in: reference.items.value) { known } else { nil }
+        return PlannedStockUse(checking.record, item: item, doseUnit: draft.doseUnit,
+                               total: TreatmentPlace.total(checking.fields, treated: checking.record.treatedAreas))
+    }
 
     /// «Продължи»: on to the check with the treatment as it stands, or the
     /// first thing in its way, said on step two. «Напред» was allowed with

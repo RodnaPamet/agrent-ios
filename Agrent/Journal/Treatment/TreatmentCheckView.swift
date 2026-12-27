@@ -15,6 +15,8 @@ struct TreatmentCheckView: View {
     /// The dose unit as the form chose it. nil only if the catalogue went
     /// away under the form, and then the amount isn't worked out.
     let doseUnitSymbol: String?
+    /// What it takes from «Склад» (agri-saas #4007). nil: nothing to ask.
+    var stockUse: PlannedStockUse? = nil
     let saving: Bool
     let failure: String?
     /// «Редактирай данните»: back to the fields, everything kept.
@@ -25,6 +27,7 @@ struct TreatmentCheckView: View {
     let onCancel: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var stockPreview: StockUsePreview?
 
     private var total: TreatmentPlace.Total { TreatmentPlace.total(fields, treated: record.treatedAreas) }
 
@@ -101,6 +104,7 @@ struct TreatmentCheckView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                StockUseRows(preview: stockPreview)
                 if let days = record.quarantineDays {
                     ValueRow("Карантинен срок") { Text(Plural.bg(days, "ден", "дни")) }
                     if let day = TreatmentCheck.earliestHarvest(after: record.date, days: days) {
@@ -126,6 +130,11 @@ struct TreatmentCheckView: View {
             if typeSize.isAccessibilitySize {
                 Section { editButton }
             }
+        }
+        .task(id: stockUse) {
+            stockPreview = nil
+            guard let stockUse else { return }
+            stockPreview = try? await APIClient.shared.get(stockUse.path, as: StockUsePreview.self)
         }
         .safeAreaInset(edge: .bottom) { actions }
         .inlineTitle("Проверка")
