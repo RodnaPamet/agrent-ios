@@ -22,9 +22,7 @@ struct TermsAcceptanceView: View {
                 if store.state != .loading {
                     Section {
                         if store.isChange {
-                            Text(TermsText.changedTitle)
-                                .font(.headline)
-                                .accessibilityAddTraits(.isHeader)
+                            SectionTitle(TermsText.changedTitle, font: .headline)
                             Text(TermsText.changedWhy)
                         } else {
                             Text(TermsText.lead)
