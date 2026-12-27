@@ -113,6 +113,8 @@ final class FixtureSeamTests: XCTestCase {
             (InventoryAPI.countPath, "inventory-count"),
             (InventoryAPI.usePreviewPath("itm_fixture_7"), "stock-use-preview"),
             (WaitingPeriodAPI.path, "waiting-period"),
+            (ProductRegisterAPI.productsPath, "register-products"),
+            (ProductRegisterAPI.checkPath, "register-check"),
             (InventoryAPI.lotPath("lot_fixture_2"), "inventory-lot"),
             (WorkItemAPI.listPath, "tasks-list"),
             (NotificationsAPI.listPath, "notifications-list"),
@@ -502,6 +504,8 @@ final class FixtureSeamTests: XCTestCase {
         ("inventory-lots", { _ = try await InventoryAPI.decodeLots(from: $0) }),
         ("stock-use-preview", { _ = try await APIClient.shared.decode($0, as: StockUsePreview.self) }),
         ("waiting-period", { _ = try await APIClient.shared.decode($0, as: WaitingPeriods.self) }),
+        ("register-products", { _ = try await APIClient.shared.decode($0, as: RegisterProductsStore.Answer.self) }),
+        ("register-check", { _ = try await APIClient.shared.decode($0, as: RegisterCheck.self) }),
         ("inventory-lot", { _ = try await APIClient.shared.decode($0, as: InventoryLot.self) }),
         // #384: «Ново мероприятие»'s crops, and the one crop's parcels.
         ("parcels-by-crop", { _ = try await ParcelsByCropAPI.decodeTotals(from: $0) }),

@@ -2963,6 +2963,17 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the text waiting. The website opens its inquiry form, which the phone does
   not have (owner, 2026-10-01).
 
+### Built — the БАБХ register on a spraying (owner, 2026-12-27; agri-saas #4037)
+
+- Under «Продукт», from the third letter, one row of the register's names, new
+  with every next letter. A tap fills in the name and its authorisation number.
+  Kept on the phone, so it works without a signal. The website has the same row
+  under its search.
+- «Проверка» warns of what does not agree: another crop, a dose outside the
+  authorised ones, a shorter waiting period, a number that is not there. Silence
+  when all agrees or the register is not clear. Saving is never stopped.
+- No dose and no period is offered from it.
+
 ### Built — a harvest inside a spray's waiting period (owner, 2026-12-27; agri-saas #4036)
 
 - «Проверка» of a harvest and the parcels of a new «Жътва» task warn of the
