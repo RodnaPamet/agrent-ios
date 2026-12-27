@@ -10,6 +10,8 @@ import SwiftUI
 /// record is checked here, as a new entry is there.
 struct TreatmentCorrectionCheckView: View {
     let changes: [TreatmentCorrection.Draft.Change]
+    /// What it does to «Склад» (agri-saas #4010). nil: nothing to ask.
+    var stockUse: PlannedStockUse? = nil
     let saving: Bool
     let failure: String?
     /// Someone else corrected it meanwhile: «Запази» can't go out, and the
@@ -19,6 +21,8 @@ struct TreatmentCorrectionCheckView: View {
     let onReload: () -> Void
     let onCancel: () -> Void
 
+    @State private var stockPreview: StockUsePreview?
+
     var body: some View {
         PageForm {
             Section {
@@ -27,6 +31,13 @@ struct TreatmentCorrectionCheckView: View {
                 }
             } header: {
                 SectionHeader("Промени")
+            }
+            if stockPreview?.saysSomething == true {
+                Section {
+                    StockUseRows(preview: stockPreview)
+                } header: {
+                    SectionHeader("Склад")
+                }
             }
 
             if let failure {
@@ -40,6 +51,11 @@ struct TreatmentCorrectionCheckView: View {
                     }
                 }
             }
+        }
+        .task(id: stockUse) {
+            stockPreview = nil
+            guard let stockUse else { return }
+            stockPreview = try? await APIClient.shared.get(stockUse.path, as: StockUsePreview.self)
         }
         .safeAreaInset(edge: .bottom) { actions }
         .inlineTitle("Проверка")

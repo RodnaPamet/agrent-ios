@@ -2905,7 +2905,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 ### Matched — what a treatment takes from «Склад», before it is saved (2026-12-27, agri-saas #4007)
 
 - «Проверка» shows «От склада» (before, after) and «Струва», the server's figures;
-  the website's review step has the same two rows. A correction shows neither yet.
+  the website's review step has the same two rows. A correction says it too, with
+  what the treatment had taken so far (agri-saas #4010); the website has no correction.
 
 ### The phone first — one tap in the conversation (owner, 2026-12-26, #907)
 
