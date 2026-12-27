@@ -139,6 +139,7 @@
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/weed-observations
 /api/t/{tenantSlug}/agro/parcels/{parcelId}/weed-observations/{observationId}
 /api/t/{tenantSlug}/agro/signals
+/api/t/{tenantSlug}/agro/soil-report-scan
 /api/t/{tenantSlug}/assets
 /api/t/{tenantSlug}/assistant/file-kind
 /api/t/{tenantSlug}/assistant/speak
