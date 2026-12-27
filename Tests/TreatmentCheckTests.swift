@@ -96,6 +96,21 @@ final class StockUsePreviewTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(taken.spokenChange).contains("→"))
     }
 
+    /// A correction (agri-saas #4010) says what was taken so far beside what will be.
+    func testACorrectionSaysWhatWasTakenSoFar() async throws {
+        let more = try await preview(#"{"status":"DEDUCTED","used":40,"before":80,"after":60,"unit":{"key":"l","symbol":"L"},"cost":50,"earlier":{"used":20,"cost":null},"returned":[]}"#)
+        XCTAssertEqual(more.change, "40\(gap)л, досега 20\(gap)л. В склада: 80 → 60\(gap)л")
+        XCTAssertEqual(more.costText, "50,00\(gap)EUR, досега без цена")
+        XCTAssertNil(more.givenBack)
+
+        let other = try await preview(#"{"status":"SHORT","used":20,"before":10,"after":-10,"unit":{"key":"l","symbol":"L"},"cost":25,"earlier":null,"returned":[{"product":"Препарат А","quantity":20,"unit":{"key":"l","symbol":"L"}}]}"#)
+        XCTAssertEqual(other.givenBack, "20\(gap)л Препарат А")
+        XCTAssertEqual(other.costText, "25,00\(gap)EUR")
+
+        let same = try await preview(#"{"status":"DEDUCTED","used":20,"before":80,"after":80,"unit":{"key":"l","symbol":"L"},"cost":25,"earlier":{"used":20,"cost":25},"returned":[]}"#)
+        XCTAssertFalse(same.saysSomething, "the store and the cost stay as they are")
+    }
+
     func testNotEnoughIsSaidAndAnUnknownPriceIsNoZero() async throws {
         let short = try await preview(#"{"status":"SHORT","used":20,"before":10,"after":-10,"unit":{"key":"l","symbol":"L"},"cost":null}"#)
         XCTAssertTrue(try XCTUnwrap(short.problem).contains("не достигат 10\(gap)л"))

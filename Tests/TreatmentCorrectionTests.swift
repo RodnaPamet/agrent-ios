@@ -198,6 +198,34 @@ final class TreatmentCorrectionTests: XCTestCase {
         XCTAssertEqual(form.problems(now: Self.today).first, .doseMissing)
     }
 
+    // MARK: - What it does to «Склад» (agri-saas #4010)
+
+    private let units = [Unit(id: "u_l", key: "l-per-daa", name: nil, symbol: "л/дка", measure: "RATE")]
+
+    /// Asked under the treatment's handle, for the whole treated area, and only
+    /// when what was used can change.
+    func testTheStoreIsAskedAboutWhatMovesIt() throws {
+        var form = setDraft()
+        form.offer([try block("b1", [("p1", "Парцел 1", 2), ("p2", "Парцел 2", 1.5)]), try block("b2", [("p4", "Парцел 4", 1)])])
+        XCTAssertNil(PlannedStockUse(form, units: units), "nothing changed")
+        form.pestText = "Друго"
+        XCTAssertNil(PlannedStockUse(form, units: units), "a pest takes nothing from the store")
+
+        form.doseText = "0,2"
+        let use = try XCTUnwrap(PlannedStockUse(form, units: units))
+        XCTAssertEqual(use.hectares, 4.2, accuracy: 0.0001, "the part of parcel 2, the whole of the others")
+        XCTAssertTrue(use.path.hasSuffix(
+            "/items/itm_a/use-preview?dose=0.2&unit=l-per-daa&areaHa=4.2&day=2026-09-16&correcting=tg_1"), use.path)
+        XCTAssertNil(PlannedStockUse(form, units: []), "the unit's key is not known")
+    }
+
+    /// A parcel without an area makes the amount unknown, and it is not guessed.
+    func testAParcelWithoutAnAreaIsNotGuessed() throws {
+        var form = setDraft()
+        form.doseText = "0,2"
+        XCTAssertNil(PlannedStockUse(form, units: units))
+    }
+
     // MARK: - The parcel set (agri-saas #2304)
 
     private func setDraft() -> TreatmentCorrection.Draft {
