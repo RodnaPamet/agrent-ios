@@ -46,6 +46,7 @@ struct InsuranceRequestForm: View {
     /// What the form opens with when somebody said it first (#907).
     struct Starting: Equatable {
         var productKey: String?
+        var covers: [String]?
         var question: String?
         var areaDca: Decimal?
         /// Euro.
@@ -57,6 +58,9 @@ struct InsuranceRequestForm: View {
     /// The caller closes the form once the server has answered.
     private let closesItself: Bool
     private let hasQuestion: Bool
+    private let starting: Starting
+    /// The product the form opened on, to tell a choice from a default.
+    @State private var openedOn: String?
     @State private var question: String
 
     @State private var selectedID: String?
@@ -71,6 +75,12 @@ struct InsuranceRequestForm: View {
     /// between them and asking a question.
     @State private var wantsQuote = false
     @State private var productKey: String?
+    @State private var seasonKey: String?
+    /// Besides hail, with everything they bring along.
+    @State private var covers: [String]
+    @State private var deductiblePct = 0
+    @State private var aboutOpen = false
+    @State private var page: InAppPage?
     @State private var sumInsuredText: String = ""
     @State private var instalments: Int = 1
     @Environment(\.dismiss) private var dismiss
@@ -90,11 +100,9 @@ struct InsuranceRequestForm: View {
         self.closesItself = closesItself
         hasQuestion = starting.question != nil
         _question = State(initialValue: starting.question ?? "")
-        // What was said opens the calculation, so nobody's «срещу градушка» is
-        // left out of the request without a word.
-        let said = starting.productKey.flatMap { catalogue?.product(key: $0)?.key }
-        _productKey = State(initialValue: said ?? catalogue?.products.first?.key)
-        _wantsQuote = State(initialValue: starting.productKey != nil || starting.sumInsured != nil)
+        self.starting = starting
+        _wantsQuote = State(initialValue: starting.sumInsured != nil || starting.instalments != nil
+            || (starting.productKey != nil && catalogue?.hasRules != true))
         _sumInsuredText = State(initialValue: starting.sumInsured.map(NewListingView.fieldText) ?? "")
         _instalments = State(initialValue: min(max(starting.instalments ?? 1, 1), 4))
         // PREFILL FROM WHATEVER IS SELECTED, not from `preselected`.
@@ -110,6 +118,11 @@ struct InsuranceRequestForm: View {
             ?? parcels.first { !alreadyAsked.contains($0.id) }
             ?? parcels.first
         _selectedID = State(initialValue: opening?.id)
+        let choice = catalogue?.opening(on: opening?.cropType, saidProduct: starting.productKey, saidCovers: starting.covers)
+        _openedOn = State(initialValue: choice?.product)
+        _productKey = State(initialValue: choice?.product)
+        _seasonKey = State(initialValue: choice?.season)
+        _covers = State(initialValue: choice?.covers ?? [])
         _areaText = State(initialValue: starting.areaDca.map(NewListingView.fieldText) ?? Self.areaText(for: opening))
     }
 
@@ -184,8 +197,8 @@ struct InsuranceRequestForm: View {
         }
         guard catalogue.matchesLocalArithmetic else {
             return "Изчислението в приложението вече не съвпада с това на "
-                 + "застрахователя. Изпратете запитване без изчисление — "
-                 + "офертата се изчислява от тях."
+                 + "сървъра. Изпратете запитване без изчисление. "
+                 + "Офертата дава застрахователят."
         }
         return nil
     }
@@ -231,8 +244,72 @@ struct InsuranceRequestForm: View {
             areaDca: areaDecares,
             sumInsuredCents: sumInsuredCents,
             instalments: instalments,
-            areaScope: edited ? CreateLead.Quote.scopeCustom : nil
+            areaScope: edited ? CreateLead.Quote.scopeCustom : nil,
+            season: season?.key,
+            covers: season.map { _ in covers },
+            deductiblePct: season.map { _ in deductiblePct }
         )
+    }
+
+    private var season: InsuranceCatalogue.Season? {
+        product?.seasons?.first { $0.key == seasonKey }
+    }
+
+    /// Another crop or sowing keeps the risks it has too, and drops the rest.
+    private func choose(_ key: String?, season said: String? = nil) {
+        guard let catalogue, catalogue.hasRules else { return }
+        let product = key.flatMap { catalogue.product(key: $0) }
+        // The parcel's own words say when ITS crop is sown, no other's.
+        let words = catalogue.crop(for: selected?.cropType)?.key == key ? selected?.cropType : nil
+        let season = product?.seasons?.first { $0.key == said }
+            ?? InsuranceCatalogue.season(of: product, cropType: words)
+        seasonKey = season?.key
+        covers = season?.withIncluded(covers) ?? []
+    }
+
+    /// Another parcel brings its own crop. One the insurer's list does not name
+    /// takes away only the crop the LAST parcel brought, never one picked here.
+    private func followParcel(from before: Parcel?) {
+        guard let catalogue, catalogue.hasRules else { return }
+        if let crop = catalogue.crop(for: selected?.cropType) {
+            productKey = crop.key
+            choose(crop.key)
+        } else if productKey == catalogue.crop(for: before?.cropType)?.key {
+            productKey = nil
+            choose(nil)
+        }
+    }
+
+    /// What was asked for and this crop cannot have, by name.
+    private func refused(by season: InsuranceCatalogue.Season, in catalogue: InsuranceCatalogue) -> [String] {
+        InsuranceCatalogue.risks(product: starting.productKey, covers: starting.covers)
+            .filter { key in !season.covers.contains { $0.key == key } }
+            .compactMap { key in catalogue.covers?.first { $0.key == key }?.name }
+    }
+
+    /// What was chosen, in words, for an enquiry with no calculation: the
+    /// server takes the choice only inside one, and the insurer needs it.
+    private var choiceInWords: String? {
+        guard wireQuote == nil, let catalogue, catalogue.hasRules else { return nil }
+        guard let product, let season else {
+            // A draft from before the crops: «срещу градушка» with no crop yet.
+            return starting.productKey.flatMap { catalogue.product(key: $0) }
+                .flatMap { $0.isCrop ? nil : "За застраховане срещу: \($0.name)." }
+        }
+        return Self.choice(product: product, season: season, covers: covers, deductiblePct: deductiblePct, in: catalogue)
+    }
+
+    static func choice(product: InsuranceCatalogue.Product, season: InsuranceCatalogue.Season, covers: [String],
+                       deductiblePct: Int, in catalogue: InsuranceCatalogue) -> String {
+        let risks = ([catalogue.always] + covers.map { key in catalogue.covers?.first { $0.key == key } })
+            .compactMap { $0?.name }
+        var parts = ["За застраховане: \(product.name)."]
+        if (product.seasons ?? []).count > 1 { parts.append("Сеитба: \(season.name).") }
+        parts.append("Рискове: \(risks.joined(separator: "; ")).")
+        if let own = catalogue.deductibles?.first(where: { $0.pct == deductiblePct }) {
+            parts.append("Самоучастие: \(own.pct)%.")
+        }
+        return parts.joined(separator: " ")
     }
 
     /// WHY SEND CAN BE BLOCKED, or nil when it cannot.
@@ -250,7 +327,7 @@ struct InsuranceRequestForm: View {
         // attached, and the ask goes as a message — which is a complete
         // enquiry and what this form did before the calculator existed.
         if previewRefusal != nil { return nil }
-        if product == nil { return "Изберете покритие." }
+        if product == nil { return catalogue?.hasRules == true ? "Изберете култура." : "Изберете покритие." }
         if sumInsuredText.isEmpty { return "Въведете застрахователна сума." }
         return wireQuote == nil ? unreadableInputNote : nil
     }
@@ -276,11 +353,14 @@ struct InsuranceRequestForm: View {
                                        choices: available.map {
                                            PickerChoice(value: Optional($0.id), label: parcelChoiceLabel($0))
                                        })
-                            .onChange(of: selectedID) { _, _ in
+                            .onChange(of: selectedID) { before, _ in
                                 areaText = Self.areaText(for: selected)
+                                followParcel(from: available.first { $0.id == before })
                             }
                         }
                     }
+
+                    if let catalogue, catalogue.hasRules { choiceSections(catalogue) }
 
                     Section {
                         HStack {
@@ -336,14 +416,18 @@ struct InsuranceRequestForm: View {
                             // is fetched and has no fixed length, in two
                             // titled runs. `PagePicker` rather than
                             // `.navigationLink` for the reason «Парцел» is.
-                            PagePicker("Покритие", english: "Coverage", selection: $productKey,
-                                       value: product?.name ?? "Изберете",
-                                       sections: [
-                                           PickerChoiceSection(title: "Култури",
-                                                               choices: coverage(catalogue.products.filter(\.isCrop))),
-                                           PickerChoiceSection(title: "Рискове",
-                                                               choices: coverage(catalogue.products.filter { !$0.isCrop })),
-                                       ])
+                            // Only for an answer cached before the insurer's
+                            // rules came: with them the crop is chosen above.
+                            if !catalogue.hasRules {
+                                PagePicker("Покритие", english: "Coverage", selection: $productKey,
+                                           value: product?.name ?? "Изберете",
+                                           sections: [
+                                               PickerChoiceSection(title: "Култури",
+                                                                   choices: coverage(catalogue.products.filter(\.isCrop))),
+                                               PickerChoiceSection(title: "Рискове",
+                                                                   choices: coverage(catalogue.products.filter { !$0.isCrop })),
+                                           ])
+                            }
 
                             // Titled on the row, as every other field is: a
                             // lone «0 €» said what to type but not what it is
@@ -384,7 +468,8 @@ struct InsuranceRequestForm: View {
                                 // server's rule and has to be said rather than
                                 // discovered. The area field is above and already
                                 // labelled in decares.
-                                Text("Сумата се въвежда в евро: «100 000» е сто хиляди. "
+                                Text("Въведете стойността на реколтата, която очаквате. При "
+                                     + "по-ниска сума обезщетението намалява. «100 000» е сто хиляди, "
                                      + "«100,50» е сто евро и петдесет цента.")
                             }
                         }
@@ -414,12 +499,12 @@ struct InsuranceRequestForm: View {
                                     // is load-bearing rather than modest. The
                                     // request carries no price; the server
                                     // recomputes and its figure is what gets stored
-                                    // and emailed. This phone also carries a
-                                    // compiled-in tariff, so a rate change server
-                                    // side makes this number stale with nothing
-                                    // here able to know it.
-                                    Text("Прогноза. Окончателната сума се изчислява "
-                                         + "от застрахователя при изпращане.")
+                                    // and emailed. The rate itself is provisional:
+                                    // the insurer publishes none.
+                                    Text("Ориентировъчно, с условна тарифа. Истинската зависи от "
+                                         + "културата, мястото, рисковете и самоучастието и я "
+                                         + "определя застрахователят. Той потвърждава и броя и "
+                                         + "датите на вноските.")
                                 }
                             }
                         } else if !sumInsuredText.isEmpty || !areaText.isEmpty {
@@ -448,6 +533,8 @@ struct InsuranceRequestForm: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+
+                    if let about = catalogue?.about { aboutSection(about) }
 
                     // Where the enquiry goes (owner, 2026-11-20): to Agrent
                     // first, as a registered insurance agent, and from there
@@ -482,7 +569,9 @@ struct InsuranceRequestForm: View {
                     Button("Изпрати") {
                         if let selected {
                             let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
-                            onSubmit(selected, area, wireQuote, estimate?.premiumCents, asked.isEmpty ? nil : asked)
+                            let words = [asked.isEmpty ? nil : asked, choiceInWords].compactMap { $0 }
+                            onSubmit(selected, area, wireQuote, estimate?.premiumCents,
+                                     words.isEmpty ? nil : words.joined(separator: " "))
                         }
                         if closesItself { dismiss() }
                     }
@@ -491,6 +580,134 @@ struct InsuranceRequestForm: View {
                     .disabled(sending || sendBlockedReason != nil)
                     .accessibilityInputLabels(A11y.Spoken.send)
                 }
+            }
+            // A fresh answer can land over a cached one that had no rules.
+            .onChange(of: catalogue?.hasRules) { _, rules in
+                guard rules == true, let catalogue else { return }
+                let choice = catalogue.opening(on: selected?.cropType,
+                                               saidProduct: productKey == openedOn ? starting.productKey : productKey,
+                                               saidCovers: starting.covers)
+                openedOn = choice.product
+                productKey = choice.product
+                seasonKey = choice.season
+                covers = choice.covers
+            }
+            .sheet(item: $page) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        }
+    }
+
+    // MARK: - What is insured, and against what
+
+    @ViewBuilder
+    private func choiceSections(_ catalogue: InsuranceCatalogue) -> some View {
+        Section {
+            PagePicker("Култура", english: "Crop", selection: $productKey, value: product?.name ?? "Изберете",
+                       sections: (catalogue.groups ?? []).map { group in
+                           PickerChoiceSection(title: group.name,
+                                               choices: coverage(catalogue.products.filter { $0.group == group.key }))
+                       })
+                .onChange(of: productKey) { _, key in choose(key) }
+            if let seasons = product?.seasons, seasons.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Кога е сята").accessibilityHidden(true)
+                    Picker("Кога е сята", selection: $seasonKey) {
+                        ForEach(seasons) { Text($0.name).tag(Optional($0.key)) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: seasonKey) { _, key in choose(productKey, season: key) }
+                }
+            }
+        } footer: {
+            SectionFooter {
+                Text("Застраховат се всички площи с тази култура в стопанството, не само този парцел.")
+            }
+        }
+
+        if let season {
+            Section {
+                if let hail = catalogue.always {
+                    InsuranceCoverRow(name: hail.name, text: hail.text, notes: ["Винаги е включена."], isOn: nil)
+                }
+                ForEach(season.covers) { cover in
+                    if let named = catalogue.covers?.first(where: { $0.key == cover.key }) {
+                        InsuranceCoverRow(name: named.name, text: named.text, notes: notes(cover, in: catalogue),
+                                          isOn: Binding(get: { covers.contains(cover.key) },
+                                                        set: { _ in covers = season.toggled(cover.key, in: covers) }))
+                    }
+                }
+            } header: {
+                SectionHeader("Рискове")
+            } footer: {
+                SectionFooter {
+                    let missing = refused(by: season, in: catalogue)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !missing.isEmpty {
+                            Text("Не се застрахова за тази култура: \(missing.joined(separator: ", ")).")
+                                .foregroundStyle(Palette.warning)
+                        }
+                        Text("До срока заявлението трябва да е при застрахователя. Вашата заявка минава "
+                             + "първо през Agrent, затова я изпратете няколко дни по-рано.")
+                    }
+                }
+            }
+
+            if let deductibles = catalogue.deductibles, !deductibles.isEmpty {
+                Section {
+                    Picker("Самоучастие", selection: $deductiblePct) {
+                        ForEach(deductibles) { Text($0.name).tag($0.pct) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    SectionHeader("Самоучастие")
+                } footer: {
+                    SectionFooter {
+                        if let own = deductibles.first(where: { $0.pct == deductiblePct }) { Text(own.text) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// What goes with it, and until when. A day that has passed is said and does
+    /// not refuse: the enquiry goes to a person, who answers for the next harvest.
+    private func notes(_ cover: InsuranceCatalogue.Season.Cover, in catalogue: InsuranceCatalogue) -> [String] {
+        let with = cover.includes.compactMap { key in catalogue.covers?.first { $0.key == key }?.name }
+        return [with.isEmpty ? nil : "Избира се заедно с: \(with.joined(separator: ", ")).",
+                Self.deadline(cover.lastDay, today: BgDate.isoDay(Date(), in: FarmRecordAPI.farmCalendar))]
+            .compactMap { $0 }
+    }
+
+    static func deadline(_ lastDay: String?, today: String) -> String? {
+        guard let lastDay else { return "Срок: месец преди жътвата." }
+        guard let day = BgDate.parseISODay(lastDay) else { return nil }
+        // Both are `yyyy-MM-dd`, so they compare as days.
+        return lastDay < today ? "Срокът за тази реколта мина на \(BgDate.fullEndingSentence(day))"
+            : "Срок: \(BgDate.fullEndingSentence(day))"
+    }
+
+    private func aboutSection(_ about: InsuranceCatalogue.About) -> some View {
+        Section {
+            FoldingTitle(about.title, font: .headline, open: $aboutOpen)
+            if aboutOpen {
+                ForEach(about.facts) { fact in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fact.title).font(.subheadline.weight(.medium))
+                        Text(SoftHyphens.display(fact.text))
+                            .font(.footnote)
+                            .foregroundStyle(Palette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(about.documents) { document in
+                    if let url = URL(string: document.url), InAppBrowser.opens(url) {
+                        Button(document.title) { page = InAppPage(url: url) }
+                    }
+                }
+                Text(about.source)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -502,7 +719,7 @@ struct InsuranceRequestForm: View {
         alreadyAsked.contains(parcel.id) ? "\(parcel.name) ✓" : parcel.name
     }
 
-    /// Products as «Покритие» offers them.
+    /// Products as «Култура» and «Покритие» offer them.
     private func coverage(_ products: [InsuranceCatalogue.Product]) -> [PickerChoice<String?>] {
         products.map { PickerChoice(value: Optional($0.key), label: $0.name) }
     }
@@ -521,6 +738,48 @@ struct InsuranceRequestForm: View {
     /// DECARES, which is what the field shows.
     private static func areaText(for parcel: Parcel?) -> String {
         parcel?.areaHa.map { Area(hectares: $0).number } ?? ""
+    }
+}
+
+/// One risk: its name, what goes with it and until when, what is paid behind
+/// «ⓘ», and its switch. With no switch it is always in, and says so.
+private struct InsuranceCoverRow: View {
+    let name: String
+    let text: String
+    let notes: [String]
+    let isOn: Binding<Bool>?
+
+    @State private var open = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 4))
+        VStack(alignment: .leading, spacing: 4) {
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                    ForEach(notes, id: \.self) {
+                        Text($0).font(.footnote).foregroundStyle(Palette.secondaryText)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The switch says all of it; with none, the words are read here.
+                .accessibilityElement(children: .combine)
+                .accessibilityHidden(isOn != nil)
+                HStack(spacing: 4) {
+                    InfoToggle(about: name, open: $open)
+                    if let isOn {
+                        Toggle(name, isOn: isOn)
+                            .labelsHidden()
+                            .accessibilityHint(notes.joined(separator: " "))
+                    }
+                }
+            }
+            if open { Explanation(lines: [text]) }
+        }
     }
 }
 

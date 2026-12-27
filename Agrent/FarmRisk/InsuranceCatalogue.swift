@@ -73,9 +73,152 @@ struct InsuranceCatalogue: Decodable, Equatable, Sendable {
         let tariffBp: Int
         let name: String
         let blurb: String
+        /// Absent on a peril, and from a server older than the insurer's rules.
+        let group: String?
+        /// The usual sowing first.
+        let seasons: [Season]?
 
         var id: String { key }
         var isCrop: Bool { kind == "crop" }
+    }
+
+    // ── The insurer's own rules, from its General Conditions ──
+    //
+    // All optional: an answer cached before the server sent them still decodes,
+    // and the form then asks as it did.
+
+    let groups: [Group]?
+    /// Hail: in every policy, and not a choice.
+    let always: Named?
+    let covers: [Named]?
+    let deductibles: [Deductible]?
+    let about: About?
+
+    struct Group: Decodable, Equatable, Sendable {
+        let key: String
+        let name: String
+    }
+
+    struct Named: Decodable, Equatable, Sendable, Identifiable {
+        let key: String
+        let name: String
+        let text: String
+        var id: String { key }
+    }
+
+    struct Deductible: Decodable, Equatable, Sendable, Identifiable {
+        let pct: Int
+        let name: String
+        let text: String
+        var id: Int { pct }
+    }
+
+    struct About: Decodable, Equatable, Sendable {
+        let title: String
+        let source: String
+        let facts: [Fact]
+        let documents: [Document]
+
+        struct Fact: Decodable, Equatable, Sendable, Identifiable {
+            let key: String
+            let title: String
+            let text: String
+            var id: String { key }
+        }
+
+        struct Document: Decodable, Equatable, Sendable, Identifiable {
+            let key: String
+            let title: String
+            let url: String
+            var id: String { key }
+        }
+    }
+
+    /// One sowing of a crop, and what it can be insured against besides hail.
+    struct Season: Decodable, Equatable, Sendable, Identifiable {
+        let key: String
+        let name: String
+        let covers: [Cover]
+        var id: String { key }
+
+        struct Cover: Decodable, Equatable, Sendable, Identifiable {
+            let key: String
+            /// Taken together with these, always.
+            let includes: [String]
+            /// `yyyy-MM-dd`. Nil: a month before the harvest.
+            let lastDay: String?
+            var id: String { key }
+        }
+
+        /// `picked` with everything it brings along, in the server's order,
+        /// without what this crop cannot be insured against.
+        func withIncluded(_ picked: [String]) -> [String] {
+            let brought = covers.filter { picked.contains($0.key) }.flatMap(\.includes)
+            return covers.map(\.key).filter { picked.contains($0) || brought.contains($0) }
+        }
+
+        /// `picked` after one is pressed: adding brings its own, removing takes
+        /// out those that need it.
+        func toggled(_ key: String, in picked: [String]) -> [String] {
+            guard picked.contains(key) else { return withIncluded(picked + [key]) }
+            let needing = covers.filter { $0.includes.contains(key) }.map(\.key)
+            return picked.filter { $0 != key && !needing.contains($0) }
+        }
+    }
+
+    /// The server sends the insurer's rules, so the form asks by them.
+    var hasRules: Bool { products.contains { !($0.seasons ?? []).isEmpty } }
+
+    /// The crop on a parcel as the insurer's catalogue names it, or nil.
+    ///
+    /// Free text: «Зимна пшеница» and «Winter Wheat» are both «Пшеница». The
+    /// server's `productForCrop` (agri-saas `products.ts`) decides the same way.
+    func crop(for cropType: String?) -> Product? {
+        guard let cropType, let whole = CommodityName.freeText(cropType) else { return nil }
+        let said = cropType.lowercased()
+        let tokens = (cropType + " " + whole).split { !$0.isLetter }.map { CommodityName.freeText(String($0)) ?? "" }
+        let words = " \(tokens.joined(separator: " ").lowercased()) "
+        func says(_ parts: String...) -> Bool { parts.contains { said.contains($0) } }
+
+        let named = products
+            .filter { $0.isCrop && words.contains(" \($0.name.lowercased()) ") }
+            .max { $0.name.count < $1.name.count }
+        // Green beans are a vegetable, which they don't insure.
+        if words.contains(" фасул ") { return says("зелен", "green") ? nil : product(key: "fieldBeans") }
+        guard named?.key.hasPrefix("maize") == true else { return named }
+        // The use decides: only maize for grain is insured against drought.
+        if says("силаж", "silage") { return product(key: "maizeSilage") }
+        if says("семепроизв", "семена", "seed") { return product(key: "maizeSeed") }
+        return says("захарна", "сладка", "sweet", "пуканк", "popcorn") ? nil : product(key: "maize")
+    }
+
+    /// When it is sown: what the parcel's own words say, else the usual.
+    static func season(of product: Product?, cropType: String?) -> Season? {
+        let said = (cropType ?? "").lowercased()
+        func says(_ parts: String...) -> Bool { parts.contains { said.contains($0) } }
+        let named: String? = says("зим", "есен", "winter", "autumn") ? "autumn"
+            : says("пролет", "spring") ? "spring" : nil
+        return product?.seasons?.first { $0.key == named } ?? product?.seasons?.first
+    }
+
+    /// The risks a draft asked for. One written before the crops named a danger
+    /// as its product: «суша» and «слана» are risks now, and hail is always in.
+    static func risks(product: String?, covers: [String]?) -> [String] {
+        (covers ?? []) + (product.map { ["drought", "frost"].contains($0) ? [$0] : [] } ?? [])
+    }
+
+    /// What a form opens on. A crop that was named and is not in this answer
+    /// opens on nothing: another crop would be a choice nobody made.
+    func opening(on cropType: String?, saidProduct: String?, saidCovers: [String]?)
+        -> (product: String?, season: String?, covers: [String]) {
+        let said = saidProduct.flatMap { product(key: $0) }
+        guard hasRules else {
+            return ((saidProduct == nil ? products.first : said)?.key, nil, [])
+        }
+        let isDanger = said.map { !$0.isCrop } ?? false
+        let chosen = saidProduct == nil || isDanger ? crop(for: cropType) : said
+        let season = Self.season(of: chosen, cropType: cropType)
+        return (chosen?.key, season?.key, season?.withIncluded(Self.risks(product: saidProduct, covers: saidCovers)) ?? [])
     }
 
     /// THE ARITHMETIC THIS APP CAN STAND BEHIND.

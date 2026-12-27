@@ -85,6 +85,10 @@ final class PreparedMarketTests: XCTestCase {
         XCTAssertEqual(PreparedFormCard(said)?.note, "Застраховка за „SYNTH-1“. Проверете и изпратете Вие.")
         XCTAssertTrue(PreparedFormCard.isSent(said))
         XCTAssertNil(PreparedFormCard(try proposal("insurance", #"{"productKey":"hail"}"#)))
+        guard case .insurance(let risks)? = try proposal("insurance", #"""
+        {"chosenParcel":{"id":"p1","label":"SYNTH-1"},"productKey":"wheat","covers":["storm"]}
+        """#).draft else { return XCTFail("no draft") }
+        XCTAssertEqual(risks.starting.covers, ["storm"])
         // What the form types is what the calculation reads back.
         XCTAssertEqual(InsurancePremium.moneyCents(NewListingView.fieldText(15_000)), 1_500_000)
         XCTAssertEqual(InsurancePremium.areaDecares(NewListingView.fieldText(Decimal(string: "120.5")!)), 120.5)

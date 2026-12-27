@@ -61,6 +61,8 @@ extension AssistantProposal {
         var parcel: NamedRecord?
         /// A key of the insurer's catalogue.
         var productKey: String?
+        /// The risks that were said, besides hail.
+        var covers: [String]?
         /// What the person wants to ask in their own words.
         var question: String?
         var areaDca: WireDecimal?
@@ -69,13 +71,14 @@ extension AssistantProposal {
         var instalments: Int?
 
         private enum CodingKeys: String, CodingKey {
-            case chosenParcel, productKey, message, areaDca, sumInsured, instalments
+            case chosenParcel, productKey, covers, message, areaDca, sumInsured, instalments
         }
 
-        init(parcel: NamedRecord? = nil, productKey: String? = nil, question: String? = nil,
+        init(parcel: NamedRecord? = nil, productKey: String? = nil, covers: [String]? = nil, question: String? = nil,
              areaDca: WireDecimal? = nil, sumInsured: WireDecimal? = nil, instalments: Int? = nil) {
             self.parcel = parcel
             self.productKey = productKey
+            self.covers = covers
             self.question = question
             self.areaDca = areaDca
             self.sumInsured = sumInsured
@@ -85,13 +88,14 @@ extension AssistantProposal {
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.init(parcel: c.lossy(NamedRecord.self, .chosenParcel), productKey: c.lossy(String.self, .productKey),
+                      covers: c.lossy([String].self, .covers),
                       question: c.lossy(String.self, .message), areaDca: c.lossy(WireDecimal.self, .areaDca),
                       sumInsured: c.lossy(WireDecimal.self, .sumInsured), instalments: c.lossy(Int.self, .instalments))
         }
 
         /// The insurance form's starting values.
         var starting: InsuranceRequestForm.Starting {
-            .init(productKey: productKey, question: question, areaDca: areaDca?.value, sumInsured: sumInsured?.value,
+            .init(productKey: productKey, covers: covers, question: question, areaDca: areaDca?.value, sumInsured: sumInsured?.value,
                   instalments: instalments)
         }
     }
