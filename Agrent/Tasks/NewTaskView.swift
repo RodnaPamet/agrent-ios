@@ -96,7 +96,7 @@ struct NewTaskView: View {
             }
             .navigationDestination(for: Step.self) { _ in
                 NewTaskParcelsView(
-                    store: blocks, blockID: $blockID, chosen: $chosen,
+                    store: blocks, blockID: $blockID, chosen: $chosen, harvestOn: draft.harvestDay,
                     saving: saving, failure: failure,
                     primaryTitle: created == nil ? "Създай" : "Опитай пак",
                     onPrimary: { Task { await save() } },

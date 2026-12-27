@@ -28,6 +28,12 @@ struct TreatmentCheckView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var stockPreview: StockUsePreview?
+    @State private var waiting: WaitingPeriods?
+
+    /// A harvest is asked about, for the sprays before it (agri-saas #4036).
+    private var harvest: PlannedHarvest? {
+        record.activity == .harvest ? PlannedHarvest(parcels: record.parcelIDs, day: record.date) : nil
+    }
 
     private var total: TreatmentPlace.Total { TreatmentPlace.total(fields, treated: record.treatedAreas) }
 
@@ -92,6 +98,7 @@ struct TreatmentCheckView: View {
                 // Other work has no «Изчислено» to carry the note (#439).
                 SectionFooter(record.activity == nil ? "" : Self.withoutAreaNote(total.withoutArea))
             }
+            WaitingPeriodSection(periods: waiting)
             // The amount of product and the end of the period: a treatment's.
             if record.activity == nil {
             Section {
@@ -135,6 +142,10 @@ struct TreatmentCheckView: View {
             stockPreview = nil
             guard let stockUse else { return }
             stockPreview = try? await APIClient.shared.get(stockUse.path, as: StockUsePreview.self)
+        }
+        .task(id: harvest) {
+            waiting = nil
+            waiting = await harvest?.read()
         }
         .safeAreaInset(edge: .bottom) { actions }
         .inlineTitle("Проверка")

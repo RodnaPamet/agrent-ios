@@ -2954,6 +2954,16 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the text waiting. The website opens its inquiry form, which the phone does
   not have (owner, 2026-10-01).
 
+### Built — a harvest inside a spray's waiting period (owner, 2026-12-27; agri-saas #4036)
+
+- «Проверка» of a harvest and the parcels of a new «Жътва» task warn of the
+  recorded sprays whose карантинен срок has not ended, with the first allowed
+  day. A spray with no period recorded is named too. The rule is the server's.
+- A warning: «Добави» and «Създай» work as before. Without a signal nothing is
+  shown, and the record is kept.
+- The website warns in the journal's harvest and in «Добив». Its task form has
+  no parcels to choose, so a planned harvest is warned about on the phone only.
+
 ### The phone first — a hands-free conversation with Агрент (owner, 2026-12-27, #913)
 
 - It starts from the iPhone's Action button too, or from Spotlight and a shortcut:

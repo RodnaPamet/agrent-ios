@@ -214,6 +214,7 @@
 /api/t/{tenantSlug}/journal/treatments/{treatmentGroupId}/corrections
 /api/t/{tenantSlug}/journal/treatments/{treatmentGroupId}/definition
 /api/t/{tenantSlug}/journal/treatments/{treatmentGroupId}/farm-record
+/api/t/{tenantSlug}/journal/waiting-period
 /api/t/{tenantSlug}/journal/{id}
 /api/t/{tenantSlug}/knowledge/soil-guide
 /api/t/{tenantSlug}/locations

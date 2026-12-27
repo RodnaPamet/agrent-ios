@@ -1,0 +1,22 @@
+{
+  "day": "2026-09-20",
+  "harvestFrom": "2026-10-06",
+  "waiting": [
+    {
+      "product": "Синтетичен препарат А",
+      "sprayedOn": "2026-09-15",
+      "periodDays": 21,
+      "harvestFrom": "2026-10-06",
+      "parcels": [{ "id": "SYNTH-1", "name": "Парцел 1" }]
+    }
+  ],
+  "unknown": [
+    {
+      "product": "Синтетичен препарат Б",
+      "sprayedOn": "2026-09-10",
+      "periodDays": null,
+      "harvestFrom": null,
+      "parcels": [{ "id": "SYNTH-1", "name": "Парцел 1" }]
+    }
+  ]
+}

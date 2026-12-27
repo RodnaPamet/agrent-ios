@@ -89,6 +89,11 @@ struct NewTaskDraft: Equatable, Sendable {
 
     init(due: Date = Date()) { self.due = due }
 
+    /// The day of the harvest this task plans, today when it has none. nil for
+    /// other work: the library's type says which it is.
+    var harvestDay: Date? { farmTaskType == Self.harvesting ? (hasDue ? due : Date()) : nil }
+    static let harvesting = "HARVESTING"
+
     /// A draft filled from the task library: its name, description and type.
     /// The library leaves the day and the assignee to the farmer; the
     /// assistant's form (#907) fills in the ones that were said.
