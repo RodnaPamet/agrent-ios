@@ -31,6 +31,8 @@ struct AssistantSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingSoilGuide = false
     @State private var showingSettings = false
+    /// «Минали разговори», behind ≡ (owner, 2026-12-27).
+    @State private var showingPast = false
     @State private var webPage: OpenedWebPage?
     /// An expense asked for by name (agri-saas #3927).
     @State private var openedCost: OpenedCost?
@@ -64,6 +66,10 @@ struct AssistantSheet: View {
     private var offersSettings: Bool {
         AssistantSettingsSheet.isOffered(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag), person: people.user)
     }
+
+    /// Not while a question the app wrote waits for its answer: it would be
+    /// asked in the old conversation.
+    private var offersPast: Bool { FeatureFlags.shared.isOn(AssistantMemoryAPI.flag) && !asksFarmData }
 
     private var conversation: some View {
         NavigationStack {
@@ -129,7 +135,8 @@ struct AssistantSheet: View {
                 .onChange(of: store.pageToOpen) {
                     guard let page = store.pageToOpen, let turn = store.turns.last else { return }
                     store.pageTaken()
-                    openPage(page, from: turn.id)
+                    // Among the old ones they are choosing: the button stays.
+                    if !showingPast { openPage(page, from: turn.id) }
                 }
             }
             .pageBackground()
@@ -160,21 +167,29 @@ struct AssistantSheet: View {
             .toolbar {
                 // In the header, not the lower left as elsewhere: that corner
                 // is the conversation's, and the disc stood on its words.
-                ToolbarItem(placement: .cancellationAction) {
+                // One group, so ≡ is always to its right (owner, 2026-12-27).
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button(FloatingCornerButton.close, systemImage: "xmark") { dismiss() }
                         .labelStyle(.iconOnly)
                         .accessibilityInputLabels(A11y.spokenNames(FloatingCornerButton.close, "Close"))
+                    if offersPast {
+                        Button(AssistantMemoryText.conversationsTitle, systemImage: "line.3.horizontal") { showingPast = true }
+                            .labelStyle(.iconOnly)
+                            .accessibilityInputLabels(A11y.spokenNames(AssistantMemoryText.conversationsTitle, "Разговори",
+                                                                       "Past conversations"))
+                    }
                 }
                 BarActions([offersSettings ? AssistantSettingsSheet.gear($showingSettings) : nil])
                 // A fresh conversation: the next question no longer follows
                 // the ones on screen (#507). The server keeps them all. A «+»,
                 // last, as on every screen (#846), so the gear beside it is not
-                // put behind «⋯».
-                if !store.turns.isEmpty {
-                    ScreenAction(title: AssistantText.newConversation,
-                                 spoken: A11y.spokenNames(AssistantText.newConversation, "New conversation")) {
-                        store.newConversation()
-                    }
+                // put behind «⋯». Always there (owner, 2026-12-27): it was
+                // only once something had been asked, and nobody found it.
+                ScreenAction(title: AssistantText.newConversation,
+                             spoken: A11y.spokenNames(AssistantText.newConversation, "New conversation"),
+                             disabled: store.turns.isEmpty) {
+                    AnswerSpeaker.shared.stop()
+                    store.newConversation()
                 }
             }
         }
@@ -186,6 +201,7 @@ struct AssistantSheet: View {
             // the guide is up opens on it.
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
+        .sheet(isPresented: $showingPast) { PastConversationsList(store: store) }
         .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .sheet(isPresented: Bindable(dictation).asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
         .task {
@@ -363,7 +379,7 @@ struct AssistantSheet: View {
     }
 
     private var isCovered: Bool {
-        webPage != nil || openedCost != nil || showingSoilGuide || showingSettings || attachment.opened != nil
+        webPage != nil || openedCost != nil || showingSoilGuide || showingSettings || showingPast || attachment.opened != nil
     }
 
     /// A conversation's answer, with what it prepared.
@@ -373,10 +389,22 @@ struct AssistantSheet: View {
         talk.answered(VoiceConversation.words(turn.aloud, prepared: turn.prepared.map(\.proposal)), turn: turn.id)
     }
 
+    @ViewBuilder
     private var composer: some View {
-        AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
-                          letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
-                          attach: attach, dictation: dictation, conversation: talk)
+        if let farm = store.otherFarm {
+            // A question from here would begin a new one under the old words.
+            Text(AssistantText.otherFarm(farm))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .solidBar(hairline: .top)
+        } else {
+            AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
+                              letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
+                              attach: attach, dictation: dictation, conversation: talk)
+        }
     }
 
     /// The suggested questions are the app's own words and are answered from

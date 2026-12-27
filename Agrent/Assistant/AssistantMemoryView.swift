@@ -57,10 +57,10 @@ struct AssistantMemoryView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if let point = points.undoable {
-                    undoBar(AssistantMemoryText.forgotten(point)) { points.undo() }
+                    ForgottenBar(sentence: AssistantMemoryText.forgotten(point)) { points.undo() }
                 }
                 if let conversation = conversations.undoable {
-                    undoBar(AssistantMemoryText.forgotten(conversation)) { conversations.undo() }
+                    ForgottenBar(sentence: AssistantMemoryText.forgotten(conversation)) { conversations.undo() }
                 }
             }
         }
@@ -172,7 +172,7 @@ struct AssistantMemoryView: View {
                         .buttonStyle(.plain)
                         .accessibilityHint(AssistantMemoryText.editHint)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            deleteButton { forget(point, in: points) }
+                            ForgetButton { points.forgetSaying(point) }
                         }
                         .pageRow()
                 }
@@ -217,11 +217,11 @@ struct AssistantMemoryView: View {
                 empty(AssistantMemoryText.noConversationsTitle, AssistantMemoryText.noConversationsMessage)
             case .loaded:
                 ForEach(conversations.items) { conversation in
-                    Button { reading = conversation } label: { conversationRow(conversation) }
+                    Button { reading = conversation } label: { PastConversationRow(conversation: conversation) }
                         .buttonStyle(.plain)
                         .accessibilityHint(AssistantMemoryText.openHint)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            deleteButton { forget(conversation, in: conversations) }
+                            ForgetButton { conversations.forgetSaying(conversation) }
                         }
                         .pageRow()
                 }
@@ -234,43 +234,7 @@ struct AssistantMemoryView: View {
         }
     }
 
-    /// The person's first question, then when and how long. A tap opens it
-    /// to read and continue (#525).
-    private func conversationRow(_ conversation: AssistantMemoryAPI.Conversation) -> some View {
-        let opening = conversation.opening.map { "«\($0)»" } ?? AssistantMemoryText.noOpening
-        let turns = Plural.bg(conversation.turns, "реплика", "реплики")
-        let when = conversation.lastTurnAt.map { BgDate.rowDay($0) }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(opening)
-                .font(.body)
-                .foregroundStyle(conversation.opening == nil ? Palette.secondaryText : .primary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            MetaRow {
-                if let when {
-                    Text(when)
-                    MetaSeparator()
-                }
-                Text(turns)
-            }
-            .font(.footnote)
-            .foregroundStyle(Palette.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(A11y.sentence([opening, when, turns]))
-    }
-
     // MARK: - Shared rows
-
-    private func deleteButton(_ action: @escaping () -> Void) -> some View {
-        Button(role: .destructive, action: action) {
-            Label(TreatmentRemoval.actionTitle, systemImage: "trash")
-        }
-        .accessibilityInputLabels(A11y.Spoken.deleteTreatment)
-    }
 
     private func forgetAllButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(role: .destructive, action: action) {
@@ -304,37 +268,6 @@ struct AssistantMemoryView: View {
                 .accessibilityInputLabels(A11y.spokenNames("Опитай пак", "Try again"))
         }
         .pageRow()
-    }
-
-    /// Swiped (VoiceOver lists it among the row's actions): gone from the
-    /// list, said with the way back, and forgotten when the window closes,
-    /// longer under VoiceOver or Switch Control. No question first, unlike a
-    /// register record: one remembered sentence or one chat is not a record
-    /// anyone must keep, and «Отмени» is there for five seconds.
-    private func forget<Item>(_ item: Item, in store: ForgettableList<Item>) {
-        let assisted = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-        store.forget(item, window: assisted ? TreatmentRemoval.assistedWindow : nil)
-        var said = AttributedString(AssistantMemoryText.forgottenAnnouncement)
-        said.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(said).post()
-    }
-
-    private func undoBar(_ sentence: String, undo: @escaping () -> Void) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(sentence)
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(TreatmentRemoval.undoTitle, action: undo)
-                .fontWeight(.semibold)
-                .accessibilityInputLabels(A11y.Spoken.undo)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .solidBar(hairline: .top)
     }
 }
 
@@ -437,6 +370,8 @@ enum AssistantMemoryText {
     static let conversationsDelete = "Запазват се, докато съществува профилът Ви, и Агрент може да погледне в тях, когато го попитате за нещо отпреди. Изтриването на разговор не изтрива запомненото от него — то е отделно, по-горе."
     static let noConversationsTitle = "Няма записани разговори"
     static let noConversationsMessage = "Когато разговаряте с Агрент, разговорът ще се появи тук и ще можете да го изтриете."
+    /// Under the list opened from the assistant itself (owner, 2026-12-27).
+    static let swipeToDelete = "Плъзнете разговор, за да го изтриете. Изтритото не може да бъде върнато."
     static let noOpening = "(разговор без въпрос)"
     static let forgetAllConversations = "Изтрий всички разговори"
     static let forgetAllConversationsQuestion = "Да изтрия ли всички разговори?"
