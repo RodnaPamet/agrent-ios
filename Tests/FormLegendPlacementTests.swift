@@ -136,7 +136,30 @@ final class FormLegendPlacementTests: XCTestCase {
             .background(Palette.Surface.page)
             .environment(\.colorScheme, .dark))
         renderer.scale = Self.scale
-        return try XCTUnwrap(renderer.cgImage, "did not render")
+        return try Self.drawn(renderer)
+    }
+
+    /// The picture, asked for again when it came out blank. On a busy runner
+    /// `ImageRenderer` once gave a page with nothing on it (CI 1626, on a commit
+    /// that had passed in its pull request), which read as «no rules». A blank
+    /// one says nothing about where the lines are; three are a failure of their
+    /// own, and said to be.
+    private static func drawn(_ renderer: ImageRenderer<some View>) throws -> CGImage {
+        for _ in 0..<3 {
+            let image = try XCTUnwrap(renderer.cgImage, "did not render")
+            if try !Pixels(image).isBlank { return image }
+            RunLoop.main.run(until: Date.now.addingTimeInterval(0.2))
+        }
+        XCTFail("the picture came out blank three times")
+        throw CocoaError(.coderInvalidValue)
+    }
+
+    func testABlankPictureIsToldFromOneWithLines() throws {
+        func pixels(_ view: some View) throws -> Pixels {
+            try Pixels(XCTUnwrap(ImageRenderer(content: view.frame(width: 40, height: 40)).cgImage))
+        }
+        XCTAssertTrue(try pixels(Color.black).isBlank)
+        XCTAssertFalse(try pixels(Color.black.overlay(Color.white.frame(height: 2))).isBlank)
     }
 
     /// On a window, because `ImageRenderer` doesn't draw a List.
@@ -172,8 +195,7 @@ final class FormLegendPlacementTests: XCTestCase {
             .background(Palette.Surface.page)
             .environment(\.colorScheme, .dark))
         renderer.scale = Self.scale
-        let image = try XCTUnwrap(renderer.cgImage, "\(name) did not render", file: file, line: line)
-        let pixels = try Pixels(image)
+        let pixels = try Pixels(Self.drawn(renderer))
         let page = pixels.colour(x: 2, y: 2)
 
         // The rule: left of the heading, past the open corner and its thinning.
@@ -219,6 +241,12 @@ private struct Pixels {
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         bytes = data
+    }
+
+    /// One colour all over.
+    var isBlank: Bool {
+        let base = colour(x: 0, y: 0)
+        return !(0..<height).contains { y in (0..<width).contains { differs(x: $0, y: y, from: base) } }
     }
 
     func colour(x: Int, y: Int) -> [Int] {
