@@ -205,7 +205,7 @@ final class VoiceConversationTests: XCTestCase {
         let json = #"{"kind":"task","draft":{"title":"Оран на Юг 1","farmTaskType":"TILLAGE","dueOn":"2026-12-30","chosenParcels":[{"id":"p1","label":"Юг 1"}]}}"#
         let proposal = try APIClientTestDecoder.decode(AssistantProposal.self, from: json)
         let words = try XCTUnwrap(VoiceConversation.words("Подготвих задачата.", prepared: [proposal]))
-        for said in ["Подготвих задачата.", "Нова задача.", "Какво: Оран на Юг 1.", "Срок: 30 декември 2026", VoiceText.tapToSave] {
+        for said in ["Подготвих задачата.", "Нова задача.", "Какво: Оран на Юг 1.", "Срок: 30 декември 2026", SpokenAnswer.said(VoiceText.tapToSave)] {
             XCTAssertTrue(words.contains(said), "\(said) is not in: \(words)")
         }
         XCTAssertNil(VoiceConversation.words(nil, prepared: []))
