@@ -4509,7 +4509,8 @@ final class A11yShotsTests: XCTestCase {
     func testAssistantPreparesSeveralForms() {
         let app = XCUIApplication()
         ask("Направи задача за оран, запиши добива и смени срока", in: app, answeredBy: Self.assistantFormsArgument)
-        let forms = [("Отвори задачата", "Оран на SYNTH-1"), ("Отвори културата", "240"),
+        // The task is on a card of its own since #967: «Запази» or «Отвори».
+        let forms = [("Отвори", "Оран на SYNTH-1"), ("Отвори културата", "240"),
                      ("Отвори промените", "Проби от почвата")]
         XCTAssertTrue(app.buttons[forms[0].0].waitForExistence(timeout: 20), "nothing was prepared\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
@@ -4528,6 +4529,54 @@ final class A11yShotsTests: XCTestCase {
             capture("53\(["b", "c", "d"][index])-assistant-form", app: app)
             app.buttons["Отказ"].firstMatch.tap()
             if app.buttons["Откажи промените"].waitForExistence(timeout: 1) { app.buttons["Откажи промените"].tap() }
+        }
+    }
+
+    // MARK: - The conversation, by Apple's accessibility audit (agri-saas #3897)
+
+    func testAssistantAudit() {
+        auditTheConversation(at: nil)
+    }
+
+    func testAssistantAuditAtTheLargestText() {
+        auditTheConversation(at: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    /// The empty conversation, pages to choose from and prepared forms: names,
+    /// traits, text that is cut off or does not grow, and what is too small to
+    /// touch.
+    private func auditTheConversation(at size: String?) {
+        for (question, argument) in [("Отвори записите", Self.assistantChoicesArgument),
+                                     ("Направи задача за оран", Self.assistantFormsArgument)] {
+            let app = XCUIApplication()
+            if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+            ask(question, in: app, answeredBy: argument) {
+                self.capture("55-assistant-audit-empty\(size == nil ? "" : "-largest")", app: app)
+                self.auditOrFail(app, "empty \(size ?? "")")
+            }
+            let answered = app.buttons[argument == Self.assistantFormsArgument ? "Отвори" : "Тенденции"]
+            XCTAssertTrue(answered.waitForExistence(timeout: 20), "no answer\n\(app.debugDescription)")
+            Thread.sleep(forTimeInterval: 1)
+            capture("55-assistant-audit-\(argument.suffix(5))\(size == nil ? "" : "-largest")", app: app)
+            auditOrFail(app, "\(argument.suffix(5)) \(size ?? "")")
+            app.terminate()
+        }
+    }
+
+    private func auditOrFail(_ app: XCUIApplication, _ what: String) {
+        do { try audit(app, what) } catch { XCTFail("\(what): \(error.localizedDescription)") }
+    }
+
+    /// Left out: the bar's own title, which iOS sizes, and a colour measured
+    /// where the row is under the question's field or belongs to no element.
+    private func audit(_ app: XCUIApplication, _ what: String) throws {
+        let field = app.textFields["Въпрос"].frame, bar = app.navigationBars["Агрент"].frame
+        try app.performAccessibilityAudit { issue in
+            let at = issue.element?.frame ?? .zero
+            let isTitle = issue.auditType == .dynamicType && bar.contains(at)
+            let isUncertain = issue.auditType == .contrast && (at.isEmpty || at.maxY > field.minY)
+            print("AUDIT \(what) | \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(at) | left out: \(isTitle || isUncertain)")
+            return isTitle || isUncertain
         }
     }
 
@@ -4577,7 +4626,8 @@ final class A11yShotsTests: XCTestCase {
         }
     }
 
-    private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String) {
+    private func ask(_ question: String, in app: XCUIApplication, answeredBy argument: String,
+                     beforeTyping: () -> Void = {}) {
         app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT", argument]
         app.launch()
         assertSeamActive(app)
@@ -4589,6 +4639,7 @@ final class A11yShotsTests: XCTestCase {
         button.tap()
         let field = app.textFields["Въпрос"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the sheet has no question field")
+        beforeTyping()
         field.tap()
         field.typeText(question)
         app.buttons["Попитай"].tap()
