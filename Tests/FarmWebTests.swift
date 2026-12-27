@@ -47,6 +47,22 @@ final class FarmWebTests: XCTestCase {
 
     /// App Store rule 3.1.1: what is paid for is never shown, asked for by
     /// the server or reached from inside a page.
+    /// The site has a farm switch of its own: a lease must not be saved to a
+    /// farm the app does not have open.
+    func testAPageStaysInTheFarmItWasOpenedFor() throws {
+        func step(_ path: String, farm: String? = "x") throws -> FarmWebAddress.Step {
+            FarmWebAddress.step(to: try XCTUnwrap(URL(string: "https://app.agrent.bg" + path)), farm: farm)
+        }
+        XCTAssertEqual(try step("/t/x/rent/owners"), .stay)
+        XCTAssertEqual(try step("/t/other/rent"), .otherFarm)
+        XCTAssertEqual(try step("/t/xx"), .otherFarm, "a name that only begins alike")
+        // Pages that belong to the person or to the site, and to no farm.
+        for page in ["/account/profile", "/privacy", "/", "/t"] { XCTAssertEqual(try step(page), .stay, page) }
+        XCTAssertEqual(try step("/t/other/admin/billing"), .refused, "never shown, whoever's it is")
+        XCTAssertEqual(FarmWebAddress.farm(in: "/t/%D0%B0/rent"), "а")
+        XCTAssertNil(FarmWebAddress.farm(in: "/account"))
+    }
+
     func testWhatIsPaidForIsNeverShown() throws {
         for path in ["/admin/billing", "/admin/billing/history", "/pricing", "/Checkout", "/billing-portal"] {
             XCTAssertNil(FarmWebAddress.page(path, farm: "x"), path)
