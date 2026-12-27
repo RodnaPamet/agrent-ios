@@ -17,7 +17,19 @@ struct TermsAcceptanceView: View {
         @Bindable var store = store
         NavigationStack {
             List {
-                Section { Text(TermsText.lead) }.pageRow()
+                // Which of the two it is comes with the terms, so neither is
+                // said before them.
+                if store.state != .loading {
+                    Section {
+                        if store.isChange {
+                            SectionTitle(TermsText.changedTitle, font: .headline)
+                            Text(TermsText.changedWhy)
+                        } else {
+                            Text(TermsText.lead)
+                        }
+                    }
+                    .pageRow()
+                }
 
                 RelayAccountNotice()
 
