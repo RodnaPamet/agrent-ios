@@ -126,6 +126,8 @@ struct ParcelHistoryView: View {
     /// (agri-saas #3576).
     @State private var landscape: LandscapeFeaturesStore
     @State private var showingSlope = false
+    /// What the records mean for work here (agri-saas #4041).
+    @State private var conclusions: FieldConclusionsStore
 
     init(parcelID: String, parcelName: String, recordIn: ParcelInBlock? = nil, outline: Parcel? = nil) {
         self.parcelName = parcelName
@@ -146,6 +148,7 @@ struct ParcelHistoryView: View {
         _slope = State(initialValue: ParcelSlopeStore(parcelID: parcelID))
         _landscape = State(initialValue: LandscapeFeaturesStore(parcelID: parcelID))
         _removal = State(initialValue: HistoryRemoval(parcelID: parcelID))
+        _conclusions = State(initialValue: FieldConclusionsStore(parcelID: parcelID))
     }
 
     var body: some View {
@@ -191,6 +194,8 @@ struct ParcelHistoryView: View {
                 if let going = landscape.list.undoable { LandscapeUndoBar(store: landscape, feature: going) }
             }
             .task { await thresholds.load() }
+            // Again after a record or a task made here: it may be what it follows from.
+            .task(id: store.state.value?.operations.items.count) { await conclusions.load() }
             .toolbar { addMenu }
             // On the screen, not on the row: a sheet on a list row goes when
             // the row scrolls away.
@@ -449,6 +454,7 @@ struct ParcelHistoryView: View {
                             .formPageRow()
                     }
                 }
+                FieldConclusionsSection(answer: conclusions.answer)
                 // Three boxes (owner, 2026-12-22): the land and the rules on
                 // it; the care, with what threatens the field and what is
                 // done to it; what it gave, season by season. The sections are

@@ -194,6 +194,7 @@ final class RouteContractTests: XCTestCase {
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
         // Until the refresh that brings it in.
+        "/api/t/{tenantSlug}/journal/conclusions": "agri-saas #4041: what follows for a field",
         "/api/t/{tenantSlug}/journal/waiting-period": "agri-saas #4036: the sprays before a harvest",
         "/api/t/{tenantSlug}/journal/register-products": "agri-saas #4037: the register's names",
         "/api/t/{tenantSlug}/journal/register-check": "agri-saas #4037: a spraying beside the register",
@@ -403,6 +404,7 @@ final class RouteContractTests: XCTestCase {
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
             ("WaitingPeriod.swift", [WaitingPeriodAPI.path]),
+            ("FieldConclusions.swift", [FieldConclusionsAPI.path, FieldConclusionsAPI.path(parcelID: id, day: Date())]),
             ("ProductRegister.swift", [ProductRegisterAPI.productsPath, ProductRegisterAPI.checkPath]),
             ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id),
                                     JournalAPI.recordPath(id)]),

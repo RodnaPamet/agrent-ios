@@ -2964,6 +2964,15 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the text waiting. The website opens its inquiry form, which the phone does
   not have (owner, 2026-10-01).
 
+### Built — what follows from a field's records (owner, 2026-12-27; agri-saas #4041)
+
+- «Какво следва от записаното» on the parcel's page, above «Земя», only when
+  something follows: a waiting period that has not ended, a planned harvest
+  inside one, no period recorded, a spraying that does not agree with the БАБХ
+  register. «Защо?» opens the diary record and the task behind it.
+- The rules are the server's. It is read each time and not kept on the phone, so
+  an old «nothing» is never shown as today's. The website has the same card.
+
 ### Built — the БАБХ register on a spraying (owner, 2026-12-27; agri-saas #4037)
 
 - Under «Продукт», from the third letter, one row of the register's names, new
