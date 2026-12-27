@@ -233,7 +233,9 @@ final class FarmRiskStore {
         guard let quote else { return "\(parcelID)|message-only" }
         return [parcelID, quote.productKey, String(quote.areaDca),
                 String(quote.sumInsuredCents), String(quote.instalments),
-                quote.areaScope ?? CreateLead.Quote.scopeParcel].joined(separator: "|")
+                quote.areaScope ?? CreateLead.Quote.scopeParcel,
+                quote.season ?? "", (quote.covers ?? []).joined(separator: ","),
+                quote.deductiblePct.map(String.init) ?? ""].joined(separator: "|")
     }
 
     /// Nil when there is nothing to explain.

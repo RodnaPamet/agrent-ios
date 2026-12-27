@@ -110,7 +110,7 @@ struct FarmRiskView: View {
                 // is right when they agree, and the sheet has already closed by
                 // the time the response lands, so this is the only place left
                 // to say it.
-                .alert("Окончателна сума", isPresented: Binding(
+                .alert("Преизчислена премия", isPresented: Binding(
                     get: { store.serverQuoteNotice != nil },
                     set: { if !$0 { store.clearServerQuoteNotice() } }
                 )) {

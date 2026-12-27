@@ -81,7 +81,7 @@ struct PreparedInsuranceRequest: View {
             } message: {
                 Text(store.askFailure ?? "")
             }
-            .alert("Окончателна сума", isPresented: Binding(
+            .alert("Преизчислена премия", isPresented: Binding(
                 get: { store.serverQuoteNotice != nil }, set: { if !$0 { store.clearServerQuoteNotice() } })) {
                 Button("Добре", role: .cancel) {
                     store.clearServerQuoteNotice()

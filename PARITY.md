@@ -1777,6 +1777,16 @@ caller of `.sensoryFeedback`.
 - **No «Запитването не може да бъде оттеглено.»** The owner dropped the sentence, on the web as well; they confirm that to agri-saas themselves. A repeat ask on the same parcel still says «За този парцел вече има запитване. Това ще изпрати ново.»
 - **Where the enquiry goes (owner, 2026-11-20, the web too):** the form's last footer says «Запитването отива първо при Agrent като регистриран застрахователен агент, а оттам при нашия партньор agrozastrahovane.bg, който ще се свърже с Вас.» The server mails only the operator's address, so the hand-over to the partner is Agrent's. The web says the same in `ag.risk.ask.description` and the privacy notice (agri-saas).
 
+### The enquiry form asks by the insurer's own rules (owner 2026-12-27, the web too)
+
+- **Why:** the owner asked for everything agrozastrahovane.bg covers. The form offered five crops, and hail, drought and frost each by itself, which the insurer doesn't sell.
+- **What it asks now:** «Култура» (every crop in the insurer's General Conditions of 1 August 2026), «Кога е сята» where both are possible, «Рискове» with hail always in, and «Самоучастие». They show with «Изчисли премия» off as well.
+- **The rules are the server's** (`GET /insurance/products`: `groups`, `seasons[].covers`, `always`, `covers`, `deductibles`, `about`). The phone knows none: which risk a crop can have, what goes only together, and the last day to ask all come from there. An answer without them leaves the form as it was.
+- **A past day is said and doesn't block.** The enquiry goes to a person, who answers for the next harvest.
+- **With no calculation the choice goes in the message,** because the server takes it as fields only inside `quote`.
+- **The tariff is provisional, and the form says so.** The insurer publishes none.
+- **Unverified on a phone:** no build here opened the new sections. Nothing was sent: a real enquiry emails the operator.
+
 ### «Ортофотокарта» replaces «Схема» (#458, owner 2026-10-27)
 
 - **Why:** «Схема» drew each parcel as a square at its centroid, five times life, so neighbours overlapped. The owner asked for an ортофотокарта instead, as farmers know it from ДФЗ.

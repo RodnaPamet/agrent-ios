@@ -634,6 +634,8 @@ enum UserMessage {
         //
         // `INSURANCE_QUOTE_INVALID` is not here — it carries `params.reason`
         // and is built in `interpolated` above, so it can name the field.
+        "INSURANCE_COVER_NOT_OFFERED":
+            "Този риск не се застрахова за тази култура. Изберете друг.",
         "INSURANCE_PRODUCT_UNKNOWN":
             "Този вид застраховка вече не се предлага. Изберете друг.",
 

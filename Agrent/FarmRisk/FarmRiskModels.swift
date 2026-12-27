@@ -326,6 +326,13 @@ struct CreateLead: Encodable, Sendable {
         /// absent rather than half-built.
         let areaScope: String?
 
+        // The insurer's rules, by the keys the catalogue sent. Left out when
+        // the catalogue had none, which is what an older app sends.
+        var season: String?
+        /// Besides hail. The server adds what they bring along.
+        var covers: [String]?
+        var deductiblePct: Int?
+
         static let scopeParcel = "parcel"
         static let scopeCustom = "custom"
     }
