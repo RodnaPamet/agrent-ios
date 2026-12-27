@@ -4,15 +4,20 @@ import SwiftUI
 /// asked for (#909). The rows are already on the phone, so nothing is read
 /// again; the screen shows the filter with a way to clear it.
 struct TaskFilter: Equatable, Sendable {
-    /// The web's two windows (`FarmTasksClient`): finished tasks are in
-    /// neither.
-    enum Due: String, Sendable {
+    /// The web's windows (`due-window.ts`): finished tasks are in none.
+    /// «Днес» and «утре» are whole days, so a task due this morning is still
+    /// today's in the afternoon, though it is late as well.
+    enum Due: String, CaseIterable, Sendable {
         case overdue
+        case today
+        case tomorrow
         case next7d
 
         var label: String {
             switch self {
             case .overdue: "Просрочени"
+            case .today: "Днес"
+            case .tomorrow: "Утре"
             case .next7d: "Следващите 7 дни"
             }
         }
@@ -33,12 +38,16 @@ struct TaskFilter: Equatable, Sendable {
 
     var isActive: Bool { status != nil || due != nil }
 
-    func includes(_ item: WorkItemSummary, now: Date = Date()) -> Bool {
+    func includes(_ item: WorkItemSummary, now: Date = Date(), calendar: Calendar = .current) -> Bool {
         if let status, item.status != status { return false }
         guard let due else { return true }
         guard let dueAt = item.dueAt, !item.status.isFinished else { return false }
         switch due {
         case .overdue: return dueAt < now
+        case .today: return calendar.isDate(dueAt, inSameDayAs: now)
+        case .tomorrow:
+            guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return false }
+            return calendar.isDate(dueAt, inSameDayAs: next)
         case .next7d: return dueAt >= now && dueAt <= now.addingTimeInterval(7 * 24 * 60 * 60)
         }
     }
