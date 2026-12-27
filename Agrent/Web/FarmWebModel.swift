@@ -24,6 +24,8 @@ final class FarmWebModel: NSObject {
 
     /// The page's address on the site, its farm included.
     let page: String
+    /// The farm it was opened for, and the only one it may be on.
+    private let farm: String?
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private var watching: [NSKeyValueObservation] = []
     @ObservationIgnored private let openOutside: @MainActor (URL) -> Void
@@ -31,6 +33,7 @@ final class FarmWebModel: NSObject {
     init(page: String, draft: JSONValue?,
          openOutside: @escaping @MainActor (URL) -> Void = { UIApplication.shared.open($0) }) {
         self.page = page
+        farm = FarmWebAddress.farm(in: page)
         self.openOutside = openOutside
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -83,14 +86,16 @@ final class FarmWebModel: NSObject {
 
     private func addressChanged() {
         guard let url = webView.url else { return }
-        switch FarmWebAddress.step(to: url) {
+        let step = FarmWebAddress.step(to: url, farm: farm)
+        switch step {
         case .stay, .outside: break
         case .signedOut: signedOut()
-        case .refused:
+        case .refused, .otherFarm:
             // Reached from inside the page, so it is already on its way.
             webView.stopLoading()
-            notice = FarmWebText.notHere
-            if webView.canGoBack { webView.goBack() } else { phase = .failed(FarmWebText.notHere) }
+            let why = step == .otherFarm ? FarmWebText.otherFarm : FarmWebText.notHere
+            notice = why
+            if webView.canGoBack { webView.goBack() } else { phase = .failed(why) }
         }
     }
 
@@ -101,14 +106,15 @@ final class FarmWebModel: NSObject {
 
     /// Whether the page may go there. What it may not is dealt with here.
     private func admits(_ url: URL, inMainFrame: Bool) -> Bool {
-        switch FarmWebAddress.step(to: url) {
+        let step = FarmWebAddress.step(to: url, farm: farm)
+        switch step {
         case .stay:
             return true
         case .signedOut:
             if inMainFrame { signedOut() }
             return !inMainFrame
-        case .refused:
-            if inMainFrame { notice = FarmWebText.notHere }
+        case .refused, .otherFarm:
+            if inMainFrame { notice = step == .otherFarm ? FarmWebText.otherFarm : FarmWebText.notHere }
             return false
         case .outside:
             // A frame of somebody else's inside our page is simply left out.
@@ -189,6 +195,7 @@ enum FarmWebText {
     static let back = "Назад"
     static let opening = "Отваря се…"
     static let notHere = "Тази страница не се отваря в приложението."
+    static let otherFarm = "Тук се работи само в отвореното стопанство. Сменете го от приложението."
     static let signedOut = "Влизането изтече. Затворете страницата и я отворете отново."
     static let noDownloads = "Файловете не се изтеглят оттук. Изтеглете ги от app.agrent.bg в браузъра."
     static let stopped = "Страницата спря. Отворете я отново."

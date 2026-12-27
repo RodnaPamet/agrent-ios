@@ -37,11 +37,14 @@ enum FarmWebAddress {
         case signedOut
         /// A page of ours that this app does not show.
         case refused
+        /// Another farm's: the site has a switch of its own, and what is saved
+        /// there would go to a farm the app does not have open.
+        case otherFarm
         /// Somebody else's: the system opens it, and this session stays here.
         case outside
     }
 
-    static func step(to url: URL) -> Step {
+    static func step(to url: URL, farm: String? = nil) -> Step {
         guard let scheme = url.scheme?.lowercased() else { return .refused }
         if scheme == "about" { return .stay }
         guard scheme == "https" else {
@@ -53,7 +56,15 @@ enum FarmWebAddress {
         let path = url.path()
         if isPaidFor(path) { return .refused }
         if ["/login", "/register", "/start"].contains(path) { return .signedOut }
+        if let farm, let other = Self.farm(in: path), other != farm { return .otherFarm }
         return .stay
+    }
+
+    /// The farm a page of the site belongs to: `/t/{farm}/…`.
+    static func farm(in path: String) -> String? {
+        let parts = path.split(separator: "/")
+        guard parts.count > 1, parts[0] == "t" else { return nil }
+        return String(parts[1]).removingPercentEncoding ?? String(parts[1])
     }
 
     /// The subscription's pages. By the word anywhere in the path, not by a
