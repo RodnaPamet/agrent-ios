@@ -44,7 +44,7 @@ struct RegisterProduct: Decodable, Equatable, Sendable, Identifiable {
 final class RegisterProductsStore {
     private(set) var products: [RegisterProduct] = []
 
-    struct Answer: Decodable, Sendable { let products: [RegisterProduct] }
+    struct Answer: Decodable, Equatable, Sendable { let products: [RegisterProduct] }
 
     func load() async {
         guard products.isEmpty else { return }
