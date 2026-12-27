@@ -4,9 +4,9 @@ struct ListingDetailView: View {
     let listing: ExchangeListing
     /// Its status, and «Оттегли» / «Изпълнена» on your own (#478).
     @State private var custody: ListingCustody
-    /// The listing as the pencil last saved it, which the screen shows from
-    /// then on; nil until a save.
-    @State private var edited: ExchangeListing?
+    /// The listing as the pencil last saved it, or as a live signal had it read
+    /// again (#900), which the screen shows from then on.
+    @State private var current = ListingLive()
     @State private var editing = false
     @State private var reporting: ReportSubject?
     @State private var opener = ListingThreadOpener()
@@ -30,8 +30,10 @@ struct ListingDetailView: View {
         _custody = State(initialValue: ListingCustody(status: listing.status))
     }
 
-    /// What the screen shows: the saved edit once there is one.
-    private var shown: ExchangeListing { edited ?? listing }
+    private var shown: ExchangeListing { current.latest ?? listing }
+
+    /// Nothing is read under a form, a question's answer or another screen.
+    private var mayReread: Bool { isShown && !editing && reporting == nil && custody.sending == nil }
 
     /// The pencil (owner, 2026-10-31): your own listing, while it can still
     /// change, for a person who may write, and once the server sends the
@@ -62,6 +64,11 @@ struct ListingDetailView: View {
                         }
                     }
                     ValueRow("Състояние") { Text(custody.status.label) }
+                    if current.isGone {
+                        Text("Тази обява вече не се показва в Борсата.")
+                            .foregroundStyle(Palette.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 if let region = shown.region {
@@ -118,7 +125,7 @@ struct ListingDetailView: View {
                 // An open listing only, as on the web: a closed one is
                 // refused by the route anyway (`LISTING_NOT_FOUND`), so the
                 // button would only ever say it can't.
-                if custody.status == .active {
+                if custody.status == .active, !current.isGone {
                     ListingShareSection(listing: shown)
                 }
 
@@ -171,7 +178,7 @@ struct ListingDetailView: View {
                 NewListingView(editing: .init(
                     listingID: shown.id, edit: edit, isExpired: custody.status == .expired,
                     onSaved: { saved in
-                        edited = ExchangeListing(own: saved)
+                        current.adopt(ExchangeListing(own: saved))
                         custody.adopt(saved.status)
                         AccessibilityNotification.Announcement("Обявата е записана.").post()
                     }
@@ -180,6 +187,18 @@ struct ListingDetailView: View {
         }
         .onAppear { isShown = true }
         .onDisappear { isShown = false }
+        .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
+            guard (note.object as? LiveUpdates.Frame)?.kind == .listing else { return }
+            current.live.signal()
+        }
+        .onChange(of: mayReread, initial: true) { _, may in
+            current.live.refresh = { await current.reread(shown) }
+            current.live.ready = may
+        }
+        // A status somebody else set takes its buttons away too.
+        .onChange(of: current.latest?.status) { _, status in
+            if let status { custody.adopt(status) }
+        }
     }
 
     /// «Изпълнена» and «Оттегли» on your own listing (#478), each behind its
