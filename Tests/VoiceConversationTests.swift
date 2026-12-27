@@ -70,14 +70,14 @@ final class VoiceConversationTests: XCTestCase {
     }
 
     private struct Scene {
-        let microphone = Microphone()
+        let microphone: Microphone
         let talk: VoiceConversation
         let speaker: AnswerSpeaker
         let awake: () -> [Bool]
     }
 
     private func scene(answers: [Result<VoiceAPI.Transcript, any Error>] = [], agreed: Bool = true) async -> Scene {
-        let microphone = Microphone()
+        let microphone: Microphone
         var left = answers, awake: [Bool] = []
         let consent = VoiceConsent(
             read: { VoiceConsentState(required: !agreed, currentVersion: VoiceText.version, version: agreed ? VoiceText.version : nil) },
