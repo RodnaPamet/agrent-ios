@@ -33,15 +33,23 @@ struct SoilAnalysisSection: View {
                     Text(ParcelHistoryCopy.emptySection).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
                 if mayWrite {
-                    Button(ParcelHistoryCopy.soilAdd, systemImage: "plus", action: onAdd)
+                    Button(action: onAdd) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus").accessibilityHidden(true)
+                            Text(ParcelHistoryCopy.soilAdd)
+                        }
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Palette.Gold.text)
-                        .buttonStyle(.borderless)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
         .padding(.vertical, 6)
+        // The line under the row begins at its edge, as under the others.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private func isOpen(_ id: String) -> Binding<Bool> {

@@ -3127,21 +3127,26 @@ final class A11yShotsTests: XCTestCase {
         let suffix = size == nil ? "" : "-largest"
         XCTAssertTrue(openMenu(app), "no «Меню» button on the root")
         XCTAssertTrue(tapMenuRow("Риск", in: app), "«Риск» is not in the menu")
-        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'История на парцел'")).firstMatch
-        XCTAssertTrue(history.waitForExistence(timeout: 20), "no «История» on a risk row\n\(app.debugDescription)")
+        // SYNTH-1: the parcel the fixtures have a history of.
+        let history = app.buttons["История на парцел SYNTH-1"]
+        _ = history.waitForExistence(timeout: 20)
+        for _ in 0..<8 where !(history.exists && history.isHittable) { drag(app, from: 0.85, to: 0.45) }
+        XCTAssertTrue(history.exists, "no «История» on SYNTH-1's row\n\(app.debugDescription)")
         history.tap()
         XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10), "no history")
         let title = app.buttons["Почвен анализ"]
-        for _ in 0..<12 where !(title.exists && title.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<14 where !(title.exists && title.isHittable) { drag(app, from: 0.85, to: 0.45) }
         XCTAssertTrue(title.waitForExistence(timeout: 5), "no «Почвен анализ» in «Грижа»\n\(app.debugDescription)")
         title.tap()
-        let earlier = app.buttons["2 октомври 2023 г."]
-        for _ in 0..<8 where !(earlier.exists && earlier.isHittable) { app.swipeUp(velocity: .slow) }
+        // By the day alone: the space before «г.» is one that does not break.
+        let earlier = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '2 октомври 2023'")).firstMatch
+        for _ in 0..<6 where title.frame.minY > app.frame.height * 0.3 { drag(app, from: 0.75, to: 0.55) }
         Thread.sleep(forTimeInterval: 1)
         capture("56a-soil-analysis\(suffix)", app: app)
+        for _ in 0..<12 where !(earlier.exists && earlier.isHittable) { drag(app, from: 0.85, to: 0.55) }
         XCTAssertTrue(earlier.exists, "the earlier report is not there\n\(app.debugDescription)")
-        let correct = app.buttons["Коригирай анализа от 14 септември 2026 г."]
-        for _ in 0..<8 where !(correct.exists && correct.isHittable) { app.swipeDown(velocity: .slow) }
+        let correct = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Коригирай анализа от 14 септември 2026'")).firstMatch
+        for _ in 0..<12 where !(correct.exists && correct.isHittable) { drag(app, from: 0.5, to: 0.75) }
         correct.tap()
         XCTAssertTrue(app.navigationBars["Промени анализа"].waitForExistence(timeout: 10), "no form\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
@@ -3149,6 +3154,12 @@ final class A11yShotsTests: XCTestCase {
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
         capture("56c-soil-analysis-form-end\(suffix)", app: app)
+    }
+
+    /// From low on the page: a swipe from the middle lands on a map and pans it.
+    private func drag(_ app: XCUIApplication, from start: Double, to end: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
     }
 
     // MARK: - Риск: «История» opens the history (agrent-ios#386)
