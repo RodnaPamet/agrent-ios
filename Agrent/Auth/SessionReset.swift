@@ -186,6 +186,7 @@ enum SessionReset {
         NotificationsStore.shared.reset()
         // A file sent from another app, still waiting (#911).
         IncomingFiles.shared.forget()
+        ConversationCall.shared.forget()
         // An invoice whose answer was lost (#918) is that person's.
         InvoiceForms.shared.reset()
         DeliveryNote.reset()

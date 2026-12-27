@@ -248,6 +248,8 @@ enum AssistantText {
     static let interrupted = "Връзката прекъсна, преди Агрент да довърши. Опитайте отново."
 
     /// 204: the route is off for this person.
+    static let notForYou = "Агрент не е включен за Вас."
+    static let noConnection = "Няма връзка с Агрент. Опитайте отново, когато има."
     static let switchedOff = "Агрент не е включен за това стопанство."
 
     /// The turn, as VoiceOver hears the answer arrive.

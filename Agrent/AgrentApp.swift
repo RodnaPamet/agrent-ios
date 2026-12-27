@@ -181,6 +181,11 @@ struct MainTabView: View {
     /// A file sent from another app (#911).
     @State private var incoming = IncomingFiles.shared
     @State private var noPlaceForFile = false
+    @State private var whyNoPlace = ""
+    /// «Разговор», asked for from the Action button (#913).
+    @State private var call = ConversationCall.shared
+    @State private var noConversation = false
+    @State private var whyNoConversation = ""
     /// A record the assistant filled over a file's sheet, opened once it has
     /// gone (as `AssistantLauncher` does over a screen).
     @State private var pendingEntry: PreparedEntry?
@@ -197,6 +202,27 @@ struct MainTabView: View {
         case .notifications: notifications.unreadCount
         default: 0
         }
+    }
+
+    private func openForFile() async {
+        let asked = incoming.waiting?.id
+        let offer = await AssistantAPI.offerOnceKnown()
+        // Another file, or another account, came meanwhile.
+        guard asked != nil, incoming.waiting?.id == asked else { return }
+        if offer == .yes { return router.openForFile() }
+        incoming.forget()
+        whyNoPlace = offer == .no ? AttachmentText.noAssistant : AttachmentText.noConnection
+        noPlaceForFile = true
+    }
+
+    private func openForCall() async {
+        let asked = call.since
+        let offer = await AssistantAPI.offerOnceKnown()
+        guard asked != nil, call.since == asked else { return }
+        if offer == .yes { return router.openForFile() }
+        call.forget()
+        whyNoConversation = offer == .no ? AssistantText.notForYou : AssistantText.noConnection
+        noConversation = true
     }
 
     /// Every other role's app: the bar and its screens.
@@ -295,7 +321,7 @@ struct MainTabView: View {
             AssistantSheet(store: assistant, context: nil, open: { prepared in
                 pendingEntry = prepared
                 router.fileSheet = nil
-            }, incoming: incoming)
+            }, incoming: incoming, call: call)
         }
         .sheet(item: $entry, onDismiss: FarmRecordAPI.removeGenerated) { entry in
             TreatmentEntryFlow(recorder: LiveTreatmentRecorder(), prefill: entry.draft,
@@ -305,16 +331,18 @@ struct MainTabView: View {
         .alert(AttachmentText.fileFromElsewhere, isPresented: $noPlaceForFile) {
             Button("Затвори", role: .cancel) {}
         } message: {
-            Text(AttachmentText.noAssistant)
+            Text(whyNoPlace)
         }
         .onChange(of: incoming.waiting?.id, initial: true) { _, id in
-            guard id != nil else { return }
-            if AssistantAPI.isOffered {
-                router.openForFile()
-            } else {
-                incoming.forget()
-                noPlaceForFile = true
-            }
+            if id != nil { Task { await openForFile() } }
+        }
+        .alert(AssistantText.title, isPresented: $noConversation) {
+            Button("Затвори", role: .cancel) {}
+        } message: {
+            Text(whyNoConversation)
+        }
+        .onChange(of: call.since, initial: true) { _, since in
+            if since != nil { Task { await openForCall() } }
         }
         .environment(router)
         .environment(assistant)

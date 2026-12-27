@@ -25,6 +25,9 @@ enum VoiceText {
     static let speakingNow = "Говоря…"
     static let formIsReady = "Формата е готова на екрана. Проверете я и я запишете."
     static let tapToSave = "За да се запише, докоснете „Запази“."
+    /// Asked for from the Action button, and it cannot begin.
+    static let noConversation = "Разговорът не може да започне: гласът на Агрент не е включен или няма връзка."
+    static let noConversationOverVoiceOver = "Разговорът не работи заедно с VoiceOver."
     static let endedInSilence = "Разговорът спря, защото никой не говори."
     static let endedByCall = "Разговорът спря заради обаждане."
     static let endedByCallMidWord = "Разговорът спря заради обаждане. Каквото казвахте тогава, не е изпратено."
