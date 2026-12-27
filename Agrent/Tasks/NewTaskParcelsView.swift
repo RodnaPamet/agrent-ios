@@ -13,6 +13,8 @@ struct NewTaskParcelsView: View {
     let store: TaskBlocksStore
     @Binding var blockID: String?
     @Binding var chosen: Set<String>
+    /// The day of a planned harvest; nil for any other work (agri-saas #4036).
+    var harvestOn: Date? = nil
     let saving: Bool
     let failure: String?
     /// «Създай», or «Опитай пак» once the task exists and some parcels
@@ -25,6 +27,9 @@ struct NewTaskParcelsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var scaledMapHeight: CGFloat = 230
     @State private var camera: MapCameraPosition = .region(.bulgaria)
+    @State private var waiting: WaitingPeriods?
+
+    private var harvest: PlannedHarvest? { harvestOn.flatMap { PlannedHarvest(parcels: chosen, day: $0) } }
 
     private var blocks: [Location] { store.blocks.value ?? [] }
     private var block: Location? { blocks.first { $0.id == blockID } }
@@ -47,6 +52,12 @@ struct NewTaskParcelsView: View {
         .inlineTitle("Парцели")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { blockMenu }
+        }
+        .task(id: harvest) {
+            // Ticking one after another asks once, at the end.
+            guard let harvest else { waiting = nil; return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            waiting = await harvest.read()
         }
         .task(id: blockID) {
             if let block { await store.loadFields(for: block) }
@@ -90,6 +101,7 @@ struct NewTaskParcelsView: View {
 
     private var list: some View {
         List {
+            WaitingPeriodSection(periods: waiting)
             switch store.blocks {
             case .loading:
                 Section { ProgressView().pageRow() }

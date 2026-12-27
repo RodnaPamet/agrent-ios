@@ -193,6 +193,8 @@ final class RouteContractTests: XCTestCase {
     /// period (#562) came off with the refresh once agri-saas #2839 was live
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
+        // Until the refresh that brings it in.
+        "/api/t/{tenantSlug}/journal/waiting-period": "agri-saas #4036: the sprays before a harvest",
         // «Машини» (#574), built against agri-saas #2948's contract (owner,
         // 2026-11-09) — off this list by the refresh that brings them in.
         // `/machines`, `/track` and `/worked` came off with agri-saas main
@@ -335,7 +337,7 @@ final class RouteContractTests: XCTestCase {
             // delivery, and every unit.
             ("InventoryAPI.swift", [
                 InventoryAPI.lotsPath(), InventoryAPI.lotsPath(cursor: id), InventoryAPI.lotPath("{lotId}"),
-                InventoryAPI.productPath("{itemId}"), InventoryAPI.usePreviewPath("{itemId}"),
+                InventoryAPI.productPath("{itemId}"), InventoryAPI.usePreviewPath("{itemId}"), WaitingPeriodAPI.path,
                 InventoryAPI.adjustPath("{lotId}"), InventoryAPI.receiptsPath, InventoryAPI.unitsPath,
             ]),
             // A parcel's comments and closing notes (#465).

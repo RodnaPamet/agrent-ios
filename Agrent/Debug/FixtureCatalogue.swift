@@ -210,6 +210,9 @@ enum FixtureCatalogue {
         // agri-saas #4007: what a treatment would take from «Склад»: more
         // than is there. Invented, whatever the dose asked for.
         (InventoryAPI.usePreviewPath("itm_fixture_7"), "stock-use-preview"),
+        // agri-saas #4036: a harvest inside a spray's period, and one spray with
+        // none recorded. Invented, whatever parcels are asked about.
+        (WaitingPeriodAPI.path, "waiting-period"),
         // #905 «Склад»: five invented products in six lots — one of them
         // under its minimum, one below zero, one without a price — and every
         // unit, for «Нова доставка». A count and a price are writes: 501.
