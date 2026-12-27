@@ -638,8 +638,8 @@ struct InsuranceRequestForm: View {
             } header: {
                 SectionHeader("Рискове")
             } footer: {
-                let missing = refused(by: season, in: catalogue)
                 SectionFooter {
+                    let missing = refused(by: season, in: catalogue)
                     VStack(alignment: .leading, spacing: 6) {
                         if !missing.isEmpty {
                             Text("Не се застрахова за тази култура: \(missing.joined(separator: ", ")).")
@@ -660,8 +660,8 @@ struct InsuranceRequestForm: View {
                 } header: {
                     SectionHeader("Самоучастие")
                 } footer: {
-                    if let own = deductibles.first(where: { $0.pct == deductiblePct }) {
-                        SectionFooter { Text(own.text) }
+                    SectionFooter {
+                        if let own = deductibles.first(where: { $0.pct == deductiblePct }) { Text(own.text) }
                     }
                 }
             }

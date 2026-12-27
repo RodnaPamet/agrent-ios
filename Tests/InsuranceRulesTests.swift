@@ -126,11 +126,12 @@ final class InsuranceRulesTests: XCTestCase {
         }
     }
 
+    /// The space before «г.» is the one `BgDate` keeps from breaking.
     func testTheLastDayIsSaidAndAPastOneToo() {
-        XCTAssertEqual(InsuranceRequestForm.deadline("2027-04-30", today: "2026-12-27"), "Срок: 30 април 2027 г.")
-        XCTAssertEqual(InsuranceRequestForm.deadline("2027-04-30", today: "2027-04-30"), "Срок: 30 април 2027 г.")
+        XCTAssertEqual(InsuranceRequestForm.deadline("2027-04-30", today: "2026-12-27"), "Срок: 30 април 2027\u{202F}г.")
+        XCTAssertEqual(InsuranceRequestForm.deadline("2027-04-30", today: "2027-04-30"), "Срок: 30 април 2027\u{202F}г.")
         XCTAssertEqual(InsuranceRequestForm.deadline("2026-11-30", today: "2026-12-27"),
-                       "Срокът за тази реколта мина на 30 ноември 2026 г.")
+                       "Срокът за тази реколта мина на 30 ноември 2026\u{202F}г.")
         XCTAssertEqual(InsuranceRequestForm.deadline(nil, today: "2026-12-27"), "Срок: месец преди жътвата.")
         XCTAssertNil(InsuranceRequestForm.deadline("скоро", today: "2026-12-27"))
     }
