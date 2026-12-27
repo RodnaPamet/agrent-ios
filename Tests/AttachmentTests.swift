@@ -164,7 +164,7 @@ final class AttachmentTests: XCTestCase {
     func testAHugePDFIsAskedAbout() async throws {
         let store = neverAsking()
         await store.take(try file("dogovor.pdf", Data(count: FileKindAPI.maxBytes + 1)), words: "", person: farmer)
-        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .document]))
+        XCTAssertEqual(store.attached?.phase, .known(nil, [.invoice, .delivery, .soil, .document]))
         XCTAssertNil(store.opened)
     }
 
