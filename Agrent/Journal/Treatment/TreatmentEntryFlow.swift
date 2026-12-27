@@ -116,6 +116,7 @@ struct TreatmentEntryFlow: View {
                     TreatmentCheckView(
                         record: checking.record, fields: checking.fields, cropLabel: cropLabel,
                         doseUnitSymbol: draft.doseUnit?.symbol, stockUse: stockUse(checking),
+                        inRegister: inRegister(checking),
                         saving: saving, failure: failure,
                         onEdit: {
                             // Back to the fields, everything kept: the
@@ -164,9 +165,20 @@ struct TreatmentEntryFlow: View {
 
     private var cropLabel: String? { place.state.value?.first { $0.key == cropKey }?.label }
 
+    private var ownItem: InputItem? {
+        if case .existing(let known) = draft.typed(in: reference.items.value) { known } else { nil }
+    }
+
+    private func inRegister(_ checking: Checking) -> SprayInRegister? {
+        guard checking.record.activity == nil, checking.record.kind == .spray else { return nil }
+        return SprayInRegister(itemID: ownItem?.id, product: checking.record.productName,
+                               number: checking.record.newProduct?.pppRegistrationNo,
+                               crop: CommodityName.freeText(checking.fields.first?.parcel.cropType), dose: checking.record.dose,
+                               unitKey: draft.doseUnit?.key, periodDays: checking.record.quarantineDays)
+    }
+
     private func stockUse(_ checking: Checking) -> PlannedStockUse? {
-        let item: InputItem? = if case .existing(let known) = draft.typed(in: reference.items.value) { known } else { nil }
-        return PlannedStockUse(checking.record, item: item, doseUnit: draft.doseUnit,
+        return PlannedStockUse(checking.record, item: ownItem, doseUnit: draft.doseUnit,
                                total: TreatmentPlace.total(checking.fields, treated: checking.record.treatedAreas))
     }
 

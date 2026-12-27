@@ -195,6 +195,8 @@ final class RouteContractTests: XCTestCase {
     private static let pendingServerRoutes: [String: String] = [
         // Until the refresh that brings it in.
         "/api/t/{tenantSlug}/journal/waiting-period": "agri-saas #4036: the sprays before a harvest",
+        "/api/t/{tenantSlug}/journal/register-products": "agri-saas #4037: the register's names",
+        "/api/t/{tenantSlug}/journal/register-check": "agri-saas #4037: a spraying beside the register",
         // «Машини» (#574), built against agri-saas #2948's contract (owner,
         // 2026-11-09) — off this list by the refresh that brings them in.
         // `/machines`, `/track` and `/worked` came off with agri-saas main
@@ -401,6 +403,7 @@ final class RouteContractTests: XCTestCase {
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
             ("WaitingPeriod.swift", [WaitingPeriodAPI.path]),
+            ("ProductRegister.swift", [ProductRegisterAPI.productsPath, ProductRegisterAPI.checkPath]),
             ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id),
                                     JournalAPI.recordPath(id)]),
             // «Подсказка по снимка» (agri-saas P10.8, #3652).

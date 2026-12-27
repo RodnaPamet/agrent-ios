@@ -17,6 +17,8 @@ struct TreatmentCheckView: View {
     let doseUnitSymbol: String?
     /// What it takes from «Склад» (agri-saas #4007). nil: nothing to ask.
     var stockUse: PlannedStockUse? = nil
+    /// A spraying beside the БАБХ register (agri-saas #4037). nil: nothing to ask.
+    var inRegister: SprayInRegister? = nil
     let saving: Bool
     let failure: String?
     /// «Редактирай данните»: back to the fields, everything kept.
@@ -29,6 +31,7 @@ struct TreatmentCheckView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var stockPreview: StockUsePreview?
     @State private var waiting: WaitingPeriods?
+    @State private var registerCheck: RegisterCheck?
 
     /// A harvest is asked about, for the sprays before it (agri-saas #4036).
     private var harvest: PlannedHarvest? {
@@ -99,6 +102,7 @@ struct TreatmentCheckView: View {
                 SectionFooter(record.activity == nil ? "" : Self.withoutAreaNote(total.withoutArea))
             }
             WaitingPeriodSection(periods: waiting)
+            RegisterCheckSection(check: registerCheck, doseUnit: doseUnitSymbol)
             // The amount of product and the end of the period: a treatment's.
             if record.activity == nil {
             Section {
@@ -142,6 +146,11 @@ struct TreatmentCheckView: View {
             stockPreview = nil
             guard let stockUse else { return }
             stockPreview = try? await APIClient.shared.get(stockUse.path, as: StockUsePreview.self)
+        }
+        .task(id: inRegister) {
+            registerCheck = nil
+            guard let inRegister else { return }
+            registerCheck = try? await APIClient.shared.get(inRegister.path, as: RegisterCheck.self)
         }
         .task(id: harvest) {
             waiting = nil

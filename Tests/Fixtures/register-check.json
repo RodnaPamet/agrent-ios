@@ -1,0 +1,15 @@
+{
+  "registerOf": "2026-12-27",
+  "findings": [
+    {
+      "code": "DOSE_ABOVE",
+      "limit": 50,
+      "unit": "ml-per-dca"
+    },
+    {
+      "code": "PERIOD_SHORTER",
+      "days": 28
+    }
+  ],
+  "unclear": []
+}

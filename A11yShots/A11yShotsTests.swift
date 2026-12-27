@@ -2601,6 +2601,37 @@ final class A11yShotsTests: XCTestCase {
         }
     }
 
+    /// The БАБХ register on a spraying (agri-saas #4037): its names under the
+    /// field from the third letter, one taken with its number, and what does not
+    /// agree on «Проверка».
+    func testRegisterUnderTheProductAndOnTheCheck() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        let open = app.buttons["Нов запис"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "no «Нов запис» on Дневник")
+        open.tap()
+        let product = app.textFields["Търговско наименование"]
+        XCTAssertTrue(product.waitForExistence(timeout: 10), "no product field")
+        product.tap()
+        let first = app.buttons["СИНТЕТИК 100 ЕК"]
+        product.typeText("си")
+        XCTAssertFalse(first.waitForExistence(timeout: 2), "names before the third letter")
+        product.typeText("н")
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "no names at the third letter\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["СИНТЕТИК ПЛЮС"].exists)
+        capture("20e-register-hints", app: app)
+        product.typeText("тетик п")
+        XCTAssertTrue(app.buttons["СИНТЕТИК ПЛЮС"].waitForExistence(timeout: 5))
+        XCTAssertFalse(first.exists, "the row did not narrow")
+        app.buttons["СИНТЕТИК ПЛЮС"].tap()
+        XCTAssertEqual(product.value as? String, "СИНТЕТИК ПЛЮС")
+        XCTAssertEqual(app.textFields["Номер"].firstMatch.value as? String, "90002-ПРЗ-1")
+        capture("20f-register-taken", app: app)
+    }
+
     /// Дневник → «Нов запис» → «Торене», a new fertiliser, a dose and a unit
     /// → «Напред» → the one crop's parcels, all chosen → «Продължи», then
     /// asserts that «Проверка» shows its read-back.
