@@ -16,8 +16,7 @@ struct FoldingTitle: View {
     /// What explains the section, behind an «ⓘ» shown while it is open.
     let explains: [String]
     @State private var explained = false
-    /// The arrow grows with the text, and the «ⓘ» keeps clear of it.
-    @ScaledMetric(relativeTo: .footnote) private var arrow: CGFloat = 20
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var still
 
     init(_ title: String, font: Font, open: Binding<Bool>, explains: [String] = []) {
@@ -28,15 +27,19 @@ struct FoldingTitle: View {
     }
 
     private var offersInfo: Bool { open && !explains.isEmpty }
+    /// At the accessibility sizes the title needs the whole row: beside it the
+    /// «ⓘ» stood on the arrow, or broke the title's words in two.
+    private var besideTitle: Bool { offersInfo && !typeSize.isAccessibilitySize }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             fold
                 .overlay(alignment: .trailing) {
-                    if offersInfo { InfoToggle(about: title, open: $explained).padding(.trailing, arrow) }
+                    if besideTitle { InfoToggle(about: title, open: $explained).padding(.trailing, 20) }
                 }
                 // The 44 points are for the finger; the first line stands by its title.
                 .padding(.bottom, open ? -10 : 0)
+            if offersInfo, !besideTitle { InfoToggle(about: title, open: $explained) }
             if offersInfo, explained { Explanation(lines: explains) }
         }
     }
@@ -48,7 +51,7 @@ struct FoldingTitle: View {
             HStack(spacing: 12) {
                 SectionTitle(title, font: font)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: offersInfo ? arrow * 2 : 0)
+                Spacer(minLength: besideTitle ? 40 : 0)
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.secondaryText)
