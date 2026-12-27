@@ -84,7 +84,7 @@ final class SoilAnalysisTests: XCTestCase {
         {"parcel":{"id":"p","name":"A","cropType":null},"cropSeasons":[],"operations":[],"weedObservations":[],
         "cropSeasonsCursor":null,"operationsCursor":null,"weedObservationsCursor":null}
         """#.utf8))
-        let archive = await ParcelHistoryStore.Archive(page)
+        let archive = ParcelHistoryStore.Archive(page)
         XCTAssertEqual(archive.soil, [])
         XCTAssertFalse(archive.soilIsPartial)
     }
