@@ -82,6 +82,8 @@ struct InsuranceRequestForm: View {
     @State private var aboutOpen = false
     @State private var page: InAppPage?
     @State private var sumInsuredText: String = ""
+    /// The premium of an offer in hand, for the state aid alone. Never sent.
+    @State private var offerText = ""
     @State private var instalments: Int = 1
     @Environment(\.dismiss) private var dismiss
 
@@ -506,6 +508,13 @@ struct InsuranceRequestForm: View {
                                          + "определя застрахователят. Той потвърждава и броя и "
                                          + "датите на вноските.")
                                 }
+                            }
+                            if let rules = catalogue.stateAid, let product, product.isCrop, let areaDecares {
+                                InsuranceStateAidSection(rules: rules, product: product,
+                                                         premiumCents: estimate.premiumCents,
+                                                         areaDca: areaDecares,
+                                                         withFire: covers.contains("fire"),
+                                                         offer: $offerText, page: $page)
                             }
                         } else if !sumInsuredText.isEmpty || !areaText.isEmpty {
                             Section {

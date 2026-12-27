@@ -19,8 +19,11 @@ final class InsuranceRulesTests: XCTestCase {
          "deductibles":[{"pct":0,"name":"Няма","text":"T"},{"pct":10,"name":"10%","text":"T"}],
          "about":{"title":"За застраховката","source":"S","facts":[{"key":"a","title":"A","text":"T"}],
                   "documents":[{"key":"d","title":"D","url":"https://example.test/d.pdf"}]},
+         "stateAid":{"rateBp":7000,"capCentsPerHa":3865,"firstDca":10000,"title":"Помощ","unclear":"U","withFire":"F",
+                     "overFirst":"O","facts":[{"key":"amount","title":"A","text":"T"}],
+                     "document":{"key":"ordinance","title":"D","url":"https://example.test/o.docx"}},
          "products":[
-          {"key":"wheat","kind":"crop","commodity":"wheat","tariffBp":1000,"name":"Пшеница","blurb":"B","group":"cereals",
+          {"key":"wheat","kind":"crop","commodity":"wheat","tariffBp":1000,"name":"Пшеница","blurb":"B","group":"cereals","aid":"cereals",
            "seasons":[{"key":"autumn","name":"Есенна","covers":[
               {"key":"fire","includes":[],"lastDay":null},
               {"key":"frost","includes":["lateFrost"],"lastDay":"2026-11-30"},
@@ -47,8 +50,39 @@ final class InsuranceRulesTests: XCTestCase {
           {"key":"hail","kind":"peril","tariffBp":1000,"name":"Градушка","blurb":"B"}]}
         """.utf8))
         XCTAssertFalse(old.hasRules)
+        XCTAssertNil(old.stateAid)
         let new = try await catalogue()
         XCTAssertTrue(new.hasRules)
+    }
+
+    /// The same sums as the server's own test (`tests/unit/insurance/state-aid.test.ts`).
+    func testTheStateAidIsTheServersToTheCent() async throws {
+        let catalogue = try await catalogue()
+        let rules = try XCTUnwrap(catalogue.stateAid)
+        func aid(_ premium: Int, _ dca: Double) -> InsurancePremium.Aid? {
+            InsurancePremium.stateAid(premiumCents: premium, areaDca: dca, rules: rules)
+        }
+        XCTAssertEqual(aid(30_000, 100)?.cents, 21_000)
+        XCTAssertEqual(aid(80_000, 100), InsurancePremium.Aid(byRateCents: 56_000, capCents: 38_650, overFirst: false))
+        XCTAssertEqual(aid(80_000, 100)?.cents, 38_650)
+        XCTAssertEqual(aid(1_001, 12.345), InsurancePremium.Aid(byRateCents: 700, capCents: 4_771, overFirst: false))
+        XCTAssertEqual(aid(2_000_000, 20_000), InsurancePremium.Aid(byRateCents: 700_000, capCents: 3_865_000, overFirst: true))
+        let unusable: [(Int, Double)] = [(0, 100), (-1, 100), (100, 0), (100, .nan), (100, .infinity), (.max, 100)]
+        for (premium, dca) in unusable {
+            XCTAssertNil(aid(premium, dca), "\(premium) \(dca)")
+        }
+        // Silage is in no group, so nothing is calculated for it.
+        XCTAssertEqual(catalogue.product(key: "wheat")?.aid, "cereals")
+        XCTAssertNil(catalogue.product(key: "maizeSilage")?.aid)
+    }
+
+    func testAnOfferTakesThePlaceOfTheEstimate() {
+        func premium(_ offer: String) -> Int? { InsuranceStateAidSection.premium(offer: offer, estimate: 500) }
+        XCTAssertEqual(premium(""), 500)
+        XCTAssertEqual(premium("  "), 500)
+        XCTAssertEqual(premium("850,50"), 85_050)
+        XCTAssertNil(premium("0"))
+        XCTAssertNil(premium("осем"))
     }
 
     func testARiskBringsWhatGoesOnlyWithIt() async throws {
