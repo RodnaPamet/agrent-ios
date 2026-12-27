@@ -2489,7 +2489,7 @@ be read outdoors fails before any parity gap matters.
   - the web's QR and WhatsApp buttons (a QR is for printing; WhatsApp is reachable through «Сподели…»);
   - the landing page and the staff console, which are web surfaces.
 
-### Built, held for the server — a sole owner's farms before deleting the account (owner, 2026-12-22)
+### Built — a sole owner's farms before deleting the account (owner, 2026-12-22; agri-saas #3792, live 2026-12-23)
 
 - **The read:** `GET /api/account/deletion/farms` lists the farms the person is the only active owner of. A failed or missing read (an older server's 404, offline, an odd body) shows nothing, and the flow is the ordinary one. A farm or person that can't be read costs only itself.
 - **«Изтриване на профила»:** above the request, «Стопанства, които ще останат без собственик» and why.
@@ -2504,7 +2504,6 @@ be read outdoors fails before any parity gap matters.
   - One confirmation before the handover names the person and the farm, and says the change takes effect at once and isn't reversed if the deletion is cancelled.
   - The picker shows name and role. It adds the optional `email` when the name is missing or shared.
   - `MFA_REQUIRED`: the farm's own code prompt opens right on the step, without opening the farm, and works from the recovery screen too. It uses the farm's `POST /api/t/{slug}/security/mfa/challenge/verify` and has its own non-listening `FarmSecondFactor` instance. The handover is sent again once the code is accepted. The server recomputes what the session owes on every request, so no new tokens are needed.
-  - Until web #3792 is live, the freeze also refuses that verify route (`ACCOUNT_DELETION_PENDING`). That refusal is shown as an ordinary failure sentence.
   - Session-wide sign-in for a frozen person: `/api/auth/native/mfa` → `finishTokenSignIn` → `/me` → `stateAfterSignIn` lands on the recovery screen. The server exempts that route.
   - The warning says administrators keep their rights, and that the owner and the ability to appoint one are what's lost. The farm and its records stay, but its public page is taken down (coordinator, 2026-12-22).
   - A handover whose answer is lost never says "not handed over". Lost means no answer, a 401, a 5xx or `FARM_NOT_OWNED`, as on the web (#3792); another device's handover also answers `FARM_NOT_OWNED`. The row says «Не знаем дали „…“ е предадено — проверяваме.» in the warning colour, and reads the list again. That read decides:
@@ -2519,20 +2518,19 @@ be read outdoors fails before any parity gap matters.
   - **A farm's code before the cancel** (agri-saas #3792, merged as 4ce82cb0e). A farm that requires a second factor refuses `DELETE /api/account/deletion` with `403 MFA_REQUIRED` until the session presents it, and names the first farm still owed in `error.params.tenantSlug` (absent when unknown; spec in `helpers.ts`, code in `getUserCtx` and the Edge's `forbiddenJson`). `POST …/security/mfa/challenge/verify` accepts a suspended session. «Отмени изтриването» and «Възстанови профила» both sort the refusal through `AuthClient.cancelRefusal`:
     - With a slug: `suspended.erasure.codeNeeded` and that farm's code sheet (`CancelSecondFactorPrompt`, its own non-listening `FarmSecondFactor` with the `.cancelDeletion` words: `codeLabel`, `codeSubmit`, `codeWrong`). The farm is named from this session's farm list, or by its slug, as the web does for a farm its page didn't list. An accepted code sends the cancel again by itself; a second farm still owed is named by the next refusal. «Не сега» leaves the sentence and the button.
     - Without one: the phone's own «…Влезте в уеб приложението, въведете кода и отменете изтриването оттам.»
-    - **No authenticator for that farm:** `verifyMfaChallenge` throws `badRequest('MFA not configured. …')`, a generic 400 `BAD_REQUEST`, told apart only by its English, whatever the code; the follow-up's `MFA_NOT_CONFIGURED` is taken too. On the handover's and the farm's own prompt it says the phone's «Стопанството изисква код, а не сте настроили приложение за кодове. Настройте го от уеб приложението и опитайте отново.» The sheet then shows `codeNotSetUpNoAddress` and the privacy page as «данни за връзка», and asks for nothing. The web names `PRIVACY_CONTACT_EMAIL` when set; the phone doesn't know the server's, so it is always the no-address form.
-    - **A 429 on the code:** the limiter sends `retryAfterMs` in the body and no `Retry-After`, so `APIClient.bodyRetryAfter` carries it, rounded up. Said as «Твърде много опити. Изчакайте {seconds} сек. и въведете нов код.», the follow-up's `codeWait`, taken ahead of it. On the farm's own prompt too.
+    - **No authenticator for that farm:** `verifyMfaChallenge` answers 400 `MFA_NOT_CONFIGURED`. On the handover's and the farm's own prompt it says the phone's «Стопанството изисква код, а не сте настроили приложение за кодове. Настройте го от уеб приложението и опитайте отново.» The sheet then shows `codeNotSetUpNoAddress` and the privacy page as «данни за връзка», and asks for nothing. The web names `PRIVACY_CONTACT_EMAIL` when set; the phone doesn't know the server's, so it is always the no-address form.
+    - **A 429 on the code:** the limiter sends `retryAfterMs` in the body and no `Retry-After`, so `APIClient.bodyRetryAfter` carries it, rounded up. Said as «Твърде много опити. Изчакайте {seconds} сек. и въведете нов код.», the web's `codeWait`. On the farm's own prompt too.
     - None of these is final; the button stays.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
 - **Strings:** from agri-saas #3792 at its merge 4ce82cb0e (`farms.confirmBody` now says the new owner is emailed; `mechanisatorNotePending` on the recovery screen's sheet), `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
-- **Routes:** not in the snapshot yet, so `RouteContractTests` fails until it is refreshed after the web part merges.
 
-### Built, held for the web — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802)
+### Built — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802, live 2026-12-23)
 
 - **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.
 - **A farm that agreed to v2** sees v3, with «Текстът за съгласие е обновен…», before its next publication.
 - **`logoWithheld`:** on a live page whose logo the server keeps off, «Публикуване» shows the web's notice and «Прочети и потвърди». That opens the consent sheet, which records v3 and publishes again. The field reads tolerantly: missing or odd is false.
-- **Final web text:** the v3 body is byte-identical to agri-saas #3802 at its head 4c05e1400 (and at 64befd1e before it); exactly `v3` is sent, as a newer version is refused with `FARM_BRAND_CONSENT_VERSION_UNKNOWN`. The recovery screen says `account.security.deletion.pendingPublicPage`: restoring doesn't republish a page the deletion took down. On a live page the stale note is `consentStaleLive` («Страницата остава публична…»), as on the web. The notice and its button are the web's final Bulgarian. The phone ships Bulgarian only, so the English v3 body isn't copied.
+- **Final web text:** the v3 body is byte-identical to agri-saas #3802 at its merge 3b5215c5b; exactly `v3` is sent, as a newer version is refused with `FARM_BRAND_CONSENT_VERSION_UNKNOWN`. The recovery screen says `account.security.deletion.pendingPublicPage`: restoring doesn't republish a page the deletion took down. On a live page the stale note is `consentStaleLive` («Страницата остава публична…»), as on the web. The notice and its button are the web's final Bulgarian. The phone ships Bulgarian only, so the English v3 body isn't copied.
 - **No photographs:** the phone never sends `photoMediaHashes`; any value is now refused with 400 `FARM_BRAND_PHOTOS_UNAVAILABLE`. «Публична страница» draws the gallery only when `photoUrls` isn't empty, and an empty list is the expected answer.
 - **Not built:** uploading or showing the logo on the phone.
 
@@ -2576,7 +2574,7 @@ be read outdoors fails before any parity gap matters.
 - **Against a server before #3789** (`currentVersion` 2026-12-21, no `extraData`):
   - nothing is agreed from this build;
   - a person who agreed to 2026-12-21 keeps the AI features, but the overview and «Анализ на риска» wait for a second answer that server can't record.
-  - So this build ships after #3789 is live.
+  - So this build shipped after #3789 was live.
 - **Older builds after #3789:** the server's 2026-12-22 is newer than their wording, so they say «Текстът на съгласието е променен. Обновете приложението…» and send nothing. One that posts before it has read the state gets 400 `AI_CONSENT_VERSION_MISMATCH`, which says the same sentence.
 - **`extraData` on the way in** is decoded optionally: a server before it, or an odd value, reads as off.
 - **Never consent to unseen words, in either direction:**

@@ -39,7 +39,7 @@ import Foundation
 /// is shown v3, with the note that the text changed, before its next
 /// publication, and `logoWithheld` offers it on a live page.
 ///
-/// The web's final v3 text at agri-saas #3802's head 4c05e1400, byte for
+/// The web's final v3 text at agri-saas #3802's merge 3b5215c5b, byte for
 /// byte (logo only, no photographs); the hash test moved with it. Exactly
 /// "v3" is sent: a newer version is refused
 /// (`FARM_BRAND_CONSENT_VERSION_UNKNOWN`), an older one recorded with the

@@ -93,9 +93,7 @@ final class FarmSecondFactorTests: XCTestCase {
     // MARK: - The cancel's code (agri-saas #3792)
 
     private typealias E = APIClient.APIError
-    /// What `badRequest()` sends: `BAD_REQUEST`, the code of every plain
-    /// `ValidationError` (agri-saas `src/lib/errors/types.ts`).
-    private let notConfigured = E.http(status: 400, code: "BAD_REQUEST",
+    private let notConfigured = E.http(status: 400, code: "MFA_NOT_CONFIGURED",
                                        message: "MFA not configured. Please set up MFA first.")
 
     private func cancelPrompt(_ farm: String = "ferma-2") -> FarmSecondFactor {
@@ -111,11 +109,9 @@ final class FarmSecondFactorTests: XCTestCase {
         XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 429, code: nil, message: nil)), .other,
                        "a 429 with no wait has no number to say")
         XCTAssertEqual(FarmSecondFactor.refusal(notConfigured), .notSetUp)
-        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "VALIDATION_ERROR",
+        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "BAD_REQUEST",
                                                        message: "MFA not configured. Please set up MFA first.")),
-                       .notSetUp, "whatever the 400's code")
-        XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "MFA_NOT_CONFIGURED", message: nil)), .notSetUp,
-                       "the follow-up's own code")
+                       .other, "told by its code, never by its English")
         XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 400, code: "BAD_REQUEST", message: "Invalid code format")),
                        .other, "any other bad request is no missing authenticator")
         XCTAssertEqual(FarmSecondFactor.refusal(E.http(status: 403, code: "ACCOUNT_DELETION_PENDING", message: nil)), .frozen)

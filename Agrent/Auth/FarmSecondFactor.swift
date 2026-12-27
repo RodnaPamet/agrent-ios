@@ -180,19 +180,15 @@ final class FarmSecondFactor {
     enum Refusal: Equatable { case wait(Int), notSetUp, frozen, other }
 
     static func refusal(_ error: Error) -> Refusal {
-        guard case APIClient.APIError.http(let status, let code, let message, _, let seconds) = error else {
+        guard case APIClient.APIError.http(let status, let code, _, _, let seconds) = error else {
             return .other
         }
         // The verify route's limiter answers `{ success, error, retryAfterMs }`
         // with no envelope; `APIClient` carries the wait (`bodyRetryAfter`).
         if status == 429, let seconds, seconds > 0 { return .wait(seconds) }
         if status == 403, code == "ACCOUNT_DELETION_PENDING" { return .frozen }
-        // No enrolment for that farm: `badRequest('MFA not configured. …')`
-        // in `verifyMfaChallenge`, a generic 400 (`BAD_REQUEST`) told apart
-        // only by its English, whatever its code. agri-saas's follow-up gives
-        // it `MFA_NOT_CONFIGURED`, taken too.
+        // No enrolment for that farm (`verifyMfaChallenge`).
         if code == "MFA_NOT_CONFIGURED" { return .notSetUp }
-        if status == 400, message?.hasPrefix("MFA not configured") == true { return .notSetUp }
         return .other
     }
 
