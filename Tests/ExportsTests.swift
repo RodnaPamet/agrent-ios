@@ -31,6 +31,12 @@ final class ExportsTests: XCTestCase {
         XCTAssertEqual(ExportsWords.reason(p.rejected[1]), "Кръг: очертанието има над 5000 точки (5201)")
     }
 
+    /// The file holds outlines; nothing in it stops a machine (agri-saas #4021).
+    func testTheGpsFileDoesNotPromiseToStopTheMachine() {
+        XCTAssertTrue(ExportsWords.gpsNotAutomatic.contains("не спира машината"))
+        XCTAssertFalse(ExportsWords.gpsDescription.contains("спира"))
+    }
+
     func testOnlyAZipIsKeptAndItIsNamedAsServed() throws {
         XCTAssertThrowsError(try ExportsAPI.keep(Data("{\"error\":\"x\"}".utf8), named: "x.zip"))
         let url = try ExportsAPI.keep(Data("PK\u{3}\u{4}rest".utf8), named: "agrent-gps-20261219.zip")

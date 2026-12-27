@@ -14,4 +14,26 @@ final class EpordTests: XCTestCase {
         XCTAssertTrue(Epord.hint.contains("3 км"))
         XCTAssertTrue(Epord.hint.contains("пръскане"))
     }
+
+    /// МЗХ can answer for one field and not for another (agri-saas #4021):
+    /// one box then looks like the whole notice, and must not be kept.
+    func testAnIncompletePreviewCannotBeSaved() async throws {
+        func preview(unavailable: Bool, extra: String = "") async throws -> EpordAPI.Preview {
+            let json = #"""
+            {"window":{"state":"open","opensAt":"2026-10-04T07:00:00.000Z","closesAt":"2026-10-07T04:00:00.000Z"},
+             "timeProblem":null,
+             "blocks":[{"blockId":"00000-11","areaDka":42.0,"crops":[],"parcels":[{"id":"p1","name":"SYNTH-1"}],"submittedAt":null}],
+             "unplaced":[],\#(extra)"blocksUnavailable":\#(unavailable),"products":[]}
+            """#
+            return try await APIClient.shared.decode(Data(json.utf8), as: EpordAPI.Preview.self)
+        }
+        let whole = try await preview(unavailable: false)
+        XCTAssertTrue(whole.canSave, "positive control")
+        XCTAssertNil(whole.outsideBlocks, "a server from before the field")
+        let part = try await preview(unavailable: true)
+        XCTAssertFalse(part.canSave)
+        let outside = try await preview(unavailable: false, extra: #""outsideBlocks":[{"id":"p2","name":"SYNTH-2"}],"#)
+        XCTAssertEqual(outside.outsideBlocks?.map(\.name), ["SYNTH-2"])
+        XCTAssertTrue(outside.canSave)
+    }
 }

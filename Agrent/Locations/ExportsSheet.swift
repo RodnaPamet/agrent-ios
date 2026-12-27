@@ -41,6 +41,10 @@ struct ExportsSheet: View {
                         }
                         if preview.forTerminal > 0 {
                             Section {
+                                Text(ExportsWords.gpsNotAutomatic)
+                                    .font(.footnote)
+                                    .foregroundStyle(Palette.warning)
+                                    .pageRow()
                                 downloadButton(.terminal, ExportsWords.downloadGps).pageRow()
                             } header: {
                                 InfoHeader(ExportsWords.gpsHeading, explains: ExportsWords.gpsDescription)

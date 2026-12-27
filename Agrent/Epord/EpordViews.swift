@@ -37,6 +37,11 @@ enum EpordWords {
     static func opensAt(_ date: Date) -> String { "ЕПОРД го приема от \(BgDate.full(date))." }
     static let tooLate = "ЕПОРД приема уведомление най-късно 72 часа преди третирането."
     static let unavailable = "Физическите блокове не се заредиха от МЗХ. Опитайте след малко."
+    static let incomplete = "МЗХ не отговори за всички парцели. Това не са всички блокове. Опитайте пак, преди да запишете."
+    static func outside(_ names: [String]) -> String {
+        "Не са във физически блок: \(names.joined(separator: ", ")). Проверете ги на картата в ЕПОРД."
+    }
+    static let retry = "Опитай пак"
     static func unplaced(_ names: [String]) -> String { "Без очертание, не са в блок: \(names.joined(separator: ", "))." }
     static let fillHint = "Влезте в ЕПОРД, натиснете «Добави мероприятие» и изберете блока на картата. После «Попълни»."
     static func fillResult(_ r: EpordFill.Result) -> String {
@@ -269,9 +274,8 @@ struct EpordNewNoticeView: View {
                     }
                     .floatingBack()
                 case .preview(let preview):
-                    EpordPreviewView(preview: preview, input: input, working: working, failure: failure) {
-                        Task { await save() }
-                    }
+                    EpordPreviewView(preview: preview, input: input, working: working, failure: failure,
+                                     onSave: { Task { await save() } }, onRetry: { Task { await retryPreview() } })
                     .floatingBack()
                 }
             }
@@ -284,6 +288,21 @@ struct EpordNewNoticeView: View {
         defer { working = false }
         do {
             path.append(.preview(try await EpordAPI.preview(input)))
+        } catch {
+            failure = UserMessage.text(for: error)
+        }
+    }
+
+    /// Asks МЗХ again from the preview itself, and shows the new answer in its place.
+    private func retryPreview() async {
+        working = true
+        failure = nil
+        defer { working = false }
+        do {
+            let fresh = try await EpordAPI.preview(input)
+            // The person may have gone back while it was asked.
+            guard case .preview = path.last else { return }
+            path[path.count - 1] = .preview(fresh)
         } catch {
             failure = UserMessage.text(for: error)
         }
@@ -312,8 +331,7 @@ struct EpordPreviewView: View {
     let working: Bool
     let failure: String?
     let onSave: () -> Void
-
-    private var refused: Bool { preview.timeProblem != nil || preview.window.state == "tooLate" || preview.blocks.isEmpty }
+    let onRetry: () -> Void
 
     var body: some View {
         ScrollView {
@@ -328,6 +346,10 @@ struct EpordPreviewView: View {
                     Text(EpordWords.unplaced(preview.unplaced.map(\.name)))
                         .font(.footnote).foregroundStyle(Palette.warning)
                 }
+                if let outside = preview.outsideBlocks, !outside.isEmpty {
+                    Text(EpordWords.outside(outside.map(\.name)))
+                        .font(.footnote).foregroundStyle(Palette.warning)
+                }
                 if let failure { Text(failure).foregroundStyle(Palette.error) }
             }
             .padding(20)
@@ -337,16 +359,29 @@ struct EpordPreviewView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(EpordWords.save, action: onSave)
-                    .disabled(refused || working)
+                    .disabled(!preview.canSave || working)
                     .accessibilityInputLabels(A11y.spokenNames(EpordWords.save, "Save"))
             }
         }
     }
 
     @ViewBuilder private var windowNote: some View {
-        if preview.blocksUnavailable && preview.blocks.isEmpty {
-            Text(EpordWords.unavailable).foregroundStyle(Palette.warning)
-        } else if preview.window.state == "tooLate" {
+        // Said also when some blocks came back: without it one box looks complete.
+        if preview.blocksUnavailable {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(preview.blocks.isEmpty ? EpordWords.unavailable : EpordWords.incomplete)
+                    .foregroundStyle(Palette.warning)
+                Button(action: onRetry) {
+                    HStack(spacing: 8) {
+                        Text(EpordWords.retry)
+                        if working { ProgressView() }
+                    }
+                }
+                .disabled(working)
+                .accessibilityInputLabels(A11y.Spoken.retry)
+            }
+        }
+        if preview.window.state == "tooLate" {
             Text(EpordWords.tooLate).foregroundStyle(Palette.error)
         } else if preview.window.state == "tooEarly" {
             Text(EpordWords.opensAt(preview.window.opensAt)).foregroundStyle(Palette.warning)

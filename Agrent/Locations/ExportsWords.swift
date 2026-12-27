@@ -8,7 +8,10 @@ enum ExportsWords {
     static let seuHeading = "За СЕУ"
     static let gpsHeading = "За GPS навигация на трактора"
     static let projection = "Координатна система: WGS 84 (географски координати) — изберете я при качването в СЕУ. Площта е в декари."
-    static let gpsDescription = "Границите на парцелите, AB линии по ръба (а на нивите с наклон над 10 % — и по хоризонтала, срещу ерозия) и ивиците покрай водата, където машината спира торене или пръскане. Като shapefile за всеки терминал и като ISOXML (TASKDATA) за ISOBUS."
+    static let gpsDescription = "Границите на парцелите, AB линии по ръба (а на нивите с наклон над 10 % — и по хоризонтала, срещу ерозия) и ивиците покрай водата, в които не се тори или пръска. Като shapefile за всеки терминал и като ISOXML (TASKDATA) за ISOBUS."
+    /// In sight beside the button, never behind the «ⓘ»: a driver who trusts
+    /// the file to stop the boom sprays the water (agri-saas #4021).
+    static let gpsNotAutomatic = "Файлът показва къде са ивиците, но не спира машината. Спирайте торенето и пръскането сами."
     static let downloadSeu = "Изтегли за СЕУ"
     static let downloadGps = "Изтегли за GPS"
     static let rejectedTitle = "Пропуснати — СЕУ би ги отказал. Поправете очертанието и изтеглете отново:"
