@@ -337,7 +337,7 @@ final class RouteContractTests: XCTestCase {
             // delivery, and every unit.
             ("InventoryAPI.swift", [
                 InventoryAPI.lotsPath(), InventoryAPI.lotsPath(cursor: id), InventoryAPI.lotPath("{lotId}"),
-                InventoryAPI.productPath("{itemId}"), InventoryAPI.usePreviewPath("{itemId}"), WaitingPeriodAPI.path,
+                InventoryAPI.productPath("{itemId}"), InventoryAPI.usePreviewPath("{itemId}"),
                 InventoryAPI.adjustPath("{lotId}"), InventoryAPI.receiptsPath, InventoryAPI.unitsPath,
             ]),
             // A parcel's comments and closing notes (#465).
@@ -400,6 +400,7 @@ final class RouteContractTests: XCTestCase {
             // «Редактирай» on a task: the fields, then the assignee (#382).
             ("TaskEditAPI.swift", [WorkItemAPI.detailPath(id), TaskEditAPI.assignPath(id)]),
             ("BottomTabsStore.swift", [BottomTabsAPI.path]),
+            ("WaitingPeriod.swift", [WaitingPeriodAPI.path]),
             ("JournalAPI.swift", [JournalAPI.listPath, JournalAPI.path(cursor: "c"), JournalAPI.entryPath(id),
                                     JournalAPI.recordPath(id)]),
             // «Подсказка по снимка» (agri-saas P10.8, #3652).
