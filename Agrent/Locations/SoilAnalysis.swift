@@ -9,6 +9,27 @@ struct SoilAnalysis: Decodable, Identifiable, Equatable, Sendable {
     let id: String
     /// «2026-09-14», the day of the sample.
     let sampledOn: String
+    let notes: String?
+    let report: SoilReport
+
+    private enum CodingKeys: String, CodingKey { case id, sampledOn, notes }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        sampledOn = try c.decode(String.self, forKey: .sampledOn)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        // Its fields stand beside these, not under a name of their own.
+        report = try SoilReport(from: decoder)
+    }
+
+    var day: Date? { BgDate.parseInstantOrDay(sampledOn) }
+    var title: String { day.map(BgDate.full) ?? sampledOn }
+}
+
+/// What the laboratory says, without whose record it is: a saved analysis has
+/// it, and so has a paper that has just been read.
+struct SoilReport: Decodable, Equatable, Sendable {
     let laboratory: String?
     let depthFromCm: Int?
     let depthToCm: Int?
@@ -21,7 +42,6 @@ struct SoilAnalysis: Decodable, Identifiable, Equatable, Sendable {
     let phosphorusUnit: String?
     let potassium: WireDecimal?
     let potassiumUnit: String?
-    let notes: String?
 
     /// What is measured, in the order a report has it and the website shows it.
     enum Value: String, CaseIterable, Sendable {
@@ -121,9 +141,6 @@ struct SoilAnalysis: Decodable, Identifiable, Equatable, Sendable {
         }
     }
 
-    var day: Date? { BgDate.parseInstantOrDay(sampledOn) }
-    var title: String { day.map(BgDate.full) ?? sampledOn }
-
     /// «Лаборатория · 0–30 см», of what is there.
     var origin: [String] {
         [laboratory?.recorded, depthFromCm.flatMap { from in depthToCm.map { "\(from)–\($0) см" } }].compactMap(\.self)
@@ -158,8 +175,8 @@ struct SoilAnalysisDraft: Equatable {
     var laboratory = ""
     var from = ""
     var to = ""
-    var values: [SoilAnalysis.Value: String] = [:]
-    var units: [SoilAnalysis.Value: SoilAnalysis.Unit] = [:]
+    var values: [SoilReport.Value: String] = [:]
+    var units: [SoilReport.Value: SoilReport.Unit] = [:]
     var notes = ""
 
     /// The server's bounds for the words.
@@ -168,22 +185,28 @@ struct SoilAnalysisDraft: Equatable {
     init(day: Date = .now) { self.day = day }
 
     init(_ saved: SoilAnalysis) {
-        day = saved.day ?? .now
-        laboratory = saved.laboratory ?? ""
-        from = saved.depthFromCm.map(String.init) ?? ""
-        to = saved.depthToCm.map(String.init) ?? ""
-        for kind in SoilAnalysis.Value.allCases {
-            values[kind] = saved.value(kind).map(SoilAnalysis.text)
-            units[kind] = saved.unit(of: kind)
-        }
+        self.init(day: saved.day ?? .now)
+        fill(saved.report)
         notes = saved.notes ?? ""
     }
 
-    private func typed(_ kind: SoilAnalysis.Value) -> String {
+    /// What a paper says, in the place of what was typed. The note stays: it is
+    /// the person's own.
+    mutating func fill(_ saved: SoilReport) {
+        laboratory = saved.laboratory ?? ""
+        from = saved.depthFromCm.map(String.init) ?? ""
+        to = saved.depthToCm.map(String.init) ?? ""
+        for kind in SoilReport.Value.allCases {
+            values[kind] = saved.value(kind).map(SoilReport.text)
+            units[kind] = saved.unit(of: kind)
+        }
+    }
+
+    private func typed(_ kind: SoilReport.Value) -> String {
         (values[kind] ?? "").trimmingCharacters(in: .whitespaces)
     }
 
-    func number(_ kind: SoilAnalysis.Value) -> Decimal? { WireDecimal.typed(typed(kind)) }
+    func number(_ kind: SoilReport.Value) -> Decimal? { WireDecimal.typed(typed(kind)) }
 
     private var isDepthRight: Bool {
         let ends = [from, to].map { $0.trimmingCharacters(in: .whitespaces) }
@@ -195,16 +218,16 @@ struct SoilAnalysisDraft: Equatable {
     /// The first thing in the way of «Запази», in the form's order.
     var problem: String? {
         guard isDepthRight else { return "Дълбочината е от и до, в сантиметри, най-много \(Self.maxDepth)." }
-        for kind in SoilAnalysis.Value.allCases where !typed(kind).isEmpty {
+        for kind in SoilReport.Value.allCases where !typed(kind).isEmpty {
             guard let number = number(kind), kind.bounds.contains(number) else {
                 let bounds = kind.bounds
-                return "\(kind.label): число между \(SoilAnalysis.text(bounds.lowerBound)) и \(SoilAnalysis.text(bounds.upperBound))."
+                return "\(kind.label): число между \(SoilReport.text(bounds.lowerBound)) и \(SoilReport.text(bounds.upperBound))."
             }
             if !kind.units.isEmpty, units[kind] == nil {
                 return "\(kind.label): изберете мярката, както е в протокола."
             }
         }
-        if SoilAnalysis.Value.allCases.allSatisfy({ typed($0).isEmpty }) { return "Въведете поне една стойност." }
+        if SoilReport.Value.allCases.allSatisfy({ typed($0).isEmpty }) { return "Въведете поне една стойност." }
         return nil
     }
 
@@ -218,8 +241,8 @@ struct SoilAnalysisBody: Encodable, Equatable, Sendable {
     private let laboratory: String?
     private let from: Int?
     private let to: Int?
-    private let numbers: [SoilAnalysis.Value: Decimal]
-    private let units: [SoilAnalysis.Value: SoilAnalysis.Unit]
+    private let numbers: [SoilReport.Value: Decimal]
+    private let units: [SoilReport.Value: SoilReport.Unit]
     private let notes: String?
 
     init(_ draft: SoilAnalysisDraft) {
@@ -227,7 +250,7 @@ struct SoilAnalysisBody: Encodable, Equatable, Sendable {
         laboratory = draft.laboratory.trimmingCharacters(in: .whitespacesAndNewlines).recorded
         from = Int(draft.from.trimmingCharacters(in: .whitespaces))
         to = Int(draft.to.trimmingCharacters(in: .whitespaces))
-        numbers = Dictionary(uniqueKeysWithValues: SoilAnalysis.Value.allCases.compactMap { kind in
+        numbers = Dictionary(uniqueKeysWithValues: SoilReport.Value.allCases.compactMap { kind in
             draft.number(kind).map { (kind, $0) }
         })
         units = draft.units
@@ -248,7 +271,7 @@ struct SoilAnalysisBody: Encodable, Equatable, Sendable {
         try c.encode(laboratory, forKey: Key("laboratory"))
         try c.encode(from, forKey: Key("depthFromCm"))
         try c.encode(to, forKey: Key("depthToCm"))
-        for kind in SoilAnalysis.Value.allCases {
+        for kind in SoilReport.Value.allCases {
             try c.encode(numbers[kind], forKey: Key(kind.rawValue))
             guard !kind.units.isEmpty else { continue }
             try c.encode(numbers[kind] == nil ? nil : units[kind]?.rawValue, forKey: Key("\(kind.rawValue)Unit"))

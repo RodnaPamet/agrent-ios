@@ -203,6 +203,7 @@ final class RouteContractTests: XCTestCase {
         // Until the refresh that brings it in. A 404 shows nothing on the check.
         "/api/t/{tenantSlug}/items/{itemId}/use-preview": "agri-saas #4007: what a treatment takes from the store",
         // Until the refresh after agri-saas #4012 is live.
+        "/api/t/{tenantSlug}/agro/soil-report-scan": "agri-saas #4012: a laboratory's report, read",
         "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses": "agri-saas #4012: a soil analysis",
         "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses/{analysisId}": "agri-saas #4012: its correction and removal",
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
@@ -368,6 +369,7 @@ final class RouteContractTests: XCTestCase {
             ("AssistantAPI.swift", [AssistantAPI.streamPath]),
             ("FileKindAPI.swift", [FileKindAPI.path]),
             ("DeliveryNote.swift", [DeliveryNoteAPI.path]),
+            ("SoilReportReader.swift", [SoilReportAPI.path]),
             ("TableImport.swift", [TablesAPI.readPath, TablesAPI.savePath]),
             ("FirstCount.swift", [InventoryAPI.countPath]),
             // «Промоции» (#528): the list, a farm's request, and a picture

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// The paperclip beside the question (#911): camera, scanner, photos, files.
 struct AttachmentButton: View {
+    /// In words, as a row of a form; without it the paperclip alone.
+    var title: String? = nil
     let take: (AttachedFile) -> Void
     let refuse: (String) -> Void
 
@@ -26,13 +28,17 @@ struct AttachmentButton: View {
             Button(AttachmentText.photos, systemImage: "photo.on.rectangle") { choosingPhoto = true }
             Button(AttachmentText.files, systemImage: "folder") { importing = true }
         } label: {
-            Label(AttachmentText.attach, systemImage: "paperclip")
-                .labelStyle(.iconOnly)
-                .font(.title3)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            if let title {
+                Label(title, systemImage: "doc.viewfinder").frame(minHeight: 44).contentShape(Rectangle())
+            } else {
+                Label(AttachmentText.attach, systemImage: "paperclip")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
         }
-        .accessibilityLabel(AttachmentText.attach)
+        .accessibilityLabel(title ?? AttachmentText.attach)
         .accessibilityInputLabels(A11y.spokenNames(AttachmentText.attach, "Файл", "Attach"))
         .fullScreenCover(isPresented: $photographing, onDismiss: handOn) {
             CameraPicker { image in

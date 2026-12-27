@@ -61,14 +61,14 @@ struct SoilAnalysisSection: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 if dated { Text(analysis.title).font(.subheadline.weight(.semibold)) }
-                if !analysis.origin.isEmpty {
-                    Text(analysis.origin.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.secondaryText)
+                if !analysis.report.origin.isEmpty {
+                    Text(analysis.report.origin.joined(separator: " · ")).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(A11y.sentence([dated ? analysis.title : nil] + analysis.origin))
-            ForEach(analysis.figures) { figure in
+            .accessibilityLabel(A11y.sentence([dated ? analysis.title : nil] + analysis.report.origin))
+            ForEach(analysis.report.figures) { figure in
                 AdaptiveRow(spacing: 8) {
                     Text(figure.label).foregroundStyle(Palette.secondaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
