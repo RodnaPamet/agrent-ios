@@ -200,12 +200,6 @@ final class RouteContractTests: XCTestCase {
         // `farm-tasks` reads with main f529bd6, once stage 3b (bd13985) was
         // live the same day; unlinking with main c1d8a78, once agri-saas
         // #3038 (0ee0eee) wrote a task's machines (#586, 2026-11-13).
-        // Until the refresh that brings it in. A 404 shows nothing on the check.
-        "/api/t/{tenantSlug}/items/{itemId}/use-preview": "agri-saas #4007: what a treatment takes from the store",
-        // Until the refresh after agri-saas #4012 is live.
-        "/api/t/{tenantSlug}/agro/soil-report-scan": "agri-saas #4012: a laboratory's report, read",
-        "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses": "agri-saas #4012: a soil analysis",
-        "/api/t/{tenantSlug}/agro/parcels/{parcelId}/soil-analyses/{analysisId}": "agri-saas #4012: its correction and removal",
         "/api/t/{tenantSlug}/machines/trackers": "agri-saas #2948: the tracker register",
         "/api/t/{tenantSlug}/machines/trackers/{id}": "agri-saas #2948: removing a tracker",
         // Google and Apple on an existing account (agri-saas #3872) and the
@@ -221,6 +215,9 @@ final class RouteContractTests: XCTestCase {
         // 7618b63, once #3632 had merged (2026-12-19).
         // The farm's own logo for the gold «Дом» button (#802) came off with
         // agri-saas main f4395dd, once #3634 had merged (2026-12-20).
+        // What a treatment takes from «Склад» (agri-saas #4007) and the soil
+        // analysis with its report (#4012) came off with agri-saas main
+        // 0b5cf47, once #4022 was live (2026-12-27).
     ]
 
     /// Files whose `/x` literals are not API paths at all.
