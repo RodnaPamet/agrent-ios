@@ -438,26 +438,30 @@ final class VoiceConversationTests: XCTestCase {
 
     /// Back in the chat on a weak signal: it goes on. The server's «no» ends it.
     func testOnlyTheServerTurnsARunningConversationOff() async {
-        var answer: Result<VoiceAPI.Availability, any Error> = .success(.init(available: true, reason: nil, speaks: true))
-        let s = await scene(available: { try answer.get() })
+        @MainActor
+        final class Server {
+            var answer: Result<VoiceAPI.Availability, any Error> = .success(.init(available: true, reason: nil, speaks: true))
+        }
+        let server = Server()
+        let s = await scene(available: { try server.answer.get() })
         await s.talk.start()
         func check() async {
             await s.talk.dictation.check(flagOn: true, mayManage: false, talking: { s.talk.on })
             s.talk.voiceChecked()
         }
-        answer = .failure(URLError(.timedOut))
+        server.answer = .failure(URLError(.timedOut))
         await check()
         XCTAssertTrue(s.talk.on)
         XCTAssertTrue(s.talk.dictation.speaks)
         XCTAssertEqual(s.microphone.state, .recording, "not a word is cut")
 
-        answer = .success(.init(available: true, reason: nil, speaks: false))
+        server.answer = .success(.init(available: true, reason: nil, speaks: false))
         await check()
         XCTAssertFalse(s.talk.on)
         XCTAssertEqual(s.talk.ended, VoiceText.endedSwitchedOff)
         XCTAssertEqual(s.microphone.started, 1, "its end does not open the microphone")
 
-        answer = .failure(URLError(.timedOut))
+        server.answer = .failure(URLError(.timedOut))
         await check()
         XCTAssertFalse(s.talk.dictation.offered, "with nobody talking, unknown is no microphone")
     }
