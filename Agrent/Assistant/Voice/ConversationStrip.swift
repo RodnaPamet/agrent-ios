@@ -33,7 +33,7 @@ struct ConversationStrip: View {
         .background(Palette.Field.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Palette.accent, lineWidth: 1)
+                .strokeBorder(Palette.Gold.fill, lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
