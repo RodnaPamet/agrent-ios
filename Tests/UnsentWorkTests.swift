@@ -122,7 +122,8 @@ final class UnsentWorkTests: XCTestCase {
         XCTAssertEqual(sentAll, true)
         XCTAssertEqual(wire.sent, [one.id, two.id])
         XCTAssertNil(UnsentWork(outbox).sentence)
-        XCTAssertEqual(UnsentWork.outcome(sentAll: sentAll, count: outbox.pending.count), UnsentWork.allSent)
+        XCTAssertEqual(UnsentWork.outcome(sentAll: sentAll, count: outbox.pending.count, canSend: false),
+                       UnsentWork.allSent)
     }
 
     /// Coming back to the app starts a pass of its own. Somebody who taps the
@@ -169,18 +170,45 @@ final class UnsentWorkTests: XCTestCase {
         let sentAll = await outbox.flushToTheEnd()
         XCTAssertTrue(outbox.pending.isEmpty, "positive control: the list reads as empty")
         XCTAssertNil(sentAll, "an emptied list was taken for a sent one")
-        XCTAssertNil(UnsentWork.outcome(sentAll: sentAll, count: 0))
+        XCTAssertNil(UnsentWork.outcome(sentAll: sentAll, count: 0, canSend: false))
     }
 
     /// «Изпратена» only for a pass that sent everything, and only while the
     /// queue is still empty; «не всичко» only while something still waits.
     func testTheOutcomeNeverClaimsMoreThanHappened() {
-        XCTAssertNil(UnsentWork.outcome(sentAll: nil, count: 0), "nobody asked")
-        XCTAssertNil(UnsentWork.outcome(sentAll: nil, count: 2))
-        XCTAssertEqual(UnsentWork.outcome(sentAll: true, count: 0), UnsentWork.allSent)
-        XCTAssertNil(UnsentWork.outcome(sentAll: true, count: 1), "recorded since: not «изпратена»")
-        XCTAssertEqual(UnsentWork.outcome(sentAll: false, count: 1), UnsentWork.notAllSent)
-        XCTAssertNil(UnsentWork.outcome(sentAll: false, count: 0), "settled another way: nothing to claim")
+        XCTAssertNil(UnsentWork.outcome(sentAll: nil, count: 0, canSend: true), "nobody asked")
+        XCTAssertNil(UnsentWork.outcome(sentAll: nil, count: 2, canSend: true))
+        XCTAssertEqual(UnsentWork.outcome(sentAll: true, count: 0, canSend: true), UnsentWork.allSent)
+        XCTAssertNil(UnsentWork.outcome(sentAll: true, count: 1, canSend: true), "recorded since: not «изпратена»")
+        XCTAssertEqual(UnsentWork.outcome(sentAll: false, count: 1, canSend: true), UnsentWork.notAllSent)
+        XCTAssertNil(UnsentWork.outcome(sentAll: false, count: 0, canSend: true),
+                     "settled another way: nothing to claim")
+    }
+
+    /// «Можете да опитате отново» only while there is a button to try with: not
+    /// when all that is left was refused, not in a build the server refuses,
+    /// not during a pause.
+    func testTryingAgainIsOfferedOnlyWhenItCanBeDone() async {
+        let answers: [(Error, String)] = [
+            (URLError(.notConnectedToInternet), UnsentWork.notAllSent),
+            (APIClient.APIError.http(status: 400, code: "BAD_REQUEST", message: nil), UnsentWork.notAllSentNoRetry),
+            (APIClient.APIError.clientTooOld, UnsentWork.notAllSentNoRetry),
+            (APIClient.APIError.http(status: 429, code: nil, message: nil, retryAfterSeconds: 30),
+             UnsentWork.notAllSentNoRetry),
+        ]
+        for (error, expected) in answers {
+            let wire = Wire()
+            let outbox = makeOutbox(wire)
+            await outbox.enqueue(record())
+            wire.answer = { _ in throw error }
+            let sentAll = await outbox.flushToTheEnd()
+            let left = UnsentWork(outbox)
+            XCTAssertEqual(left.count, 1, "positive control: it is still here")
+            XCTAssertEqual(UnsentWork.outcome(sentAll: sentAll, count: left.count, canSend: left.canSend),
+                           expected, "\(error)")
+            outbox.reset()
+        }
+        XCTAssertEqual(UnsentWork.notAllSentNoRetry, "Не всичко беше изпратено.")
     }
 
     // MARK: - On the page

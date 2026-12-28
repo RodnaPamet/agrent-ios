@@ -2552,6 +2552,8 @@ be read outdoors fails before any parity gap matters.
   phone keeps no photographs in its queue.
 - The website hides the button without a signal. The phone doesn't check for one
   first: it tries, and says that not everything was sent.
+- «Можете да опитате отново» is said only with the button there to try with;
+  otherwise «Не всичко беше изпратено.» alone.
 
 ### Built — how to object, on the suspended screen (2026-12-28, agri-saas #3863)
 
