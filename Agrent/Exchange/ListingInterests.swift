@@ -184,7 +184,7 @@ struct ListingInterestsSections: View {
             Section {
                 rows(interest)
             } header: {
-                if interest.id == found.first?.id { SectionHeader(InterestText.title) }
+                SectionHeader { if interest.id == found.first?.id { Text(InterestText.title) } }
             }
         }
         // A failed read is said under the interests too: an accepted one has
@@ -207,7 +207,7 @@ struct ListingInterestsSections: View {
                         .accessibilityLabel("Зареждане")
                 }
             } header: {
-                if found.isEmpty { SectionHeader(InterestText.title) }
+                SectionHeader { if found.isEmpty { Text(InterestText.title) } }
             }
         }
     }
