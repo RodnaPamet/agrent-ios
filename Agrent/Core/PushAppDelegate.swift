@@ -13,6 +13,9 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // On every launch, and before anybody signs in: iOS offers an action
+        // only for a category the app has registered.
+        UNUserNotificationCenter.current().setNotificationCategories(NotificationChoice.categories)
         return true
     }
 
@@ -44,15 +47,47 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         [.banner, .list, .sound]
     }
 
-    /// A tap opens what the notification names (`PushInbox`). Only the tap
-    /// itself: a dismissal, if a category ever reports one, opens nothing.
+    /// A tap opens what the notification names (`PushInbox`); an answer to a
+    /// personal message is sent (`NotificationReply`). Anything else, a
+    /// dismissal included, does nothing.
+    ///
+    /// NOT the `async` form. There the compiler calls iOS's completion handler
+    /// from whatever thread the method ended on, and UIKit takes the app's
+    /// snapshot inside that call: off the main thread it stops the app with
+    /// «Call must be made on main thread». It does so for an app that is in
+    /// the background by then, which is where an answer leaves it.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        // Read here, not across the hop: the user info isn't Sendable.
-        let link = response.notification.request.content.userInfo["link"] as? String
-        await MainActor.run { PushInbox.shared.receive(link: link) }
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        // Read here, not across the hop: the response isn't Sendable.
+        let content = response.notification.request.content
+        let choice = NotificationChoice(
+            action: response.actionIdentifier, category: content.categoryIdentifier,
+            link: content.userInfo["link"] as? String,
+            text: (response as? UNTextInputNotificationResponse)?.userText)
+        Self.finish(completionHandler) {
+            switch choice {
+            case .open(let link): PushInbox.shared.receive(link: link)
+            case .reply(let link, let text): await NotificationReply.handle(text, link: link)
+            case .nothing: break
+            }
+        }
+    }
+
+    /// iOS's completion handler, which it does not mark as safe to pass on.
+    /// It is called once, on the main thread, and nowhere else.
+    private struct Completion: @unchecked Sendable { let call: () -> Void }
+
+    /// `work`, and then `completion`: once, on the main thread, on every path.
+    nonisolated static func finish(
+        _ completion: @escaping () -> Void, after work: @escaping @MainActor @Sendable () async -> Void
+    ) {
+        let completion = Completion(call: completion)
+        Task { @MainActor in
+            await work()
+            completion.call()
+        }
     }
 }

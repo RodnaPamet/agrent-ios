@@ -77,6 +77,14 @@ struct DeletionPendingView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                    // The deletion may have ended the link; coming here with
+                    // Apple made it again (agri-saas #3881).
+                    if auth.madeWithApple {
+                        Text(Words.pendingApple)
+                            .foregroundStyle(Palette.secondaryText)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 if let error = auth.cancelError {

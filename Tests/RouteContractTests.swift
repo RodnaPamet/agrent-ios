@@ -193,12 +193,6 @@ final class RouteContractTests: XCTestCase {
     /// period (#562) came off with the refresh once agri-saas #2839 was live
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
-        // Until the refresh that brings it in.
-        "/api/account/read-receipts": "agri-saas #3859: the «Видяно» switch",
-        "/api/t/{tenantSlug}/journal/conclusions": "agri-saas #4041: what follows for a field",
-        "/api/t/{tenantSlug}/journal/waiting-period": "agri-saas #4036: the sprays before a harvest",
-        "/api/t/{tenantSlug}/journal/register-products": "agri-saas #4037: the register's names",
-        "/api/t/{tenantSlug}/journal/register-check": "agri-saas #4037: a spraying beside the register",
         // «Машини» (#574), built against agri-saas #2948's contract (owner,
         // 2026-11-09) — off this list by the refresh that brings them in.
         // `/machines`, `/track` and `/worked` came off with agri-saas main

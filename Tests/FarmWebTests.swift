@@ -129,7 +129,10 @@ final class FarmWebTests: XCTestCase {
         let web = WKWebView(frame: .zero, configuration: configuration)
         func read(at page: String) async throws -> String? {
             web.loadHTMLString("<html><body>x</body></html>", baseURL: URL(string: "https://app.agrent.bg\(page)"))
-            for _ in 0..<200 where web.isLoading { try await Task.sleep(for: .milliseconds(50)) }
+            // The first page starts WebKit's own process, which a busy build
+            // machine took more than ten seconds to do (2026-12-28).
+            for _ in 0..<1200 where web.isLoading { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertFalse(web.isLoading, "the page never finished loading, so what follows reads an empty one")
             let embedded = try await web.evaluateJavaScript("document.documentElement.hasAttribute('data-embedded')")
             XCTAssertEqual(embedded as? Bool, true)
             return try await web.evaluateJavaScript("sessionStorage.getItem('agrent.form-start') || ''") as? String

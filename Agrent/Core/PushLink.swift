@@ -71,6 +71,11 @@ import Foundation
 /// `/t/{slug}/exchange/threads/dm/{conversationId}`: that conversation. The
 /// slug is again only the recipient's farm, since a person-to-person message
 /// belongs to no farm.
+///
+/// ── A night of only personal messages (agri-saas #3133) ──
+///
+/// `/t/{slug}/exchange/threads`: «Съобщения», from the quiet-hours summary
+/// when everything it held was a personal message. A mixed night has no link.
 enum PushLink: Equatable, Sendable {
     case task(farm: String, id: String)
     case thread(farm: String, id: String)
@@ -82,6 +87,7 @@ enum PushLink: Equatable, Sendable {
     /// A machine left the farm's area (#574; agri-saas #2948): that machine.
     case machine(farm: String, id: String)
     case directMessage(farm: String, id: String)
+    case messages(farm: String)
 
     /// nil for no link, an absolute URL (never followed: the server sends
     /// paths, so anything else did not come from it), or a path the app
@@ -140,6 +146,10 @@ enum PushLink: Equatable, Sendable {
            let farm = decoded(parts[2]), let id = decoded(parts[5]) {
             return .thread(farm: farm, id: id)
         }
+        if parts.count == 5, parts[1] == "t", parts[3] == "exchange", parts[4] == "threads",
+           let farm = decoded(parts[2]) {
+            return .messages(farm: farm)
+        }
         if let listFarm, !listFarm.isEmpty, parts.count == 3, parts[1] == "farm-tasks", let id = decoded(parts[2]) {
             return .task(farm: listFarm, id: id)
         }
@@ -151,7 +161,7 @@ enum PushLink: Equatable, Sendable {
         switch self {
         case .task(let farm, _), .thread(let farm, _), .location(let farm, _), .listing(let farm, _),
              .notifications(let farm), .channel(let farm, _, _), .forYou(let farm), .machine(let farm, _),
-             .directMessage(let farm, _): farm
+             .directMessage(let farm, _), .messages(let farm): farm
         }
     }
 }
