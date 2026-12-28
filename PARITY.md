@@ -1786,7 +1786,7 @@ caller of `.sensoryFeedback`.
 - **With no calculation the choice goes in the message,** because the server takes it as fields only inside `quote`.
 - **The tariff is provisional, and the form says so.** The insurer publishes none.
 - **Unverified on a phone:** no build here opened the new sections. Nothing was sent: a real enquiry emails the operator.
-- **State aid for the premium (owner, 2026-12-27, the web too):** under the estimate, what the state gives back at most: the smaller of 70% of the premium without tax and 38,65 € a hectare (Наредба № 2 от 2025 г.). The rule, the crops it covers and its texts come from the server (`stateAid`, `products[].aid`); a crop with no `aid` gets a sentence and no sum. The premium of an offer can be typed in, and is never sent. An answer without the rule shows no section. Not seen on a phone.
+- **State aid for the premium (owner, 2026-12-27, the web too):** under the estimate, what the state gives back at most: the smaller of 70% of the premium without tax and 38,65 € a hectare (Наредба № 2 от 2025 г.). The rule, the crops it covers and its texts come from the server (`stateAid`, `products[].aid`); a crop with no `aid` gets a sentence and no sum, and so does a policy with fire in it (owner, 2026-12-28). The premium of an offer can be typed in, and is never sent. An answer without the rule shows no section. Not seen on a phone.
 
 ### «Ортофотокарта» replaces «Схема» (#458, owner 2026-10-27)
 

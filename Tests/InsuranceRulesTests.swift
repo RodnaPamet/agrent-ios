@@ -73,7 +73,13 @@ final class InsuranceRulesTests: XCTestCase {
         }
         // Silage is in no group, so nothing is calculated for it.
         XCTAssertEqual(catalogue.product(key: "wheat")?.aid, "cereals")
-        XCTAssertNil(catalogue.product(key: "maizeSilage")?.aid)
+        let silage = try XCTUnwrap(catalogue.product(key: "maizeSilage"))
+        XCTAssertNil(silage.aid)
+        XCTAssertFalse(InsuranceStateAidSection.pays(product: silage, withFire: false))
+        // Nor for a policy with fire in it.
+        let wheat = try XCTUnwrap(catalogue.product(key: "wheat"))
+        XCTAssertTrue(InsuranceStateAidSection.pays(product: wheat, withFire: false))
+        XCTAssertFalse(InsuranceStateAidSection.pays(product: wheat, withFire: true))
     }
 
     func testAnOfferTakesThePlaceOfTheEstimate() {

@@ -10,6 +10,7 @@ struct InsuranceStateAidSection: View {
     let product: InsuranceCatalogue.Product
     let premiumCents: Int
     let areaDca: Double
+    /// Nothing is given for a policy with fire in it.
     let withFire: Bool
     @Binding var offer: String
     @Binding var page: InAppPage?
@@ -21,6 +22,11 @@ struct InsuranceStateAidSection: View {
         return InsurancePremium.moneyCents(offer).flatMap { $0 > 0 ? $0 : nil }
     }
 
+    /// A sum is shown for a crop in a group of the ordinance, without fire.
+    static func pays(product: InsuranceCatalogue.Product, withFire: Bool) -> Bool {
+        product.aid != nil && !withFire
+    }
+
     var body: some View {
         let premium = Self.premium(offer: offer, estimate: premiumCents)
         let aid = premium.flatMap {
@@ -29,6 +35,8 @@ struct InsuranceStateAidSection: View {
         Section {
             if product.aid == nil {
                 note(rules.unclear)
+            } else if withFire {
+                warning(rules.withFire)
             } else {
                 if let premium, let aid {
                     ValueRow("Държавата връща") {
@@ -44,11 +52,10 @@ struct InsuranceStateAidSection: View {
                         .multilineTextAlignment(.trailing)
                 }
                 if premium == nil { warning("Сумата не се разчита. Пример: «850,50».") }
-                if withFire { warning(rules.withFire) }
             }
             FoldingTitle("Как се смята и как се получава", font: .subheadline, open: $open)
             if open {
-                if let premium, let aid, product.aid != nil {
+                if let premium, let aid, Self.pays(product: product, withFire: withFire) {
                     note("\(Num.text(Double(rules.rateBp) / 100))% от \(InsurancePremium.eur(premium)) = "
                          + "\(InsurancePremium.eur(aid.byRateCents)). Таван за площта: "
                          + "\(InsurancePremium.eur(aid.capCents)). Плаща се по-малката сума.")
