@@ -44,7 +44,8 @@ final class WaitingPeriodTests: XCTestCase {
         let joined = WaitingPeriods(joining: [try await periods(unknown), try await periods(waiting)])
         XCTAssertNil(joined.harvestFrom, "a period is missing in the other part")
         XCTAssertEqual(joined.lines.count, 2)
-        XCTAssertEqual(WaitingPeriods(joining: [try await periods(waiting), try await periods(waiting)]).harvestFrom, "2026-06-22")
+        let known = try await periods(waiting)
+        XCTAssertEqual(WaitingPeriods(joining: [known, known]).harvestFrom, "2026-06-22")
     }
 
     /// One period known and one not recorded: no day is given as allowed, from a
