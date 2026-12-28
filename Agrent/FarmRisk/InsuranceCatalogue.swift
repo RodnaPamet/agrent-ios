@@ -105,7 +105,7 @@ struct InsuranceCatalogue: Decodable, Equatable, Sendable {
         let title: String
         /// For a crop with no `aid`.
         let unclear: String
-        /// While fire is among the risks.
+        /// Instead of a sum, while fire is among the risks.
         let withFire: String
         /// Over `firstDca`.
         let overFirst: String
