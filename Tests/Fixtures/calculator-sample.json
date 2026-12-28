@@ -1,6 +1,7 @@
 {
   "generatedAt": "2026-09-21T15:04:09.618Z",
   "seasonId": "season_2026",
+  "harvestYear": 2026,
   "rows": [
     {
       "commodity": "WHEAT",
@@ -10,6 +11,7 @@
       "priceSource": "sofia-grain",
       "standingCropAreaHa": 12.34,
       "standingCropExpectedKg": 61700,
+      "farmYieldKgPerDca": 500,
       "standingCropValue": 25914,
       "perArea": {
         "areaDca": 123.4,
@@ -78,6 +80,7 @@
       "priceSource": null,
       "standingCropAreaHa": 4.5,
       "standingCropExpectedKg": 11250,
+      "farmYieldKgPerDca": null,
       "standingCropValue": null,
       "perArea": {
         "areaDca": 45,

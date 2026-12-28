@@ -343,6 +343,7 @@ final class RouteContractTests: XCTestCase {
                                          ParcelCommentsAPI.notePath(parcel, "{commentId}")]),
             // Whether a parcel is in a nitrate vulnerable zone (agri-saas #3525).
             ("NitrateZoneAPI.swift", [NitrateZoneAPI.path(parcel)]),
+            ("ExpectedYieldSheet.swift", [ExpectedYieldAPI.path]),
             // The water near a parcel and the strips along it (agri-saas #3521).
             ("WaterStripsAPI.swift", [WaterStripsAPI.path(parcel)]),
             // «Какво важи» — the rules that apply to a parcel (agri-saas #3521).

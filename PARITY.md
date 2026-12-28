@@ -128,8 +128,8 @@ them against.
 ### Differs — the calculator's words for a decare (agri-saas #4082)
 
 «Очакван приход / дка» (was «Стойност / дка») and «Марж / дка» carry their
-currency. Land with no expected yield is named, with the place to enter one:
-«Планиране» on the website, which the app has no screen for. A crop with no
+currency. A crop's expected yield is entered on its own row here, as on the
+website (#4085); one for a single planting only in «Планиране» there. A crop with no
 yield, no grain and no cost shows no «Нетна стойност» rather than «0,00».
 
 ### Matched — a margin the cost can't be subtracted from (agri-saas #2259, #2272)
