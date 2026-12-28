@@ -194,6 +194,7 @@ final class RouteContractTests: XCTestCase {
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
         // Until the refresh that brings it in.
+        "/api/account/read-receipts": "agri-saas #3859: the «Видяно» switch",
         "/api/t/{tenantSlug}/journal/conclusions": "agri-saas #4041: what follows for a field",
         "/api/t/{tenantSlug}/journal/waiting-period": "agri-saas #4036: the sprays before a harvest",
         "/api/t/{tenantSlug}/journal/register-products": "agri-saas #4037: the register's names",
@@ -571,6 +572,9 @@ final class RouteContractTests: XCTestCase {
             ("VoiceAPI.swift", [VoiceAPI.transcribePath, VoiceAPI.speakPath, VoiceAPI.farmPath, VoiceAPI.consentPath]),
             // #620: the channel digest switch, agri-saas #3076.
             ("ChannelDigest.swift", [ChannelDigestAPI.path]),
+            // «Видяно» (agri-saas #3859), before the server has it: see
+            // `pendingServerRoutes`.
+            ("ReadReceipts.swift", [ReadReceiptsAPI.path]),
             ("FarmNotifications.swift", [FarmNotificationsAPI.path]),
             // «Напомняне за ЕПОРД», the person's own setting (#831, agri-saas #3654).
             ("EpordReminder.swift", [EpordReminderAPI.path]),

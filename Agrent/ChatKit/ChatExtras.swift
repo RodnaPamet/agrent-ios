@@ -108,18 +108,27 @@ struct ChatReaction: Equatable, Sendable, Identifiable {
     /// With a word each: a row that is an emoji alone has no name to say to
     /// Voice Control.
     static let offered: [(emoji: String, name: String)] = [
-        ("👍", "Харесвам"), ("❤️", "Сърце"), ("😂", "Смях"),
+        ("👍", "Харесвам"), ("❤️", "Сърце"), ("😄", "Усмивка"),
         ("😮", "Изненада"), ("😢", "Тъга"), ("🙏", "Благодаря"),
     ]
 
+    /// One emoji written two ways: «❤» with and without the mark that asks
+    /// for its coloured form. The server compares the text, so mine is taken
+    /// off exactly as it was put on, from whichever device.
+    static func same(_ one: String, _ other: String) -> Bool { plain(one) == plain(other) }
+
+    private static func plain(_ emoji: String) -> String {
+        String(String.UnicodeScalarView(emoji.unicodeScalars.filter { $0.value != 0xFE0F }))
+    }
+
     /// «👍 Харесвам», or the emoji alone for one not offered.
     static func title(_ emoji: String) -> String {
-        offered.first { $0.emoji == emoji }.map { "\($0.emoji) \($0.name)" } ?? emoji
+        offered.first { same($0.emoji, emoji) }.map { "\($0.emoji) \($0.name)" } ?? emoji
     }
 
     /// The word alone, for Voice Control.
     static func name(_ emoji: String) -> String {
-        offered.first { $0.emoji == emoji }?.name ?? emoji
+        offered.first { same($0.emoji, emoji) }?.name ?? emoji
     }
 
     /// What VoiceOver says of a chip. Two people, so it is me, them, or both.

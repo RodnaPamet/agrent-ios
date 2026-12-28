@@ -86,6 +86,11 @@ struct CurrentUser: Decodable, Equatable, Sendable {
     /// setting stands.
     let epordReminder: Bool?
 
+    /// «Видяно» in personal conversations (agri-saas #3859): on by default on
+    /// the server. nil is a server from before the field, and the switch is
+    /// not drawn.
+    let readReceipts: Bool?
+
     /// Whether this person has agreed to send AI requests to the provider
     /// (#852; agri-saas #3728). nil is a server from before the field, and
     /// `AIConsent` reads `/api/account/ai-consent` itself when it must know.
@@ -192,7 +197,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         case id, name, email, role, bottomTabOrder, avatarUrl, deletion, permissions, channelDigestOptIn, epordReminder
         // `navTrialLayout` is not read: the bottom-bar trial is retired
         // (agri-saas #3745) and the server sends it as null until it drops it.
-        case ageConfirmedAt, aiConsent
+        case ageConfirmedAt, aiConsent, readReceipts
     }
 
     init(from decoder: Decoder) throws {
@@ -208,6 +213,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.permissions = (try? user.decodeIfPresent(Permissions.self, forKey: .permissions)) ?? nil
         self.channelDigestOptIn = (try? user.decodeIfPresent(Bool.self, forKey: .channelDigestOptIn)) ?? nil
         self.epordReminder = (try? user.decodeIfPresent(Bool.self, forKey: .epordReminder)) ?? nil
+        self.readReceipts = (try? user.decodeIfPresent(Bool.self, forKey: .readReceipts)) ?? nil
         self.aiConsent = (try? user.decodeIfPresent(AIConsentState.self, forKey: .aiConsent)) ?? nil
         if user.contains(.ageConfirmedAt) {
             self.ageConfirmed = (try? user.decodeNil(forKey: .ageConfirmedAt)) == false
@@ -303,7 +309,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
                            avatarUrl: avatarUrl, tenant: tenant, deletion: deletion,
                            permissions: tierHere, channelDigestOptIn: channelDigestOptIn,
                            epordReminder: epordReminder,
-                           ageConfirmed: ageConfirmed, aiConsent: aiConsent)
+                           ageConfirmed: ageConfirmed, aiConsent: aiConsent, readReceipts: readReceipts)
     }
 
     init(id: String, name: String?, email: String?, role: String?,
@@ -311,7 +317,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
          avatarUrl: String? = nil, tenant: Tenant? = nil, deletion: Deletion? = nil,
          permissions: Permissions? = nil, channelDigestOptIn: Bool? = nil,
          epordReminder: Bool? = nil,
-         ageConfirmed: Bool? = nil, aiConsent: AIConsentState? = nil) {
+         ageConfirmed: Bool? = nil, aiConsent: AIConsentState? = nil, readReceipts: Bool? = nil) {
         self.id = id
         self.name = name
         self.email = email
@@ -326,6 +332,7 @@ struct CurrentUser: Decodable, Equatable, Sendable {
         self.epordReminder = epordReminder
         self.ageConfirmed = ageConfirmed
         self.aiConsent = aiConsent
+        self.readReceipts = readReceipts
     }
 }
 
@@ -617,7 +624,8 @@ final class CurrentUserStore {
                                avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: nil,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
                                epordReminder: held.epordReminder,
-                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
+                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent,
+                               readReceipts: held.readReceipts)
         guard let scope = CacheScope.current(for: MeAPI.path, identity: identity) else { return }
         let key = ResponseCache.key(scope: scope, pathAndQuery: MeAPI.path)
         Task { await ResponseCache.shared.remove(key) }
@@ -638,7 +646,20 @@ final class CurrentUserStore {
                                avatarUrl: avatarURL, tenant: held.tenant, deletion: held.deletion,
                                permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
                                epordReminder: held.epordReminder,
-                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent)
+                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent,
+                               readReceipts: held.readReceipts)
+    }
+
+    /// The «Видяно» choice the server has just stored: Профил opened again
+    /// before the next `/me` must not show the old one.
+    func adoptReadReceipts(_ on: Bool) {
+        guard let held = answered, held.readReceipts != on else { return }
+        answered = CurrentUser(id: held.id, name: held.name, email: held.email, role: held.role,
+                               bottomTabOrder: held.bottomTabOrder, featureFlags: held.featureFlags,
+                               avatarUrl: held.avatarUrl, tenant: held.tenant, deletion: held.deletion,
+                               permissions: held.permissions, channelDigestOptIn: held.channelDigestOptIn,
+                               epordReminder: held.epordReminder,
+                               ageConfirmed: held.ageConfirmed, aiConsent: held.aiConsent, readReceipts: on)
     }
 
     /// The one place a resolved `/me` is adopted, by both paths, and only

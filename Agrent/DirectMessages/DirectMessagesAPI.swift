@@ -280,6 +280,8 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
     var counterpartUserID: String? = nil
     /// The other person, named; nil from a server before agri-saas #3772.
     var counterparty: DmCounterparty? = nil
+    /// See `ReadReceipt`: nil says nothing, and never why.
+    var readReceipt: ReadReceipt? = nil
 
     struct Wire: Decodable, Sendable {
         let id: String
@@ -288,8 +290,11 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
         let olderCursor: String?
         let messages: [Lossy<Message>]
         let counterparty: DmCounterparty?
+        let readReceipt: ReadReceipt?
 
-        private enum CodingKeys: String, CodingKey { case id, state, initiatedByUserId, olderCursor, messages, counterparty }
+        private enum CodingKeys: String, CodingKey {
+            case id, state, initiatedByUserId, olderCursor, messages, counterparty, readReceipt
+        }
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -300,6 +305,7 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             messages = try c.decode([Lossy<Message>].self, forKey: .messages)
             // A shape this build cannot read costs the name, never the page.
             counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
+            readReceipt = (try? c.decodeIfPresent(ReadReceipt.self, forKey: .readReceipt)) ?? nil
         }
 
         struct Message: Decodable, Sendable {
@@ -377,9 +383,10 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
         static func grouped(_ reactions: [Message.Reaction], me: String?) -> [ChatReaction] {
             reactions.reduce(into: []) { grouped, reaction in
                 let mine = me != nil && reaction.userId == me
-                if let index = grouped.firstIndex(where: { $0.emoji == reaction.emoji }) {
+                if let index = grouped.firstIndex(where: { ChatReaction.same($0.emoji, reaction.emoji) }) {
                     grouped[index].count += 1
-                    if mine { grouped[index].mine = true }
+                    // Mine as I wrote it: that is what takes it off.
+                    if mine { grouped[index] = ChatReaction(emoji: reaction.emoji, count: grouped[index].count, mine: true) }
                 } else {
                     grouped.append(ChatReaction(emoji: reaction.emoji, count: 1, mine: mine))
                 }
@@ -398,7 +405,8 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 },
                 olderCursor: olderCursor,
                 counterpartUserID: counterpart(me: me),
-                counterparty: counterparty)
+                counterparty: counterparty,
+                readReceipt: readReceipt)
         }
 
         func counterpart(me: String?) -> String? {

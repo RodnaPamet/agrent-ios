@@ -130,7 +130,7 @@ struct MessageBubble: View {
         if let onReact, !message.isTombstone {
             Section {
                 ForEach(ChatReaction.offered, id: \.emoji) { offered in
-                    let mine = message.extras.reactions.contains { $0.emoji == offered.emoji && $0.mine }
+                    let mine = message.extras.reactions.contains { ChatReaction.same($0.emoji, offered.emoji) && $0.mine }
                     Button { onReact(offered.emoji) } label: {
                         if mine {
                             Label(ChatReaction.title(offered.emoji), systemImage: "checkmark")

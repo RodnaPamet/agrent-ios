@@ -120,7 +120,7 @@ struct DirectConversationView: View {
                     olderControl
                     if store.messages.isEmpty, store.waiting.isEmpty {
                         RefusalNote(
-                            text: store.mayCompose
+                            text: store.mayCompose && store.state == .request
                                 ? DirectWords.firstMessageNote
                                 : "Все още няма съобщения.",
                             icon: "bubble.left.and.bubble.right"
@@ -129,7 +129,15 @@ struct DirectConversationView: View {
                         .padding(.top, 24)
                     }
                     ForEach(store.messages) { message in
-                        bubble(message).id(message.id)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            bubble(message)
+                            if let receipt = store.receipt(under: message) {
+                                Text(receipt.text())
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.secondaryText)
+                            }
+                        }
+                        .id(message.id)
                     }
                     ForEach(store.waiting) { entry in
                         WaitingMessageView(entry: entry, retry: { store.resend(entry) },

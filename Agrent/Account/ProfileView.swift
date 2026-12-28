@@ -70,6 +70,13 @@ struct ProfileView: View {
     /// own copy, which follows the switch back after a refusal.
     @State private var digest = ChannelDigestSwitch(on: false)
     @State private var digestOn = false
+    /// «Видяно» (agri-saas #3859), in the same shape.
+    @State private var receipts = ChannelDigestSwitch(on: true) { wanted in
+        let stored = try await ReadReceiptsAPI.set(wanted)
+        CurrentUserStore.shared.adoptReadReceipts(stored)
+        return stored
+    }
+    @State private var receiptsOn = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -180,6 +187,32 @@ struct ProfileView: View {
                 .pageRow()
                 .alert(ChannelDigestSwitch.failedTitle, isPresented: Bindable(digest).showsFailure,
                        presenting: digest.failure) { _ in
+                    Button("Затвори", role: .cancel) {}
+                } message: { failure in
+                    Text(failure)
+                }
+            }
+
+            // «Видяно» (agri-saas #3859): the person's own, across farms.
+            if flags.isOn(DirectMessagesAPI.flag), me.user?.readReceipts != nil {
+                Section {
+                    Toggle(isOn: $receiptsOn) {
+                        Label(ReadReceiptsAPI.title, systemImage: "eye")
+                    }
+                    .disabled(receipts.saving)
+                    .accessibilityInputLabels(A11y.spokenNames(ReadReceiptsAPI.title, "Видяно", "Read receipts"))
+                    .onChange(of: receiptsOn) { Task { await receipts.set(receiptsOn) } }
+                    .onChange(of: receipts.on) { receiptsOn = receipts.on }
+                    .task(id: me.user?.readReceipts) {
+                        receipts.adopt(me.user?.readReceipts)
+                        receiptsOn = receipts.on
+                    }
+                } footer: {
+                    SectionFooter { FoldedNote(ReadReceiptsAPI.note) }
+                }
+                .pageRow()
+                .alert(ChannelDigestSwitch.failedTitle, isPresented: Bindable(receipts).showsFailure,
+                       presenting: receipts.failure) { _ in
                     Button("Затвори", role: .cancel) {}
                 } message: { failure in
                     Text(failure)

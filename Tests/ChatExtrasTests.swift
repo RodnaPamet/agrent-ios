@@ -58,6 +58,22 @@ final class ChatExtrasTests: XCTestCase {
                        "one put on from the web still has a name")
     }
 
+    /// The web and the phone may write the heart differently; it is one chip,
+    /// and mine is taken off as I wrote it.
+    func testAHeartWrittenTwoWaysIsOne() throws {
+        let plain = "\u{2764}", coloured = "\u{2764}\u{FE0F}"
+        XCTAssertFalse(plain == coloured, "positive control: two texts to the server")
+        XCTAssertTrue(ChatReaction.same(plain, coloured))
+        XCTAssertFalse(ChatReaction.same(plain, "👍"))
+        XCTAssertEqual(ChatReaction.name(plain), "Сърце")
+        let decoder = JSONDecoder()
+        let given = try decoder.decode([DirectConversation.Wire.Message.Reaction].self, from: Data("""
+        [{"userId":"them","emoji":"\(plain)"},{"userId":"me","emoji":"\(coloured)"}]
+        """.utf8))
+        let grouped = DirectConversation.Wire.grouped(given, me: "me")
+        XCTAssertEqual(grouped, [ChatReaction(emoji: coloured, count: 2, mine: true)])
+    }
+
     /// The long press has a button beside it with the same list: Voice
     /// Control has no word for a long press.
     func testTheLongPressAndTheButtonHoldOneList() throws {

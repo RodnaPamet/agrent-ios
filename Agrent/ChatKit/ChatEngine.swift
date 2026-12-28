@@ -195,7 +195,7 @@ final class ChatEngine<Transport: ChatTransport> {
     /// The refetch the rule asks for can itself bring a message from someone
     /// else and so mark again — bounded, because each round needs a message
     /// that was not there before.
-    private func markRead() async {
+    func markRead() async {
         let readAt: Date
         do {
             readAt = try await transport.markRead(newestShown: conversation?.newest?.createdAt)

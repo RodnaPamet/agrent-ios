@@ -88,6 +88,14 @@ final class DirectConversationStore {
     func resend(_ entry: WaitingMessages.Entry) { queue.retry(entry.id) }
     func delete(_ entry: WaitingMessages.Entry) { queue.remove(entry.id) }
 
+    /// Under the one message it names, when that is mine, still there and on
+    /// screen. On an older page not loaded yet it shows nowhere.
+    func receipt(under message: DirectMessage) -> ReadReceipt? {
+        guard message.mine, !message.deleted, let receipt = page?.readReceipt,
+              receipt.messageID == message.id else { return nil }
+        return receipt
+    }
+
     var state: DirectConversation.State? { answered ?? page?.state }
     var awaitingMyAnswer: Bool { state == .request && page?.openedByMe == false }
     /// My request already holds its one message.
@@ -183,17 +191,19 @@ final class DirectConversationStore {
     func react(to message: DirectMessage, with emoji: String) async {
         while chat.acting { try? await Task.sleep(for: .milliseconds(50)) }
         guard let now = messages.first(where: { $0.id == message.id }) else { return }
-        let on = !now.extras.reactions.contains { $0.emoji == emoji && $0.mine }
+        let held = now.extras.reactions.first { ChatReaction.same($0.emoji, emoji) }
+        let on = held?.mine != true
+        let given = held?.emoji ?? emoji
         await chat.act(on ? "Реакцията не е добавена." : "Реакцията не е премахната.", rereads: false) {
             do {
-                try await DirectMessagesAPI.react(message.id, emoji: emoji, on: on)
+                try await DirectMessagesAPI.react(message.id, emoji: given, on: on)
             } catch APIClient.APIError.http(let status, _, _, _, _) where !on && status == 404 {
                 // Not there: taken off on another device, or the message is
                 // gone. Either way it is off, and the page read next says which.
             }
             self.chat.update(message.id) {
                 var changed = $0
-                changed.extras = changed.extras.reacting(emoji, on: on)
+                changed.extras = changed.extras.reacting(given, on: on)
                 return changed
             }
         }
@@ -212,6 +222,9 @@ final class DirectConversationStore {
         await chat.act(accept ? "Разговорът не можа да бъде приет." : "Разговорът не можа да бъде отказан.") {
             self.answered = try await DirectMessagesAPI.respond(self.conversationID, accept: accept)
         }
+        // What was read as a request does not count as seen: the server asks
+        // for one more mark once it is accepted (agri-saas #3859).
+        if accept, isAccepted { await chat.markRead() }
     }
 }
 

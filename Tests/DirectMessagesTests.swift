@@ -202,6 +202,35 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertEqual(page.counterpartUserID, "them")
     }
 
+    /// «Видяно» (agri-saas #3859): only what the server says, and nothing
+    /// from one before the field, on null, or on a shape this cannot read.
+    func testTheReadReceipt() throws {
+        func page(_ receipt: String) throws -> DirectConversation {
+            let json = #"{"id":"c1","state":"ACCEPTED","initiatedByUserId":"me","olderCursor":null,"messages":[]"#
+                + receipt + "}"
+            return try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        }
+        let seen = try XCTUnwrap(page(#","readReceipt":{"messageId":"m2","readAt":"2026-12-28T12:32:10Z"}"#).readReceipt)
+        XCTAssertEqual(seen.messageID, "m2")
+        XCTAssertEqual(seen.text(now: seen.readAt), "Видяно \(BgDate.time(seen.readAt))")
+        XCTAssertNil(try page("").readReceipt)
+        XCTAssertNil(try page(#","readReceipt":null"#).readReceipt)
+        XCTAssertNil(try page(#","readReceipt":"yes""#).readReceipt)
+    }
+
+    /// Профил's switch: drawn only when the server has the setting, and kept
+    /// when the held person is rebuilt.
+    func testTheReadReceiptSetting() async throws {
+        func me(_ more: String) async throws -> CurrentUser {
+            try await MeAPI.decode(from: Data(#"{"user":{"id":"u1","role":"OWNER"\#(more)},"featureFlags":{}}"#.utf8))
+        }
+        let off = try await me(#","readReceipts":false"#)
+        XCTAssertEqual(off.readReceipts, false)
+        XCTAssertEqual(off.inFarm(role: "ADMIN").readReceipts, false)
+        let older = try await me("")
+        XCTAssertNil(older.readReceipts)
+    }
+
     /// Blocking stays for someone who has written, though the server now
     /// names them first.
     func testANamedButSilentPersonIsStillNotBlockable() throws {
