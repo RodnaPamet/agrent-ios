@@ -48,7 +48,8 @@ final class DirectConversationStore {
          queue: WaitingMessages = .shared,
          switchedOff: @escaping @MainActor () -> Bool = { DirectMessagesAPI.isSwitchedOff }) {
         self.queue = queue
-        generation = queue.generation
+        let generation = queue.generation
+        self.generation = generation
         self.title = title
         self.switchedOff = switchedOff
         self.conversationID = conversationID
@@ -60,7 +61,8 @@ final class DirectConversationStore {
         chat.hooks = .init(
             newestPage: { [weak self] page in
                 self?.answered = page.state
-                queue.opened(page)
+                // As in `keep`: a page may land after the person has gone.
+                if queue.generation == generation { queue.opened(page) }
             },
             holding: { queue.isHolding(conversationID) },
             keep: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: false) ?? false },
@@ -69,7 +71,7 @@ final class DirectConversationStore {
             unavailable: { [weak self] in
                 ExchangeUnreadStore.shared.markedRead(directID: conversationID)
                 photos.forget()
-                queue.unavailable(conversationID)
+                if queue.generation == generation { queue.unavailable(conversationID) }
                 self?.photo = nil
             }
         )

@@ -94,7 +94,8 @@ prominently.
   keyed by person and farm and emptied on every sign-in and sign-out. Messages
   and administration data are never in it.
 - One thing of messaging is on disk: a person's own unsent direct messages and
-  the names of their conversations, encrypted with a key in the Keychain on
+  the names of their conversations (with each one's id, and whether it is their
+  own request still unanswered), encrypted with a key in the Keychain on
   this device only, and out of backups (`MessageVault`). Nothing the other
   person wrote. Sign-out, account deletion and a suspension erase both the file
   and the key.

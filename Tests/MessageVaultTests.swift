@@ -93,8 +93,8 @@ final class MessageVaultTests: XCTestCase {
     /// The process ends: nothing is reset, the attempt in flight just stops.
     private func kill(_ queue: WaitingMessages) { queue.sending?.cancel() }
 
-    private func row(_ id: String, name: String, awaiting: Bool? = false) -> DirectInboxItem {
-        DirectInboxItem(id: id, lastMessageAt: Date(timeIntervalSince1970: 5), unread: false, awaitingMyAnswer: awaiting,
+    private func row(_ id: String, name: String, awaiting: Bool? = false, at seconds: Double = 5) -> DirectInboxItem {
+        DirectInboxItem(id: id, lastMessageAt: Date(timeIntervalSince1970: seconds), unread: false, awaitingMyAnswer: awaiting,
                         title: theirWords,
                         counterparty: DmCounterparty(userId: nil, identity: .init(displayName: name, farmName: nil)))
     }
@@ -299,7 +299,7 @@ final class MessageVaultTests: XCTestCase {
     func testMyOwnUnansweredRequestIsNotOfferedOnceSeen() {
         func page(_ state: DirectConversation.State) -> DirectConversation {
             DirectConversation(id: "c1", state: state, openedByMe: true,
-                               messages: [DirectMessage(id: "m-1", mine: true, body: "здравейте", createdAt: Date())],
+                               messages: [DirectMessage(id: "m-1", mine: true, body: "здравейте", createdAt: Date(timeIntervalSince1970: 5))],
                                olderCursor: nil)
         }
         let first = launch()
@@ -311,6 +311,12 @@ final class MessageVaultTests: XCTestCase {
         XCTAssertFalse(second.mayWrite(in: "c1"))
         XCTAssertEqual(second.listedUnread(switchedOff: false), [])
         second.opened(page(.accepted))
+        XCTAssertTrue(launch().mayWrite(in: "c1"))
+
+        // Accepted and answered, seen in the list alone.
+        second.opened(page(.request))
+        XCTAssertFalse(second.mayWrite(in: "c1"), "positive control")
+        second.remember([row("c1", name: "Първа, преименувана", at: 6)])
         XCTAssertTrue(launch().mayWrite(in: "c1"))
     }
 
@@ -374,6 +380,10 @@ final class MessageVaultTests: XCTestCase {
         queue.reset()
         XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
         XCTAssertEqual(queue.entries, [])
+        store.chat.hooks.newestPage(DirectConversation(
+            id: "c1", state: .request, openedByMe: true,
+            messages: [DirectMessage(id: "m-1", mine: true, body: "здравейте", createdAt: Date())], olderCursor: nil))
+        XCTAssertEqual(queue.requests, [:])
     }
 
     // MARK: - The conversation with no signal

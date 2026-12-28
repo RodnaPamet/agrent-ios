@@ -260,7 +260,8 @@ final class ChatEngine<Transport: ChatTransport> {
     ///
     /// The key lives as long as this screen. A send whose response was lost,
     /// followed by leaving the conversation and coming back, mints a new key
-    /// on the next tap — the one case this cannot replay.
+    /// on the next tap — the one case this cannot replay. A surface that keeps
+    /// such a send (`Hooks.keepUnclear`) keeps its key too, and can.
     func send() async {
         guard case .sendable(let text) = MessageBody.validate(draft), !sending,
               !RateLimitPause.messages.isPaused

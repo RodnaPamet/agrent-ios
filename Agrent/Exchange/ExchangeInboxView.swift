@@ -116,10 +116,15 @@ struct ExchangeInboxView: View {
         }
     }
 
-    /// Something of mine waits for these, and the server does not list them:
-    /// it has not answered yet, or they are no longer available to me.
+    /// Something of mine waits for these, and the server does not list them.
+    /// All the kept names while its list of personal conversations is still
+    /// to come: Борса's rows are read first, and «Няма разговори» between the
+    /// two would be untrue.
     private var unlisted: [KeptMessages.Conversation] {
-        waiting.unlisted(besides: store.direct.map(\.id))
+        guard store.directRead else {
+            return waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
+        }
+        return waiting.unlisted(besides: store.direct.map(\.id))
     }
 
     private func keptSection(_ kept: [KeptMessages.Conversation], explanation: String?) -> some View {

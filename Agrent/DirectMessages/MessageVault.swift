@@ -9,6 +9,8 @@ import Security
 /// Messaging never touches the disk. The exception: a person's OWN unsent
 /// direct message, until it is sent, they discard it or they sign out, and
 /// the names of their conversations, so one can be opened with no signal.
+/// With a name goes the conversation's id, and whether it is the person's own
+/// request still without an answer.
 ///
 /// NOTHING THE OTHER PERSON WROTE. So a kept answer names the message it
 /// answers by id and not by its words, and the inbox's `title`, which is the
@@ -39,8 +41,9 @@ struct KeptMessages: Codable, Equatable, Sendable {
     }
 
     var conversations: [Conversation] = []
-    /// Ids alone: my own requests nobody has answered yet.
-    var requests: [String] = []
+    /// My own requests nobody had answered when last seen: the conversation's
+    /// id, and when my one message in it was sent.
+    var requests: [String: Date] = [:]
     var messages: [Message] = []
 
     var isEmpty: Bool { conversations.isEmpty && requests.isEmpty && messages.isEmpty }

@@ -259,6 +259,9 @@ final class ExchangeInboxStore {
     /// by time (owner, 2026-11-13). Empty while the server keeps them off,
     /// and kept as last read when a poll of them fails.
     private(set) var direct: [DirectInboxItem] = []
+    /// `direct` is the server's own list and not merely empty. Until then the
+    /// kept names stand in for it (#145).
+    private(set) var directRead = false
 
     /// Poll every `inboxInterval` until cancelled — by the screen leaving or
     /// the app going inactive. The first pass is immediate, so returning to
@@ -308,6 +311,7 @@ extension ExchangeInboxStore {
         let epoch = SessionEpoch.current
         guard let rows = try? await DirectMessagesAPI.inbox(), SessionEpoch.isCurrent(epoch) else { return }
         direct = rows
+        directRead = true
         ExchangeUnreadStore.shared.apply(direct: rows, asOf: epoch)
     }
 }
