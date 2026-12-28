@@ -11,7 +11,8 @@ struct AssistantComposer: View {
     let letsGo: Int
     let send: () -> Void
     let stop: () -> Void
-    let attach: AttachmentButton
+    /// nil for a mechanisator: a file becomes a record, and they write none (#915).
+    let attach: AttachmentButton?
     let dictation: VoiceDictation
     let conversation: VoiceConversation
 

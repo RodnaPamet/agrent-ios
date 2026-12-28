@@ -69,6 +69,14 @@ struct AssistantProposal: Decodable, Equatable, Sendable {
     let kind: String
     let draft: Draft?
 
+    /// Whether this person may save it: who may write, and a mechanisator for
+    /// a note on a task (#915), as on the task itself.
+    func mayBeShown(to person: CurrentUser?) -> Bool {
+        guard let person else { return false }
+        if person.isOperator { return kind == Kind.taskComment.rawValue }
+        return person.mayWrite
+    }
+
     enum Draft: Equatable, Sendable {
         case treatment(TreatmentFields)
         case activity(ActivityFields)

@@ -127,6 +127,32 @@ final class AssistantDestinationTests: XCTestCase {
         }
     }
 
+    /// Everything the server may answer a mechanisator with opens on their one
+    /// screen (#915), and what it may not does not.
+    func testAMechanisatorsPagesOpenOnTheirOneScreen() {
+        let router = AppRouter(bar: [MechanisatorHomeView.surface])
+        let worker = AssistantReader(isOperator: true, onOneScreen: true,
+                                     surfaces: AssistantReader.current(router).surfaces)
+        XCTAssertEqual(worker.surfaces, [.tasks, .farmRisk])
+        for destination in [AssistantDestination.tasks, .task, .map, .block, .parcel, .risk, .profile] {
+            XCTAssertNil(destination.unavailable(for: worker), destination.rawValue)
+        }
+        for destination in [AssistantDestination.stock, .costs, .trends, .exchange, .library, .members, .diary] {
+            XCTAssertNotNil(destination.unavailable(for: worker), destination.rawValue)
+        }
+        XCTAssertEqual(AssistantDestination.map.opening(id: nil, name: nil, onOneScreen: true),
+                       .surface(MechanisatorHomeView.surface))
+        XCTAssertEqual(AssistantDestination.map.opening(id: nil, name: nil, onOneScreen: false), .surface(.locations))
+    }
+
+    /// Their one screen filters by nothing, and the answer says so (#915).
+    func testAFilterIsSaidToBeLeftOutOnTheirOneScreen() {
+        let late = AssistantScreenTarget(destination: .tasks, label: "Задачи", params: ["due": "overdue"])
+        XCTAssertFalse(ScreenAsk.leavesOut(late))
+        XCTAssertTrue(ScreenAsk.leavesOut(late, onOneScreen: true))
+        XCTAssertFalse(ScreenAsk.leavesOut(AssistantScreenTarget(destination: .tasks, label: "Задачи"), onOneScreen: true))
+    }
+
     // MARK: - Opened once, and only by the newest answer
 
     func testThePageOpensOnce() async {

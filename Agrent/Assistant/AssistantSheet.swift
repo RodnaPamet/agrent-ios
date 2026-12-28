@@ -69,7 +69,12 @@ struct AssistantSheet: View {
 
     /// Not while a question the app wrote waits for its answer: it would be
     /// asked in the old conversation.
-    private var offersPast: Bool { FeatureFlags.shared.isOn(AssistantMemoryAPI.flag) && !asksFarmData }
+    ///
+    /// Not for a mechanisator (#915): one from a role they had before cannot be
+    /// gone on with here, and the server begins a new one. «Профил» has them.
+    private var offersPast: Bool { FeatureFlags.shared.isOn(AssistantMemoryAPI.flag) && !asksFarmData && !isOperator }
+
+    private var isOperator: Bool { BottomTabsStore.shared.isOperator }
 
     private var conversation: some View {
         NavigationStack {
@@ -85,7 +90,7 @@ struct AssistantSheet: View {
                         if store.turns.isEmpty, asksFarmData {
                             AssistantFarmDataAsk(checkAgain: checkAgain)
                         } else if store.turns.isEmpty, attachment.attached == nil {
-                            AssistantWelcome(hasCosts: person.hasCosts, ask: Self.maySend(consent) ? { question in
+                            AssistantWelcome(hasCosts: person.hasCosts, isOperator: isOperator, ask: Self.maySend(consent) ? { question in
                                 store.draft = question
                                 ask()
                             } : nil)
@@ -276,7 +281,7 @@ struct AssistantSheet: View {
             return
         }
         guard let router, target.unavailable(for: .current(router)) == nil,
-              let opening = target.opening else { return }
+              let opening = target.opening(onOneScreen: router.onOneScreen) else { return }
         if case .cost(let id) = opening {
             openedCost = OpenedCost(id: id)
             return
@@ -284,7 +289,8 @@ struct AssistantSheet: View {
         if router.waitsForAForm { held = turn }
         switch opening {
         case .surface(let surface):
-            ScreenAsk.shared.request(target.params, on: surface)
+            // Their one screen takes no filter, and would leave it waiting.
+            if !router.onOneScreen { ScreenAsk.shared.request(target.params, on: surface) }
             router.open(surface: surface)
         case .route(let route): router.open(route)
         case .page(let page): router.open(page: page)
@@ -403,7 +409,7 @@ struct AssistantSheet: View {
         } else {
             AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
                               letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
-                              attach: attach, dictation: dictation, conversation: talk)
+                              attach: isOperator ? nil : attach, dictation: dictation, conversation: talk)
         }
     }
 
@@ -519,11 +525,9 @@ private struct AssistantTurnView: View {
                 }
                 // The prepared records: the usual forms, filled, for the
                 // person to check and save, each with its own button and its
-                // own «Записано» (#907). Only for someone who may write, and
+                // own «Записано» (#907). Only for someone who may save it, and
                 // only drafts this phone has a form for.
-                if people.user?.mayWrite ?? false {
-                    ForEach(turn.prepared) { prepared($0) }
-                }
+                ForEach(turn.prepared.filter { $0.proposal.mayBeShown(to: people.user) }) { prepared($0) }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
                 // right but the export's (agri-saas #3877).
@@ -576,9 +580,9 @@ private struct AssistantTurnView: View {
             .foregroundStyle(Palette.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-        } else if router != nil, target.opening != nil || target.web != nil {
+        } else if let router, target.opening != nil || target.web != nil {
             AssistantActionRow(title: target.label, icon: "arrow.up.forward.square") { openPage(target) }
-            if ScreenAsk.leavesOut(target) {
+            if ScreenAsk.leavesOut(target, onOneScreen: router.onOneScreen) {
                 Text(AssistantText.filterLeftOut)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)

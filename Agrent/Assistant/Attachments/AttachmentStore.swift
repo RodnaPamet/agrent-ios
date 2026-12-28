@@ -100,6 +100,8 @@ enum AttachmentText {
     static let readingInvoice = "Фактурата се чете…"
     static let fileFromElsewhere = "Файл от друго приложение"
     static let noAssistant = "Файлът не може да бъде отворен тук. Агрент не е включен за Вас."
+    /// A mechanisator, who has Агрент and no form for a file (#915).
+    static let notYourRole = "Файлът не може да бъде отворен тук. Вашата роля не записва от файл."
     static let noConnection = "Файлът не може да бъде отворен без връзка. Опитайте отново, когато има."
     static let readingDelivery = "Разписката се чете…"
     static let checkGoods = "Отворете всяка стока, проверете я спрямо разписката и я запишете."

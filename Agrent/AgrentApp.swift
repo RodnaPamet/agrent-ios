@@ -209,9 +209,9 @@ struct MainTabView: View {
         let offer = await AssistantAPI.offerOnceKnown()
         // Another file, or another account, came meanwhile.
         guard asked != nil, incoming.waiting?.id == asked else { return }
-        if offer == .yes { return router.openForFile() }
+        if offer == .yes, !tabs.isOperator { return router.openForFile() }
         incoming.forget()
-        whyNoPlace = offer == .no ? AttachmentText.noAssistant : AttachmentText.noConnection
+        whyNoPlace = offer == .unknown ? AttachmentText.noConnection : tabs.isOperator ? AttachmentText.notYourRole : AttachmentText.noAssistant
         noPlaceForFile = true
     }
 

@@ -59,8 +59,12 @@ final class ScreenAsk {
 
     /// Some of the page's filters are ones this screen does not have. A
     /// record's own page is not a list: its words found the record.
-    nonisolated static func leavesOut(_ target: AssistantScreenTarget) -> Bool {
+    ///
+    /// A mechanisator's one screen shows all of their tasks and filters by
+    /// nothing (#915).
+    nonisolated static func leavesOut(_ target: AssistantScreenTarget, onOneScreen: Bool = false) -> Bool {
         guard target.id == nil, !target.params.isEmpty else { return false }
+        if onOneScreen { return true }
         guard case .surface(let surface)? = target.opening else { return true }
         return !Set(target.params.keys).isSubset(of: filters[surface] ?? [])
     }
