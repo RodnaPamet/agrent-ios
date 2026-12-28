@@ -19,7 +19,7 @@ final class WaitingPeriodTests: XCTestCase {
         XCTAssertFalse((said.lines + [said.title]).contains { $0.contains("..") }, "the year's «г.» is the full stop")
         let line = try XCTUnwrap(said.lines.first)
         XCTAssertTrue(line.hasPrefix("Препарат А, пръскано на "), line)
-        XCTAssertTrue(line.contains("карантинен срок, може да се прибира от "), line)
+        XCTAssertTrue(line.contains("карантинен срок, не по-рано от "), line)
         XCTAssertTrue(line.hasSuffix("Парцели: Юг 1, Юг 2."), line)
     }
 
@@ -42,8 +42,25 @@ final class WaitingPeriodTests: XCTestCase {
         XCTAssertEqual(harvest.paths.count, 3)
         XCTAssertTrue(harvest.paths.allSatisfy { $0.hasSuffix("&day=2026-06-10") })
         let joined = WaitingPeriods(joining: [try await periods(unknown), try await periods(waiting)])
-        XCTAssertEqual(joined.harvestFrom, "2026-06-22")
+        XCTAssertNil(joined.harvestFrom, "a period is missing in the other part")
         XCTAssertEqual(joined.lines.count, 2)
+        let known = try await periods(waiting)
+        XCTAssertEqual(WaitingPeriods(joining: [known, known]).harvestFrom, "2026-06-22")
+    }
+
+    /// One period known and one not recorded: no day is given as allowed, from a
+    /// server that still names one as well (agri-saas #4060).
+    func testAMissingPeriodBesideAKnownOneAllowsNoDay() async throws {
+        let sprays = try await (periods(waiting), periods(unknown))
+        let older = waiting.replacingOccurrences(of: "\"unknown\":[]", with: "\"unknown\":" + unknown.components(separatedBy: "\"unknown\":")[1].dropLast())
+        for said in [WaitingPeriods(joining: [sprays.0, sprays.1]), try await periods(older)] {
+            XCTAssertEqual([said.waiting.count, said.unknown.count], [1, 1])
+            let day = BgDate.full(BgDate.parseISODay("2026-06-22")!)
+            XCTAssertEqual(said.title, "Карантинният срок не е изтекъл. Не по-рано от \(day), а за друго пръскане няма записан срок.")
+            for sentence in said.lines + [said.title] {
+                XCTAssertFalse(sentence.contains("Прибиране от") || sentence.contains("може да се прибира"), sentence)
+            }
+        }
     }
 
     /// A planned harvest is told by the library's type, and one with no day is for today.

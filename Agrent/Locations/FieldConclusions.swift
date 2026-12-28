@@ -15,6 +15,9 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
         let code: String
         var from: String? = nil
         var planned: String? = nil
+        /// Another spray there has no period recorded, so `from` is a «not before»
+        /// and never permission (agri-saas #4060).
+        var periodUnknown: Bool? = nil
         var findings: [RegisterCheck.Finding]? = nil
         let because: [Reason]
     }
@@ -61,9 +64,14 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
     var lines: [Line] {
         conclusions.enumerated().compactMap { index, one in
             let text: String? = switch one.code {
-            case "HARVEST_WAITS": one.from.map { "Прибиране от \(Self.day($0)): карантинният срок не е изтекъл." }
+            case "HARVEST_WAITS": one.from.map {
+                one.periodUnknown == true
+                    ? "Карантинният срок не е изтекъл. Прибиране не по-рано от \(Self.day($0)), \(Self.labelFirst)"
+                    : "Прибиране от \(Self.day($0)): карантинният срок не е изтекъл."
+            }
             case "PLAN_TOO_EARLY": one.planned.flatMap { planned in one.from.map {
-                "Планираното за \(Self.day(planned)) прибиране е преди края на карантинния срок. Възможно е от \(Self.dayEnding($0))"
+                "Планираното за \(Self.day(planned)) прибиране е преди края на карантинния срок. "
+                    + (one.periodUnknown == true ? "Не по-рано от \(Self.day($0)), \(Self.labelFirst)" : "Възможно е от \(Self.dayEnding($0))")
             } }
             case "PERIOD_NOT_RECORDED": "Пръскано е, а карантинният срок не е записан. Проверете етикета."
             case "NOT_IN_REGISTER": registerOf.map { "Записано пръскане не съвпада с регистъра на БАБХ от \(Self.dayEnding($0))" }
@@ -74,6 +82,7 @@ struct FieldConclusions: Decodable, Equatable, Sendable {
         }
     }
 
+    private static let labelFirst = "и то след проверка на етикета: за друго пръскане няма записан срок."
     static let title = "Какво следва от записаното"
     /// No box when nothing follows: one that always says something is not read.
     var saysSomething: Bool { cut || !lines.isEmpty }
