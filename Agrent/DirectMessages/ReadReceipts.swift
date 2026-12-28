@@ -31,6 +31,18 @@ enum ReadReceiptsAPI {
     static let note = "В личните разговори виждате кога са видени съобщенията Ви, и другите виждат кога сте видели техните. "
         + "Ако го изключите, няма да се показва и на двете страни."
 
+    /// Профил's switch. A stored choice goes to the held `/me` too, unless it
+    /// was answered after Изход: it is not the next person's.
+    @MainActor
+    static func makeSwitch() -> ChannelDigestSwitch {
+        ChannelDigestSwitch(on: true, send: { wanted in
+            let epoch = SessionEpoch.current
+            let stored = try await set(wanted)
+            if SessionEpoch.isCurrent(epoch) { CurrentUserStore.shared.adoptReadReceipts(stored) }
+            return stored
+        })
+    }
+
     /// NOT FIRED against production by tests, CI or A11yShots.
     static func set(_ enabled: Bool) async throws -> Bool {
         struct Body: Encodable { let enabled: Bool }
