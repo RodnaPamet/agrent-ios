@@ -2553,6 +2553,32 @@ be read outdoors fails before any parity gap matters.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
 - **Strings:** from agri-saas #3792 at its merge 4ce82cb0e (`farms.confirmBody` now says the new owner is emailed; `mechanisatorNotePending` on the recovery screen's sheet), `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
 
+### Matched — unsent work before deleting the account (2026-12-28, agri-saas #3796)
+
+- «Изтриване на профила» says, above the request, how many records are still
+  only on this phone and how many of them cannot go now (refused, or waiting for
+  a choice in their task). It is the banner's own queue: every farm, this person
+  only.
+- «Първо синхронизирай» sends them and says whether everything went. During a
+  pause, or in a build the server refuses, the banner's reason stands in its
+  place. The deletion is never held back.
+- The website's words, but for «записи» where it says «промени и снимки»: the
+  phone keeps no photographs in its queue.
+- The website hides the button without a signal. The phone doesn't check for one
+  first: it tries, and says that not everything was sent.
+- «Можете да опитате отново» is said only with the button there to try with;
+  otherwise «Не всичко беше изпратено.» alone.
+
+### Built — how to object, on the suspended screen (2026-12-28, agri-saas #3863)
+
+- The suspended screen says that the reason goes to the registered email, and to
+  write to us if the decision looks wrong. «Контакт» opens the website's public
+  contact page (`/dsa-contact`), which works while suspended.
+- The phone doesn't name the address: no answer it reads carries one today. The
+  website's own page is getting the same sentences and does name it. When `/me`'s
+  `403 ACCOUNT_SUSPENDED` carries the address, the phone can show it too.
+- The reason itself is not on the screen, on either.
+
 ### Built — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802, live 2026-12-23)
 
 - **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.

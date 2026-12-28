@@ -37,6 +37,11 @@ import SwiftUI
 /// says what that leaves behind and its button reads «Продължи без
 /// предаване». Unread or unknown, nothing is shown and the question is the
 /// ordinary one.
+///
+/// ── Unsent work, said before the question (agri-saas #3796) ──
+///
+/// Right above the request: how many records this phone still holds, and a way
+/// to send them first (`UnsentWorkSection`). It never holds the request back.
 struct DeleteAccountView: View {
     @Environment(AuthClient.self) private var auth
     @State private var confirming = false
@@ -45,6 +50,7 @@ struct DeleteAccountView: View {
     @State private var unknown = false
     @State private var confirmingSignOut = false
     @State private var handover = FarmHandoverStore()
+    @State private var outbox = OutboxStore.shared
 
     private typealias Words = AccountDeletionText
 
@@ -60,6 +66,8 @@ struct DeleteAccountView: View {
             .pageRow()
 
             FarmHandoverSections(store: handover)
+
+            UnsentWorkSection(outbox: outbox, deleting: auth.requestingDeletion)
 
             Section {
                 Button(role: .destructive) {
@@ -120,6 +128,8 @@ struct DeleteAccountView: View {
         .farmHandoverPrompts(handover)
         .inlineTitle(Words.title)
         .task { await handover.load() }
+        // Read again from the disk: outside a farm nothing else has.
+        .task { await outbox.refresh() }
         .onChange(of: failure) { _, failure in
             guard let failure else { return }
             var line = AttributedString(failure)

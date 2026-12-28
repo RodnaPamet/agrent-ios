@@ -163,14 +163,41 @@ final class AccountSuspensionTests: XCTestCase {
         XCTAssertEqual(AccountSuspensionText.body,
                        "Докато спирането е в сила, не можете да отваряте стопанството си. "
                        + "Всичко вече записано се запазва.")
-        // Nothing the server cannot make true (agri-saas #1667): no email
-        // that may not have been sent, no appeal that does not exist.
+        // The email and the way to object have one sentence of their own
+        // (`testTheScreenSaysHowToObject`); nothing else speaks of either.
         for text in [AccountSuspensionText.title, AccountSuspensionText.body,
                      AccountSuspensionText.deletionCancelled,
                      AccountSuspensionText.deletionPending(erasesAt: Date(timeIntervalSince1970: 0))] {
             XCTAssertFalse(text.localizedCaseInsensitiveContains("имейл"), text)
             XCTAssertFalse(text.localizedCaseInsensitiveContains("обжал"), text)
         }
+    }
+
+    /// Where the reason went and whom to write to (agri-saas #3863). Never
+    /// what the server cannot make true: not that the email has already
+    /// arrived, not that a reply to it will be read, and no address of our
+    /// own, which only the contact page knows.
+    func testTheScreenSaysHowToObject() throws {
+        let text = AccountSuspensionText.objection
+        XCTAssertEqual(text,
+                       "Изпращаме причината на имейла, с който сте регистрирани. Ако смятате, че решението е грешно, "
+                       + "пишете ни на адреса от „Контакт“ и човек ще го прегледа отново.")
+        for claim in ["Изпратихме", "отговорете", "@", "обжал"] {
+            XCTAssertFalse(text.localizedCaseInsensitiveContains(claim), claim)
+        }
+
+        // The button is there whatever else the screen shows, and opens the
+        // public page: read from source, as the screen has no runtime seam.
+        let view = try source("Agrent/Auth/SuspendedView.swift")
+        XCTAssertTrue(view.contains("Text(Words.body)"), "positive control")
+        XCTAssertTrue(view.contains("Text(Words.objection)"))
+        assertMatches(view, #"Link\(destination: PolicyPage\.contact\.url\) \{\s*Label\(PolicyPage\.contact\.title"#,
+                      "nobody to write to")
+        XCTAssertEqual(PolicyPage.contact.url.path, "/dsa-contact")
+        let link = try XCTUnwrap(view.range(of: "Link(destination: PolicyPage.contact.url)"))
+        let signOut = try XCTUnwrap(view.range(of: "confirmingSignOut = true"), "positive control")
+        let between = view[link.upperBound..<signOut.lowerBound]
+        XCTAssertFalse(between.contains(".disabled("), "the way to object waits for something")
     }
 
     /// Before the cancel and after it, the same two facts: the deletion can
