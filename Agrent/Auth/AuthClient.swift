@@ -355,6 +355,10 @@ final class AuthClient: NSObject {
     /// the person may have meant another (`RelayAccountNotice`).
     var isNewRelayAccount: Bool { TokenStore.load()?.newRelayAccount == true }
 
+    /// «Вход с Apple» on this phone made this session, and with it the link in
+    /// the person's Apple account (`DeletionPendingView`).
+    var madeWithApple: Bool { TokenStore.load()?.appleUser != nil }
+
     /// The Apple requests waiting for an answer — for tests.
     var appleRequestsInFlight: Int { appleNonces.count }
 

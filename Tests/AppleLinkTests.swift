@@ -153,6 +153,18 @@ final class AppleLinkTests: XCTestCase {
         XCTAssertNil(Words.apple(nil, connected: false), "everybody is told about Apple by an older server")
     }
 
+    /// Signing in with Apple during the thirty days makes the link anew, so the
+    /// recovery screen says how to end it — to a session made with Apple only.
+    func testTheRecoveryScreenSaysTheLinkIsBack() throws {
+        XCTAssertTrue(AccountDeletionText.pendingApple.contains("Ако не възстановите профила"))
+        XCTAssertTrue(AccountDeletionText.pendingApple.hasSuffix("«Настройки» → Вашето име → «Вход с Apple» → Agrent."))
+        let view = try source("Agrent/Auth/DeletionPendingView.swift")
+        let asked = try XCTUnwrap(view.range(of: "if auth.madeWithApple {"), "said to everybody, or to nobody")
+        XCTAssertTrue(view[asked.upperBound...].prefix(80).contains("Text(Words.pendingApple)"))
+        XCTAssertTrue(try source("Agrent/Auth/AuthClient.swift")
+            .contains("var madeWithApple: Bool { TokenStore.load()?.appleUser != nil }"))
+    }
+
     // MARK: - A link ended in the Apple account
 
     private func pair(appleUser: String?) -> Tokens {

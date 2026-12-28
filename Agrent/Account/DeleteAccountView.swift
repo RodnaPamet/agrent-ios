@@ -266,6 +266,12 @@ enum AccountDeletionText {
     static let pendingPublicPage = "Ако публичната страница на Ваше стопанство е била свалена, отмяната не я връща "
         + "сама. Публикувайте я отново от редактора на публичния профил."
 
+    /// To a person who signed in with Apple to get here: the link is there again
+    /// whatever the deletion did to it. The web's `pendingApple`, with this
+    /// screen's own way back in it.
+    static let pendingApple = "Влязохте с Apple, затова връзката с Agrent във Вашия Apple акаунт е активна. "
+        + "Ако не възстановите профила, премахнете я сами: " + applePath
+
     /// The server's date, and what restoring does — including what it does
     /// not: the sessions the request ended stay ended.
     static func pending(erasesAt: Date?) -> String {
