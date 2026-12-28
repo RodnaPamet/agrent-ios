@@ -204,9 +204,11 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// it is rather than quote a message as if it were one.
     var name: String { counterparty?.label ?? DirectWords.untitled }
 
-    /// The newest message's text, under the name, from either server.
-    var preview: String? {
-        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+    /// The newest message's text, under the name, from either server. None is
+    /// a photo sent without words — or a deleted message, which the server
+    /// does not tell apart here.
+    var preview: String {
+        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return ChatWords.photo }
         return text
     }
 }
@@ -419,6 +421,13 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
         }
     }
 
+    /// «Видяно» under the one message it names, when that is mine and still
+    /// there. One on an older page not loaded yet has it nowhere.
+    func receipt(under message: DirectMessage) -> ReadReceipt? {
+        guard message.mine, !message.deleted, let readReceipt, readReceipt.messageID == message.id else { return nil }
+        return readReceipt
+    }
+
     /// The request is mine to answer.
     var awaitingMyAnswer: Bool { state == .request && !openedByMe }
 
@@ -437,7 +446,7 @@ struct DirectMessage: ChatMessage {
     /// The server stores a photograph with no caption as `body: null`
     /// (agri-saas P8.6), and a retracted message as `deletedAt` set — the two
     /// are different facts. Reading "no body" as "removed" showed every
-    /// photo-only message as «Съобщението е премахнато» and hid the sender's
+    /// photo-only message as removed and hid the sender's
     /// own retract control (#681).
     let deleted: Bool
     /// Who wrote it, as the server names them (agri-saas #3772); nil from an
@@ -463,6 +472,7 @@ struct DirectMessage: ChatMessage {
     /// the phone does not need their own name read back to them.
     var senderName: String? { mine ? nil : sender?.label }
     var isTombstone: Bool { deleted }
+    var tombstoneText: String { ChatWords.deleted }
 
     func tombstoned() -> DirectMessage {
         DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true, sender: sender)

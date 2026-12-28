@@ -41,7 +41,7 @@ struct WaitingMessageView: View {
 
     private var status: String {
         switch entry.state {
-        case .waiting: entry.mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting
+        case .waiting: entry.waitingFor
         case .sending: "Изпраща се…"
         case .failed(let why): why
         }

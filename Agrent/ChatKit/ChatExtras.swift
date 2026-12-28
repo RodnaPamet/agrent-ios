@@ -41,7 +41,7 @@ struct ChatQuote: Equatable, Sendable {
     init(author: String, mine: Bool, body: String?, deleted: Bool) {
         self.author = author
         self.mine = mine
-        text = deleted ? ChatWords.removed : (body.flatMap { $0.isEmpty ? nil : $0 } ?? ChatWords.photo)
+        text = deleted ? ChatWords.deleted : (body.flatMap { $0.isEmpty ? nil : $0 } ?? ChatWords.photo)
     }
 
     var heading: String { mine ? "Отговор на Ваше съобщение" : "Отговор на \(author)" }
@@ -86,7 +86,10 @@ struct ChatLinkCard: Equatable, Sendable {
         for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
             guard let range = Range(match.range, in: text), text[range].lowercased().hasPrefix("https://"),
                   let url = match.url, url.scheme?.lowercased() == "https", url.user() == nil, url.password() == nil,
-                  let host = url.host(), host.contains("."), url.absoluteString.utf16.count <= 2000
+                  let host = url.host(), host.contains("."), url.absoluteString.utf16.count <= 2000,
+                  // Of a longer one the detector may answer only the start,
+                  // which is another page.
+                  text[range.lowerBound...].prefix(while: { !$0.isWhitespace }).utf16.count <= 2000
             else { continue }
             return url.absoluteString
         }
@@ -108,8 +111,8 @@ struct ChatReaction: Equatable, Sendable, Identifiable {
     /// With a word each: a row that is an emoji alone has no name to say to
     /// Voice Control.
     static let offered: [(emoji: String, name: String)] = [
-        ("👍", "Харесвам"), ("❤️", "Сърце"), ("😄", "Усмивка"),
-        ("😮", "Изненада"), ("😢", "Тъга"), ("🙏", "Благодаря"),
+        ("👍", "Харесвам"), ("❤️", "Сърце"), ("😄", "Смях"),
+        ("😮", "Учудване"), ("😢", "Тъга"), ("🙏", "Благодаря"),
     ]
 
     /// One emoji written two ways: «❤» with and without the mark that asks
@@ -156,6 +159,9 @@ enum ChatWords {
     static let waiting = "Чака сигнал"
     static let resend = "Изпрати отново"
     static let deleteWaiting = "Изтрий"
+    /// The web's two words: Борса's for its threads, and the personal
+    /// conversations' own.
     static let removed = "Съобщението е премахнато"
+    static let deleted = "Съобщението е изтрито"
     static let photoUnreadable = "Снимката не може да бъде прочетена. Изберете друга."
 }

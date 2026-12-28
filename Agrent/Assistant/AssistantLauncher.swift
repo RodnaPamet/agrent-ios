@@ -11,6 +11,8 @@ struct AssistantLauncher: View {
     /// The bar tab this stack belongs to: the page the assistant is told
     /// the person is on. nil in a sheet's stack, which sends no page.
     let surface: AppSurface?
+    /// Told when the chat or its form covers the stack.
+    let chrome: BottomChrome
     /// On a page that has no ✨ of its own — Админ, «Машини» — only the way
     /// back to the chat that opened it (#909).
     var onlyAsWayBack = false
@@ -74,6 +76,8 @@ struct AssistantLauncher: View {
                                    onSaved: { store.markSaved(entry.id) },
                                    onWaiting: { store.markWaiting(entry.id) })
             }
+            .onChange(of: open || pending != nil || entry != nil) { _, over in chrome.isCovered = over }
+            .onDisappear { chrome.isCovered = false }
         }
     }
 
@@ -123,6 +127,10 @@ struct AssistantLauncher: View {
 final class BottomChrome {
     private var heights: [UUID: CGFloat] = [:]
 
+    /// The assistant is over this stack: a conversation under it is not
+    /// being read (`ChatEngine.covered`).
+    var isCovered = false
+
     var height: CGFloat { heights.values.reduce(0, +) }
 
     func report(_ id: UUID, _ height: CGFloat) {
@@ -169,7 +177,7 @@ extension View {
                     // the disc's is: the words grow to the left.
                     let centre = AssistantSpot.centre(under: spot.map { proxy[$0] },
                                                       in: proxy.size, bottomChrome: chrome.height)
-                    AssistantLauncher(surface: surface, onlyAsWayBack: onlyAsWayBack)
+                    AssistantLauncher(surface: surface, chrome: chrome, onlyAsWayBack: onlyAsWayBack)
                         .frame(width: proxy.size.width, alignment: .trailing)
                         .position(x: centre.x + AssistantSpot.diameter / 2 - proxy.size.width / 2, y: centre.y)
                 }

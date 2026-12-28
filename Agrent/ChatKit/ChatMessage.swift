@@ -34,6 +34,9 @@ protocol ChatMessage: Identifiable, Equatable, Sendable where ID == String {
     /// in the other party's scrollback where something they read used to be.
     var isTombstone: Bool { get }
 
+    /// What stands in its place, in the surface's own words.
+    var tombstoneText: String { get }
+
     /// This message as the tombstone the server sends for it after a
     /// retract — so a retract this phone made shows at once, where the
     /// message sits (`ChatConversation.tombstone`).
@@ -42,6 +45,7 @@ protocol ChatMessage: Identifiable, Equatable, Sendable where ID == String {
 
 extension ChatMessage {
     var extras: ChatExtras { ChatExtras() }
+    var tombstoneText: String { ChatWords.removed }
 
     /// The name to show, or nil for none — and then the caption says what
     /// the sender is to me instead (`MessageSpeaker.caption`). None, for

@@ -50,10 +50,10 @@ final class DirectConversationStore {
         chat.hooks = .init(
             newestPage: { [weak self] page in self?.answered = page.state },
             holding: { queue.isHolding(conversationID) },
-            keep: { [weak self] text, replyTo, key in
+            keep: { [weak self] text, replyTo, key, mayHaveArrived in
                 guard self?.keepsWithoutSignal == true else { return false }
                 queue.add(.init(conversationID: conversationID, text: text, replyTo: replyTo,
-                                farmSlug: transport.farmSlug, key: key, writtenAt: Date()))
+                                farmSlug: transport.farmSlug, key: key, writtenAt: Date(), mayHaveArrived: mayHaveArrived))
                 return true
             },
             markedRead: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) },
@@ -88,13 +88,7 @@ final class DirectConversationStore {
     func resend(_ entry: WaitingMessages.Entry) { queue.retry(entry.id) }
     func delete(_ entry: WaitingMessages.Entry) { queue.remove(entry.id) }
 
-    /// Under the one message it names, when that is mine, still there and on
-    /// screen. On an older page not loaded yet it shows nowhere.
-    func receipt(under message: DirectMessage) -> ReadReceipt? {
-        guard message.mine, !message.deleted, let receipt = page?.readReceipt,
-              receipt.messageID == message.id else { return nil }
-        return receipt
-    }
+    func receipt(under message: DirectMessage) -> ReadReceipt? { page?.receipt(under: message) }
 
     var state: DirectConversation.State? { answered ?? page?.state }
     var awaitingMyAnswer: Bool { state == .request && page?.openedByMe == false }
@@ -213,6 +207,7 @@ final class DirectConversationStore {
     func attach(_ photo: ChatPhotoDraft) {
         photoFailure = nil
         chat.reply(to: nil)
+        chat.nextIsAnotherMessage()
         self.photo = photo
     }
 
@@ -224,7 +219,7 @@ final class DirectConversationStore {
         }
         // What was read as a request does not count as seen: the server asks
         // for one more mark once it is accepted (agri-saas #3859).
-        if accept, isAccepted { await chat.markRead() }
+        if accept, isAccepted { await chat.markReadAgain() }
     }
 }
 

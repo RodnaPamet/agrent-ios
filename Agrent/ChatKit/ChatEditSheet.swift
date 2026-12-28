@@ -42,7 +42,9 @@ struct ChatEditSheet: View {
                         Text(counter.over ? "\(counter.text) — съобщението е твърде дълго" : counter.text)
                             .font(.footnote)
                             .foregroundStyle(counter.over ? Palette.error : Palette.secondaryText)
-                            .accessibilityLabel(counter.spoken)
+                            .accessibilityLabel(counter.over
+                                ? "\(counter.spoken). Съобщението е твърде дълго."
+                                : counter.spoken)
                     }
                 }
                 if let failure {

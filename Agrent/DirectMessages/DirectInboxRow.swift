@@ -20,12 +20,10 @@ struct DirectInboxRow: View {
                 CategoryChip(text: DirectWords.kind, foreground: Palette.Chip.neutralText,
                              background: Palette.Chip.neutralFill)
             }
-            if let preview = item.preview {
-                Text(preview)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineLimit(2)
-            }
+            Text(item.preview)
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+                .lineLimit(2)
             if item.awaitingMyAnswer == true {
                 Label(DirectWords.awaiting, systemImage: "person.badge.clock")
                     .font(.footnote)

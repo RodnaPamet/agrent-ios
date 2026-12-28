@@ -17,6 +17,11 @@ final class FakeChatTransport: ChatTransport, @unchecked Sendable {
     var sendErrors: [Error] = []
     var newestError: Error?
     private(set) var reads = 0
+    /// The newest message shown at each mark-read.
+    /// Locked: a test waits for one while the engine's loop makes it.
+    var marks: [Date?] { lock.withLock { made } }
+    private var made: [Date?] = []
+    private let lock = NSLock()
     private(set) var sends: [Send] = []
 
     func newest() async throws -> FakeChatPage {
@@ -31,7 +36,10 @@ final class FakeChatTransport: ChatTransport, @unchecked Sendable {
         return "m-sent"
     }
     func retract(messageID: String) async throws {}
-    func markRead(newestShown: Date?) async throws -> Date { newestShown ?? Date(timeIntervalSince1970: 0) }
+    func markRead(newestShown: Date?) async throws -> Date {
+        lock.withLock { made.append(newestShown) }
+        return newestShown ?? Date(timeIntervalSince1970: 0)
+    }
     func isUnavailable(_ error: Error) -> Bool { ConversationAvailability.isUnavailable(error) }
 }
 
@@ -173,9 +181,9 @@ final class ChatPhotoTests: XCTestCase {
         XCTAssertEqual(engine.sendFailure?.contains("няма да бъде получено два пъти"), false)
         XCTAssertEqual(engine.draft, "нивата", "the caption is kept")
 
-        XCTAssertTrue(ChatPolicy.photoOutcomeUnknown(URLError(.secureConnectionFailed)),
+        XCTAssertTrue(ChatPolicy.mayHaveArrived(URLError(.secureConnectionFailed)),
                       "a code nobody has looked at stays unknown")
-        XCTAssertFalse(ChatPolicy.photoOutcomeUnknown(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(ChatPolicy.mayHaveArrived(URLError(.notConnectedToInternet)))
         XCTAssertTrue(ChatPolicy.photoFailure(for: URLError(.notConnectedToInternet))
             .hasPrefix("Снимката не е изпратена."))
     }

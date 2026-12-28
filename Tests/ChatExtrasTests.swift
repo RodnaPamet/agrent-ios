@@ -108,7 +108,7 @@ final class ChatExtrasTests: XCTestCase {
         XCTAssertEqual(photo.extras.quote?.text, "Снимка")
         XCTAssertEqual(photo.extras.quote?.author, "Отсрещната страна", "an older server gives no name")
         let gone = try await message(#""replyTo":{"id":"m0","senderUserId":"them","body":null,"deleted":true}"#)
-        XCTAssertEqual(gone.extras.quote?.text, "Съобщението е премахнато")
+        XCTAssertEqual(gone.extras.quote?.text, "Съобщението е изтрито")
         let none = try await message(#""replyTo":null"#)
         XCTAssertNil(none.extras.quote)
     }

@@ -81,6 +81,13 @@ enum ChatPolicy {
     static let waitingUnknown = "Не е ясно дали съобщението е изпратено. Може да го изпратите отново, "
         + "няма да бъде получено два пъти."
 
+    static let sendUnknown = "Не е ясно дали съобщението е изпратено. Изпратете го отново — "
+        + "няма да бъде получено два пъти."
+
+    /// In its place once the quote or the photo in the field changed: the
+    /// next send is another message, with a key of its own or none.
+    static let earlierUnknown = "Не е ясно дали предишното съобщение е изпратено. Проверете дали е в разговора."
+
     /// The line under the composer after a send failed.
     ///
     /// When the outcome is unknown it says so, and says that pressing Send
@@ -90,18 +97,18 @@ enum ChatPolicy {
     /// support.
     static func sendFailure(for error: Error) -> String {
         if outcomeUnknown(error) {
-            return "Не е ясно дали съобщението е изпратено. Изпратете го отново — "
-                + "няма да бъде получено два пъти."
+            return sendUnknown
         }
         return "Съобщението не е изпратено. \(UserMessage.text(for: error))"
     }
 
-    /// Whether a photo that failed may be in the conversation all the same.
+    /// Whether a photo that failed, or a text about to wait for signal, may be
+    /// in the conversation all the same.
     ///
     /// Wider than `outcomeUnknown`: a photo carries no key, so a wrong «не е
     /// изпратена» costs a second copy in the other person's conversation.
     /// Only a request that certainly never left counts as not sent.
-    static func photoOutcomeUnknown(_ error: Error) -> Bool {
+    static func mayHaveArrived(_ error: Error) -> Bool {
         if let url = error as? URLError { return !WriteOutcome.neverSent(url) }
         return outcomeUnknown(error)
     }
@@ -109,7 +116,7 @@ enum ChatPolicy {
     /// The line under the composer after a photo failed. It never promises
     /// that a second send is safe — see `ChatEngine.sendPhoto`.
     static func photoFailure(for error: Error) -> String {
-        if photoOutcomeUnknown(error) {
+        if mayHaveArrived(error) {
             return "Не е ясно дали снимката е изпратена. Проверете дали е в разговора, "
                 + "преди да я изпратите отново."
         }

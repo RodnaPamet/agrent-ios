@@ -59,6 +59,9 @@ final class WaitingMessages {
 
         var id: String { key.value }
 
+        /// What it waits for, in words.
+        var waitingFor: String { mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting }
+
         /// As a message, for the bubble that shows it.
         var message: DirectMessage {
             DirectMessage(id: id, mine: true, body: text, createdAt: writtenAt,

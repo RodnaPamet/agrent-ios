@@ -38,9 +38,10 @@ final class ChatEngine<Transport: ChatTransport> {
         /// them rather than past them.
         var holding: @MainActor () -> Bool = { false }
         /// A text that never left the phone, with what it answers and the key
-        /// it was tried under. True when the surface keeps it, to send it
+        /// it was tried under, and whether an earlier try of it may have
+        /// arrived all the same. True when the surface keeps it, to send it
         /// later by itself; by default none does, and it stays in the field.
-        var keep: @MainActor (String, Message?, MessageSendKey) -> Bool = { _, _, _ in false }
+        var keep: @MainActor (String, Message?, MessageSendKey, _ mayHaveArrived: Bool) -> Bool = { _, _, _, _ in false }
         /// A mark-read the server accepted.
         var markedRead: @MainActor () -> Void = {}
         /// The conversation turned out not to be available (`unavailable`).
@@ -93,6 +94,8 @@ final class ChatEngine<Transport: ChatTransport> {
     private(set) var olderFailure: String?
 
     @ObservationIgnored private var sendKeys = MessageSendKeys()
+    /// The key of a send whose answer was lost, until it is known.
+    @ObservationIgnored private var unanswered: MessageSendKey?
     @ObservationIgnored private var readMarking = ReadMarking()
 
     /// On screen and the app active: a `run()` is going. A refetch that
@@ -104,7 +107,25 @@ final class ChatEngine<Transport: ChatTransport> {
     /// flag cleared by the old loop's `defer` would say "not visible" under
     /// a loop that is.
     @ObservationIgnored private var runningLoops = 0
-    private var isVisible: Bool { runningLoops > 0 }
+    private var isVisible: Bool { runningLoops > 0 && !covered }
+
+    /// Something of the screen's own is over the conversation: a photo, a
+    /// page, a sheet, the camera. It is still polled, so it is current when
+    /// it is seen again, but nothing under a sheet has been read — and the
+    /// other person is told «Видяно» by a mark (agri-saas #3859).
+    @ObservationIgnored var covered = false
+    /// Something arrived from someone else while nobody could see it: under
+    /// a sheet, or from a read that landed as the app went away.
+    @ObservationIgnored private var missed = false
+
+    /// The conversation is on screen again: one mark for what came under it,
+    /// or the first one if it was never made. `covered` is the screen's to
+    /// clear, at once: this may run after its next sheet is already up.
+    func uncovered() async {
+        guard conversation != nil, readMarking.shouldMark(fromSomeoneElse: missed, visible: isVisible) else { return }
+        missed = false
+        await markRead()
+    }
 
     init(threadID: String, transport: Transport) {
         self.threadID = threadID
@@ -154,7 +175,9 @@ final class ChatEngine<Transport: ChatTransport> {
         if var current = conversation {
             let arrival = current.mergeNewest(page)
             conversation = current
-            shouldMark = readMarking.shouldMark(after: arrival, visible: isVisible)
+            if !isVisible, arrival.fromSomeoneElse { missed = true }
+            shouldMark = readMarking.shouldMark(fromSomeoneElse: arrival.fromSomeoneElse || missed, visible: isVisible)
+            if shouldMark { missed = false }
         } else {
             conversation = ChatConversation(page)
             shouldMark = readMarking.shouldMarkAfterFirstLoad(visible: isVisible)
@@ -185,6 +208,13 @@ final class ChatEngine<Transport: ChatTransport> {
         return unavailable
     }
 
+    /// A mark the surface owes for what is already read: once a request is
+    /// accepted (agri-saas #3859). Later, when the messages are not in sight.
+    func markReadAgain() async {
+        guard isVisible else { missed = true; return }
+        await markRead()
+    }
+
     /// Mark read, and the interim race rule after it.
     ///
     /// FAILURES ARE SWALLOWED. The seam answers 501, and a mark that did not
@@ -195,7 +225,7 @@ final class ChatEngine<Transport: ChatTransport> {
     /// The refetch the rule asks for can itself bring a message from someone
     /// else and so mark again — bounded, because each round needs a message
     /// that was not there before.
-    func markRead() async {
+    private func markRead() async {
         let readAt: Date
         do {
             readAt = try await transport.markRead(newestShown: conversation?.newest?.createdAt)
@@ -272,6 +302,7 @@ final class ChatEngine<Transport: ChatTransport> {
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
+            if ChatPolicy.mayHaveArrived(error) { unanswered = key }
             if RateLimitPause.messages.absorb(error) { return }
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
@@ -282,7 +313,7 @@ final class ChatEngine<Transport: ChatTransport> {
     /// field is free. Felt as a success, as a «Готово» kept on the phone is:
     /// what the person did is done, and the message says that it waits.
     private func kept(_ text: String, under key: MessageSendKey) -> Bool {
-        guard hooks.keep(text, replyTo, key) else { return false }
+        guard hooks.keep(text, replyTo, key, unanswered == key) else { return false }
         sendKeys.delivered()
         replyTo = nil
         sendFailure = nil
@@ -297,6 +328,14 @@ final class ChatEngine<Transport: ChatTransport> {
         guard !sending, message?.id != replyTo?.id else { return }
         replyTo = message
         sendKeys.changed()
+        nextIsAnotherMessage()
+    }
+
+    /// What goes next is not the message whose answer was lost, by its quote
+    /// or its photo. So the line under the field may no longer say that
+    /// sending again is safe: that held for the same message only.
+    func nextIsAnotherMessage() {
+        if sendFailure == ChatPolicy.sendUnknown { sendFailure = ChatPolicy.earlierUnknown }
     }
 
     /// Send a photo, with what is in the field as its caption.
@@ -331,7 +370,7 @@ final class ChatEngine<Transport: ChatTransport> {
         } catch {
             sendFeedback.refused()
             if await confirmedUnavailable(after: error) { return }
-            if ChatPolicy.photoOutcomeUnknown(error) { await refresh() }
+            if ChatPolicy.mayHaveArrived(error) { await refresh() }
             if unavailable { return }
             sendFailure = ChatPolicy.photoFailure(for: error)
         }
