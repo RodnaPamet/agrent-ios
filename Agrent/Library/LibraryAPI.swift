@@ -84,6 +84,10 @@ struct Book: Decodable, Equatable, Sendable {
         let title: String
         /// The chapter's title in the original language, e.g. «始計第一».
         let originalTitle: String?
+        /// The language of `originalTitle` (BCP 47, e.g. `zh-Hant`), nil when
+        /// nobody has said it. Never the book's own `language`, which is the
+        /// translation's (agri-saas #3036).
+        var originalLocale: String? = nil
         let paragraphs: [String]
         var id: Int { number }
     }

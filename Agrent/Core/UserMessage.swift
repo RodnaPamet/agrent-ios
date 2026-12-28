@@ -1178,6 +1178,10 @@ enum UserMessage {
         // 2026-12-22): agri-saas #3792's `errors.*` at its merge 4ce82cb0e.
         "FARM_NOT_OWNED": "Не сте собственик на това стопанство, затова не можете да предадете собствеността му.",
         "HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане собственик: трябва да е активен член, който не е механизатор, не е спрян от груповата проверка на стопанството и чийто профил не е спрян или заявен за изтриване.",
+        // The same for an organisation (agri-saas #3797).
+        "ORG_NOT_ADMINISTERED": "Не сте администратор на тази организация, затова не можете да изберете нов администратор.",
+        "ORG_HANDOVER_CANDIDATE_INELIGIBLE": "Този човек не може да стане администратор: трябва да е член на организацията и профилът му да не е спрян или заявен за изтриване.",
+        "ORG_HANDOVER_INPUT_REQUIRED": "Изберете организация и нов администратор.",
         // Changing how one signs in (agri-saas #3872): the server catalogue's
         // `errors.*`. `RECENT_SIGN_IN_REQUIRED` is met by the two pages that
         // make such a change, which also offer the way (`SignInChangeRefusal`).
@@ -1262,6 +1266,7 @@ enum UserMessage {
         "INQUIRY_ACCEPT_REQUIRES_ACTIVE_LISTING": "Обявата вече не е активна — можете да откажете, но не да приемете.",
         "LISTING_EXPIRED": "Обявата е изтекла.",
         "LISTING_IS_YOUR_OWN": "Това е Вашата обява — не можете да изпратите запитване към нея.",
+        "INQUIRY_NOT_FOUND": "Запитването не беше намерено.",
         "INQUIRY_NOT_PENDING": "Запитването вече е обработено.",
         "THREAD_OWN_LISTING": "Не можете да започнете разговор по обява на Вашето стопанство.",
         // Said to whoever the server refuses: the person blocked, opening a

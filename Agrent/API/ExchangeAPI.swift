@@ -50,6 +50,8 @@ enum ExchangeAPI {
     /// A BARE ARRAY. Empty in production, so the element shape is unobserved.
     static var inquiriesPath: String { "\(base)/inquiries" }
 
+    static func inquiryPath(_ id: String) -> String { "\(inquiriesPath)/\(segment(id))" }
+
     /// Measured: the detail route returns a FLAT listing object, identical in
     /// shape to one row of the list — no envelope, no extra fields. So it
     /// decodes as `ExchangeListing` and needs no type of its own.
@@ -102,6 +104,16 @@ enum ExchangeAPI {
         let data = try await APIClient.shared.patchReturningData(listingPath(id), body: ["action": action])
         UsageEvents.note(action == .fulfil ? .listingFulfilled : .listingWithdrawn)
         return try await APIClient.shared.decode(data, as: ListingStatusChanged.self)
+    }
+
+    /// An interest in your own listing accepted or declined (#1002): `PATCH`
+    /// with `{action}`. No idempotency key: the route reads none, and a repeat
+    /// of an answer that took is refused as already answered.
+    ///
+    /// NOT EXERCISED: it tells another farm, and accepting gives each side the
+    /// other's contact. The first real press is the owner's.
+    static func respondToInquiry(_ id: String, _ answer: InterestAnswer) async throws {
+        _ = try await APIClient.shared.patchReturningData(inquiryPath(id), body: ["action": answer])
     }
 
     /// Your own listing, every field replaced (#478, agri-saas #2543):

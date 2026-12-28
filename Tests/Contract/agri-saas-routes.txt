@@ -14,6 +14,7 @@ live    documented   /api/account/channel-digest
 live    documented   /api/account/deletion
 live    documented   /api/account/deletion/farms
 live    documented   /api/account/deletion/handover
+live    documented   /api/account/deletion/org-handover
 live    documented   /api/account/epord-reminder
 live    documented   /api/account/export
 live    documented   /api/account/language

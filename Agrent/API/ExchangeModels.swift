@@ -271,17 +271,28 @@ struct OwnExchangeListing: Decodable, Equatable, Sendable, Identifiable {
 /// documents `ExchangeInquiry` in full (agrent-ios#182): `id`, `message`,
 /// `status` and `createdAt` required, `contactSharedAt` nullable. So those
 /// four are required here; `status` stays lenient, so a new status costs a
-/// label, not the row. `quantityTonnes` and `counterpartyContact` are not
-/// modelled: nothing shows them, and a contact is the last thing to keep in
-/// memory for no reason.
+/// label, not the row. `quantityTonnes` and `counterpartyContact` are shown on
+/// the listing's own screen (#1002): how much the person wants, and, once
+/// accepted, how to reach them. Neither is ever written to disk
+/// (`ExchangeAPI.withoutInquiries`).
 struct ExchangeInquiry: Decodable, Equatable, Sendable, Identifiable {
     let id: String
-    let status: ExchangeInquiryStatus
+    private(set) var status: ExchangeInquiryStatus
     let message: String
     let createdAt: Date
     let contactSharedAt: Date?
+    var quantityTonnes: String? = nil
+    var counterpartyContact: String? = nil
 
     var contactShared: Bool { contactSharedAt != nil }
+
+    /// The same interest with the answer the server has just taken, until it
+    /// is read again.
+    func answered(_ status: ExchangeInquiryStatus) -> ExchangeInquiry {
+        var copy = self
+        copy.status = status
+        return copy
+    }
 }
 
 
@@ -361,7 +372,7 @@ enum ExchangeInquiryStatus: String, CaseIterable, LenientDecodable, Sendable {
         switch self {
         case .pending: "Чака отговор"
         case .accepted: "Приета"
-        case .declined: "Отказана"
+        case .declined: "Отхвърлена"
         case .unknown: "—"
         }
     }

@@ -308,6 +308,9 @@ enum A11y {
         static let handOver = spokenNames("Предай собствеността", "Предай", "Hand over")
         static let farmHandover = spokenNames("Предай стопанствата си", "Стопанства", "Hand over farms")
         static let continueWithoutHandover = spokenNames("Продължи без предаване", "Продължи", "Continue")
+        static let makeAdmin = spokenNames("Направи администратор", "Администратор", "Make administrator")
+        static let orgHandover = spokenNames("Избери нов администратор", "Администратор", "Choose administrator")
+        static let continueWithoutAdmin = spokenNames("Продължи без нов администратор", "Продължи", "Continue")
         static let restoreAccount = spokenNames("Възстанови профила", "Restore account", "Restore profile")
         /// The suspended screen's cancel of the person's own deletion (#283).
         static let cancelDeletion = spokenNames("Отмени изтриването", "Cancel deletion", "Stop deletion")

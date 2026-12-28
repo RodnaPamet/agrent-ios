@@ -3118,3 +3118,25 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   not kept on the phone.
 - **Not compiled or seen on a phone when written:** the screens. The rules under
   them were run on Linux.
+
+### Matched — four follow-ups to the website (2026-12-28, #1002)
+
+- **An interest is answered on the offer** (agri-saas #2929). The alert about a
+  first interest opens your offer, which now shows its interests under the facts:
+  how much, the whole message, and «Приеми» / «Отхвърли», each behind a question.
+  Accepting says first that contacts are shared, and then shows the other side's.
+  «Приеми» needs an active offer; a reader sees the interests without buttons.
+  They come from `my-listings`, the only answer that carries them, read live and
+  never kept, and again when the app comes back to the open offer. After a lost
+  answer the list is read again and decides; one that could not be read says so,
+  with «Опитай пак». **NOT FIRED**: the first real answer is the owner's.
+- **Organisations before deleting the account** (agri-saas #3797), beside the farms:
+  one the person alone administers is named, and a member can be made an
+  administrator, in the web's words. The person stays one too. A code it waits for
+  belongs to some farm the server does not name, so the row says what to do and no
+  prompt opens; the recovery screen's step reads the list again each time it opens.
+  The phone's own word: «Избери нов администратор», when no farm is left. **NOT FIRED.**
+- **«Кога да Ви известяваме»** names the four new alerts, as the web does.
+- **A chapter's original title** carries its own language (agri-saas #3036), or none
+  when the server gives none. That VoiceOver changes voice for it is **unverified on
+  a phone**.

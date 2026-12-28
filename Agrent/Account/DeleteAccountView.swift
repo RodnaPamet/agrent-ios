@@ -35,8 +35,9 @@ import SwiftUI
 /// a way to hand it over (`FarmHandoverSections`). Not a step to pass: the
 /// request stays one tap away, and with a farm still unhanded the question
 /// says what that leaves behind and its button reads «Продължи без
-/// предаване». Unread or unknown, nothing is shown and the question is the
-/// ordinary one.
+/// предаване». An organisation only this person administers is the same, with
+/// its own words (agri-saas #3797). Unread or unknown, nothing is shown and
+/// the question is the ordinary one.
 ///
 /// ── Unsent work, said before the question (agri-saas #3796) ──
 ///
@@ -105,6 +106,11 @@ struct DeleteAccountView: View {
                             Task { await delete() }
                         }
                         .accessibilityInputLabels(A11y.Spoken.deleteAccount)
+                    } else if handover.unhandedShared.allSatisfy(\.isOrganization) {
+                        Button(OrgHandoverText.continueWithout, role: .destructive) {
+                            Task { await delete() }
+                        }
+                        .accessibilityInputLabels(A11y.Spoken.continueWithoutAdmin)
                     } else {
                         Button(FarmHandoverText.continueWithout, role: .destructive) {
                             Task { await delete() }
@@ -114,7 +120,7 @@ struct DeleteAccountView: View {
                     Button("Отказ", role: .cancel) {}
                         .accessibilityInputLabels(A11y.Spoken.cancel)
                 } message: {
-                    Text(Self.confirmMessage(leaving: handover.unhandedShared.map(\.farmName)))
+                    Text(Self.confirmMessage(leaving: handover.unhandedShared))
                 }
                 // As the web offers its sign-in link: signing in again shows
                 // which it was — the recovery screen if it was recorded.
@@ -153,9 +159,9 @@ struct DeleteAccountView: View {
     }
 
     /// The question's words: the ordinary ones, after a warning for each farm
-    /// left with nobody to run it.
-    nonisolated static func confirmMessage(leaving farms: [String]) -> String {
-        (farms.map(FarmHandoverText.warning) + [AccountDeletionText.confirmMessage]).joined(separator: " ")
+    /// or organisation left with nobody to run it.
+    nonisolated static func confirmMessage(leaving farms: [FarmHandoverAPI.Farm]) -> String {
+        (farms.map(\.warning) + [AccountDeletionText.confirmMessage]).joined(separator: " ")
     }
 
     /// Sent once, by `AuthClient`. If it landed, this phone's session is

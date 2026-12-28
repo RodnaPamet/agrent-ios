@@ -32,7 +32,8 @@ import SwiftUI
 /// A person who deleted without handing their farms over can still do it
 /// here while the deletion is pending: «Предай стопанствата си», shown only
 /// when the server names a farm this person alone owns that has other people
-/// in it. Nothing else of the app opens for it.
+/// in it, or an organisation only they administer. Nothing else of the app
+/// opens for it.
 struct DeletionPendingView: View {
     let erasesAt: Date?
     @State private var handover = FarmHandoverStore()
@@ -106,16 +107,18 @@ struct DeletionPendingView: View {
                         .accessibilityInputLabels(A11y.Spoken.restoreAccount)
                     }
 
-                    if !auth.cancelRefused, !(handover.farms ?? []).filter({ $0.otherActiveMembers > 0 }).isEmpty {
+                    if !auth.cancelRefused, !handover.shared.isEmpty {
                         Button {
                             handingOver = true
                         } label: {
-                            Label(FarmHandoverText.open, systemImage: "person.badge.key")
+                            Label(handover.opensOnlyOrganizations ? OrgHandoverText.open : FarmHandoverText.open,
+                                  systemImage: "person.badge.key")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                         .disabled(auth.cancellingDeletion)
-                        .accessibilityInputLabels(A11y.Spoken.farmHandover)
+                        .accessibilityInputLabels(handover.opensOnlyOrganizations ? A11y.Spoken.orgHandover
+                                                  : A11y.Spoken.farmHandover)
                     }
 
                     // The one question any Изход asks (`SignOutConfirmation`).

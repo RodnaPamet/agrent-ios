@@ -3731,6 +3731,9 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(active.waitForExistence(timeout: 15), "no active row in «Моите обяви»\n\(app.debugDescription)")
         active.tap()
         let withdraw = app.buttons["Оттегли"]
+        // The interests stand above it (#1002), and a list draws a row only
+        // near the screen.
+        if !withdraw.waitForExistence(timeout: 5) { app.swipeUp() }
         XCTAssertTrue(withdraw.waitForExistence(timeout: 10), "the listing offers no «Оттегли»\n\(app.debugDescription)")
         XCTAssertTrue(app.buttons["Изпълнена"].exists, "the listing offers no «Изпълнена»")
         // Below the fold, under the tab bar: the facts come first.

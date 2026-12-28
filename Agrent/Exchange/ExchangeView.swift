@@ -756,6 +756,9 @@ struct MyListingRow: View {
 
 struct InquiryRow: View {
     let inquiry: ExchangeInquiry
+    /// On the listing's own screen, where it is answered: the whole message,
+    /// and how much they want.
+    var isWhole = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -765,8 +768,13 @@ struct InquiryRow: View {
                 Text(BgDate.full(inquiry.createdAt))
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
             }
+            if isWhole, let tonnes = Exchange.tonnes(inquiry.quantityTonnes) {
+                Text("\(tonnes) т").font(.footnote)
+                    .accessibilityLabel(Exchange.spokenTonnes(inquiry.quantityTonnes) ?? tonnes)
+            }
             if !inquiry.message.isEmpty {
-                Text(inquiry.message).font(.footnote).foregroundStyle(Palette.secondaryText).lineLimit(3)
+                Text(inquiry.message).font(.footnote).foregroundStyle(Palette.secondaryText)
+                    .lineLimit(isWhole ? nil : 3)
             }
             // CONTACT DETAILS ARE WITHHELD UNTIL contactSharedAt IS SET, and
             // that withholding is the feature. A PENDING or DECLINED inquiry

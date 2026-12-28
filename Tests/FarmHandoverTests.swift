@@ -358,7 +358,9 @@ final class FarmHandoverTests: XCTestCase {
 
     func testTheConfirmationWarnsForEachFarmLeftBehind() {
         XCTAssertEqual(DeleteAccountView.confirmMessage(leaving: []), AccountDeletionText.confirmMessage)
-        XCTAssertEqual(DeleteAccountView.confirmMessage(leaving: ["Синтетична ферма"]),
+        let farm = FarmHandoverAPI.Farm(tenantSlug: "sintetichna", farmName: "Синтетична ферма",
+                                        otherActiveMembers: 1, candidates: [])
+        XCTAssertEqual(DeleteAccountView.confirmMessage(leaving: [farm]),
                        FarmHandoverText.warning("Синтетична ферма") + " " + AccountDeletionText.confirmMessage)
         // `farms.skipWarning` at 4ce82cb0e, word for word.
         XCTAssertEqual(FarmHandoverText.warning("Синтетична ферма"),

@@ -17,6 +17,7 @@
 /api/account/deletion
 /api/account/deletion/farms
 /api/account/deletion/handover
+/api/account/deletion/org-handover
 /api/account/epord-reminder
 /api/account/notification-preferences
 /api/account/passkeys
@@ -166,6 +167,7 @@
 /api/t/{tenantSlug}/documents/{id}/content
 /api/t/{tenantSlug}/documents/{id}/drive-copy
 /api/t/{tenantSlug}/exchange/inquiries
+/api/t/{tenantSlug}/exchange/inquiries/{inquiryId}
 /api/t/{tenantSlug}/exchange/listings
 /api/t/{tenantSlug}/exchange/listings/{listingId}
 /api/t/{tenantSlug}/exchange/listings/{listingId}/share
