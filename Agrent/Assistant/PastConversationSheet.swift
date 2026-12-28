@@ -27,7 +27,10 @@ struct PastConversationSheet: View {
     var body: some View {
         switch phase {
         case .loaded:
-            AssistantSheet(store: store, context: nil, open: open)
+            // A mechanisator reads it and does not go on with it (#915): from
+            // an earlier role the server would begin a new one under it, and
+            // with their flag off it refuses every question.
+            AssistantSheet(store: store, context: nil, open: open, onlyToRead: BottomTabsStore.shared.isOperator)
         case .loading:
             waiting {
                 ProgressView("Зареждане…").frame(maxWidth: .infinity, maxHeight: .infinity)

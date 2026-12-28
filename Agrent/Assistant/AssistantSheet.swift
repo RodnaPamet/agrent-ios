@@ -26,6 +26,8 @@ struct AssistantSheet: View {
     var incoming: IncomingFiles? = nil
     /// «Разговор» asked for from outside the app (#913), for the same sheet.
     var call: ConversationCall? = nil
+    /// No question is asked from here (`PastConversationSheet`).
+    var onlyToRead = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -141,13 +143,19 @@ struct AssistantSheet: View {
                     guard let page = store.pageToOpen, let turn = store.turns.last else { return }
                     store.pageTaken()
                     // Among the old ones they are choosing: the button stays.
-                    if !showingPast { openPage(page, from: turn.id) }
+                    // Nor on a mechanisator's one screen without the filter they
+                    // asked for (#915): the chat would close over the words
+                    // that say so.
+                    let unfiltered = router?.onOneScreen == true && ScreenAsk.leavesOut(page, onOneScreen: true)
+                    if !showingPast, !unfiltered { openPage(page, from: turn.id) }
                 }
             }
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .task(id: incoming?.waiting?.id) {
                 switch incoming?.take() {
+                // Never read for a mechanisator (#915): no form takes it.
+                case .success? where isOperator: attachment.refuse(AttachmentText.nothingToDo)
                 case .success(let file)?: await attachment.take(file, words: store.draft, person: person)
                 case .failure(let refusal)?: attachment.refuse(refusal.message)
                 case nil: break
@@ -192,7 +200,7 @@ struct AssistantSheet: View {
                 // only once something had been asked, and nobody found it.
                 ScreenAction(title: AssistantText.newConversation,
                              spoken: A11y.spokenNames(AssistantText.newConversation, "New conversation"),
-                             disabled: store.turns.isEmpty) {
+                             disabled: store.turns.isEmpty || onlyToRead) {
                     AnswerSpeaker.shared.stop()
                     store.newConversation()
                 }
@@ -397,9 +405,9 @@ struct AssistantSheet: View {
 
     @ViewBuilder
     private var composer: some View {
-        if let farm = store.otherFarm {
+        if let why = store.otherFarm.map(AssistantText.otherFarm) ?? (onlyToRead ? AssistantText.onlyToRead : nil) {
             // A question from here would begin a new one under the old words.
-            Text(AssistantText.otherFarm(farm))
+            Text(why)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

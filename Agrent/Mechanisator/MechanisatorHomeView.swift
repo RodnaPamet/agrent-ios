@@ -28,9 +28,9 @@ import SwiftUI
 struct MechanisatorHomeView: View {
     /// The one stack the router keeps for this screen: every route, a
     /// notification's task included, opens on it.
-    static let surface = AppSurface.tasks
+    nonisolated static let surface = AppSurface.tasks
     /// What their menu keeps that the assistant can open by name (#915).
-    static let inTheMenu: Set<AppSurface> = [.farmRisk]
+    nonisolated static let inTheMenu: Set<AppSurface> = [.farmRisk]
 
     var body: some View {
         RoutedStack {

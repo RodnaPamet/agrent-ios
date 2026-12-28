@@ -2755,11 +2755,13 @@ be read outdoors fails before any parity gap matters.
 - **Four things**: their own tasks, the map, risk and «Профил», in writing and
   by voice. The server refuses the rest, whatever the phone asks.
 - **On their one screen**: «Задачи» and «Карта» both open it, «Риск» opens
-  over it. It filters by nothing, so a filter asked for is said to be left out.
-- **A prepared note on a task** is the only form shown. No paper clip, and a
+  over it. It filters by nothing, so a filter asked for is said to be
+  left out, and such a page waits for a tap.
+- **A prepared comment on a task** is the only form shown. No paper clip, and a
   file sent from another app is refused with the reason.
 - **No «Минали разговори» in the chat**: one from an earlier role is not
   continued by the server. They stay in «Профил», to read or delete.
+  None is gone on with there either, so nothing is asked while the flag is off.
 - **No «Кратък анализ от Агрент» under a parcel's risk**: its question carries
   yields and treatments.
 - **Unverified**: a real answer on a phone.

@@ -211,7 +211,7 @@ struct MainTabView: View {
         guard asked != nil, incoming.waiting?.id == asked else { return }
         if offer == .yes, !tabs.isOperator { return router.openForFile() }
         incoming.forget()
-        whyNoPlace = offer == .unknown ? AttachmentText.noConnection : tabs.isOperator ? AttachmentText.notYourRole : AttachmentText.noAssistant
+        whyNoPlace = offer == .unknown ? AttachmentText.noConnection : tabs.isOperator ? AttachmentText.nothingToDo : AttachmentText.noAssistant
         noPlaceForFile = true
     }
 

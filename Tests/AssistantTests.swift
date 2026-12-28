@@ -460,7 +460,7 @@ final class AssistantTests: XCTestCase {
     // MARK: - Words
 
     func testEverySentenceIsBulgarian() {
-        var sentences = [AssistantText.intro, AssistantText.noAnswer, AssistantText.interrupted,
+        var sentences = [AssistantText.intro, AssistantText.introForOperator, AssistantText.onlyToRead, AssistantText.noAnswer, AssistantText.interrupted,
                          AssistantText.switchedOff, AssistantText.writing, AssistantText.reading("list_blocks")]
         sentences += ["ASSISTANT_NO_GROUNDING", "ASSISTANT_OUT_OF_SCOPE", "ASSISTANT_HIGH_STAKES_NEEDS_SOURCE",
                       "ASSISTANT_EGRESS_BLOCKED", "ASSISTANT_INPUT_REJECTED", "SOMETHING_NEW"].map(AssistantText.refusal)

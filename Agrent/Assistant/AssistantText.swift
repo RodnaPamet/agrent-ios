@@ -14,8 +14,11 @@ enum AssistantText {
     static let intro = "Отговарям от записите на стопанството: задачи, дневник, склад, разходи, риск и цени. "
         + "Подготвям и формите. Вие проверявате и записвате."
     /// A mechanisator's (#915).
-    static let introForOperator = "Казвам Ви какви задачи имате, отварям ги и подготвям бележка към тях. "
+    static let introForOperator = "Казвам Ви какви задачи имате, отварям ги и подготвям коментар към тях. "
         + "Отварям и картата и казвам какъв е рискът по полетата."
+
+    /// A past conversation, for a mechanisator (#915).
+    static let onlyToRead = "Този разговор е само за четене."
 
     // MARK: - While a turn runs
 
