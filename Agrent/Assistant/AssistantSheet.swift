@@ -40,8 +40,12 @@ struct AssistantSheet: View {
     @State private var attachment = AttachmentStore()
     /// Speaking instead of typing (#912).
     private var dictation: VoiceDictation { talk.dictation }
-    /// Hands-free: it listens again after each answer (#913).
-    @State private var talk = VoiceConversation()
+    /// Hands-free: it listens again after each answer (#913). The farm's, for
+    /// the farm's conversation, so that it goes on over a page an answer opens.
+    @Environment(VoiceConversation.self) private var farmTalk: VoiceConversation?
+    @Environment(AssistantStore.self) private var farmStore: AssistantStore?
+    /// For a conversation of the sheet's own: it ends with the sheet.
+    @State private var ownTalk = VoiceConversation()
     /// The question that was spoken, until its answer is read (#913).
     @State private var spokenTurn: UUID?
     @State private var people = CurrentUserStore.shared
@@ -61,7 +65,13 @@ struct AssistantSheet: View {
         AIConsentGate(settings: offersSettings ? $showingSettings : nil) { conversation }
             // Turned on or off there: the microphone and the voice follow at once.
             .sheet(isPresented: $showingSettings, onDismiss: { Task { await checkVoice() } }) { AssistantSettingsSheet() }
+            .onChange(of: webPage != nil) { _, up in talk.covered(byPage: up) }
+            .modifier(ConversationDriver(conversation: talk, store: store, isActive: !isFarms, page: { context }))
     }
+
+    /// `MainTabView` moves that one on, and this sheet its own.
+    private var isFarms: Bool { farmTalk != nil && farmStore === store }
+    private var talk: VoiceConversation { isFarms ? farmTalk ?? ownTalk : ownTalk }
 
     private var offersSettings: Bool {
         AssistantSettingsSheet.isOffered(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag), person: people.user)
@@ -202,11 +212,16 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingPast) { PastConversationsList(store: store) }
-        .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
+        .sheet(item: $webPage) { webSheet($0) }
         .sheet(isPresented: Bindable(dictation).asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
         .task {
             await checkVoice()
-            if call?.take() == true { await talk.start(calledWithVoiceOver: UIAccessibility.isVoiceOverRunning) }
+            if call?.take() == true { await talk.startForCall() }
+            // Asked for with the chat closed, and shown only over it.
+            if isFarms, talk.on, let page = store.pageToOpen, let turn = store.turns.last {
+                store.pageTaken()
+                openPage(page, from: turn.id)
+            }
         }
         .confirmationDialog(VoiceText.farmOffTitle, isPresented: Bindable(dictation).askingFarm, titleVisibility: .visible) {
             Button(VoiceText.farmOn) { Task { await dictation.enableForFarm() } }
@@ -214,10 +229,10 @@ struct AssistantSheet: View {
         } message: { Text(VoiceText.farmNote) }
         // The answer is whole, or there is none: a spoken question hears it.
         .onChange(of: store.asking) { _, asking in
-            if asking { talk.forgetWhy() } else if talk.on { goOn() } else { speakBack() }
-        }
-        .onChange(of: AnswerSpeaker.shared.speaking) { before, now in
-            if before != nil, now == nil { talk.stoppedSpeaking() }
+            if asking {
+                // Ended before the answer, a conversation's question still hears it.
+                if talk.on { spokenTurn = store.turns.last?.id }
+            } else if talk.on { spokenTurn = nil } else { speakBack() }
         }
         .sheet(isPresented: Bindable(talk).asking) { VoiceConsentSheet { Task { await talk.start() } } }
         // Wiped by hand: what is typed next was not spoken.
@@ -229,16 +244,17 @@ struct AssistantSheet: View {
         }
         .onChange(of: dictation.phase) { _, phase in
             if phase == .recording { AnswerSpeaker.shared.stop() }
-            talk.dictationFailed(phase)
         }
         // Nothing is listened to from the background, nor after the chat closed.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { talk.end(); dictation.cancel(); AnswerSpeaker.shared.stop() }
         }
         .onDisappear {
-            // Closed for a page, the answer is still heard over it; the ear is not left open.
-            if leavingForPage { talk.leave() } else { talk.end() }
-            dictation.cancel()
+            // Closed for a page, the farm's conversation goes on over it. One of
+            // the sheet's own has nowhere to go: its answer is heard to the end.
+            if leavingForPage, !isFarms { talk.leave() }
+            talk.chatClosed(forPage: leavingForPage && isFarms)
+            if !talk.on { dictation.cancel() }
             // Closed for a page it opened, it finishes what it was saying.
             if !leavingForPage { AnswerSpeaker.shared.stop() }
         }
@@ -248,6 +264,7 @@ struct AssistantSheet: View {
         .onAppear {
             leavingForPage = false
             held = nil
+            talk.chatOpened(from: context)
             store.cameBack()
         }
         // Put away by the person. Closed for a page, it goes on answering.
@@ -259,6 +276,16 @@ struct AssistantSheet: View {
             leavingForPage = true
             store.leftForPage()
         }
+    }
+
+    /// The conversation goes on under a page of the website. No way back in the
+    /// strip there: it would throw away what was filled in on the page.
+    private func webSheet(_ page: OpenedWebPage) -> some View {
+        VStack(spacing: 0) {
+            FarmWebPage(title: page.title, page: page.page)
+            ConversationUnderPage(conversation: talk, store: store)
+        }
+        .background(Palette.Surface.page)
     }
 
     private func checkVoice() async {
@@ -282,14 +309,7 @@ struct AssistantSheet: View {
             return
         }
         if router.waitsForAForm { held = turn }
-        switch opening {
-        case .surface(let surface):
-            ScreenAsk.shared.request(target.params, on: surface)
-            router.open(surface: surface)
-        case .route(let route): router.open(route)
-        case .page(let page): router.open(page: page)
-        case .cost: break // Shown above, over the conversation.
-        }
+        router.open(opening, params: target.params)
     }
 
     /// A link the person tapped: its screen, or the one record it names,
@@ -379,14 +399,7 @@ struct AssistantSheet: View {
     }
 
     private var isCovered: Bool {
-        webPage != nil || openedCost != nil || showingSoilGuide || showingSettings || showingPast || attachment.opened != nil
-    }
-
-    /// A conversation's answer, with what it prepared.
-    private func goOn() {
-        guard let turn = store.turns.last else { return talk.end() }
-        spokenTurn = nil
-        talk.answered(VoiceConversation.words(turn.aloud, prepared: turn.prepared.map(\.proposal)), turn: turn.id)
+        openedCost != nil || showingSoilGuide || showingSettings || showingPast || attachment.opened != nil
     }
 
     @ViewBuilder

@@ -30,7 +30,7 @@ struct AssistantComposer: View {
             }
             Group {
                 if conversation.on {
-                    ConversationBar(conversation: conversation, dictation: dictation, answering: answering)
+                    ConversationBar(conversation: conversation, answering: answering)
                 } else if dictation.busy { VoiceBar(dictation: dictation) } else { bar }
             }
             .padding(.horizontal, 4)
@@ -54,7 +54,8 @@ struct AssistantComposer: View {
         .padding(.bottom, 10)
         .background(Palette.Surface.page)
         .onChange(of: dictation.heard) {
-            guard let words = dictation.takeHeard(), conversation.isQuestion(words) else { return }
+            // A conversation asks for itself (`ConversationDriver`).
+            guard !conversation.on, let words = dictation.takeHeard() else { return }
             let goes = VoiceDictation.goesByItself(over: draft)
             draft = VoiceDictation.joined(draft, words)
             if goes { send() }
@@ -121,7 +122,7 @@ struct AssistantComposer: View {
                 .contentShape(Rectangle())
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityHint("Агрент слуша отново след всеки отговор")
+        .accessibilityHint("Агрент слуша отново след всеки отговор. С VoiceOver говорете след сигнала.")
         .accessibilityInputLabels(A11y.spokenNames(VoiceText.converse, "Разговор", "Conversation"))
     }
 

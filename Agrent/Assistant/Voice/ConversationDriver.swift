@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// Moves a conversation on: what was heard is asked, the answer is said, and the
+/// microphone opens after it (#913).
+///
+/// One for each conversation, and outside the chat for the farm's: the chat
+/// closes for a page an answer opens, and what comes next came to nobody. Two of
+/// them would each ask the same question.
+struct ConversationDriver: ViewModifier {
+    let conversation: VoiceConversation
+    let store: AssistantStore
+    var isActive = true
+    /// The page the person is on, once the chat has closed.
+    let page: @MainActor () -> AssistantPageContext?
+    /// Opens the page an answer asked for with the chat closed.
+    var openPage: @MainActor (AssistantScreenTarget) -> Void = { _ in }
+
+    @State private var speaker = AnswerSpeaker.shared
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var isWatched: Bool { isActive && conversation.isWatched }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: conversation.dictation.heard) {
+                guard isActive else { return }
+                conversation.ask(store, from: conversation.chatIsUp ? conversation.context : page())
+            }
+            .onChange(of: store.asking) { _, asking in
+                guard isActive else { return }
+                if asking { conversation.forgetWhy() } else { conversation.answerCame(store) }
+            }
+            .onChange(of: speaker.speaking) { before, now in
+                if isActive, before != nil, now == nil { conversation.stoppedSpeaking() }
+            }
+            .onChange(of: conversation.dictation.phase) { _, phase in
+                if isActive { conversation.dictationFailed(phase) }
+            }
+            // The chat opens its own while it is up.
+            .onChange(of: store.pageToOpen) {
+                guard isActive, conversation.on, !conversation.chatIsUp, let target = store.pageToOpen else { return }
+                openPage(target)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard isActive, phase == .background else { return }
+                conversation.end()
+                // Over a page the chat is not there to throw it away.
+                if conversation.outside { conversation.dictation.cancel() }
+            }
+            // Said once, however many screens draw the strip. In the chat its bar says it.
+            .onChange(of: conversation.trouble) { _, why in
+                if isActive, !conversation.chatIsUp, let why { AccessibilityNotification.Announcement(why).post() }
+            }
+            // The keyboard is over the strip.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                if isActive { conversation.endUnseen() }
+            }
+            .task(id: isWatched) { if isWatched { await watch() } }
+    }
+
+    /// Three looks in a row, for the time a sheet takes to open or close.
+    private func watch() async {
+        var missed = 0
+        while missed < 3 {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            missed = conversation.isSeen ? 0 : missed + 1
+        }
+        conversation.endUnseen()
+    }
+}
+
+extension AppRouter {
+    /// The page the person sees, for a question asked with the chat closed. None
+    /// over a menu's page, as from ✨ there (`OnScreen.page`).
+    var pageInSight: AssistantPageContext? {
+        menuSheet == nil && menuPage == nil ? OnScreen.shared.page(over: tab) : nil
+    }
+
+    /// The page an answer asked for with the chat closed. The website's pages and
+    /// an expense open over the chat, so it comes back for them and opens them
+    /// itself.
+    func openFromConversation(_ target: AssistantScreenTarget, store: AssistantStore) {
+        let isWeb = target.web.flatMap { FarmWebAddress.page($0, farm: FarmPath.openSlug) } != nil
+        if isWeb { return openForFile() }
+        guard target.unavailable(for: .current(self)) == nil, let opening = target.opening else { return store.pageTaken() }
+        if case .cost = opening { return openForFile() }
+        store.pageTaken()
+        store.leftForPage()
+        open(opening, params: target.params)
+    }
+
+    func open(_ opening: AssistantDestination.Opening, params: [String: String]) {
+        switch opening {
+        case .surface(let surface):
+            ScreenAsk.shared.request(params, on: surface)
+            open(surface: surface)
+        case .route(let route): open(route)
+        case .page(let page): open(page: page)
+        case .cost: break // Shown over the conversation.
+        }
+    }
+}

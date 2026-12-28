@@ -46,12 +46,11 @@ final class ConversationCallTests: XCTestCase {
     /// There is no button to be missing, so what stands in the way is said.
     func testAConversationThatCannotBeginSaysWhy() async {
         let talk = VoiceConversation(dictation: VoiceDictation())
-        await talk.start(calledWithVoiceOver: false)
+        await talk.startForCall()
         XCTAssertFalse(talk.on)
         XCTAssertEqual(talk.ended, VoiceText.noConversation)
-        await talk.start(calledWithVoiceOver: true)
-        XCTAssertEqual(talk.ended, VoiceText.noConversationOverVoiceOver)
-        for sentence in [VoiceText.noConversation, VoiceText.noConversationOverVoiceOver, AssistantText.notForYou,
+        for sentence in [VoiceText.noConversation, VoiceText.endedUnseen, VoiceText.endedWithWordsKept, VoiceText.notListening,
+                         VoiceText.endedByVoiceNote, AssistantText.notForYou,
                          AssistantText.noConnection, AttachmentText.noConnection] {
             XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
         }

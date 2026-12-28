@@ -178,6 +178,8 @@ struct MainTabView: View {
     /// same reason as the router: every farm's starts empty, and nobody
     /// reads the last person's.
     @State private var assistant = AssistantStore()
+    /// «Разговор» with it (#913), which goes on over the pages it opens.
+    @State private var talk = VoiceConversation()
     /// A file sent from another app (#911).
     @State private var incoming = IncomingFiles.shared
     @State private var noPlaceForFile = false
@@ -346,8 +348,15 @@ struct MainTabView: View {
         }
         .environment(router)
         .environment(assistant)
-        // Another farm, or signed out: an answer on its way is not wanted.
-        .onDisappear { assistant.stop() }
+        .environment(talk)
+        .modifier(ConversationDriver(conversation: talk, store: assistant, page: { router.pageInSight },
+                                     openPage: { router.openFromConversation($0, store: assistant) }))
+        // Another farm, or signed out: an answer on its way is not wanted, and
+        // nobody is listened to.
+        .onDisappear {
+            assistant.stop()
+            talk.end()
+        }
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on
         // the owner's word); a link this phone has no screen for is not

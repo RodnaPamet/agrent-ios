@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Agrent
 
@@ -76,7 +77,8 @@ final class VoiceConversationTests: XCTestCase {
         let awake: () -> [Bool]
     }
 
-    private func scene(answers: [Result<VoiceAPI.Transcript, any Error>] = [], agreed: Bool = true) async -> Scene {
+    private func scene(answers: [Result<VoiceAPI.Transcript, any Error>] = [], agreed: Bool = true, voiceOver: Bool = false,
+                       tone: @escaping @MainActor (ListeningTone) async -> Void = { _ in }) async -> Scene {
         let microphone = Microphone()
         var left = answers, awake: [Bool] = []
         let consent = VoiceConsent(
@@ -89,7 +91,8 @@ final class VoiceConversationTests: XCTestCase {
         // Its sound never comes, so it «speaks» until it is stopped.
         let speaker = AnswerSpeaker { _ in try await Task.sleep(for: .seconds(60)); return Data() }
         speaker.offer(true)
-        let talk = VoiceConversation(dictation: dictation, speaker: speaker, consent: consent, breath: .zero) { awake.append($0) }
+        let talk = VoiceConversation(dictation: dictation, speaker: speaker, consent: consent, breath: .zero,
+                                     voiceOver: { voiceOver }, tone: tone) { awake.append($0) }
         return Scene(microphone: microphone, talk: talk, speaker: speaker, awake: { awake })
     }
 
@@ -97,8 +100,7 @@ final class VoiceConversationTests: XCTestCase {
 
     func testItListensAsksSpeaksAndListensAgain() async {
         let s = await scene(answers: [said("Колко карбамид имам?")])
-        XCTAssertTrue(VoiceConversation.isOffered(dictation: s.talk.dictation, voiceOver: false))
-        XCTAssertFalse(VoiceConversation.isOffered(dictation: s.talk.dictation, voiceOver: true))
+        XCTAssertTrue(VoiceConversation.isOffered(dictation: s.talk.dictation))
         await s.talk.start()
         XCTAssertTrue(s.talk.on)
         XCTAssertEqual(s.talk.phase(answering: false), .listening)
@@ -198,6 +200,234 @@ final class VoiceConversationTests: XCTestCase {
         await s.talk.start()
         XCTAssertFalse(s.talk.on)
         XCTAssertEqual(s.awake(), [true, false])
+        XCTAssertEqual(s.talk.dictation.trouble, VoiceText.denied, "the chat says why")
+    }
+
+    // MARK: - Over a page
+
+    private func answering(_ text: String) -> AssistantStore {
+        AssistantStore(ask: { _ in
+            AsyncThrowingStream { stream in
+                stream.yield(.answer(text: text, links: [], proposal: nil, promotions: [], documents: [], open: nil, choices: [], proposals: []))
+                stream.yield(.done(truncatedAny: false, partialAny: false))
+                stream.finish()
+            }
+        }, keepAlive: AssistantKeepAlive(application: nil))
+    }
+
+    /// The page an answer opens closes the chat, and the next question is asked
+    /// and answered over it.
+    func testItGoesOnOverThePageAnAnswerOpened() async throws {
+        let s = await scene(answers: [said("Колко карбамид имам?")])
+        let store = answering("Имате 250 килограма.")
+        s.talk.chatOpened(from: .surface(.journal))
+        await s.talk.start()
+        XCTAssertFalse(s.talk.showsOutside, "the chat has its own bar")
+        s.talk.chatClosed(forPage: true)
+        XCTAssertTrue(s.talk.on)
+        XCTAssertTrue(s.talk.showsOutside)
+        XCTAssertEqual(s.microphone.state, .recording)
+
+        s.microphone.says()
+        await s.talk.dictation.settled()
+        s.talk.ask(store, from: .surface(.inventory))
+        XCTAssertEqual(store.turns.last?.question, "Колко карбамид имам?", "what was said is in the chat")
+        XCTAssertFalse(s.talk.dictation.dictated)
+        await store.settled()
+        s.talk.answerCame(store)
+        XCTAssertEqual(s.talk.phase(answering: false), .speaking)
+
+        // Back in the chat it is the same conversation.
+        s.talk.chatOpened(from: nil)
+        XCTAssertTrue(s.talk.on)
+        XCTAssertFalse(s.talk.showsOutside)
+        s.talk.chatClosed(forPage: false)
+        XCTAssertFalse(s.talk.on, "put away by the person")
+        XCTAssertEqual(s.microphone.state, .idle)
+    }
+
+    func testOneTapEndsItOverAPage() async {
+        let s = await scene()
+        await s.talk.start()
+        s.talk.chatClosed(forPage: true)
+        s.talk.end()
+        XCTAssertFalse(s.talk.showsOutside)
+        XCTAssertEqual(s.microphone.state, .idle)
+    }
+
+    /// Never listened to where nothing shows it.
+    func testHiddenByAFormOrTheKeyboardItEndsAndSaysSo() async {
+        let s = await scene()
+        s.talk.chatOpened(from: nil)
+        await s.talk.start()
+        s.talk.endUnseen()
+        XCTAssertTrue(s.talk.on, "in the chat its bar stands over the keyboard")
+        s.talk.chatClosed(forPage: true)
+        s.talk.endUnseen()
+        XCTAssertFalse(s.talk.on)
+        XCTAssertEqual(s.microphone.state, .idle)
+        XCTAssertEqual(s.talk.trouble, VoiceText.endedUnseen)
+        XCTAssertTrue(s.talk.showsOutside, "the reason stands where the strip was")
+        s.talk.putAway()
+        XCTAssertFalse(s.talk.showsOutside)
+    }
+
+    /// Over a page a lost signal is said there, and the words are kept.
+    func testALostSignalOverAPageIsSaidThere() async {
+        let s = await scene(answers: [.failure(URLError(.notConnectedToInternet))])
+        await s.talk.start()
+        s.talk.chatClosed(forPage: true)
+        s.microphone.says()
+        await s.talk.dictation.settled()
+        s.talk.dictationFailed(s.talk.dictation.phase)
+        XCTAssertTrue(s.talk.showsOutside)
+        XCTAssertNotNil(s.talk.trouble)
+        s.talk.putAway()
+        XCTAssertNotNil(s.microphone.sound(), "«Изпрати пак» is still in the chat")
+    }
+
+    func testAVoiceNoteEndsIt() async {
+        let s = await scene()
+        await s.talk.start()
+        NotificationCenter.default.post(name: VoiceNoteRecorder.begins, object: nil)
+        XCTAssertFalse(s.talk.on)
+        XCTAssertEqual(s.talk.ended, VoiceText.endedByVoiceNote)
+    }
+
+    /// Words begun by hand are neither sent nor lost.
+    func testWhatWasTypedStaysInTheField() async {
+        let s = await scene(answers: [said("А утре?")])
+        let store = answering("Нищо.")
+        store.draft = "Купи"
+        await s.talk.start()
+        s.microphone.says()
+        await s.talk.dictation.settled()
+        s.talk.ask(store, from: nil)
+        XCTAssertEqual(store.turns.last?.question, "А утре?")
+        XCTAssertEqual(store.draft, "Купи")
+        await store.settled()
+    }
+
+    // MARK: - Beside VoiceOver
+
+    func testVoiceOverIsWaitedForAndATonePrecedesTheMicrophone() async {
+        var order: [ListeningTone] = []
+        let s = await scene(voiceOver: true, tone: { order.append($0) })
+        await s.talk.start()
+        XCTAssertEqual(s.microphone.started, 0, "VoiceOver is saying where the tap has taken it")
+        XCTAssertEqual(s.talk.phase(answering: false), .soon)
+        await s.talk.settled()
+        XCTAssertEqual(order, [.opened])
+        XCTAssertEqual(s.microphone.started, 1)
+        s.talk.end()
+    }
+
+    /// What VoiceOver said into the microphone is never sent as the person's.
+    func testWhatVoiceOverSaidIsThrownAway() async {
+        let s = await scene(voiceOver: true)
+        await s.talk.start()
+        await s.talk.settled()
+        XCTAssertEqual(s.talk.phase(answering: false), .listening)
+        s.talk.voiceOverSpoke(characters: 0)
+        XCTAssertTrue(s.talk.on)
+        XCTAssertEqual(s.talk.phase(answering: false), .waiting)
+        XCTAssertEqual(s.microphone.state, .idle, "the recording is gone")
+        XCTAssertNil(s.talk.dictation.heard)
+        // The person's word opens it again.
+        s.talk.act()
+        await s.talk.settled()
+        XCTAssertEqual(s.microphone.started, 2)
+        XCTAssertEqual(s.talk.phase(answering: false), .listening)
+        s.talk.end()
+    }
+
+    /// A page being read is not waited out: nobody knows how long it is.
+    func testALongReadingLeavesItToThePerson() async {
+        let s = await scene(voiceOver: true)
+        await s.talk.start()
+        s.talk.voiceOverSpoke(characters: 900)
+        await s.talk.settled()
+        XCTAssertEqual(s.talk.phase(answering: false), .waiting)
+        XCTAssertEqual(s.microphone.started, 0)
+        s.talk.end()
+        XCTAssertGreaterThan(VoiceConversation.reading(100), VoiceConversation.reading(10))
+        XCTAssertEqual(VoiceConversation.reading(nil), VoiceConversation.reading(60))
+    }
+
+    /// An announcement that ends inside a longer reading does not shorten it.
+    func testAnAnnouncementsEndDoesNotCutTheWait() async {
+        let s = await scene(voiceOver: true)
+        await s.talk.start()
+        s.talk.voiceOverSpoke(characters: 900)
+        s.talk.voiceOverSpoke(characters: 0, moved: false)
+        await s.talk.settled()
+        XCTAssertEqual(s.microphone.started, 0)
+        XCTAssertEqual(s.talk.phase(answering: false), .waiting)
+        s.talk.end()
+    }
+
+    /// Closed while the server was being asked: it does not start after that.
+    func testAChatClosedBeforeItBeganStartsNothing() async {
+        let gate = AsyncStream<Void>.makeStream(), asked = AsyncStream<Void>.makeStream()
+        let microphone = Microphone()
+        let consent = VoiceConsent(read: {
+            asked.continuation.yield()
+            for await _ in gate.stream { break }
+            return VoiceConsentState(required: false, currentVersion: VoiceText.version, version: VoiceText.version)
+        }, write: { _ in throw URLError(.badURL) })
+        let talk = VoiceConversation(dictation: VoiceDictation(recorder: microphone, consent: consent),
+                                     consent: consent, voiceOver: { false }, keepsAwake: { _ in })
+        talk.chatOpened(from: nil)
+        let start = Task { await talk.start() }
+        for await _ in asked.stream { break }
+        talk.chatClosed(forPage: false)
+        gate.continuation.yield()
+        await start.value
+        XCTAssertFalse(talk.on)
+        XCTAssertEqual(microphone.started, 0)
+    }
+
+    func testTheStripLeavesTheWayBackFree() {
+        let size = CGSize(width: 393, height: 760)
+        let corner = AssistantSpot.Place(under: nil, in: size, bottomChrome: 49)
+        XCTAssertEqual(corner.trailing, AssistantSpot.edgeInset)
+        XCTAssertEqual(corner.bottom, 49 + AssistantSpot.bottomGap)
+        XCTAssertGreaterThan(corner.stripBottom, corner.bottom + AssistantSpot.diameter)
+        XCTAssertNil(corner.stripTop)
+        let spot = CGRect(x: 329, y: 120, width: 64, height: 64)
+        XCTAssertEqual(AssistantSpot.Place(under: spot, in: size, bottomChrome: 49).stripTop, spot.maxY + AssistantSpot.gapBelow)
+    }
+
+    func testWithoutVoiceOverNothingWaits() async {
+        let s = await scene(tone: { _ in XCTFail("no tone without VoiceOver") })
+        await s.talk.start()
+        s.talk.voiceOverSpoke(characters: 900)
+        XCTAssertEqual(s.talk.phase(answering: false), .listening)
+        s.talk.end()
+    }
+
+    func testTheToneIsAWaveFileShorterThanAWord() throws {
+        let sound = ListeningTone.opened.sound()
+        XCTAssertLessThan(ListeningTone.lasts, SpeechEnd.aWord)
+        XCTAssertEqual(try AVAudioPlayer(data: sound).duration, ListeningTone.lasts, accuracy: 0.01)
+    }
+
+    // MARK: - The wiring
+
+    /// Read from the source: one driver for the farm's conversation, held where
+    /// its questions are, and none of it hidden by a scroll.
+    func testTheTabsHoldItAndTheChatDoesNotDriveItTwice() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ path: String) throws -> String {
+            SignOutHygieneTests.code(try String(contentsOf: root.appendingPathComponent("Agrent/" + path), encoding: .utf8))
+        }
+        let app = try source("AgrentApp.swift")
+        XCTAssertTrue(app.contains("@State private var talk = VoiceConversation()"))
+        XCTAssertTrue(app.contains(".environment(talk)"))
+        XCTAssertTrue(app.contains("ConversationDriver(conversation: talk, store: assistant"))
+        XCTAssertTrue(app.contains("talk.end()"), "another farm, or signed out")
+        XCTAssertTrue(try source("Assistant/AssistantSheet.swift").contains("isActive: !isFarms"))
+        XCTAssertFalse(try source("Assistant/Voice/ConversationStrip.swift").contains("hidesWhileScrollingDown"))
     }
 
     /// What will be saved is said from the draft, and that saving is a tap.

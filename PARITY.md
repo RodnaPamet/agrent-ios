@@ -3001,6 +3001,18 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the press is the person's, as the tap is.
 - «Разговор» listens again by itself after each answer. The website has the
   microphone and no such loop.
+- **It goes on over the page an answer opens.** A strip in the place of «Назад към
+  разговора» says whether it listens, thinks or speaks; «Край» ends it, and the
+  words lead back to the chat. Where the strip cannot be seen (a form, the
+  keyboard) the conversation ends and says why. A form an answer prepared ends it
+  too.
+- **Beside VoiceOver** the microphone waits until VoiceOver has finished, and a
+  short tone says that it is open. If VoiceOver moves or an announcement ends
+  meanwhile, the recording is thrown away, a lower tone says so, and «Микрофон»
+  opens it again (or a double tap with two fingers while VoiceOver is on the strip).
+  iOS does not say when VoiceOver is talking, so the wait is by the length of what
+  it reads, and a banner it reads by itself may not be noticed. **Unverified on a
+  phone.**
 
 ### Matched — when each farm notifies the person (2026-12-26, #926)
 
