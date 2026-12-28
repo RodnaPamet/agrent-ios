@@ -85,6 +85,16 @@ final class AppRouter {
     /// The conversation, opened for a file that came from another app (#911),
     /// which `MainTabView` presents as a sheet of its own.
     var fileSheet: FileSheet?
+    /// The record form `MainTabView` opens after the file's sheet, from when
+    /// it is chosen: there is no moment between the two.
+    var recordFormIsUp = false
+
+    /// Whether one of the app's own top-level sheets hides a screen of this
+    /// bar tab. Never for one with no tab: it is INSIDE such a sheet, so the
+    /// sheet being up is how it is seen at all.
+    func covers(_ surface: AppSurface?) -> Bool {
+        surface != nil && (menuSheet != nil || menuPage != nil || fileSheet != nil || recordFormIsUp)
+    }
 
     private var selected: AppSurface
 

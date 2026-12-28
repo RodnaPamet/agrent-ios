@@ -328,6 +328,7 @@ struct MainTabView: View {
                                onSaved: { assistant.markSaved(entry.id) },
                                onWaiting: { assistant.markWaiting(entry.id) })
         }
+        .onChange(of: pendingEntry != nil || entry != nil) { _, up in router.recordFormIsUp = up }
         .alert(AttachmentText.fileFromElsewhere, isPresented: $noPlaceForFile) {
             Button("Затвори", role: .cancel) {}
         } message: {

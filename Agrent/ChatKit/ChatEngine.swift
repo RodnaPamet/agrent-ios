@@ -72,7 +72,13 @@ final class ChatEngine<Transport: ChatTransport> {
     /// not read it.
     private(set) var unavailable = false
 
-    var draft = ""
+    var draft = "" {
+        didSet {
+            // Emptied: what is typed next is another message, though it may
+            // be the same word.
+            if case .empty = MessageBody.validate(draft) { nextIsAnotherMessage() }
+        }
+    }
     private(set) var sending = false
     private(set) var sendFailure: String?
 
@@ -175,6 +181,7 @@ final class ChatEngine<Transport: ChatTransport> {
         if var current = conversation {
             let arrival = current.mergeNewest(page)
             conversation = current
+            settle(arrival.new)
             if !isVisible, arrival.fromSomeoneElse { missed = true }
             shouldMark = readMarking.shouldMark(fromSomeoneElse: arrival.fromSomeoneElse || missed, visible: isVisible)
             if shouldMark { missed = false }
@@ -322,19 +329,39 @@ final class ChatEngine<Transport: ChatTransport> {
         return true
     }
 
+    /// The message whose answer was lost is in the conversation after all, so
+    /// it is finished as its 201 would have: the field too, because its text
+    /// left there would go out again, now under a new key.
+    ///
+    /// Only by a message that has just arrived: the same word said last week
+    /// proves nothing. Not while a send is on its way, which has its own
+    /// answer. One whose text the server changed is not recognised, and keeps
+    /// its key, which is the safe side.
+    private func settle(_ new: [Message]) {
+        guard !sending, let lost = unanswered, let text = sendKeys.text(for: lost),
+              new.contains(where: { $0.mine && $0.body == text }) else { return }
+        unanswered = nil
+        sendKeys.delivered()
+        replyTo = nil
+        sendFailure = nil
+        draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+    }
+
     /// Answer this message with the next send, or none. Not while one is on
     /// its way: what it answers has already gone with it.
     func reply(to message: Message?) {
         guard !sending, message?.id != replyTo?.id else { return }
         replyTo = message
-        sendKeys.changed()
         nextIsAnotherMessage()
     }
 
     /// What goes next is not the message whose answer was lost, by its quote
-    /// or its photo. So the line under the field may no longer say that
+    /// or its photo, or because the field was emptied. So it gets a key of its
+    /// own — under the old one the server would answer it as a repeat and
+    /// store nothing — and the line under the field may no longer say that
     /// sending again is safe: that held for the same message only.
     func nextIsAnotherMessage() {
+        sendKeys.changed()
         if sendFailure == ChatPolicy.sendUnknown { sendFailure = ChatPolicy.earlierUnknown }
     }
 
@@ -359,6 +386,7 @@ final class ChatEngine<Transport: ChatTransport> {
         case .sendable(let text): caption = text
         case .tooLong: return
         }
+        nextIsAnotherMessage()
         sending = true
         sendFailure = nil
         defer { sending = false }

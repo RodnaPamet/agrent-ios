@@ -278,6 +278,52 @@ final class WaitingMessagesTests: XCTestCase {
         XCTAssertEqual(transport.marks.count, 3)
     }
 
+    /// «Добре», its answer lost, and later another «Добре»: a second message,
+    /// not a repeat the server would answer without storing it.
+    func testTheSameWordLaterIsAnotherMessage() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        transport.sendErrors = [URLError(.timedOut), URLError(.timedOut), URLError(.timedOut)]
+        engine.draft = "Добре"
+        await engine.send()
+        await engine.send()
+        XCTAssertEqual(transport.sends[0].key, transport.sends[1].key, "positive control: a retry keeps it")
+        engine.draft = " "
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.earlierUnknown)
+        engine.draft = "Добре"
+        await engine.send()
+        XCTAssertNotEqual(transport.sends[2].key, transport.sends[1].key)
+        engine.nextIsAnotherMessage()
+        await engine.send()
+        XCTAssertNotEqual(transport.sends[3].key, transport.sends[2].key, "a photo was attached in between")
+    }
+
+    /// The lost one shows up: finished as if answered. Its text left in the
+    /// field would be sent a second time.
+    func testAMessageThatArrivedAfterAllLeavesTheField() async {
+        func mine(_ id: String, _ second: TimeInterval) -> DirectMessage {
+            DirectMessage(id: id, mine: true, body: "Добре", createdAt: Date(timeIntervalSince1970: second))
+        }
+        let transport = FakeChatTransport()
+        transport.page.messages = [mine("old", 1)]
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        await engine.refresh()
+        transport.sendErrors = [URLError(.timedOut)]
+        engine.draft = "Добре"
+        await engine.send()
+        await engine.refresh()
+        XCTAssertEqual(engine.draft, "Добре", "the old one proves nothing")
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.sendUnknown)
+
+        transport.page.messages.append(mine("new", 2))
+        await engine.refresh()
+        XCTAssertEqual(engine.draft, "")
+        XCTAssertNil(engine.sendFailure)
+        engine.draft = "Добре"
+        await engine.send()
+        XCTAssertNotEqual(transport.sends.first?.key, transport.sends.last?.key)
+    }
+
     /// Борса keeps nothing: the text stays in the field, as before.
     func testASurfaceThatKeepsNothingIsUnchanged() async {
         let transport = FakeChatTransport()
