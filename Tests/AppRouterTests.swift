@@ -209,7 +209,7 @@ final class AppRouterTests: XCTestCase {
         router.menuPage = MenuPageSheet(page: .admin)
         XCTAssertTrue(router.covers(.exchange))
         router.menuPage = nil
-        router.fileSheet = FileSheet()
+        router.fileSheet = FileSheet(page: nil)
         XCTAssertTrue(router.covers(.exchange))
         router.fileSheet = nil
         router.recordFormIsUp = true
