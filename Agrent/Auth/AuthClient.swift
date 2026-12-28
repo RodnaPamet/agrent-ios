@@ -1168,7 +1168,7 @@ final class AuthClient: NSObject {
             return """
             Сървърът отхвърли адреса за връщане на това приложение. \
             Добавете \(Config.redirectURI) в NATIVE_AUTH_REDIRECT_ALLOWLIST \
-            на сървъра и го рестартирайте. Вижте README.
+            на сървъра и създайте контейнера наново.
             """
         }
         if case .server(let status, let code, let message) = error as? AuthError {
