@@ -72,8 +72,10 @@ struct ProfileView: View {
     @State private var digestOn = false
     /// «Видяно» (agri-saas #3859), in the same shape.
     @State private var receipts = ChannelDigestSwitch(on: true) { wanted in
+        let epoch = SessionEpoch.current
         let stored = try await ReadReceiptsAPI.set(wanted)
-        CurrentUserStore.shared.adoptReadReceipts(stored)
+        // Answered after Изход: not the next person's choice.
+        if SessionEpoch.isCurrent(epoch) { CurrentUserStore.shared.adoptReadReceipts(stored) }
         return stored
     }
     @State private var receiptsOn = true

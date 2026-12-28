@@ -183,6 +183,14 @@ struct ChatPhotoButton: View {
 
     var body: some View {
         Menu {
+            // One kept only in iCloud may never arrive without signal, and
+            // Send waits for it.
+            if preparing {
+                Button(ChatWords.removePhoto, systemImage: "xmark") {
+                    latest = nil
+                    preparing = false
+                }
+            }
             if CameraPicker.isAvailable {
                 Button("Снимай", systemImage: "camera") { photographing = true }
             }
