@@ -799,7 +799,9 @@ final class AuthClient: NSObject {
     /// another sign-in while it was out must not have THAT session ended by
     /// it (`SessionEpoch`, as `termsAccepted`). The app is kept alive for
     /// the request when it goes to the background — the answer is what ends
-    /// the session, and one lost to suspension strands dead tokens.
+    /// the session, and one lost to suspension strands dead tokens. Given back
+    /// when iOS's half minute is over (`AssistantKeepAlive`): with Apple's code
+    /// the request may wait longer than that, and iOS kills an app that keeps it.
     ///
     /// A request that lands and loses its answer revokes this phone's session
     /// all the same, and then any retry meets a refused refresh:
@@ -826,8 +828,9 @@ final class AuthClient: NSObject {
         var appleCode: String?
         if link?.asksApple == true { appleCode = await AppleCredential.deletionCode() }
         guard SessionEpoch.isCurrent(epoch) else { return }
-        let background = UIApplication.shared.beginBackgroundTask(withName: "account-deletion")
-        defer { UIApplication.shared.endBackgroundTask(background) }
+        let grace = AssistantKeepAlive()
+        grace.begin()
+        defer { grace.end() }
         do {
             let requested = try await AccountDeletionAPI.request(appleCode: appleCode)
             guard SessionEpoch.isCurrent(epoch) else { return }

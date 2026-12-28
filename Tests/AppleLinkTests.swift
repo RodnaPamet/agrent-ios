@@ -86,6 +86,22 @@ final class AppleLinkTests: XCTestCase {
         XCTAssertTrue(request.contains("postAllowedToThink("), "gives up before Apple has answered")
     }
 
+    /// That wait is longer than iOS lets an app run in the background, and an
+    /// app still holding its background task then is killed: the one used here
+    /// gives it back in time.
+    func testALongWaitInTheBackgroundIsNotKilled() throws {
+        let ask = try function("func requestAccountDeletion(", in: source("Agrent/Auth/AuthClient.swift"))
+        XCTAssertFalse(ask.contains("beginBackgroundTask("), "a background task nothing gives back in time")
+        let begun = try XCTUnwrap(ask.range(of: "grace.begin()"))
+        let ended = try XCTUnwrap(ask.range(of: "defer { grace.end() }"))
+        let sent = try XCTUnwrap(ask.range(of: "AccountDeletionAPI.request(appleCode: appleCode)"))
+        XCTAssertLessThan(begun.lowerBound, ended.lowerBound)
+        XCTAssertLessThan(ended.lowerBound, sent.lowerBound)
+        XCTAssertTrue(ask.contains("let grace = AssistantKeepAlive()"))
+        XCTAssertTrue(try source("Agrent/Assistant/AssistantKeepAlive.swift")
+            .contains("MainActor.assumeIsolated { self?.end() }"), "positive control: the grace ends by itself")
+    }
+
     // MARK: - What became of the link
 
     func testTheAnswerSaysWhatBecameOfTheLink() throws {
