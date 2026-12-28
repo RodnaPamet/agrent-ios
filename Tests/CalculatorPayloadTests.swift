@@ -353,9 +353,21 @@ final class PerAreaWordingTests: XCTestCase {
 
     /// An upper bound shown bare reads as measured.
     func testAnUpperBoundMarginSaysSo() {
-        XCTAssertEqual(perArea(margin: 12.5, uncertainty: .atMost).marginText(priceCurrency: nil), "най-много \(Num.text(12.5))")
-        XCTAssertEqual(perArea(margin: 12.5).marginText(priceCurrency: nil), Num.text(12.5))
+        XCTAssertEqual(perArea(margin: 12.5, uncertainty: .atMost).marginText(priceCurrency: "EUR"), "най-много 12,50 EUR")
+        XCTAssertEqual(perArea(margin: 12.5).marginText(priceCurrency: nil), "12,50")
         XCTAssertNil(perArea().marginText(priceCurrency: nil))
+    }
+
+    /// «Why only 120 dca?» (owner, 2026-12-28): land with no yield is named,
+    /// with the place to enter one (agri-saas #4082).
+    func testLandWithoutAYieldSaysWhereToEnterOne() throws {
+        let none = perArea(uncertainty: .refused, refusal: "NO_STANDING_CROP_AREA", areaDca: 0, costAreaDca: 324.78)
+        XCTAssertTrue(none.hasNoForecast)
+        XCTAssertEqual(none.yieldNote, "Очакваният добив се въвежда на сайта, в „Планиране“.")
+        let part = try XCTUnwrap(perArea(areaDca: 120, costAreaDca: 444.78).yieldNote)
+        XCTAssertTrue(part.hasPrefix("Реколтата и приходът са само за тях."), part)
+        XCTAssertNil(perArea(areaDca: 450, costAreaDca: 450).yieldNote)
+        XCTAssertNil(perArea(uncertainty: .refused, refusal: "NO_STANDING_CROP_VALUE", areaDca: 450, costAreaDca: 450).yieldNote)
     }
 
     func testAPartialMarginIsCalledUnderstated() {

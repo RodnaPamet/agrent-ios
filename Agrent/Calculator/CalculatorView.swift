@@ -556,7 +556,7 @@ struct CalculatorView: View {
                 ValueRow("Площ") {
                     Text("\(Num.text(figures.areaDca)) дка")
                 }
-                rateRows("Стойност / дка", figures.value, sayWithout: common == nil) { Num.text($0.perDca) }
+                rateRows(CalculatorWords.incomePerDca, figures.value, sayWithout: common == nil) { Money.text($0.perDca, $0.currency) }
                 if let common {
                     Text("Без: \(Self.cropNames(common))")
                         .font(.footnote)
@@ -569,7 +569,7 @@ struct CalculatorView: View {
         case .result:
             rateRows("Марж / дка", figures.margin, sayWithout: common == nil) {
                 // As a crop's own line: an upper bound is said to be one.
-                $0.atMost ? "най-много \(Num.text($0.perDca))" : Num.text($0.perDca)
+                $0.atMost ? "най-много \(Money.text($0.perDca, $0.currency))" : Money.text($0.perDca, $0.currency)
             }
         }
     }
@@ -657,6 +657,9 @@ struct CalculatorView: View {
         case .income:
             if !includingNet, row.netWorth != nil {
                 // Said on the fold's own line.
+            } else if row.nothingToValue {
+                // «0,00» would read as a harvest worth nothing; the note
+                // under «Площ» says what is missing.
             } else if let net = row.netWorth {
                 ValueRow("Нетна стойност") {
                     Text(Money.text(net, row.priceCurrency))
@@ -688,8 +691,16 @@ struct CalculatorView: View {
             if let refusal = row.perArea.refusalText {
                 RefusalNote(text: refusal)
             }
-            ValueRow("Очаквана реколта") {
-                Text("\(Num.text(row.expectedTonnes)) т")
+            if let note = row.perArea.yieldNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !row.perArea.hasNoForecast {
+                ValueRow("Очаквана реколта") {
+                    Text("\(Num.text(row.expectedTonnes)) т")
+                }
             }
             nationalYield(row.commodity)
             if let support = store.state.value?.support, let crop = support.crop(row.commodity) {
@@ -697,13 +708,14 @@ struct CalculatorView: View {
             }
 
             if let value = row.perArea.standingValuePerDca {
-                ValueRow("Стойност / дка") { Text(Num.text(value)) }
+                ValueRow(CalculatorWords.incomePerDca) { Text(Money.text(value, row.priceCurrency)) }
             }
             if let observed = row.priceObservedAt {
-                // A yyyy-mm-dd STRING, shown verbatim. Parsing it into a Date
-                // to reformat would be the trap this model exists to avoid.
+                // Kept as a string in the model; a day this cannot read is
+                // shown as it came.
                 ValueRow("Цена от") {
-                    Text(observed).foregroundStyle(Palette.secondaryText)
+                    Text(BgDate.parseISODay(observed).map(BgDate.full) ?? observed)
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
         case .costs:
@@ -968,7 +980,7 @@ struct CropFoldRow: View {
     let row: CalculatorRow
 
     private var name: String { CommodityName.canonical(row.commodity) ?? row.commodity }
-    private var value: String { row.netWorth.map { Money.text($0, row.priceCurrency) } ?? "—" }
+    private var value: String { (row.nothingToValue ? nil : row.netWorth).map { Money.text($0, row.priceCurrency) } ?? "—" }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -997,6 +1009,9 @@ enum CalculatorWords {
     /// #844: financial sections, not «Какво · Колко · Кога»): what the crops
     /// bring in, what they cost, what is left.
     static let income = "Приходи"
+    /// The expected harvest of one decare at the market price, before costs.
+    /// «Стойност / дка» said neither (owner, 2026-12-28, agri-saas #4082).
+    static let incomePerDca = "Очакван приход / дка"
     static let costs = "Разходи"
     static let result = "Резултат"
     static let farmTotal = "Общо за стопанството"
