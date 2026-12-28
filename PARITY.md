@@ -3140,3 +3140,10 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **A chapter's original title** carries its own language (agri-saas #3036), or none
   when the server gives none. That VoiceOver changes voice for it is **unverified on
   a phone**.
+
+### Matched — the registered name beside an ЕИК (2026-12-28, agri-saas #3862)
+
+- When the server names the company, the farm wizard says «Валиден ЕИК — {name}. Вашето ли е?» and «Да, това е моето стопанство» puts the name in the field. Without a name it says «Валиден ЕИК. Не можем да потвърдим името от регистъра.», as on the web, and goes on.
+- A name from the register goes away with its number, and with a change to «физическо лице». A name the person typed or changed stays. One over 120 characters is only shown.
+- The server does not say that a company is closed, so neither does the phone.
+- **Unverified:** the server has not sent a name to a phone yet.
