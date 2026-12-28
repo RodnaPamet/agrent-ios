@@ -21,6 +21,20 @@ final class FieldConclusionsTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(line.because[1].text).hasSuffix("карантинен срок. Парцели: Юг 1, Юг 2."))
     }
 
+    /// With a period missing the day is a «not before» (agri-saas #4060).
+    func testAMissingPeriodAllowsNoDay() async throws {
+        let day = BgDate.full(BgDate.parseISODay("2026-06-22")!)
+        let answer = try await read(#"{"code":"HARVEST_WAITS","from":"2026-06-22","periodUnknown":true,"because":[\#(spray)]},{"code":"PLAN_TOO_EARLY","planned":"2026-06-15","from":"2026-06-22","periodUnknown":true,"because":[\#(spray)]}"#)
+        XCTAssertEqual(answer.lines.count, 2)
+        for line in answer.lines {
+            XCTAssertTrue(line.text.lowercased().contains("не по-рано от \(day), и то след проверка на етикета".lowercased()), line.text)
+            XCTAssertFalse(line.text.contains("Възможно е от") || line.text.contains("Прибиране от"), line.text)
+            XCTAssertTrue(UserMessage.isBulgarianSentence(line.text), line.text)
+        }
+        let known = try await read(#"{"code":"HARVEST_WAITS","from":"2026-06-22","periodUnknown":false,"because":[\#(spray)]}"#)
+        XCTAssertTrue(known.lines[0].text.hasPrefix("Прибиране от \(day)"))
+    }
+
     func testTheRegistersFindingIsSaidInItsOwnUnit() async throws {
         let answer = try await read(#"{"code":"NOT_IN_REGISTER","findings":[{"code":"DOSE_ABOVE","limit":50,"unit":"ml-per-dca"}],"because":[\#(spray)]}"#)
         XCTAssertEqual(answer.lines[0].more, ["Най-високата разрешена доза за културата е 50 мл/дка."])

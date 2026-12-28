@@ -5,7 +5,8 @@ import SwiftUI
 /// saving is never stopped for it: the harvest has often happened already.
 struct WaitingPeriods: Decodable, Equatable, Sendable {
     /// `YYYY-MM-DD`: the first day every parcel asked about may be harvested, as
-    /// far as is recorded. nil when nothing is waiting.
+    /// far as is recorded. nil when nothing is waiting, and while a period is
+    /// `unknown`: the known days then say only «not before» (agri-saas #4060).
     let harvestFrom: String?
     let waiting: [Spray]
     /// Sprayed lately with no period recorded. Said; it is not permission.
@@ -28,14 +29,19 @@ struct WaitingPeriods: Decodable, Equatable, Sendable {
     init(joining parts: [WaitingPeriods]) {
         waiting = parts.flatMap(\.waiting)
         unknown = parts.flatMap(\.unknown)
-        harvestFrom = parts.compactMap(\.harvestFrom).max()
+        harvestFrom = unknown.isEmpty ? parts.compactMap(\.harvestFrom).max() : nil
     }
 
     var saysSomething: Bool { !waiting.isEmpty || !unknown.isEmpty }
 
     var title: String {
-        guard let day = Self.dayEnding(harvestFrom) else { return "Няма записан карантинен срок" }
-        return "Карантинният срок не е изтекъл. Прибиране от \(day)"
+        // From the sprays and not from `harvestFrom`: an older server gives a day
+        // there with a period missing beside it.
+        guard let from = waiting.compactMap(\.harvestFrom).max() else { return "Няма записан карантинен срок" }
+        guard unknown.isEmpty else {
+            return "Карантинният срок не е изтекъл. Не по-рано от \(Self.day(from) ?? from), а за друго пръскане няма записан срок."
+        }
+        return "Карантинният срок не е изтекъл. Прибиране от \(Self.dayEnding(from) ?? "\(from).")"
     }
 
     var lines: [String] { (waiting + unknown).map(Self.line) }
@@ -48,7 +54,7 @@ struct WaitingPeriods: Decodable, Equatable, Sendable {
         guard let days = spray.periodDays, let from = dayEnding(spray.harvestFrom) else {
             return "\(sprayed), е без записан карантинен срок. Проверете етикета. \(parcels)"
         }
-        return "\(sprayed): \(Plural.bg(days, "ден", "дни")) карантинен срок, може да се прибира от \(from) \(parcels)"
+        return "\(sprayed): \(Plural.bg(days, "ден", "дни")) карантинен срок, не по-рано от \(from) \(parcels)"
     }
 
     /// Closing its sentence: the year's «г.» is the full stop.
