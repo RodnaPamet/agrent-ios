@@ -426,6 +426,25 @@ final class NotificationReplyTests: XCTestCase {
 
     // MARK: - The app's own wiring
 
+    /// UIKit stops the app when it is called back off the main thread, and
+    /// does nothing for it any more when it is called back too early.
+    func testIOSIsToldOnceOnTheMainThreadAfterTheWork() async {
+        @MainActor final class Seen { var worked = false }
+        let seen = Seen()
+        // Resumed twice, a checked continuation stops the test.
+        await withCheckedContinuation { told in
+            PushAppDelegate.finish({
+                XCTAssertTrue(Thread.isMainThread)
+                XCTAssertTrue(MainActor.assumeIsolated { seen.worked }, "told before it was over")
+                told.resume()
+            }, after: {
+                // Leaves the main thread, as a send does.
+                await Task.detached { try? await Task.sleep(for: .milliseconds(20)) }.value
+                seen.worked = true
+            })
+        }
+    }
+
     /// iOS's response cannot be made in a test, so these read the source.
     func testTheDelegateRegistersTheCategoryAndSendsNothingItself() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -440,7 +459,11 @@ final class NotificationReplyTests: XCTestCase {
                       "a launch in the background registers it too")
         XCTAssertTrue(delegate.contains("PushInbox.shared.receive(link: link)"), "a tap opens as before")
         XCTAssertTrue(delegate.contains("await NotificationReply.handle("), "awaited, so iOS is told when it is over")
-        XCTAssertFalse(delegate.contains("Task {"), "nothing outlives the return")
+        let received = try XCTUnwrap(delegate.range(of: "didReceive response: UNNotificationResponse"))
+        XCTAssertTrue(delegate[received.upperBound...].hasPrefix(",\n        withCompletionHandler completionHandler:"),
+                      "the async form calls iOS back off the main thread, which stops the app")
+        XCTAssertTrue(delegate.contains("Self.finish(completionHandler)"))
+        XCTAssertEqual(delegate.components(separatedBy: "Task {").count, 2, "only the one that calls iOS back")
 
         let reply = try source("Agrent/DirectMessages/NotificationReply.swift")
         XCTAssertTrue(reply.contains("queue.send(entry)"), "positive control")
