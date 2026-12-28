@@ -21,6 +21,12 @@ enum ChannelsAPI {
     static let flag = "social.channels"
 
     static let listPath = "/api/social/channels"
+    /// The directory. With a farm (agri-saas #3858) the server also marks the
+    /// channels that suit it: a crop it grows, the region its blocks are in.
+    static func directoryPath(farm: String?) -> String {
+        guard let farm, !farm.isEmpty else { return listPath }
+        return "\(listPath)?tenantSlug=\(URLEscape.queryValue(farm))"
+    }
     static func feedPath(_ channelID: String, before: Date? = nil, beforeID: String? = nil, limit: Int = 50) -> String {
         "\(listPath)/\(URLEscape.segment(channelID))?limit=\(limit)" + page(before: before, id: beforeID)
     }
@@ -53,6 +59,14 @@ enum ChannelsAPI {
         "/api/social/channel-posts/\(URLEscape.segment(postID))/attachment"
     }
 
+    /// Who «@» may name (agri-saas #3858): members of this channel with a
+    /// published name, at most eight, never the member list.
+    static func mentionablePath(_ channelID: String, query: String) -> String {
+        "\(listPath)/\(URLEscape.segment(channelID))/mentionable?q=\(URLEscape.queryValue(query))"
+    }
+    /// «Полезно» on a post or a reply: PUT says it, DELETE takes it back.
+    static func helpfulPath(_ postID: String) -> String { "/api/social/channel-posts/\(URLEscape.segment(postID))/helpful" }
+
     /// The page cursor: the server's own ISO instant, percent-escaped (`+`
     /// and `:` in a query).
     static func cursor(_ date: Date) -> String {
@@ -77,9 +91,23 @@ enum ChannelsAPI {
 
     static let maxBody = 4000
 
-    static func channels() async throws -> [Channel] {
-        let data = try await APIClient.shared.data(for: listPath)
-        return try await APIClient.shared.decode(data, as: ChannelList.self).channels
+    static func channels() async throws -> [Channel] { try await directory().channels }
+
+    static func directory(farm: String? = nil) async throws -> ChannelDirectory {
+        let data = try await APIClient.shared.data(for: directoryPath(farm: farm))
+        return try await APIClient.shared.decode(data, as: ChannelDirectory.self)
+    }
+
+    static func mentionable(_ channelID: String, query: String) async throws -> [Mentionable] {
+        struct People: Decodable, Sendable { let people: [Mentionable] }
+        let data = try await APIClient.shared.data(for: mentionablePath(channelID, query: query))
+        return try await APIClient.shared.decode(data, as: People.self).people
+    }
+
+    struct Mentionable: Decodable, Identifiable, Equatable, Sendable {
+        let userId: String
+        let displayName: String
+        var id: String { userId }
     }
 
     static func feed(_ channelID: String, before: Date? = nil, beforeID: String? = nil) async throws -> ChannelPage {
@@ -103,12 +131,16 @@ enum ChannelsAPI {
         /// `POST` or `QUESTION`; the server refuses `CARD`.
         let kind: String
         let tenantSlug: String?
+        /// The people the text still names (`ChannelMentions.ids`), at most
+        /// five; nil when it names nobody.
+        var mentionUserIds: [String]? = nil
     }
 
     struct NewReply: Encodable, Sendable {
         let body: String
         let alsoToChannel: Bool
         let tenantSlug: String?
+        var mentionUserIds: [String]? = nil
     }
 
     /// `idempotencyKey` belongs to the COMPOSED message, minted once by the
@@ -127,6 +159,17 @@ enum ChannelsAPI {
         _ = try await APIClient.shared.putReturningData(resolvedPath(postID), body: ["resolved": resolved])
     }
 
+    /// The post's count and mine as the server has them after a press, given
+    /// or taken back: both answer with them. NOT FIRED from tests, CI or
+    /// A11yShots.
+    static func setHelpful(_ postID: String, _ helpful: Bool) async throws -> ChannelPost.Helpful {
+        let path = helpfulPath(postID)
+        let data = try await helpful
+            ? APIClient.shared.putReturningData(path, body: EmptyBody())
+            : APIClient.shared.deleteReturningData(path)
+        return try await APIClient.shared.decode(data, as: ChannelPost.Helpful.self)
+    }
+
     /// My own post or reply (agri-saas #3876). The author's alone, 204 again
     /// when it was already gone, and with no way back: `ChannelPostRemoval`
     /// waits out «Отмени» first. NOT FIRED against production.
@@ -140,14 +183,18 @@ enum ChannelsAPI {
     /// retried upload whose first answer was lost returns the first post
     /// instead of publishing the photo or recording twice (agri-saas #3195).
     /// NOT FIRED from tests, CI or A11yShots.
-    static func postMedia(_ channelID: String, _ media: ChannelMedia, caption: String,
-                          idempotencyKey: String) async throws {
+    static func postMedia(_ channelID: String, _ media: ChannelMedia, mentioning: [String], caption: String,
+                          tenantSlug: String?, idempotencyKey: String) async throws {
         var fields: [String: String] = [:]
+        // The farm it is made as, as in `NewPost`: without it the post names no farm.
+        if let tenantSlug { fields["tenantSlug"] = tenantSlug }
         if !caption.isEmpty { fields["body"] = caption }
         if let durationMs = media.durationMs { fields["durationMs"] = String(durationMs) }
         _ = try await APIClient.shared.postMultipart(
             mediaPath(channelID), file: media.data, fileName: media.fileName, mimeType: media.mimeType,
-            fields: fields, fileField: media.field, idempotencyKey: idempotencyKey)
+            // One field for each person: the route reads them all by one name.
+            fields: fields, repeated: mentioning.map { (name: "mentionUserIds", value: $0) },
+            fileField: media.field, idempotencyKey: idempotencyKey)
     }
 
     static func post(_ postID: String) async throws -> PostLookup {
@@ -315,16 +362,25 @@ struct Channel: Decodable, Identifiable, Equatable, Hashable, Sendable {
     let memberCount: Int?
     let slowModeSeconds: Int?
     /// The caller's own membership.
-    let joined: Bool
+    var joined: Bool
     /// Shown, so a ban is never a silent refusal.
     let banned: Bool
     /// Joined channels only, once the server writes a read cursor.
     let unreadCount: Int?
     /// Mention and reply pushes switched off (#601). Nil when not joined.
     let muted: Bool?
+    /// It suits the farm the list was asked for (`directoryPath`). Offered,
+    /// never joined for the person.
+    var suggested = false
+    /// Closed by a moderator: read by its members, written in by nobody. The
+    /// directory leaves such a channel out (`ChannelDirectory.closed`).
+    var closed = false
+
+    /// Whether this person may write here, or say «Полезно», now.
+    var mayWrite: Bool { joined && !banned && !closed }
 
     private enum CodingKeys: String, CodingKey {
-        case id, key, nameBg, memberCount, slowModeSeconds, joined, banned, unreadCount, muted
+        case id, key, nameBg, memberCount, slowModeSeconds, joined, banned, unreadCount, muted, suggested
     }
     init(id: String, key: String, nameBg: String, memberCount: Int?, slowModeSeconds: Int?, joined: Bool, banned: Bool,
          unreadCount: Int? = nil, muted: Bool? = nil) {
@@ -349,6 +405,7 @@ struct Channel: Decodable, Identifiable, Equatable, Hashable, Sendable {
         banned = (try? c.decodeIfPresent(Bool.self, forKey: .banned)) ?? false
         unreadCount = try? c.decodeIfPresent(Int.self, forKey: .unreadCount)
         muted = try? c.decodeIfPresent(Bool.self, forKey: .muted)
+        suggested = (try? c.decodeIfPresent(Bool.self, forKey: .suggested)) ?? false
     }
 }
 
@@ -363,7 +420,7 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
     /// Retracted, removed or hidden: one state, by design (a disclosure
     /// rule), and the body is empty. Never told apart.
     let deleted: Bool
-    let resolvedAt: Date?
+    var resolvedAt: Date?
     let replyCount: Int
     /// Name and farm (owner: name + farm; agri-saas #2989). Either half can
     /// be missing: the name is the person's PUBLISHED display name, and the
@@ -391,6 +448,15 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
         let durationMs: Int?
 
         var isVoice: Bool { mime?.hasPrefix("audio/") == true || durationMs != nil }
+    }
+
+    /// How many members found it useful, and whether I did (agri-saas #3858).
+    /// Nobody on a hidden post, and on a server that does not send it yet.
+    var helpful = Helpful()
+
+    struct Helpful: Decodable, Equatable, Hashable, Sendable {
+        var count = 0
+        var mine = false
     }
 
     /// A machine-written card (P9.4, #629): its kind and FACTS, the words
@@ -477,7 +543,7 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
     var isQuestion: Bool { kind == "QUESTION" }
 
     private enum CodingKeys: String, CodingKey {
-        case id, authorUserId, body, kind, createdAt, deleted, resolvedAt, replyCount, author, attachment, card
+        case id, authorUserId, body, kind, createdAt, deleted, resolvedAt, replyCount, author, attachment, card, helpful
     }
     init(id: String, authorUserId: String, body: String, kind: String, createdAt: Date, deleted: Bool,
          resolvedAt: Date?, replyCount: Int, author: Author? = nil, attachment: Attachment? = nil) {
@@ -506,6 +572,7 @@ struct ChannelPost: Decodable, Identifiable, Equatable, Hashable, Sendable {
         // A removed post serves no bytes, so it carries no attachment here.
         attachment = deleted ? nil : (try? c.decodeIfPresent(Attachment.self, forKey: .attachment)) ?? nil
         card = deleted ? nil : (try? c.decodeIfPresent(CardWire.self, forKey: .card))?.card
+        helpful = deleted ? Helpful() : (try? c.decodeIfPresent(Helpful.self, forKey: .helpful)) ?? Helpful()
     }
 }
 
@@ -613,12 +680,33 @@ struct ChannelPage: Decodable, Equatable, Sendable {
     }
 }
 
-private struct ChannelList: Decodable {
+/// `GET /channels`: the directory, and apart from it the closed channels this
+/// person is a member of. Those are in no list on screen: a link, a search
+/// result or «За Вас» leads to one, and it still has a name to show.
+struct ChannelDirectory: Decodable, Equatable, Sendable {
     let channels: [Channel]
-    private enum CodingKeys: String, CodingKey { case channels }
+    let closed: [Channel]
+
+    func channel(_ id: String) -> Channel? {
+        channels.first { $0.id == id } ?? closed.first { $0.id == id }
+    }
+
+    private struct Closed: Decodable, Sendable {
+        let id: String
+        let key: String
+        let nameBg: String
+        let banned: Bool?
+    }
+    private enum CodingKeys: String, CodingKey { case channels, closed }
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         channels = ((try? c.decode([ChannelLossy<Channel>].self, forKey: .channels)) ?? []).compactMap(\.value)
+        closed = ((try? c.decode([ChannelLossy<Closed>].self, forKey: .closed)) ?? []).compactMap(\.value).map {
+            var channel = Channel(id: $0.id, key: $0.key, nameBg: $0.nameBg, memberCount: nil, slowModeSeconds: nil,
+                                  joined: true, banned: $0.banned ?? false)
+            channel.closed = true
+            return channel
+        }
     }
 }
 

@@ -27,7 +27,7 @@ struct ChannelsView: View {
             }
                 .inlineTitle("Канали")
                 .navigationDestination(for: Channel.self) { ChannelFeedView(channel: $0) { Task { await load() } }.floatingBack() }
-                .navigationDestination(for: ChannelPost.self) { ChannelThreadView(parent: $0).floatingBack() }
+                .navigationDestination(for: ChannelThreadLink.self) { ChannelThreadView($0).floatingBack() }
                 .navigationDestination(for: ForYouView.Destination.self) { _ in ForYouView().floatingBack() }
                 .navigationDestination(for: ChannelsAPI.SearchHit.self) { hit in
                     ChannelLinkView(channelID: hit.channelId, postID: hit.post.id)
@@ -157,7 +157,8 @@ struct ChannelsView: View {
     private func load() async {
         let epoch = SessionEpoch.current
         do {
-            let channels = try await ChannelsAPI.channels()
+            // For the open farm: the server marks what suits it.
+            let channels = try await ChannelsAPI.directory(farm: FarmPath.openSlug).channels
             state = .loaded(channels, .fresh)
             unread.apply(channels, asOf: epoch)
         } catch {
@@ -197,6 +198,10 @@ struct ChannelFeedView: View {
     @State private var confirmingBlock = false
     @State private var removal = ChannelPostRemoval.shared
     @State private var deleting: ChannelPost?
+    /// «Цени днес», in a channel about something with a price.
+    @State private var price: ChannelPrice?
+    @State private var tabs = BottomTabsStore.shared
+    @Environment(AppRouter.self) private var router: AppRouter?
 
     static let refresh: Duration = .seconds(30)
 
@@ -207,9 +212,19 @@ struct ChannelFeedView: View {
         _muted = State(initialValue: channel.muted ?? false)
     }
 
+    /// The channel with my membership as it is now.
+    private var current: Channel {
+        var now = channel
+        now.joined = joined
+        return now
+    }
+
     var body: some View {
         List {
-            if !joined || channel.banned {
+            if let price {
+                Section { ChannelPriceRow(price: price, onOpen: openTrends) }.pageRow()
+            }
+            if !current.mayWrite {
                 Section { membershipNote }.pageRow()
             }
             if let failure {
@@ -235,10 +250,10 @@ struct ChannelFeedView: View {
                     let post = removal.shown(held)
                     // The post as it came, so «Отмени» on the thread's own
                     // screen has its words to bring back.
-                    NavigationLink(value: held) { ChannelPostRow(post: post) }
+                    NavigationLink(value: ChannelThreadLink(post: held, channel: current)) { ChannelPostRow(post: post) }
                         .disabled(post.deleted && post.replyCount == 0)
-                        .contextMenu { safetyItems(post) }
-                        .accessibilityActions { safetyItems(post) }
+                        .contextMenu { rowItems(post) }
+                        .accessibilityActions { rowItems(post) }
                 }
                 if hasMore {
                     Button("По-стари публикации") { Task { await loadOlder() } }
@@ -251,7 +266,7 @@ struct ChannelFeedView: View {
         .pageBackground()
         .inlineTitle(channel.nameBg)
         .toolbar {
-            if joined, !channel.banned {
+            if current.mayWrite {
                 ToolbarItem(placement: .secondaryAction) {
                     // Pushes for mentions of me and replies to me (#601);
                     // the feed itself is unchanged.
@@ -276,7 +291,11 @@ struct ChannelFeedView: View {
         }
         .refreshable { await PullToRefresh.bounded { await loadNewest() } }
         .task { await loadNewest() }
-        .onAppear { UsageEvents.shared.screen(.channelFeed) }
+        .task { await loadPrice() }
+        .onAppear {
+            UsageEvents.shared.screen(.channelFeed)
+            ChannelHelpful.shared.clearRefusal()
+        }
         // A mention or reply here, said by the live stream (#605).
         .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
             guard let frame = note.object as? LiveUpdates.Frame, frame.kind == .channel, frame.id == channel.id else { return }
@@ -311,10 +330,8 @@ struct ChannelFeedView: View {
 
     @ViewBuilder
     private var membershipNote: some View {
-        if channel.banned {
-            Text("Нямате право да публикувате в този канал.")
-                .font(.subheadline)
-                .foregroundStyle(Palette.secondaryText)
+        if channel.closed || channel.banned {
+            ChannelStandingNote(channel: channel)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Всеки може да чете канала. За да публикувате, се присъединете.")
@@ -326,6 +343,35 @@ struct ChannelFeedView: View {
                     .disabled(changing)
                     .accessibilityInputLabels(A11y.spokenNames("Присъедини се", "Join"))
             }
+        }
+    }
+
+    @ViewBuilder
+    private func rowItems(_ post: ChannelPost) -> some View {
+        ChannelHelpfulItem(post: post, mayWrite: current.mayWrite)
+        safetyItems(post)
+    }
+
+    /// «Тенденции» on this channel's crop, for a person who may open it.
+    private var openTrends: (() -> Void)? {
+        guard let priced = ChannelPrice.priced(channel.key), tabs.permitted.contains(.trends), let router else { return nil }
+        return {
+            TrendsFocus.shared.request(priced)
+            router.open(surface: .trends)
+        }
+    }
+
+    /// Nothing is shown while it loads, when there is none, and when the farm
+    /// may not see prices: a price is beside the feed, never instead of it.
+    private func loadPrice() async {
+        guard let priced = ChannelPrice.priced(channel.key) else { return }
+        do {
+            let data = try await APIClient.shared.data(for: TrendsAPI.pricesPath(priced, range: .month3))
+            price = ChannelPrice(try await APIClient.shared.decode(data, as: PricesResponse.self))
+        } catch APIClient.APIError.http(let status, _, _, _, _) where status == 403 {
+            price = nil
+        } catch {
+            // A dated price already shown stays.
         }
     }
 
@@ -369,7 +415,7 @@ struct ChannelFeedView: View {
     /// shows something newer than it last marked (#597). A member only; a
     /// failure leaves the badge as it was, for the next open to clear.
     private func markRead() async {
-        guard joined, !channel.banned, let newest = posts.first?.createdAt,
+        guard current.mayWrite, let newest = posts.first?.createdAt,
               markedThrough.map({ newest > $0 }) ?? true else { return }
         do {
             try await ChannelsAPI.markRead(channel.id)
@@ -419,6 +465,26 @@ struct ChannelFeedView: View {
     }
 }
 
+/// Why a member may not write here: the channel is closed, or a moderator
+/// banned this person from it. A ban says where its reason went and how to ask
+/// for a review (the contact page, as a suspended account's screen offers).
+struct ChannelStandingNote: View {
+    let channel: Channel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(channel.closed ? ChannelWords.closedHere : ChannelWords.bannedHere)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if channel.banned, !channel.closed {
+                Link(ChannelWords.bannedAppeal, destination: PolicyPage.contact.url)
+                    .accessibilityInputLabels(A11y.spokenNames(ChannelWords.bannedAppeal, "Преразглеждане", "Review"))
+            }
+        }
+        .font(.subheadline)
+    }
+}
+
 /// A post in a feed or a thread: who, when, its kind, the text, its replies.
 struct ChannelPostRow: View {
     let post: ChannelPost
@@ -426,7 +492,10 @@ struct ChannelPostRow: View {
     /// says only that there is one, since a control inside a row that opens
     /// the thread would fight the row's own tap.
     var showsMedia = false
+    /// Banned from the channel: the server refuses its photos and recordings.
+    var banned = false
     @State private var people = CurrentUserStore.shared
+    @State private var helpful = ChannelHelpful.shared
     @State private var removal = ChannelPostRemoval.shared
     /// «Отвори» on a listing card opens the listing on this stack.
     @Environment(\.pushRoute) private var pushRoute
@@ -462,7 +531,7 @@ struct ChannelPostRow: View {
                 }
                 if let attachment = post.attachment {
                     if showsMedia {
-                        ChannelAttachmentView(postID: post.id, attachment: attachment)
+                        ChannelAttachmentView(postID: post.id, attachment: attachment, banned: banned)
                     } else {
                         Label(ChannelWords.attachment(attachment),
                               systemImage: attachment.isVoice ? "waveform" : "photo")
@@ -473,6 +542,16 @@ struct ChannelPostRow: View {
             }
             if let replies = ChannelWords.replies(post.replyCount) {
                 Text(replies).font(.caption).foregroundStyle(Palette.Gold.text)
+            }
+            // The thread's own screen has the button (`ChannelHelpfulControl`).
+            if !showsMedia, !post.deleted {
+                let useful = helpful.now(post).count
+                if useful > 0 {
+                    Text(ChannelWords.helpfulCount(useful)).font(.caption).foregroundStyle(Palette.secondaryText)
+                }
+                if let refusal = helpful.refusal, refusal.postID == post.id {
+                    Text(refusal.text).font(.caption).foregroundStyle(Palette.error)
+                }
             }
         }
         .padding(.vertical, 3)

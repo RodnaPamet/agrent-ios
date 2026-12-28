@@ -17,6 +17,21 @@ final class FarmNotificationsTests: XCTestCase {
         XCTAssertNil(read.choice, "a choice this build has no name for is not taken for another")
     }
 
+    /// The four alerts of agri-saas #2929 are named where they are chosen
+    /// (#1002), and said to be left out of the once-a-day one.
+    func testTheWordsNameTheNewAlerts() {
+        for alert in ["съобщение в „Борса“", "интерес към Ваша обява", "изтича договор за наем",
+                      "срок за доставка на зърно"] {
+            XCTAssertTrue(API.Delivery.immediate.help.contains(alert), alert)
+        }
+        for alert in ["договори за наем", "срокове за доставка", "известията от „Борса“"] {
+            XCTAssertTrue(API.Delivery.daily.help.contains(alert), alert)
+        }
+        for delivery in [API.Delivery.immediate, .daily, .off] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(delivery.help), delivery.help)
+        }
+    }
+
     func testAChoiceIsShownAtOnceAndOnlyForItsFarm() async {
         var sent: [API.Choice] = []
         let store = FarmNotificationsStore(read: { [self.farm("a", "IMMEDIATE"), self.farm("b", "IMMEDIATE")] },

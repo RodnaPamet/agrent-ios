@@ -35,6 +35,25 @@ final class LibraryTests: XCTestCase {
                        "Превод: Agrent.\n\nИзмислен текст за изпитване, без истински източник.\n\nСвободен за използване.")
     }
 
+    /// The original title carries its own language (agri-saas #3036), and
+    /// none when the server gives none: never the translation's.
+    func testAnOriginalTitleIsMarkedWithItsLanguage() async throws {
+        let book = try await LibraryAPI.decodeBook(fixture("library-book"))
+        let marked = try XCTUnwrap(BookWords.original(book.chapters[0]))
+        XCTAssertEqual(String(marked.characters), "第一")
+        XCTAssertEqual(marked.languageIdentifier, "zh-Hant")
+        let unmarked = try XCTUnwrap(BookWords.original(book.chapters[1]))
+        XCTAssertEqual(String(unmarked.characters), "第二")
+        XCTAssertNil(unmarked.languageIdentifier, "no language given, none claimed")
+        let untitled = Book.Chapter(number: 3, title: "Трета глава", originalTitle: nil, paragraphs: [])
+        XCTAssertNil(BookWords.original(untitled))
+        // The screen shows that text, not the bare string.
+        let screen = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Agrent/Library/InspirationView.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains("struct ChapterView"), "positive control")
+        XCTAssertTrue(screen.contains("if let original = BookWords.original(chapter) {"))
+    }
+
     func testABadChapterCostsOnlyItself() async throws {
         let book = try await LibraryAPI.decodeBook(Data(#"""
         {"slug":"x","title":"X","chapters":[{"number":1,"title":"A","paragraphs":["a"]},{"title":"no number"}]}

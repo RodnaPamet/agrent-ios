@@ -177,7 +177,7 @@ struct ChapterView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             // The house heading: gold, and a heading to VoiceOver.
                             SectionTitle("Глава \(chapter.number). \(chapter.title)", font: .title2.weight(.semibold))
-                            if let original = chapter.originalTitle {
+                            if let original = BookWords.original(chapter) {
                                 Text(original).font(.subheadline).foregroundStyle(Palette.secondaryText)
                             }
                         }
@@ -222,5 +222,16 @@ enum BookWords {
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n\n")
+    }
+
+    /// A chapter's original title, marked with its own language so VoiceOver
+    /// can read it in that language's voice (agri-saas #3036). With no
+    /// language given it is marked with none: the book's `language` is the
+    /// translation's, and a guess would be read wrong.
+    static func original(_ chapter: Book.Chapter) -> AttributedString? {
+        guard let title = chapter.originalTitle else { return nil }
+        var line = AttributedString(title)
+        if let locale = chapter.originalLocale, !locale.isEmpty { line.languageIdentifier = locale }
+        return line
     }
 }

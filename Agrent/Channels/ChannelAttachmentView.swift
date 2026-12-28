@@ -11,6 +11,8 @@ import SwiftUI
 struct ChannelAttachmentView: View {
     let postID: String
     let attachment: ChannelPost.Attachment
+    /// Banned from this channel: refused for that, and not for want of joining.
+    var banned = false
 
     /// A voice note's bytes. A photo is decoded once, as it arrives, down to
     /// what the screen shows: a small file can hold a very large picture, and
@@ -36,7 +38,7 @@ struct ChannelAttachmentView: View {
             } else if unreadable {
                 note("Снимката не може да бъде показана.")
             } else if refused {
-                note(VoiceNoteWords.membersOnly)
+                note(banned ? ChannelWords.attachmentBanned : VoiceNoteWords.membersOnly)
             } else if failed {
                 note(attachment.isVoice ? "Записът не можа да бъде зареден." : "Снимката не можа да бъде заредена.")
             } else {

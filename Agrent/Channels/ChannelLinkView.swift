@@ -27,7 +27,7 @@ struct ChannelLinkView: View {
             case .loaded(let opened, _):
                 if let opened {
                     if let post = opened.post {
-                        ChannelThreadView(parent: post)
+                        ChannelThreadView(ChannelThreadLink(post: post, channel: opened.channel))
                     } else {
                         ChannelFeedView(channel: opened.channel) {}
                     }
@@ -38,13 +38,14 @@ struct ChannelLinkView: View {
             }
         }
         // The feed's posts open their threads on whichever stack this is on.
-        .navigationDestination(for: ChannelPost.self) { ChannelThreadView(parent: $0).floatingBack() }
+        .navigationDestination(for: ChannelThreadLink.self) { ChannelThreadView($0).floatingBack() }
         .task { if state.value == nil { await load() } }
     }
 
     private func load() async {
         do {
-            guard let channel = try await ChannelsAPI.channels().first(where: { $0.id == channelID }) else {
+            // A closed channel too: its members still read it.
+            guard let channel = try await ChannelsAPI.directory().channel(channelID) else {
                 state = .loaded(nil, .fresh)
                 return
             }

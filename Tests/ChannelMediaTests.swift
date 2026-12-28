@@ -112,12 +112,15 @@ final class ChannelMediaTests: XCTestCase {
     /// act and is never fired from a test.
     func testAMediaPostCarriesTheComposedMessagesKey() throws {
         let api = try source("Agrent/Channels/ChannelsAPI.swift")
-        XCTAssertTrue(api.contains("caption: String,\n                          idempotencyKey: String)"),
+        XCTAssertTrue(api.contains("caption: String,\n                          tenantSlug: String?, idempotencyKey: String)"),
                       "postMedia takes the key from its caller rather than minting one")
         XCTAssertTrue(api.contains("fileField: media.field, idempotencyKey: idempotencyKey)"),
                       "the upload drops the key")
         let view = try source("Agrent/Channels/ChannelThreadView.swift")
-        XCTAssertTrue(view.contains("postMedia(channelID, media, caption: trimmed, idempotencyKey: sendKey)"))
+        XCTAssertTrue(view.contains("postMedia(channelID, media, mentioning: named, caption: trimmed,\n"
+            + "                                                tenantSlug: FarmPath.openSlug, idempotencyKey: sendKey)"))
+        // And the farm it is made as, as a text post does.
+        XCTAssertTrue(api.contains("fields[\"tenantSlug\"] = tenantSlug"))
         // A different photo or recording is a different message.
         XCTAssertTrue(view.contains(".onChange(of: photo) { sendKey = UUID().uuidString }"))
         XCTAssertTrue(view.contains(".onChange(of: recorder.state) { sendKey = UUID().uuidString }"))

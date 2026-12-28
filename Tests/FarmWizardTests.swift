@@ -133,6 +133,225 @@ final class FarmWizardModelTests: XCTestCase {
         XCTAssertEqual(wizard.name, "Моето стопанство", "the farmer's own name was overwritten")
     }
 
+    // MARK: - Whose name is in the field
+
+    /// Invented numbers — none passes the ЕИК checksum — and invented names.
+    private let alpha = "111111111", beta = "222222222", unnamed = "333333333", refused = "444444444"
+
+    /// A register that knows two companies, and one number without a name.
+    private func registerWizard() -> FarmWizardModel {
+        let names = [alpha: "Измислено Алфа ЕООД", beta: "Измислено Бета ООД"]
+        let refused = self.refused
+        return FarmWizardModel(
+            check: { eik in .init(valid: eik != refused, looksLikeEgn: false, registryName: names[eik]) },
+            send: { request in .init(farm: .init(id: "ten_1", slug: "izmisleno-x7", name: request.name),
+                                     identityVerification: .pendingReview) },
+            debounce: .zero)
+    }
+
+    /// Types the number and, where the register allows it, says it is theirs.
+    private func confirm(_ eik: String, in wizard: FarmWizardModel) async throws {
+        while wizard.step != .eik {
+            if wizard.step == .type { wizard.choose(.company) } else { wizard.back() }
+        }
+        wizard.setEik(eik)
+        try await settle(wizard)
+        wizard.confirmEik()
+    }
+
+    /// From whatever step, back to the start and «физическо лице».
+    private func becomeIndividual(_ wizard: FarmWizardModel) {
+        while wizard.step != .type { wizard.back() }
+        wizard.choose(.individual)
+    }
+
+    func testANewNumberBringsItsOwnName() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД", "positive control")
+        try await confirm(beta, in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Бета ООД")
+        // The same number again, with a space: nothing moves.
+        try await confirm(" \(beta)", in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Бета ООД")
+    }
+
+    /// The first company's name does not stay for a number without one — and
+    /// the next name found still goes in.
+    func testANumberWithoutANameTakesTheOldNameOut() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        try await confirm(unnamed, in: wizard)
+        XCTAssertEqual(wizard.step, .name)
+        XCTAssertEqual(wizard.name, "", "one company's name was offered for another number")
+        try await confirm(beta, in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Бета ООД")
+    }
+
+    func testANumberTheRegisterRefusesTakesTheOldNameOut() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        try await confirm(refused, in: wizard)
+        XCTAssertEqual(wizard.eikState, .invalid)
+        XCTAssertEqual(wizard.step, .eik)
+        becomeIndividual(wizard)
+        XCTAssertEqual(wizard.name, "")
+    }
+
+    /// A person's own farm does not get the company's name; coming back to
+    /// the company brings it back.
+    func testANaturalPersonDoesNotGetTheCompanysName() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        becomeIndividual(wizard)
+        XCTAssertEqual(wizard.name, "")
+        wizard.back()
+        wizard.choose(.company)
+        wizard.confirmEik()
+        XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД")
+    }
+
+    /// A typed name outlives every number and the change of kind.
+    func testATypedNameOutlivesEveryStep() async throws {
+        let before = registerWizard()
+        before.choose(.individual)
+        before.name = "Моето стопанство"
+        for eik in [alpha, unnamed, beta, refused, unnamed] {
+            try await confirm(eik, in: before)
+            XCTAssertEqual(before.name, "Моето стопанство", "lost at \(eik)")
+        }
+        becomeIndividual(before)
+        XCTAssertEqual(before.name, "Моето стопанство")
+
+        // Typed after a number without a name.
+        let after = registerWizard()
+        try await confirm(unnamed, in: after)
+        XCTAssertEqual(after.name, "")
+        after.name = "Моето стопанство"
+        try await confirm(alpha, in: after)
+        XCTAssertEqual(after.name, "Моето стопанство")
+        becomeIndividual(after)
+        XCTAssertEqual(after.name, "Моето стопанство")
+    }
+
+    /// The register's name, changed by the person, is the person's.
+    func testAnEditedRegisterNameIsThePersons() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        wizard.name = "Измислено Алфа — Север"
+        for eik in [alpha, beta, unnamed, refused] {
+            try await confirm(eik, in: wizard)
+            XCTAssertEqual(wizard.name, "Измислено Алфа — Север", "lost at \(eik)")
+        }
+        becomeIndividual(wizard)
+        XCTAssertEqual(wizard.name, "Измислено Алфа — Север")
+    }
+
+    /// The register's name changed and then typed back is a typed name too.
+    func testARegisterNameTypedBackIsThePersons() async throws {
+        for next in [beta, unnamed] {
+            let wizard = registerWizard()
+            try await confirm(alpha, in: wizard)
+            wizard.name = "Измислено Алфа"
+            wizard.name = "Измислено Алфа ЕООД"
+            try await confirm(next, in: wizard)
+            XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД", "lost at \(next)")
+            becomeIndividual(wizard)
+            XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД")
+        }
+    }
+
+    /// The first company's name, typed by hand after its number has gone, is
+    /// a typed name like any other.
+    func testANameTypedAfterItsNumberHasGoneIsThePersons() async throws {
+        let wizard = registerWizard()
+        try await confirm(alpha, in: wizard)
+        try await confirm(unnamed, in: wizard)
+        wizard.name = "Измислено Алфа ЕООД"
+        try await confirm(beta, in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД")
+    }
+
+    /// A field with only spaces has no name to keep.
+    func testABlankFieldIsFilled() async throws {
+        let wizard = registerWizard()
+        wizard.choose(.individual)
+        wizard.name = "  "
+        try await confirm(alpha, in: wizard)
+        XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД")
+    }
+
+    /// The server refuses a farm's name over 120 characters: such a name is
+    /// shown under the number and not put in the field, as on the web.
+    func testANameTooLongForAFarmIsOnlyShown() async throws {
+        for (length, filled) in [(120, true), (121, false)] {
+            let name = String(repeating: "А", count: length)
+            let wizard = model(verdict: .init(valid: true, looksLikeEgn: false, registryName: name))
+            try await confirm(alpha, in: wizard)
+            XCTAssertEqual(wizard.eikState, .valid(registryName: name))
+            XCTAssertEqual(wizard.step, .name)
+            XCTAssertEqual(wizard.name, filled ? name : "")
+        }
+    }
+
+    /// Answers when told to, in the order it is told to.
+    @MainActor
+    private final class HeldRegister {
+        private var waiting: [String: CheckedContinuation<FarmsAPI.EikVerdict, Never>] = [:]
+
+        func check(_ eik: String) async -> FarmsAPI.EikVerdict {
+            await withCheckedContinuation { waiting[eik] = $0 }
+        }
+
+        /// Waits until the wizard has asked about this number.
+        func asked(_ eik: String) async throws {
+            for _ in 0..<200 where waiting[eik] == nil { try await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertNotNil(waiting[eik], "\(eik) was never asked about")
+        }
+
+        func answer(_ eik: String, _ name: String) {
+            waiting.removeValue(forKey: eik)?
+                .resume(returning: .init(valid: true, looksLikeEgn: false, registryName: name))
+        }
+    }
+
+    /// The answer for an old number, arriving after the new one's, changes
+    /// nothing: not the verdict, not the ЕИК kept, not the name.
+    func testASlowAnswerForAnOldNumberIsDropped() async throws {
+        let register = HeldRegister()
+        let wizard = FarmWizardModel(check: { await register.check($0) }, debounce: .zero)
+        wizard.choose(.company)
+        wizard.setEik(alpha)
+        try await register.asked(alpha)
+        wizard.setEik(beta)
+        try await register.asked(beta)
+        register.answer(beta, "Измислено Бета ООД")
+        try await settle(wizard)
+        register.answer(alpha, "Измислено Алфа ЕООД")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(wizard.eikState, .valid(registryName: "Измислено Бета ООД"))
+        XCTAssertEqual(wizard.verifiedEik, beta)
+        wizard.confirmEik()
+        XCTAssertEqual(wizard.name, "Измислено Бета ООД")
+    }
+
+    /// What is said under the number, in the web's words (agri-saas
+    /// `farmWizard.eikValidNamed` and `.eikValidUnnamed`). A missing name is
+    /// never said to be a missing company: the server does not say which.
+    func testTheWordsForANameAndForNone() async throws {
+        let wizard = registerWizard()
+        wizard.choose(.company)
+        wizard.setEik(alpha)
+        try await settle(wizard)
+        XCTAssertEqual(FarmWizardText.verdict(wizard.eikState), "Валиден ЕИК — Измислено Алфа ЕООД. Вашето ли е?")
+        wizard.setEik(unnamed)
+        try await settle(wizard)
+        XCTAssertEqual(FarmWizardText.verdict(wizard.eikState),
+                       "Валиден ЕИК. Не можем да потвърдим името от регистъра.")
+        XCTAssertFalse(FarmWizardText.isRefusal(wizard.eikState))
+        XCTAssertTrue(wizard.mayConfirmEik)
+    }
+
     // MARK: - The request
 
     /// «Земеделски стопанин» sends no ЕИК at all — absent, not null — even

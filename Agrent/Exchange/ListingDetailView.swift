@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// When the interests in your own offer are read again.
+private struct InterestsRead: Equatable {
+    let status: ExchangeListingStatus
+    let isActive: Bool
+}
+
 struct ListingDetailView: View {
     let listing: ExchangeListing
     /// Its status, and «Оттегли» / «Изпълнена» on your own (#478).
@@ -10,9 +16,12 @@ struct ListingDetailView: View {
     @State private var editing = false
     @State private var reporting: ReportSubject?
     @State private var opener = ListingThreadOpener()
+    /// The interests in your own listing, answered here (#1002).
+    @State private var interests = ListingInterests()
     /// The conversation goes onto Борса's stack as a value once the server
     /// answers with its id (#194) — a push no tap starts directly.
     @Environment(\.pushRoute) private var pushRoute
+    @Environment(\.scenePhase) private var scenePhase
     /// Whether this listing is still on screen when that answer comes. A
     /// conversation opening after the person has gone back must not land on
     /// whatever they went back to. `navigationDestination(item:)` gave this
@@ -33,7 +42,9 @@ struct ListingDetailView: View {
     private var shown: ExchangeListing { current.latest ?? listing }
 
     /// Nothing is read under a form, a question's answer or another screen.
-    private var mayReread: Bool { isShown && !editing && reporting == nil && custody.sending == nil }
+    private var mayReread: Bool {
+        isShown && !editing && reporting == nil && custody.sending == nil && interests.sending == nil
+    }
 
     /// The pencil (owner, 2026-10-31): your own listing, while it can still
     /// change, for a person who may write, and once the server sends the
@@ -69,6 +80,12 @@ struct ListingDetailView: View {
                             .foregroundStyle(Palette.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                }
+
+                // Near the top: the alert about a first interest opens here.
+                if shown.isOwn {
+                    ListingInterestsSections(interests: interests, listingID: shown.id, side: shown.side,
+                                             status: custody.status, mayWrite: user.user?.mayWrite ?? false)
                 }
 
                 if let region = shown.region {
@@ -184,6 +201,14 @@ struct ListingDetailView: View {
                     }
                 ))
             }
+        }
+        // Again when the status changes: «Изпълнена» declines the waiting ones.
+        // And when the app comes back: the alert about a new interest, tapped
+        // with this offer already open, leads to this same screen. Not while
+        // an answer is out, which reads the list itself.
+        .task(id: InterestsRead(status: custody.status, isActive: scenePhase == .active)) {
+            guard listing.isOwn, scenePhase == .active, interests.sending == nil else { return }
+            await interests.load(listingID: listing.id)
         }
         .onAppear { isShown = true }
         .onDisappear { isShown = false }

@@ -17,6 +17,7 @@
 /api/account/deletion
 /api/account/deletion/farms
 /api/account/deletion/handover
+/api/account/deletion/org-handover
 /api/account/epord-reminder
 /api/account/notification-preferences
 /api/account/passkeys
@@ -62,6 +63,7 @@
 /api/social/blocks
 /api/social/channel-posts/{postId}
 /api/social/channel-posts/{postId}/attachment
+/api/social/channel-posts/{postId}/helpful
 /api/social/channel-posts/{postId}/replies
 /api/social/channel-posts/{postId}/resolved
 /api/social/channel-search
@@ -69,6 +71,7 @@
 /api/social/channels/{channelId}
 /api/social/channels/{channelId}/join
 /api/social/channels/{channelId}/media
+/api/social/channels/{channelId}/mentionable
 /api/social/channels/{channelId}/mute
 /api/social/channels/{channelId}/posts
 /api/social/channels/{channelId}/read
@@ -164,6 +167,7 @@
 /api/t/{tenantSlug}/documents/{id}/content
 /api/t/{tenantSlug}/documents/{id}/drive-copy
 /api/t/{tenantSlug}/exchange/inquiries
+/api/t/{tenantSlug}/exchange/inquiries/{inquiryId}
 /api/t/{tenantSlug}/exchange/listings
 /api/t/{tenantSlug}/exchange/listings/{listingId}
 /api/t/{tenantSlug}/exchange/listings/{listingId}/share

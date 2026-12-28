@@ -429,6 +429,7 @@ final class RouteContractTests: XCTestCase {
                 ExchangeAPI.listingsPath(ExchangeQuery(text: "q", minTonnes: 1, maxTonnes: 2, cursor: "c")),
                 ExchangeAPI.myListingsPath,
                 ExchangeAPI.inquiriesPath,
+                ExchangeAPI.inquiryPath("{inquiryId}"),
                 ExchangeAPI.listingPath("{listingId}"),
                 ExchangeAPI.threadsPath,
                 ExchangeAPI.threadsPath(cursor: "c", limit: 10),
@@ -447,8 +448,10 @@ final class RouteContractTests: XCTestCase {
             ("FarmRecordAPI.swift", [FarmRecordAPI.campaignPath(.init(startYear: 2024))]),
             ("AdminPricesAPI.swift", [AdminPricesAPI.path, AdminPricesAPI.clearPath("{commodity}")]),
             ("AccountDeletionAPI.swift", [AccountDeletionAPI.path]),
-            // A sole owner's farms before deletion (owner, 2026-12-22).
-            ("FarmHandover.swift", [FarmHandoverAPI.farmsPath, FarmHandoverAPI.handoverPath]),
+            // A sole owner's farms before deletion (owner, 2026-12-22), and a
+            // sole administrator's organisations (agri-saas #3797).
+            ("FarmHandover.swift", [FarmHandoverAPI.farmsPath, FarmHandoverAPI.handoverPath,
+                                    FarmHandoverAPI.orgHandoverPath]),
             // «Ново мероприятие»'s crops and a crop's parcels (#293, agri-saas #1746).
             ("ParcelsByCropAPI.swift", [ParcelsByCropAPI.path, ParcelsByCropAPI.path(crop: "Wheat")]),
             // #711: the national cadastre by number, agri-saas #3307.
@@ -566,6 +569,9 @@ final class RouteContractTests: XCTestCase {
                 ChannelsAPI.onePostPath("{postId}"),
                 ChannelsAPI.activityPath(),
                 ChannelsAPI.searchPath("x", scope: .joined),
+                // #1001: agri-saas #3858.
+                ChannelsAPI.directoryPath(farm: "ferma-1"),
+                ChannelsAPI.mentionablePath("{channelId}", query: "xx"), ChannelsAPI.helpfulPath("{postId}"),
             ]),
             // #852: the AI-processing consent, agri-saas #3728.
             ("AIConsent.swift", [AIConsentAPI.path, AIConsentAPI.extraDataPath]),

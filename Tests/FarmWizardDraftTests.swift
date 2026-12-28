@@ -87,6 +87,47 @@ final class FarmWizardDraftTests: XCTestCase {
         XCTAssertEqual(next.name, "Синтетично ЕООД", "the register's name came back with it")
     }
 
+    /// Whose name it is survives the kill too: the register's still goes with
+    /// its number, and a typed one still stays.
+    func testAResumedNameIsStillTheRegistersOrThePersons() async throws {
+        for typed in [nil, "Моето стопанство"] {
+            let first = wizard()
+            first.choose(.company)
+            first.setEik("123456789")
+            try await settle(first)
+            first.confirmEik()
+            if let typed { first.name = typed }
+
+            let next = wizard(verdict: .init(valid: true, looksLikeEgn: false, registryName: nil))
+            XCTAssertEqual(next.name, typed ?? "Синтетично ЕООД", "positive control: it came back")
+            try await settle(next)
+            next.back()
+            next.setEik("987654321")
+            try await settle(next)
+            next.confirmEik()
+            XCTAssertEqual(next.name, typed ?? "")
+            next.discard()
+        }
+    }
+
+    /// SwiftUI builds a spare wizard when the screen around an open one is
+    /// drawn again. Its answer, coming late, does not write the draft back to
+    /// how it was before the person typed.
+    func testASpareWizardDoesNotPutTheOldNameBack() async throws {
+        let open = wizard()
+        open.choose(.company)
+        open.setEik("123456789")
+        try await settle(open)
+        open.confirmEik()
+
+        let spare = wizard()
+        XCTAssertEqual(spare.eikState, .checking, "positive control: it asks too")
+        open.name = "Моето стопанство"
+        try await settle(spare)
+        XCTAssertEqual(spare.eikState, .valid(registryName: "Синтетично ЕООД"))
+        XCTAssertEqual(drafts.draft(for: "usr_1")?.name, "Моето стопанство")
+    }
+
     /// The rule the draft exists under: an ЕГН never reaches the phone's
     /// storage — and neither does a half-typed or a refused ЕИК.
     func testOnlyAVerifiedEikIsKept() async throws {

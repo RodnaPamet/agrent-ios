@@ -20,17 +20,29 @@ import SwiftUI
 /// step is offered from the recovery screen: during the grace period the
 /// farm can still be handed over.
 ///
+/// ── An organisation too (agri-saas #3797) ──
+///
+/// An organisation the person is the only administrator of is the same row
+/// with its own words and its own write: one of its members becomes an
+/// administrator, and the person stays one until the account is erased.
+///
 /// ── Never fired from here ──
 ///
-/// A handover changes who owns a farm. It is sent only by the person's tap:
-/// never from development, CI or the screenshot runs, where every write is a
+/// A handover changes who owns a farm, or who runs an organisation. It is
+/// sent only by the person's tap: never from development, CI or the screenshot runs, where every write is a
 /// 501 that never leaves the process.
 enum FarmHandoverAPI {
     static let farmsPath = "/api/account/deletion/farms"
     static let handoverPath = "/api/account/deletion/handover"
+    static let orgHandoverPath = "/api/account/deletion/org-handover"
 
-    /// A farm the caller is the only active owner of.
+    enum Kind: Equatable, Sendable { case farm, organization }
+
+    /// A farm the caller is the only active owner of, or an organisation the
+    /// caller is the only administrator of (`kind`).
     struct Farm: Decodable, Equatable, Identifiable, Sendable {
+        var kind = Kind.farm
+        /// An organisation's own slug, when it is one.
         let tenantSlug: String
         let farmName: String
         /// Other active members, owners or not. Zero: the farm is the
@@ -48,10 +60,13 @@ enum FarmHandoverAPI {
         /// again. Never "nobody can".
         let needsSecondFactor: Bool
 
-        var id: String { tenantSlug }
+        /// Apart by kind: a farm and an organisation may share a slug.
+        var id: String { isOrganization ? "org:" + tenantSlug : tenantSlug }
+        var isOrganization: Bool { kind == .organization }
 
-        init(tenantSlug: String, farmName: String, otherActiveMembers: Int, candidates: [Candidate],
+        init(kind: Kind = .farm, tenantSlug: String, farmName: String, otherActiveMembers: Int, candidates: [Candidate],
              excludedMechanisators: Int = 0, needsSecondFactor: Bool = false) {
+            self.kind = kind
             self.tenantSlug = tenantSlug
             self.farmName = farmName
             self.otherActiveMembers = otherActiveMembers
@@ -127,7 +142,44 @@ enum FarmHandoverAPI {
         let newOwnerUserId: String
     }
 
-    private struct Answer: Decodable { let farms: [Lossy<Farm>] }
+    /// The answer's organisation. Its people carry no role: any of them can
+    /// become an administrator.
+    private struct Organization: Decodable, Sendable {
+        struct Person: Decodable, Sendable {
+            let userId: String
+            let name: String?
+            let email: String?
+        }
+        let orgSlug: String
+        let orgName: String?
+        let otherMembers: Int?
+        let needsSecondFactor: Bool?
+        let candidates: [Lossy<Person>]?
+
+        var row: Farm {
+            let name = orgName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let people = (candidates ?? []).compactMap(\.value)
+                .map { Candidate(userId: $0.userId, name: $0.name, role: "", email: $0.email) }
+            return Farm(kind: .organization, tenantSlug: orgSlug, farmName: name.isEmpty ? orgSlug : name,
+                        otherActiveMembers: otherMembers ?? people.count, candidates: people,
+                        needsSecondFactor: needsSecondFactor ?? false)
+        }
+    }
+
+    private struct Answer: Decodable {
+        let farms: [Lossy<Farm>]
+        /// Absent from an older server; missing or odd is none, and never
+        /// costs the farms.
+        let organizations: [Lossy<Organization>]
+
+        private enum CodingKeys: String, CodingKey { case farms, organizations }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            farms = try c.decode([Lossy<Farm>].self, forKey: .farms)
+            organizations = (try? c.decode([Lossy<Organization>].self, forKey: .organizations)) ?? []
+        }
+    }
 
     /// The farms, or nil when they can't be known — an older server, a
     /// refusal, no connection — which the flow treats as "nothing to warn
@@ -138,7 +190,8 @@ enum FarmHandoverAPI {
     }
 
     static func decodeFarms(_ data: Data) -> [Farm]? {
-        (try? JSONDecoder().decode(Answer.self, from: data))?.farms.compactMap(\.value)
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return nil }
+        return answer.farms.compactMap(\.value) + answer.organizations.compactMap { $0.value?.row }
     }
 
     struct HandoverBody: Encodable, Equatable, Sendable {
@@ -152,9 +205,25 @@ enum FarmHandoverAPI {
         try await APIClient.shared.post(handoverPath, body: HandoverBody(tenantSlug: tenantSlug, newOwnerUserId: userId),
                                         as: Handover.self)
     }
+
+    /// The request, and the server's answer to it.
+    struct OrgHandoverBody: Codable, Equatable, Sendable {
+        let orgSlug: String
+        let newAdminUserId: String
+    }
+
+    /// MAKES SOMEBODY AN ORGANISATION'S ADMINISTRATOR, on the person's tap
+    /// only. The caller stays one as well.
+    static func handOverOrg(orgSlug: String, to userId: String) async throws {
+        _ = try await APIClient.shared.post(orgHandoverPath,
+                                            body: OrgHandoverBody(orgSlug: orgSlug, newAdminUserId: userId),
+                                            as: OrgHandoverBody.self)
+    }
 }
 
-/// The farms and the person's choices, for one screen.
+/// The farms, the organisations after them, and the person's choices, for
+/// one screen. Everything is kept by `Farm.id`; only a farm's second factor,
+/// which an organisation has none of, goes by its slug.
 @MainActor
 @Observable
 final class FarmHandoverStore {
@@ -175,7 +244,7 @@ final class FarmHandoverStore {
 
     /// Nothing left to do for this farm: handed over on this screen, or
     /// gone from the list after a lost answer.
-    func isDone(_ slug: String) -> Bool { handedOver[slug] != nil || settled.contains(slug) }
+    func isDone(_ id: String) -> Bool { handedOver[id] != nil || settled.contains(id) }
     private(set) var sending: String?
     private(set) var failure: [String: String] = [:]
     /// The farm whose second factor the handover was refused for: its code
@@ -193,7 +262,7 @@ final class FarmHandoverStore {
     struct Confirmation: Identifiable, Equatable {
         let farm: FarmHandoverAPI.Farm
         let userId: String
-        var id: String { farm.tenantSlug }
+        var id: String { farm.id }
         var person: FarmHandoverAPI.Candidate? { farm.candidates.first { $0.userId == userId } }
     }
     /// The question on screen, if any.
@@ -201,13 +270,18 @@ final class FarmHandoverStore {
 
     @ObservationIgnored private let read: @MainActor () async -> [FarmHandoverAPI.Farm]?
     @ObservationIgnored private let send: @MainActor (String, String) async throws -> FarmHandoverAPI.Handover
+    @ObservationIgnored private let sendOrg: @MainActor (String, String) async throws -> Void
 
     init(read: @escaping @MainActor () async -> [FarmHandoverAPI.Farm]? = { await FarmHandoverAPI.farms() },
          send: @escaping @MainActor (String, String) async throws -> FarmHandoverAPI.Handover = {
              try await FarmHandoverAPI.handOver(tenantSlug: $0, to: $1)
+         },
+         sendOrg: @escaping @MainActor (String, String) async throws -> Void = {
+             try await FarmHandoverAPI.handOverOrg(orgSlug: $0, to: $1)
          }) {
         self.read = read
         self.send = send
+        self.sendOrg = sendOrg
     }
 
     func load() async {
@@ -220,6 +294,11 @@ final class FarmHandoverStore {
     func reload() async {
         let epoch = SessionEpoch.current
         guard let fresh = await read(), SessionEpoch.isCurrent(epoch) else { return }
+        // The list just read says whether an organisation's code is still
+        // owed, so an earlier refusal's sentence is stale or said twice.
+        for farm in fresh where farm.isOrganization && failure[farm.id] == farm.codeOwed {
+            failure[farm.id] = nil
+        }
         farms = keepingDone(fresh)
     }
 
@@ -229,7 +308,7 @@ final class FarmHandoverStore {
     private func keepingDone(_ fresh: [FarmHandoverAPI.Farm]) -> [FarmHandoverAPI.Farm] {
         var kept = fresh
         for (index, farm) in (farms ?? []).enumerated()
-        where isDone(farm.tenantSlug) && !kept.contains(where: { $0.tenantSlug == farm.tenantSlug }) {
+        where isDone(farm.id) && !kept.contains(where: { $0.id == farm.id }) {
             kept.insert(farm, at: min(index, kept.endIndex))
         }
         return kept
@@ -243,50 +322,69 @@ final class FarmHandoverStore {
 
     /// «Предай собствеността»: the question, with the person chosen now.
     func confirm(_ farm: FarmHandoverAPI.Farm) {
-        guard let userId = chosen[farm.tenantSlug] else { return }
+        guard let userId = chosen[farm.id] else { return }
         confirming = Confirmation(farm: farm, userId: userId)
     }
 
     /// Farms that will be left with nobody to run them, and have people in
     /// them: the confirmation names these.
     var unhandedShared: [FarmHandoverAPI.Farm] {
-        (farms ?? []).filter { $0.otherActiveMembers > 0 && !isDone($0.tenantSlug) }
+        shared.filter { !isDone($0.id) }
     }
+
+    /// Those with other people in them: the recovery screen offers the step
+    /// when there is one.
+    var shared: [FarmHandoverAPI.Farm] {
+        (farms ?? []).filter { $0.otherActiveMembers > 0 }
+    }
+
+    /// The recovery screen's button and the step's title there: the farms',
+    /// unless only organisations are left to hand over.
+    var opensOnlyOrganizations: Bool { !shared.isEmpty && shared.allSatisfy(\.isOrganization) }
 
     /// «Предай собствеността». True when the server made the change.
     /// `userId` is the person the question named; the current choice only
     /// where no question was asked (tests, and nothing else).
     @discardableResult
     func handOver(_ farm: FarmHandoverAPI.Farm, to confirmed: String? = nil) async -> Bool {
-        guard sending == nil, let userId = confirmed ?? chosen[farm.tenantSlug],
+        guard sending == nil, let userId = confirmed ?? chosen[farm.id],
               let person = farm.candidates.first(where: { $0.userId == userId }), person.canOwn else { return false }
-        sending = farm.tenantSlug
-        failure[farm.tenantSlug] = nil
-        unchecked.remove(farm.tenantSlug)
+        sending = farm.id
+        failure[farm.id] = nil
+        unchecked.remove(farm.id)
         defer { sending = nil }
         let epoch = SessionEpoch.current
         do {
-            _ = try await send(farm.tenantSlug, userId)
+            if farm.isOrganization {
+                try await sendOrg(farm.tenantSlug, userId)
+            } else {
+                _ = try await send(farm.tenantSlug, userId)
+            }
             guard SessionEpoch.isCurrent(epoch) else { return false }
-            handedOver[farm.tenantSlug] = person.label
+            handedOver[farm.id] = person.label
             return true
         } catch {
             guard SessionEpoch.isCurrent(epoch) else { return false }
             // A farm that asks for a second factor asks it of this too: said
             // with the farm's name, as the generic sentence has none.
             if case APIClient.APIError.http(403, "MFA_REQUIRED"?, _, _, _) = error {
-                failure[farm.tenantSlug] = FarmHandoverText.needsSecondFactor(farm.farmName)
-                owesFactor = farm.tenantSlug
-                retrying = (farm.tenantSlug, userId)
+                failure[farm.id] = farm.codeOwed
+                // An organisation wants the code of whichever farm asks for
+                // one, and the refusal need not name it: there is no farm to
+                // ask for here, so the sentence says what to do.
+                if !farm.isOrganization {
+                    owesFactor = farm.tenantSlug
+                    retrying = (farm.tenantSlug, userId)
+                }
             } else if Self.answerLost(error) {
                 // «Not handed over» would be a claim the app cannot support:
                 // the change may have been made. It says so, and asks the
                 // server: the farm is still listed only while this person
                 // owns it.
-                failure[farm.tenantSlug] = FarmHandoverText.handoverUnknown(farm.farmName)
+                failure[farm.id] = farm.handoverUnknown
                 return await settle(farm, epoch: epoch)
             } else {
-                failure[farm.tenantSlug] = UserMessage.text(for: error)
+                failure[farm.id] = UserMessage.text(for: error)
             }
             return false
         }
@@ -300,52 +398,53 @@ final class FarmHandoverStore {
     /// Still in it, it was not handed over and can be sent again. A failed
     /// read leaves «unknown» on screen, which stays true.
     private func settle(_ farm: FarmHandoverAPI.Farm, epoch: Int) async -> Bool {
-        let slug = farm.tenantSlug
+        let id = farm.id
         guard let fresh = await read() else {
             guard SessionEpoch.isCurrent(epoch) else { return false }
-            failure[slug] = FarmHandoverText.handoverUnknownStill(farm.farmName)
-            unchecked.insert(slug)
+            failure[id] = farm.handoverUnknownStill
+            unchecked.insert(id)
             return false
         }
         guard SessionEpoch.isCurrent(epoch) else { return false }
-        unchecked.remove(slug)
-        guard !fresh.contains(where: { $0.tenantSlug == slug }) else {
+        unchecked.remove(id)
+        guard !fresh.contains(where: { $0.id == id }) else {
             farms = keepingDone(fresh)
-            failure[slug] = FarmHandoverText.handoverFailed
+            failure[id] = farm.isOrganization ? OrgHandoverText.handoverFailed : FarmHandoverText.handoverFailed
             return false
         }
         // Kept in its place, so the row can say who owns it now.
         var kept = keepingDone(fresh)
-        let at = farms?.firstIndex(where: { $0.tenantSlug == slug }) ?? kept.endIndex
+        let at = farms?.firstIndex(where: { $0.id == id }) ?? kept.endIndex
         kept.insert(farm, at: min(at, kept.endIndex))
         farms = kept
-        failure[slug] = nil
-        settled.insert(slug)
+        failure[id] = nil
+        settled.insert(id)
         return true
     }
 
     /// The row says «unknown»: the list is being read, or couldn't be.
-    func isUncertain(_ slug: String) -> Bool { unchecked.contains(slug) || (sending == slug && failure[slug] != nil) }
+    func isUncertain(_ id: String) -> Bool { unchecked.contains(id) || (sending == id && failure[id] != nil) }
 
     /// «Провери отново»: the list read once more, nothing sent.
     @discardableResult
     func checkAgain(_ farm: FarmHandoverAPI.Farm) async -> Bool {
-        guard sending == nil, unchecked.contains(farm.tenantSlug) else { return false }
-        sending = farm.tenantSlug
+        guard sending == nil, unchecked.contains(farm.id) else { return false }
+        sending = farm.id
         defer { sending = nil }
-        failure[farm.tenantSlug] = FarmHandoverText.handoverUnknown(farm.farmName)
+        failure[farm.id] = farm.handoverUnknown
         return await settle(farm, epoch: SessionEpoch.current)
     }
 
     /// The web's rule (#3792): no answer at all, a 401, a 5xx, or
     /// `FARM_NOT_OWNED` — which another device's handover, made first or by
     /// this very request, also answers — leaves whether it happened unknown.
+    /// An organisation's `ORG_NOT_ADMINISTERED` is the same answer.
     /// A definite refusal (a 409's ineligible candidate) is not read again.
     nonisolated static func answerLost(_ error: any Error) -> Bool {
         if error is URLError { return true }
         if case APIClient.APIError.notSignedIn = error { return true }
         if case APIClient.APIError.http(let status, let code, _, _, _) = error {
-            return status == 401 || status >= 500 || code == "FARM_NOT_OWNED"
+            return status == 401 || status >= 500 || code == "FARM_NOT_OWNED" || code == "ORG_NOT_ADMINISTERED"
         }
         return false
     }
@@ -362,7 +461,7 @@ extension FarmHandoverStore {
     func factorAccepted(for slug: String?) async {
         owesFactor = nil
         guard let pinned = retrying, pinned.slug == slug,
-              let farm = farms?.first(where: { $0.tenantSlug == pinned.slug }) else {
+              let farm = farms?.first(where: { !$0.isOrganization && $0.tenantSlug == pinned.slug }) else {
             retrying = nil
             await reload()
             return
@@ -436,19 +535,100 @@ enum FarmHandoverText {
     static let open = "Предай стопанствата си"
 }
 
-/// The step itself: one section per farm. Drawn only when there is a farm to
-/// name, so a failed read shows nothing and the flow goes on as before.
+/// An organisation's words: agri-saas #3797's
+/// `account.security.deletion.organizations.*`, but for `open`, the phone's own.
+enum OrgHandoverText {
+    static let title = "Организации, които ще останат без администратор"
+    static let why = "След изтриването организацията ще остане без администратор и никой няма да може да добавя стопанства или хора в нея. Стопанствата, техните собственици и записите им остават."
+    static let newAdmin = "Нов администратор"
+    static let handOver = "Направи администратор"
+    static let continueWithout = "Продължи без нов администратор"
+    static let noLongerNeeded = "Организацията вече има друг администратор или не изисква действие."
+    static let handoverFailed = "Новият администратор не беше добавен. Опитайте отново или изберете друг човек."
+    static let confirmMessage = "Промяната важи веднага. Новият администратор ще може да преглежда всички стопанства "
+        + "в организацията и ще получи имейл. Ако после откажете изтриването на профила, промяната остава."
+    static func handoverUnknown(_ org: String) -> String {
+        "Не знаем дали „\(org)“ има нов администратор — проверяваме."
+    }
+    static func handoverUnknownStill(_ org: String) -> String {
+        "Не успяхме да проверим дали „\(org)“ има нов администратор. Проверете отново, преди да опитате пак."
+    }
+    static func nobodyCan(_ org: String) -> String {
+        "В „\(org)“ има други хора, но никой от тях не може да стане администратор в момента."
+    }
+    static func confirmTitle(name: String, org: String) -> String {
+        "\(name) да стане ли администратор на „\(org)“?"
+    }
+    static func needsSecondFactor(_ org: String) -> String {
+        "Преди да изберете нов администратор на „\(org)“, въведете кода, който изисква едно от стопанствата Ви. "
+            + "После отворете тази страница отново."
+    }
+    static func alone(_ org: String) -> String {
+        "Само Вие сте в „\(org)“. Организацията ще остане без администратор, но в нея няма други хора."
+    }
+    static func warning(_ org: String) -> String {
+        "Ако продължите, „\(org)“ ще остане без администратор и никой няма да може да назначи нов."
+    }
+    static func handedOver(name: String, org: String) -> String {
+        "\(name) вече е администратор на „\(org)“. Вие също оставате администратор до изтриването на профила."
+    }
+    /// On the recovery screen, when no farm is left to hand over.
+    static let open = "Избери нов администратор"
+}
+
+/// What a row says about itself, in its kind's words.
+extension FarmHandoverAPI.Farm {
+    var warning: String {
+        isOrganization ? OrgHandoverText.warning(farmName) : FarmHandoverText.warning(farmName)
+    }
+    var alone: String {
+        isOrganization ? OrgHandoverText.alone(farmName) : FarmHandoverText.alone(farmName)
+    }
+    var nobodyCan: String {
+        isOrganization ? OrgHandoverText.nobodyCan(farmName) : FarmHandoverText.nobodyCan(farmName)
+    }
+    var codeOwed: String {
+        isOrganization ? OrgHandoverText.needsSecondFactor(farmName) : FarmHandoverText.needsSecondFactor(farmName)
+    }
+    var handoverUnknown: String {
+        isOrganization ? OrgHandoverText.handoverUnknown(farmName) : FarmHandoverText.handoverUnknown(farmName)
+    }
+    var handoverUnknownStill: String {
+        isOrganization ? OrgHandoverText.handoverUnknownStill(farmName) : FarmHandoverText.handoverUnknownStill(farmName)
+    }
+    var noLongerNeeded: String {
+        isOrganization ? OrgHandoverText.noLongerNeeded : FarmHandoverText.noLongerNeeded
+    }
+    var handOverLabel: String { isOrganization ? OrgHandoverText.handOver : FarmHandoverText.handOver }
+    var handOverNames: [String] { isOrganization ? A11y.Spoken.makeAdmin : A11y.Spoken.handOver }
+    func handedOver(to name: String) -> String {
+        isOrganization ? OrgHandoverText.handedOver(name: name, org: farmName)
+            : FarmHandoverText.handedOver(name: name, farm: farmName)
+    }
+}
+
+/// The step itself: one section per farm, then one per organisation. Drawn
+/// only when there is one to name, so a failed read shows nothing and the
+/// flow goes on as before.
 struct FarmHandoverSections: View {
     @Bindable var store: FarmHandoverStore
     /// Shown while the deletion is pending (the recovery screen's sheet),
     /// where a mechanisator's role can't be changed first.
     var pending = false
     var body: some View {
-        if let farms = store.farms, !farms.isEmpty {
+        if let all = store.farms {
+            group(all.filter { !$0.isOrganization }, title: FarmHandoverText.title, why: FarmHandoverText.why)
+            group(all.filter(\.isOrganization), title: OrgHandoverText.title, why: OrgHandoverText.why)
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ farms: [FarmHandoverAPI.Farm], title: String, why: String) -> some View {
+        if !farms.isEmpty {
             Section {
-                Text(FarmHandoverText.why).fixedSize(horizontal: false, vertical: true)
+                Text(why).fixedSize(horizontal: false, vertical: true)
             } header: {
-                SectionHeader(FarmHandoverText.title)
+                SectionHeader(title)
             }
             .pageRow()
             ForEach(farms) { farm in
@@ -460,36 +640,41 @@ struct FarmHandoverSections: View {
     @ViewBuilder
     private func farmSection(_ farm: FarmHandoverAPI.Farm) -> some View {
         Section {
-            if let name = store.handedOver[farm.tenantSlug] {
-                Label(FarmHandoverText.handedOver(name: name, farm: farm.farmName), systemImage: "checkmark.circle")
+            if let name = store.handedOver[farm.id] {
+                Label(farm.handedOver(to: name), systemImage: "checkmark.circle")
                     .foregroundStyle(Palette.success)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if store.settled.contains(farm.tenantSlug) {
-                Label(FarmHandoverText.noLongerNeeded, systemImage: "checkmark.circle")
+            } else if store.settled.contains(farm.id) {
+                Label(farm.noLongerNeeded, systemImage: "checkmark.circle")
                     .fixedSize(horizontal: false, vertical: true)
             } else if farm.otherActiveMembers == 0 {
-                Text(FarmHandoverText.alone(farm.farmName)).fixedSize(horizontal: false, vertical: true)
+                Text(farm.alone).fixedSize(horizontal: false, vertical: true)
             } else if farm.needsSecondFactor {
                 // Nobody is listed until the farm's code is given — which is
                 // not "nobody can".
-                Text(FarmHandoverText.needsSecondFactor(farm.farmName)).fixedSize(horizontal: false, vertical: true)
-                Button {
-                    store.askFactor(for: farm)
-                } label: {
-                    Label(FarmHandoverText.enterCode, systemImage: "lock.shield")
+                Text(farm.codeOwed).fixedSize(horizontal: false, vertical: true)
+                // An organisation wants the code of whichever farm asks for
+                // one, and the server names none: only the sentence.
+                if !farm.isOrganization {
+                    Button {
+                        store.askFactor(for: farm)
+                    } label: {
+                        Label(FarmHandoverText.enterCode, systemImage: "lock.shield")
+                    }
+                    .disabled(store.sending != nil)
+                    .accessibilityInputLabels(A11y.Spoken.enterFarmCode)
                 }
-                .disabled(store.sending != nil)
-                .accessibilityInputLabels(A11y.Spoken.enterFarmCode)
             } else if farm.candidates.filter(\.canOwn).isEmpty {
-                Text(FarmHandoverText.nobodyCan(farm.farmName)).fixedSize(horizontal: false, vertical: true)
+                Text(farm.nobodyCan).fixedSize(horizontal: false, vertical: true)
             } else {
                 // The house menu row: a bare Picker's UIKit-drawn value cuts
                 // a long name with its role and email (#160).
                 let people = farm.candidates.filter(\.canOwn)
-                MenuPicker(FarmHandoverText.newOwner, english: "New owner", selection: Binding(
-                    get: { store.chosen[farm.tenantSlug] ?? "" },
-                    set: { store.chosen[farm.tenantSlug] = $0.isEmpty ? nil : $0 }),
-                    value: people.first { $0.userId == store.chosen[farm.tenantSlug] }?
+                MenuPicker(farm.isOrganization ? OrgHandoverText.newAdmin : FarmHandoverText.newOwner,
+                           english: farm.isOrganization ? "New administrator" : "New owner", selection: Binding(
+                    get: { store.chosen[farm.id] ?? "" },
+                    set: { store.chosen[farm.id] = $0.isEmpty ? nil : $0 }),
+                    value: people.first { $0.userId == store.chosen[farm.id] }?
                         .choice(among: people) ?? FarmHandoverText.choose) {
                     Text(FarmHandoverText.choose).tag("")
                     ForEach(people) { person in
@@ -499,19 +684,19 @@ struct FarmHandoverSections: View {
                 Button {
                     store.confirm(farm)
                 } label: {
-                    if store.sending == farm.tenantSlug {
+                    if store.sending == farm.id {
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                            .accessibilityLabel(FarmHandoverText.handOver)
+                            .accessibilityLabel(farm.handOverLabel)
                     } else {
-                        Label(FarmHandoverText.handOver, systemImage: "person.badge.key")
+                        Label(farm.handOverLabel, systemImage: "person.badge.key")
                     }
                 }
-                .disabled(store.sending != nil || store.chosen[farm.tenantSlug] == nil)
-                .accessibilityInputLabels(A11y.Spoken.handOver)
+                .disabled(store.sending != nil || store.chosen[farm.id] == nil)
+                .accessibilityInputLabels(farm.handOverNames)
                 // The lost answer the list couldn't settle: read it again
                 // before sending again, as the sentence below asks.
-                if store.unchecked.contains(farm.tenantSlug) {
+                if store.unchecked.contains(farm.id) {
                     Button {
                         Task { await store.checkAgain(farm) }
                     } label: {
@@ -526,32 +711,29 @@ struct FarmHandoverSections: View {
         } footer: {
             SectionFooter {
                 VStack(alignment: .leading, spacing: 4) {
-                    if !store.isDone(farm.tenantSlug), farm.otherActiveMembers > 0 {
-                        Text(FarmHandoverText.warning(farm.farmName))
+                    if !store.isDone(farm.id), farm.otherActiveMembers > 0 {
+                        Text(farm.warning)
                     }
-                    if !store.isDone(farm.tenantSlug), farm.excludedMechanisators > 0 {
+                    if !store.isDone(farm.id), farm.excludedMechanisators > 0 {
                         Text(pending ? FarmHandoverText.mechanisatorCantPending : FarmHandoverText.mechanisatorCant)
                     }
-                    if let failure = store.failure[farm.tenantSlug] {
+                    if let failure = store.failure[farm.id] {
                         // Unknown is a warning, as on the web: nothing is
                         // known to have failed.
-                        Text(failure).foregroundStyle(store.isUncertain(farm.tenantSlug) ? Palette.warning : Palette.error)
+                        Text(failure).foregroundStyle(store.isUncertain(farm.id) ? Palette.warning : Palette.error)
                     }
                 }
             }
         }
         .pageRow()
-        .onChange(of: store.failure[farm.tenantSlug]) { _, failure in
+        .onChange(of: store.failure[farm.id]) { _, failure in
             if let failure { AccessibilityNotification.Announcement(failure).post() }
         }
-        .onChange(of: store.handedOver[farm.tenantSlug]) { _, name in
-            if let name {
-                AccessibilityNotification.Announcement(FarmHandoverText.handedOver(name: name, farm: farm.farmName))
-                    .post()
-            }
+        .onChange(of: store.handedOver[farm.id]) { _, name in
+            if let name { AccessibilityNotification.Announcement(farm.handedOver(to: name)).post() }
         }
-        .onChange(of: store.settled.contains(farm.tenantSlug)) { _, done in
-            if done { AccessibilityNotification.Announcement(FarmHandoverText.noLongerNeeded).post() }
+        .onChange(of: store.settled.contains(farm.id)) { _, done in
+            if done { AccessibilityNotification.Announcement(farm.noLongerNeeded).post() }
         }
     }
 }
@@ -576,15 +758,15 @@ struct FarmHandoverPrompts: ViewModifier {
             .confirmationDialog(confirmTitle, isPresented: Binding(
                 get: { store.confirming != nil }, set: { if !$0 { store.confirming = nil } }),
                 titleVisibility: .visible, presenting: store.confirming) { asked in
-                Button(FarmHandoverText.handOver, role: .destructive) {
+                Button(asked.farm.handOverLabel, role: .destructive) {
                     // The person the question named, not the choice later.
                     Task { await store.handOver(asked.farm, to: asked.userId) }
                 }
-                .accessibilityInputLabels(A11y.Spoken.handOver)
+                .accessibilityInputLabels(asked.farm.handOverNames)
                 Button("Отказ", role: .cancel) {}
                     .accessibilityInputLabels(A11y.Spoken.cancel)
-            } message: { _ in
-                Text(FarmHandoverText.confirmMessage)
+            } message: { asked in
+                Text(asked.farm.isOrganization ? OrgHandoverText.confirmMessage : FarmHandoverText.confirmMessage)
             }
             .onChange(of: store.owesFactor) { _, slug in
                 if let slug { factor.ask(for: slug) }
@@ -603,7 +785,9 @@ struct FarmHandoverPrompts: ViewModifier {
 
     private var confirmTitle: String {
         guard let asked = store.confirming, let person = asked.person else { return FarmHandoverText.handOver }
-        return FarmHandoverText.confirmTitle(name: person.label, farm: asked.farm.farmName)
+        return asked.farm.isOrganization
+            ? OrgHandoverText.confirmTitle(name: person.label, org: asked.farm.farmName)
+            : FarmHandoverText.confirmTitle(name: person.label, farm: asked.farm.farmName)
     }
 }
 
@@ -629,8 +813,11 @@ struct FarmHandoverSheet: View {
             }
             .pageBackground()
             .farmHandoverPrompts(store)
-            .inlineTitle(FarmHandoverText.open)
+            .inlineTitle(store.opensOnlyOrganizations ? OrgHandoverText.open : FarmHandoverText.open)
             .floatingClose { dismiss() }
+            // Read again each time it opens, as the organisation's sentence
+            // about an owed code asks: the recovery screen keeps one store.
+            .task { await store.reload() }
         }
         .interactiveDismissDisabled(store.sending != nil)
         // A sheet with «Затвори», as every one is, that a route may close.

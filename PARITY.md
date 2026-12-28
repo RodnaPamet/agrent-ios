@@ -3096,3 +3096,54 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - «Покажи пръсканията през ноември» opens «Дневник» on those days, and «цената
   на ечемика» opens «Тенденции» on barley, on both.
 
+### Matched — the second part of «Канали» (2026-12-28, #1001; agri-saas #3858, #3785, #2938)
+
+- **«Предложени за Вас» and «Теми».** What suits the open farm is under «Моите
+  канали», which stay first here (the website has no such group). Nobody is
+  joined by the app.
+- **«Споменете човек»** in a new post and in a reply. The name goes at the END of
+  the text: iOS 17 does not tell an app where the cursor is. A person is told
+  only while their «@Име» stands in the text at sending. The website's
+  «Отговорете на този човек» is not here.
+- **«Полезно»** is a button on the post's own screen. In a channel's list the
+  count is shown and the press is in the row's menu: a button there would fight
+  the row's own tap.
+- **A closed channel** is in no list, as on the website. A link or «За Вас»
+  opens it, with its name and photos and nothing to write in. For
+  someone who was never in it, it is not found.
+- **A ban from one channel** says where its reason went, with the contact page for
+  a review; a refused photo there says it is for the ban.
+- **«Цени днес»** is the price of «Тенденции», by the same rule, and opens it on
+  that crop. Older than 7 days it is «Последна цена». It is read each time and
+  not kept on the phone.
+- **Not compiled or seen on a phone when written:** the screens. The rules under
+  them were run on Linux.
+
+### Matched — four follow-ups to the website (2026-12-28, #1002)
+
+- **An interest is answered on the offer** (agri-saas #2929). The alert about a
+  first interest opens your offer, which now shows its interests under the facts:
+  how much, the whole message, and «Приеми» / «Отхвърли», each behind a question.
+  Accepting says first that contacts are shared, and then shows the other side's.
+  «Приеми» needs an active offer; a reader sees the interests without buttons.
+  They come from `my-listings`, the only answer that carries them, read live and
+  never kept, and again when the app comes back to the open offer. After a lost
+  answer the list is read again and decides; one that could not be read says so,
+  with «Опитай пак». **NOT FIRED**: the first real answer is the owner's.
+- **Organisations before deleting the account** (agri-saas #3797), beside the farms:
+  one the person alone administers is named, and a member can be made an
+  administrator, in the web's words. The person stays one too. A code it waits for
+  belongs to some farm the server does not name, so the row says what to do and no
+  prompt opens; the recovery screen's step reads the list again each time it opens.
+  The phone's own word: «Избери нов администратор», when no farm is left. **NOT FIRED.**
+- **«Кога да Ви известяваме»** names the four new alerts, as the web does.
+- **A chapter's original title** carries its own language (agri-saas #3036), or none
+  when the server gives none. That VoiceOver changes voice for it is **unverified on
+  a phone**.
+
+### Matched — the registered name beside an ЕИК (2026-12-28, agri-saas #3862)
+
+- When the server names the company, the farm wizard says «Валиден ЕИК — {name}. Вашето ли е?» and «Да, това е моето стопанство» puts the name in the field. Without a name it says «Валиден ЕИК. Не можем да потвърдим името от регистъра.», as on the web, and goes on.
+- A name from the register goes away with its number, and with a change to «физическо лице». A name the person typed or changed stays. One over 120 characters is only shown.
+- The server does not say that a company is closed, so neither does the phone.
+- **Unverified:** the server has not sent a name to a phone yet.
