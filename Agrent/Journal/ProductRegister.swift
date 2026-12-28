@@ -95,11 +95,21 @@ struct RegisterCheck: Decodable, Equatable, Sendable {
         var crop: String? = nil
         var crops: [String]? = nil
         var limit: Double? = nil
+        /// `Unit.key`, the unit `limit` is in.
+        var unit: String? = nil
         var days: Int? = nil
     }
 
     /// The website's sentences. One this build does not know is left out, never shown as a code.
-    func lines(doseUnit: String?) -> [String] {
+    func lines(doseUnit: String?) -> [String] { Self.sentences(findings, doseUnit: doseUnit) }
+
+    private static let unitSymbols = [
+        "l-per-ha": "л/ха", "ml-per-ha": "мл/ха", "kg-per-ha": "кг/ха", "g-per-ha": "г/ха",
+        "l-per-dca": "л/дка", "ml-per-dca": "мл/дка", "kg-per-dca": "кг/дка", "g-per-dca": "г/дка",
+    ]
+
+    /// `doseUnit`: the form's own word for the unit; without it, the server's key is read.
+    static func sentences(_ findings: [Finding], doseUnit: String? = nil) -> [String] {
         findings.compactMap { finding in
             switch finding.code {
             case "NUMBER_NOT_FOUND":
@@ -111,7 +121,7 @@ struct RegisterCheck: Decodable, Equatable, Sendable {
                     "Продуктът е разрешен за: \($0.joined(separator: ", ")). Културата „\(crop)“ не е сред тях."
                 } }
             case "DOSE_ABOVE", "DOSE_BELOW":
-                finding.limit.flatMap { limit in doseUnit.map { unit in
+                finding.limit.flatMap { limit in (doseUnit ?? finding.unit.flatMap { unitSymbols[$0] }).map { unit in
                     "\(finding.code == "DOSE_ABOVE" ? "Най-високата" : "Най-ниската") разрешена доза за културата е \(Num.text(limit)) \(unit)."
                 } }
             case "PERIOD_SHORTER":
@@ -122,8 +132,8 @@ struct RegisterCheck: Decodable, Equatable, Sendable {
     }
 
     var asOf: String {
-        let day = registerOf.flatMap(BgDate.parseISODay).map(BgDate.full) ?? ""
-        return "По регистъра от \(day). Записът може да се направи и така."
+        let day = registerOf.flatMap(BgDate.parseISODay).map(BgDate.fullEndingSentence) ?? ""
+        return "По регистъра от \(day) Записът може да се направи и така."
     }
 }
 

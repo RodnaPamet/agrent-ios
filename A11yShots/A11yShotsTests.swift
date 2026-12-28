@@ -2957,6 +2957,10 @@ final class A11yShotsTests: XCTestCase {
         let risk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Риск,'")).firstMatch
         // In «Какво», under «Къде» (#801).
         _ = app.navigationBars["История"].waitForExistence(timeout: 15)
+        // Folded until its title is pressed (owner, 2026-12-26).
+        let folded = app.buttons["Риск"].firstMatch
+        for _ in 0..<5 where !(folded.exists && folded.isHittable) { app.swipeUp(velocity: .slow) }
+        folded.tap()
         for _ in 0..<5 where !risk.exists { app.swipeUp() }
         XCTAssertTrue(risk.waitForExistence(timeout: 15), "«Риск» is not a button\n\(app.debugDescription)")
         // The app's own words under the readings (owner, 2026-11-07).
@@ -3202,6 +3206,35 @@ final class A11yShotsTests: XCTestCase {
 
     // MARK: - Риск: «История» opens the history (agrent-ios#386)
 
+    /// What follows from a field's records, and «Защо?» (agri-saas #4041): a
+    /// planned harvest too early, with the task and the diary record behind it.
+    func testWhatFollowsOnTheParcel() {
+        let app = XCUIApplication()
+        app.launchArguments += [Self.seamArgument, "AGRENT_UITEST_ASSISTANT"]
+        app.launch()
+        assertSeamActive(app)
+        app.tabBars.buttons["Карта"].tap()
+        showBlocks(app)
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20), "Карта showed no rows")
+        app.cells.firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "SYNTH-1")).firstMatch
+        for _ in 0..<4 where !(row.exists && row.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no SYNTH-1 row")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["История"].waitForExistence(timeout: 10))
+        let plan = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Планираното за'")).firstMatch
+        for _ in 0..<4 where !(plan.exists && plan.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(plan.exists, "no conclusion on the parcel\n\(app.debugDescription)")
+        capture("05e-what-follows", app: app)
+        app.buttons.matching(NSPredicate(format: "label == 'Защо?'")).firstMatch.tap()
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Задача „Жътва'")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "«Защо?» opened nothing\n\(app.debugDescription)")
+        capture("05f-what-follows-why", app: app)
+    }
+
     /// The owner tapped «История» on a risk row and nothing happened
     /// (2026-10-21). The button pushed through a `pushRoute` read from
     /// outside the stack. This opens Риск from the menu, as the owner does,
@@ -3229,6 +3262,7 @@ final class A11yShotsTests: XCTestCase {
         // (owner, 2026-11-07).
         XCTAssertTrue(app.navigationBars["История"].buttons["Добави"].waitForExistence(timeout: 5),
                       "no «+» on the history from Риск")
+        app.buttons["Риск"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Риск,'")).firstMatch.waitForExistence(timeout: 10),
                       "no risk card on the history from Риск\n\(app.debugDescription)")

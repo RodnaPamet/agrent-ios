@@ -34,7 +34,7 @@ enum EpordWords {
     static let deleteNote = "Само подготвеното в Agrent. Подадено в ЕПОРД се отменя там."
     static func block(_ id: String) -> String { "ФБ \(id)" }
     static func submittedCount(_ done: Int, of all: Int) -> String { "Подадени: \(done) от \(all)" }
-    static func opensAt(_ date: Date) -> String { "ЕПОРД го приема от \(BgDate.full(date))." }
+    static func opensAt(_ date: Date) -> String { "ЕПОРД го приема от \(BgDate.fullEndingSentence(date))" }
     static let tooLate = "ЕПОРД приема уведомление най-късно 72 часа преди третирането."
     static let unavailable = "Физическите блокове не се заредиха от МЗХ. Опитайте след малко."
     static let incomplete = "МЗХ не отговори за всички парцели. Това не са всички блокове. Опитайте пак, преди да запишете."

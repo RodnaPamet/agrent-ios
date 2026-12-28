@@ -1,0 +1,52 @@
+{
+  "day": "2026-09-20",
+  "cut": false,
+  "registerOf": "2026-12-27",
+  "conclusions": [
+    {
+      "code": "PLAN_TOO_EARLY",
+      "planned": "2026-09-28",
+      "from": "2026-10-06",
+      "because": [
+        {
+          "kind": "TASK",
+          "taskId": "SYNTH-T1",
+          "title": "Жътва, синтетична",
+          "day": "2026-09-28"
+        },
+        {
+          "kind": "SPRAY",
+          "entryId": "SYNTH-E1",
+          "product": "Синтетичен препарат А",
+          "day": "2026-09-15",
+          "periodDays": 21,
+          "parcels": [
+            "Парцел 1"
+          ]
+        }
+      ]
+    },
+    {
+      "code": "NOT_IN_REGISTER",
+      "findings": [
+        {
+          "code": "DOSE_ABOVE",
+          "limit": 50,
+          "unit": "ml-per-dca"
+        }
+      ],
+      "because": [
+        {
+          "kind": "SPRAY",
+          "entryId": null,
+          "product": "Синтетичен препарат А",
+          "day": "2026-09-15",
+          "periodDays": 21,
+          "parcels": [
+            "Парцел 1"
+          ]
+        }
+      ]
+    }
+  ]
+}

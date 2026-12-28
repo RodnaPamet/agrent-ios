@@ -15,7 +15,8 @@ final class WaitingPeriodTests: XCTestCase {
     func testItNamesTheSprayAndTheFirstAllowedDay() async throws {
         let said = try await periods(waiting)
         XCTAssertTrue(said.saysSomething)
-        XCTAssertEqual(said.title, "Карантинният срок не е изтекъл. Прибиране от \(BgDate.full(BgDate.parseISODay("2026-06-22")!)).")
+        XCTAssertEqual(said.title, "Карантинният срок не е изтекъл. Прибиране от \(BgDate.fullEndingSentence(BgDate.parseISODay("2026-06-22")!))")
+        XCTAssertFalse((said.lines + [said.title]).contains { $0.contains("..") }, "the year's «г.» is the full stop")
         let line = try XCTUnwrap(said.lines.first)
         XCTAssertTrue(line.hasPrefix("Препарат А, пръскано на "), line)
         XCTAssertTrue(line.contains("карантинен срок, може да се прибира от "), line)

@@ -213,6 +213,8 @@ enum FixtureCatalogue {
         // agri-saas #4036: a harvest inside a spray's period, and one spray with
         // none recorded. Invented, whatever parcels are asked about.
         (WaitingPeriodAPI.path, "waiting-period"),
+        // agri-saas #4041: a planned harvest too early and a dose over the register's. Invented.
+        (FieldConclusionsAPI.path, "field-conclusions"),
         // agri-saas #4037: three invented products, and two things that do not agree.
         (ProductRegisterAPI.productsPath, "register-products"),
         (ProductRegisterAPI.checkPath, "register-check"),

@@ -23,7 +23,7 @@ enum EpordReminder {
     static let switchNote = "При планирано пръскане 3 до 15 дни напред Agrent пита дали е нужно уведомление за пчеларите в ЕПОРД."
 
     static func explain(_ due: Date) -> String {
-        "Пръскането е планирано за \(BgDate.full(due)). ЕПОРД приема уведомления от 3 до 15 дни преди него."
+        "Пръскането е планирано за \(BgDate.fullEndingSentence(due)) ЕПОРД приема уведомления от 3 до 15 дни преди него."
     }
 
     /// ЕПОРД's window, in whole days before the spraying.
