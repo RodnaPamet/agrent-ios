@@ -137,7 +137,7 @@ struct LogEntry: Codable, Identifiable, Equatable, Sendable {
     var notes: String?
     var occurredAt: Date?
     /// Optimistic-concurrency counter. The server bumps it on every write and
-    /// a replayed edit must send the version it SAW — see README, "Writes".
+    /// a replayed edit must send the version it SAW, or it would overwrite a newer one.
     var version: Int?
     /// The treatment this row STANDS FOR, when it is one (agri-saas #1799).
     /// The ДНЕВНИК list folds a treatment's one-entry-per-parcel into a
