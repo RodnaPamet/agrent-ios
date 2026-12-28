@@ -85,9 +85,13 @@ final class FarmWizardModel {
     @ObservationIgnored private let confirmAge: @MainActor () async throws -> Void
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private var checking: Task<Void, Never>?
-    /// The name the register last put in the field, so a later verdict may
-    /// replace it — but never a name the farmer typed themselves.
+    /// The name the register put in the field for the ЕИК typed NOW, so it can
+    /// be replaced, or taken out with its number — but never a name the farmer
+    /// typed themselves. Nil once the number is another one.
     @ObservationIgnored private var prefilled: String?
+
+    /// The server's `FARM_NAME_MAX`. It counts UTF-16 units, as JavaScript does.
+    static let nameLimit = 120
 
     /// The ЕИК the register last called VALID, trimmed — the only one a draft
     /// may keep. Kept apart from `eikState` because a resume asks the
@@ -128,15 +132,16 @@ final class FarmWizardModel {
     ///
     /// The STEP FIRST: setting the ЕИК and the name each write the draft
     /// back, and a draft written with the first step would bring the person
-    /// back to the start on the next kill.
+    /// back to the start on the next kill. The ЕИК before the name: a change
+    /// of number takes the register's name out.
     private func resume(_ draft: FarmWizardDraft) {
         step = draft.step
         kind = draft.kind
-        prefilled = draft.prefilled
         if !draft.eik.isEmpty {
             verifiedEik = draft.eik
             setEik(draft.eik)
         }
+        prefilled = draft.prefilled
         name = draft.name
     }
 
@@ -164,6 +169,8 @@ final class FarmWizardModel {
 
     func choose(_ kind: Kind) {
         self.kind = kind
+        // A company's name is not the name of a person's own farm.
+        if kind == .individual { dropRegisterName() }
         error = nil
         step = kind == .company ? .eik : .name
         persist()
@@ -179,15 +186,27 @@ final class FarmWizardModel {
     }
 
     /// «Да, това е моето стопанство» — only on a VALID verdict.
+    ///
+    /// A name too long for a farm is only shown, as on the web: the server
+    /// would refuse it, and cut short it would be nobody's.
     func confirmEik() {
         guard case .valid(let registryName) = eikState else { return }
-        if let registryName, name.isEmpty || name == prefilled {
+        if let registryName, registryName.utf16.count <= Self.nameLimit,
+           name.recorded == nil || name == prefilled {
             name = registryName
             prefilled = registryName
         }
         error = nil
         step = .name
         persist()
+    }
+
+    /// The number is no longer the one the register named, so its name goes
+    /// too. One the person typed, or changed, stays.
+    private func dropRegisterName() {
+        guard let filled = prefilled else { return }
+        prefilled = nil
+        if name == filled { name = "" }
     }
 
     // MARK: - The ЕИК, live
@@ -199,6 +218,7 @@ final class FarmWizardModel {
     func setEik(_ text: String) {
         eik = text
         checking?.cancel()
+        dropRegisterName()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { persist() }
         guard trimmed.count >= 9 else {
