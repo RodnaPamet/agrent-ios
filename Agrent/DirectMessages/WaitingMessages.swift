@@ -21,10 +21,13 @@ import Observation
 /// `SessionReset` empties it: it is the departing person's to send, never
 /// the next one's.
 ///
-/// ── Only what certainly never left ──
+/// ── What never left, and what may have ──
 ///
-/// `ChatEngine.send` hands over a text only when the request never left the
-/// phone (`WriteOutcome.neverSent`). It keeps the key it was first tried
+/// `ChatEngine.send` hands over a text whose request never left the phone
+/// (`WriteOutcome.neverSent`), and one whose answer never came: a field with
+/// one bar times out more often than it says «no network», and the words
+/// would otherwise be lost with the screen. The second says that it is being
+/// checked, never «Чака сигнал». It keeps the key it was first tried
 /// under for as long as it waits, restarts included, so an attempt from here
 /// whose answer is lost can be made again without a second copy: the server
 /// looks the key up before anything else and answers with the message it has
@@ -68,7 +71,7 @@ final class WaitingMessages {
         var mayHaveArrived = false
 
         init(conversationID: String, name: String? = nil, text: String, replyTo: DirectMessage?,
-             farmSlug: String?, key: MessageSendKey, writtenAt: Date) {
+             farmSlug: String?, key: MessageSendKey, writtenAt: Date, mayHaveArrived: Bool = false) {
             self.conversationID = conversationID
             self.name = name
             self.text = text
@@ -77,6 +80,19 @@ final class WaitingMessages {
             self.farmSlug = farmSlug
             self.key = key
             self.writtenAt = writtenAt
+            self.mayHaveArrived = mayHaveArrived
+            // That attempt was one with no clear answer.
+            unknown = mayHaveArrived ? 1 : 0
+            tries = unknown
+        }
+
+        /// Under it in its conversation, and as it is taken in.
+        var status: String {
+            switch state {
+            case .waiting: mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting
+            case .sending: "Изпраща се…"
+            case .failed(let why): why
+            }
         }
 
         var id: String { key.value }
@@ -92,9 +108,29 @@ final class WaitingMessages {
     /// In the order they were written.
     private(set) var entries: [Entry] = []
 
-    /// The conversations the person may write in, as the server last listed
-    /// them. A request still theirs to answer is not one.
+    /// The person's conversations, as the server last listed them, without
+    /// the requests still theirs to answer.
     private(set) var conversations: [KeptMessages.Conversation] = []
+
+    /// My own requests with nobody's answer yet, by id, as their opened page
+    /// said. The list does not tell one from an accepted conversation, and it
+    /// has already carried its one message: another would only be refused.
+    /// One never opened on this phone is not known here, and the server's
+    /// refusal then says it.
+    private(set) var requests: Set<String> = []
+
+    /// How many times this was emptied. A send that fails after that is the
+    /// departed person's, and is not taken in (`DirectConversationStore`).
+    @ObservationIgnored private(set) var generation = 0
+
+    /// Before the person signs out: anything here, or on the disk for a
+    /// screen reached before `resume` ever ran.
+    var hasUnsent: Bool {
+        if !entries.isEmpty { return true }
+        guard owner == nil, let vault, let person = currentOwner(),
+              case .kept(let kept) = vault.read(for: person) else { return false }
+        return !kept.messages.isEmpty
+    }
 
     /// `entries` could not be written down, so closing the app loses them,
     /// which their line then says.
@@ -160,6 +196,7 @@ final class WaitingMessages {
             let read = kept.messages.compactMap(Entry.init(kept:))
             entries = read.filter { old in !entries.contains { $0.id == old.id } } + entries
             if conversations.isEmpty { conversations = kept.conversations }
+            requests.formUnion(kept.requests)
             save()
         }
         start()
@@ -171,7 +208,8 @@ final class WaitingMessages {
             isUnkept = true
             return
         }
-        isUnkept = !vault.write(KeptMessages(conversations: conversations, messages: entries.map(\.kept)), for: owner)
+        isUnkept = !vault.write(KeptMessages(conversations: conversations, requests: requests.sorted(),
+                                             messages: entries.map(\.kept)), for: owner)
     }
 
     // MARK: - The names
@@ -189,14 +227,22 @@ final class WaitingMessages {
 
     /// The server has switched personal messages off for this person.
     func forgetNames() {
-        guard !conversations.isEmpty else { return }
+        guard !conversations.isEmpty || !requests.isEmpty else { return }
         conversations = []
+        requests = []
         save()
+    }
+
+    /// What a page just read says of its conversation (`requests`).
+    func opened(_ page: DirectConversation) {
+        let changed = page.waitingForAnswer
+            ? requests.insert(page.id).inserted : requests.remove(page.id) != nil
+        if changed { save() }
     }
 
     /// Whether to offer writing with nothing of the conversation to show.
     func mayWrite(in conversationID: String) -> Bool {
-        conversations.contains { $0.id == conversationID }
+        conversations.contains { $0.id == conversationID } && !requests.contains(conversationID)
     }
 
     func name(of conversationID: String) -> String? {
@@ -207,7 +253,7 @@ final class WaitingMessages {
     /// What «Съобщения» lists when it cannot be read: where I may write, and
     /// wherever something of mine still is.
     func listedUnread(switchedOff: Bool) -> [KeptMessages.Conversation] {
-        let writable = switchedOff ? [] : conversations
+        let writable = switchedOff ? [] : conversations.filter { !requests.contains($0.id) }
         return unlisted(besides: writable.map(\.id)) + writable
     }
 
@@ -218,7 +264,8 @@ final class WaitingMessages {
         if mine.contains(where: { if case .failed = $0.state { true } else { false } }) {
             return Note(text: "Има неизпратено съобщение", failed: true)
         }
-        return mine.isEmpty ? nil : Note(text: ChatWords.waiting, failed: false)
+        guard let first = mine.first else { return nil }
+        return Note(text: first.status, failed: false)
     }
 
     struct Note: Equatable {
@@ -272,6 +319,10 @@ final class WaitingMessages {
     func remove(_ id: String) {
         entries.removeAll { $0.id == id && $0.mayDelete }
         save()
+        // The file still has it, and the next launch would send it. Better
+        // none: what else waits is here in memory, says that it is not kept,
+        // and is written again with the next change.
+        if isUnkept, let owner { _ = vault?.write(KeptMessages(), for: owner) }
     }
 
     /// The conversation is not available to this person. What waits for it is
@@ -295,8 +346,10 @@ final class WaitingMessages {
         sending = nil
         entries = []
         conversations = []
+        requests = []
         isUnkept = false
         owner = nil
+        generation += 1
         vault?.erase()
     }
 
@@ -320,8 +373,9 @@ final class WaitingMessages {
                 try? await Task.sleep(for: left)
             }
             if Task.isCancelled { return }
-            // Deleted while it waited.
-            guard entries.contains(where: { $0.id == next.id }) else { continue }
+            // Still the next one: it may have been deleted or handed back
+            // while it waited, or older ones read back in front of it.
+            guard entries.first(where: { $0.state == .waiting })?.id == next.id else { continue }
             update(next.id) { $0.state = .sending }
             do {
                 try await send(next)

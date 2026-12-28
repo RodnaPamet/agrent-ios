@@ -14,7 +14,7 @@ struct WaitingMessageView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             MessageBubble(message: entry.message(answering: answering), mayRetract: false, onRetract: {})
-            Label(status, systemImage: failed ? "exclamationmark.circle" : "clock")
+            Label(entry.status, systemImage: failed ? "exclamationmark.circle" : "clock")
                 .font(.footnote)
                 .foregroundStyle(failed ? Palette.error : Palette.secondaryText)
                 .multilineTextAlignment(.trailing)
@@ -58,13 +58,5 @@ struct WaitingMessageView: View {
     private var failed: Bool {
         if case .failed = entry.state { return true }
         return false
-    }
-
-    private var status: String {
-        switch entry.state {
-        case .waiting: entry.mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting
-        case .sending: "Изпраща се…"
-        case .failed(let why): why
-        }
     }
 }

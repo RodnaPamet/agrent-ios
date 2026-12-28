@@ -42,22 +42,36 @@ struct ExchangeInboxView: View {
 
     @ViewBuilder
     private var content: some View {
+        let kept = waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
+        if store.state.value == nil, !kept.isEmpty {
+            keptList(kept)
+        } else {
+            listed
+        }
+    }
+
+    /// Nothing read yet, or it cannot be. ONE list for both: the store goes
+    /// back to `loading` at every poll, and a spinner in its place would take
+    /// the names, and VoiceOver's place among them, away each time.
+    private func keptList(_ kept: [KeptMessages.Conversation]) -> some View {
+        List {
+            keptSection(kept, explanation: store.state.failureText.map {
+                "\($0) Можете да пишете в личен разговор. "
+                    + "Съобщението чака на телефона и тръгва само, когато има сигнал."
+            } ?? "Зареждане…")
+        }
+        .refreshable { await PullToRefresh.bounded { await store.load() } }
+        .pageBackground()
+    }
+
+    @ViewBuilder
+    private var listed: some View {
         switch store.state {
         case .loading:
             ProgressView("Зареждане…").frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .failed(let message):
-            let kept = waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
-            if kept.isEmpty {
-                ErrorState(message: message) { await store.load() }
-            } else {
-                List {
-                    keptSection(kept, explanation: "\(message) Можете да пишете в личен разговор. "
-                        + "Съобщението чака на телефона и тръгва само, когато има сигнал.")
-                }
-                .refreshable { await PullToRefresh.bounded { await store.load() } }
-                .pageBackground()
-            }
+            ErrorState(message: message) { await store.load() }
 
         case .loaded(let rows, _) where rows.isEmpty && store.direct.isEmpty && unlisted.isEmpty:
             EmptyState(

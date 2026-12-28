@@ -81,6 +81,10 @@ only cryptography is Apple's own HTTPS/Keychain (exempt) and SHA-256 hashing
 (not encryption). If the app ever encrypts data itself, change it to `true` and
 answer the questions in App Store Connect.
 
+**Open since #145:** it does now. `MessageVault` encrypts a person's unsent
+messages on the phone with CryptoKit AES-GCM. The owner has to say which answer
+stands before that reaches TestFlight.
+
 ## What runs beside the key
 
 The key above can do anything on the account, so `testflight.yml` keeps it on

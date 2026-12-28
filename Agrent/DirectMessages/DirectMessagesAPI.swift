@@ -29,6 +29,13 @@ enum DirectMessagesAPI {
         FeatureFlags.shared.isKnown && !FeatureFlags.shared.isOn(flag)
     }
 
+    /// Whether to read the inbox. The flag, or its last value while none is
+    /// known: when the signal comes back to an app that was opened without
+    /// it, `/me` is not read again until the next return to the app.
+    @MainActor static var isOnAsLastKnown: Bool {
+        FeatureFlags.shared.isKnown ? FeatureFlags.shared.isOn(flag) : !WaitingMessages.shared.conversations.isEmpty
+    }
+
     /// Only the personal rows. The server's inbox also merges Борса's
     /// threads, but the phone reads those from the farm's own inbox, which
     /// carries the listing a row needs. An unknown `source` is a 400 there,

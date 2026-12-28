@@ -39,9 +39,11 @@ struct KeptMessages: Codable, Equatable, Sendable {
     }
 
     var conversations: [Conversation] = []
+    /// Ids alone: my own requests nobody has answered yet.
+    var requests: [String] = []
     var messages: [Message] = []
 
-    var isEmpty: Bool { conversations.isEmpty && messages.isEmpty }
+    var isEmpty: Bool { conversations.isEmpty && requests.isEmpty && messages.isEmpty }
 }
 
 /// `KeptMessages` as one encrypted file per person.

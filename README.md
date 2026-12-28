@@ -111,7 +111,9 @@ build — there is no macOS on the machine this was written on:
   every session starts from `NoURLCache.configuration()`, `URLCache.shared` is
   purged and zeroed at launch, and index tiles load through the same no-cache
   session (#134). A screen that keeps its data out of `ResponseCache` (admin,
-  messaging) is therefore not on disk at all. `NoURLCacheTests` holds it.
+  messaging) is therefore not on disk at all. `NoURLCacheTests` holds it. The
+  one exception is `MessageVault` (#145): a person's own unsent direct messages
+  and the names of their conversations, encrypted.
 
 ## Writes, and why they are shaped this way
 

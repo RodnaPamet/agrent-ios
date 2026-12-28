@@ -202,7 +202,7 @@ final class ExchangeUnreadStore {
     /// The personal half, once the server switches it on. Its own read, so a
     /// failure on either side keeps that side's last count.
     func refreshDirect() async {
-        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else {
+        guard DirectMessagesAPI.isOnAsLastKnown else {
             if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
             return
         }
@@ -300,7 +300,7 @@ extension ExchangeInboxStore {
     /// inbox failing: Борса's rows already loaded, and these keep their last
     /// state.
     func loadDirect() async {
-        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else {
+        guard DirectMessagesAPI.isOnAsLastKnown else {
             direct = []
             if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
             return

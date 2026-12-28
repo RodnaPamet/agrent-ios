@@ -110,7 +110,9 @@ struct DirectConversationView: View {
             messageList
                 .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         } else if let failure = store.loadFailure, store.writesUnread || !store.waiting.isEmpty {
-            waitingAlone("\(failure) Съобщенията ще се покажат, когато има връзка.", icon: "wifi.slash")
+            waitingAlone(
+                store.chat.loadUnanswered ? "\(failure) Съобщенията ще се покажат, когато има връзка." : failure,
+                icon: store.chat.loadUnanswered ? "wifi.slash" : "exclamationmark.circle")
                 .safeAreaInset(edge: .bottom, spacing: 0) { if store.mayCompose { footer } }
         } else if let failure = store.loadFailure {
             ErrorState(message: failure) { await store.refresh() }
@@ -162,7 +164,7 @@ struct DirectConversationView: View {
             }
             .onChange(of: store.waiting.count) { old, new in
                 if new > old {
-                    AccessibilityNotification.Announcement(ChatWords.waiting).post()
+                    AccessibilityNotification.Announcement(store.waiting.last?.status ?? ChatWords.waiting).post()
                     scrollToEnd(proxy, animated: true)
                 } else {
                     // One went, or was deleted: the page read next shows it
@@ -198,7 +200,7 @@ struct DirectConversationView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: store.waiting.count) { old, new in
             guard new > old else { return }
-            AccessibilityNotification.Announcement(ChatWords.waiting).post()
+            AccessibilityNotification.Announcement(store.waiting.last?.status ?? ChatWords.waiting).post()
         }
     }
 

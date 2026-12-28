@@ -44,6 +44,9 @@ final class MessageVaultTests: XCTestCase {
         private func drop() { lock.withLock { stored = nil } }
     }
 
+    @MainActor
+    private final class KeptKeys { var keys: [MessageSendKey] = [] }
+
     private actor Server {
         private var answers: [Error?]
         private(set) var got: [WaitingMessages.Entry] = []
@@ -289,6 +292,88 @@ final class MessageVaultTests: XCTestCase {
         XCTAssertFalse(queue.mayWrite(in: "c1"))
         XCTAssertEqual(queue.listedUnread(switchedOff: false).map(\.id), ["c1"])
         kill(queue)
+    }
+
+    /// The server's list does not tell my unanswered request from an accepted
+    /// conversation, and refuses a second message in it.
+    func testMyOwnUnansweredRequestIsNotOfferedOnceSeen() {
+        func page(_ state: DirectConversation.State) -> DirectConversation {
+            DirectConversation(id: "c1", state: state, openedByMe: true,
+                               messages: [DirectMessage(id: "m-1", mine: true, body: "здравейте", createdAt: Date())],
+                               olderCursor: nil)
+        }
+        let first = launch()
+        first.remember([row("c1", name: "Първа")])
+        XCTAssertTrue(first.mayWrite(in: "c1"), "positive control")
+        first.opened(page(.request))
+        first.remember([row("c1", name: "Първа, преименувана")])
+        let second = launch()
+        XCTAssertFalse(second.mayWrite(in: "c1"))
+        XCTAssertEqual(second.listedUnread(switchedOff: false), [])
+        second.opened(page(.accepted))
+        XCTAssertTrue(launch().mayWrite(in: "c1"))
+    }
+
+    /// Handed back while the queue waited for its turn: it stays handed back.
+    func testOneHandedBackWhileItWaitedIsNotSent() async {
+        let server = Server()
+        let (waits, gate) = AsyncStream<Void>.makeStream()
+        let queue = WaitingMessages(send: { try await server.take($0) }, signal: { _ in for await _ in waits { return } })
+        queue.add(entry("здравейте"))
+        await Task.yield()
+        queue.unavailable("c1")
+        gate.finish()
+        await queue.sending?.value
+        let got = await server.got
+        XCTAssertEqual(got, [])
+        XCTAssertEqual(queue.entries.first?.state, .failed(WaitingMessages.unavailableNote))
+    }
+
+    /// A file that cannot be rewritten must not bring a discarded one back.
+    func testADiscardedOneDoesNotComeBackWhenTheFileCannotBeWritten() {
+        let queue = launch()
+        queue.add(entry("грешка"))
+        queue.add(entry("друго"))
+        keys.setLocked(true)
+        queue.remove(queue.entries[0].id)
+        XCTAssertTrue(queue.isUnkept)
+        XCTAssertEqual(queue.entries.map(\.text), ["друго"])
+        keys.setLocked(false)
+        XCTAssertEqual(vault.read(for: me), .nothing)
+        kill(queue)
+    }
+
+    // MARK: - What the conversation hands over
+
+    /// One bar and no answer: more common in a field than «no network».
+    func testALostAnswerIsKeptUnderItsKeyAndNotCalledWaiting() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        let kept = KeptKeys()
+        engine.hooks.keepUnclear = { _, _, key in kept.keys.append(key); return true }
+        engine.draft = "здравейте"
+        transport.sendErrors = [URLError(.timedOut)]
+        await engine.send()
+        XCTAssertEqual(kept.keys, transport.sends.map(\.key))
+        XCTAssertEqual(engine.draft, "")
+
+        let queue = launch()
+        let store = DirectConversationStore(conversationID: "c1", title: "Тестова ферма", me: "me", queue: queue)
+        XCTAssertTrue(store.chat.hooks.keepUnclear("здравейте", nil, MessageSendKey()))
+        XCTAssertEqual(queue.entries.first?.mayHaveArrived, true)
+        XCTAssertNotEqual(queue.entries.first?.status, ChatWords.waiting)
+        XCTAssertEqual(queue.entries.first?.mayDelete, false)
+        XCTAssertEqual(queue.entries.first?.name, "Тестова ферма")
+        kill(queue)
+    }
+
+    /// A send that fails after the person has gone is not taken in.
+    func testNothingIsTakenInAfterTheQueueWasEmptied() {
+        let queue = launch()
+        let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
+        queue.reset()
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
+        XCTAssertEqual(queue.entries, [])
     }
 
     // MARK: - The conversation with no signal

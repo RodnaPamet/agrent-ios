@@ -43,6 +43,9 @@ final class ChatEngine<Transport: ChatTransport> {
         /// it was tried under. True when the surface keeps it, to send it
         /// later by itself; by default none does, and it stays in the field.
         var keep: @MainActor (String, Message?, MessageSendKey) -> Bool = { _, _, _ in false }
+        /// The same for one that may have arrived: its answer never came. The
+        /// surface asks again under the same key, and says that it is asking.
+        var keepUnclear: @MainActor (String, Message?, MessageSendKey) -> Bool = { _, _, _ in false }
         /// A mark-read the server accepted.
         var markedRead: @MainActor () -> Void = {}
         /// The conversation turned out not to be available (`unavailable`).
@@ -276,7 +279,11 @@ final class ChatEngine<Transport: ChatTransport> {
             sendFeedback.saved()
             await refresh()
         } catch {
-            if let url = error as? URLError, WriteOutcome.neverSent(url), kept(text, under: key) { return }
+            if let url = error as? URLError, WriteOutcome.neverSent(url) {
+                if kept(text, under: key) { return }
+            } else if ChatPolicy.outcomeUnknown(error), kept(text, under: key, by: hooks.keepUnclear) {
+                return
+            }
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
@@ -289,8 +296,9 @@ final class ChatEngine<Transport: ChatTransport> {
     /// The surface has taken the text, key and all (`Hooks.keep`), so the
     /// field is free. Felt as a success, as a «Готово» kept on the phone is:
     /// what the person did is done, and the message says that it waits.
-    private func kept(_ text: String, under key: MessageSendKey) -> Bool {
-        guard hooks.keep(text, replyTo, key) else { return false }
+    private func kept(_ text: String, under key: MessageSendKey,
+                      by keep: (@MainActor (String, Message?, MessageSendKey) -> Bool)? = nil) -> Bool {
+        guard (keep ?? hooks.keep)(text, replyTo, key) else { return false }
         sendKeys.delivered()
         replyTo = nil
         sendFailure = nil

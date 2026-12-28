@@ -37,7 +37,7 @@ struct SignOutConfirmation: ViewModifier {
             Button("Отказ", role: .cancel) {}
                 .accessibilityInputLabels(A11y.Spoken.cancel)
         } message: {
-            Text(Self.message(unsent: !outbox.pending.isEmpty, messages: !messages.entries.isEmpty))
+            Text(Self.message(unsent: !outbox.pending.isEmpty, messages: messages.hasUnsent))
         }
     }
 
