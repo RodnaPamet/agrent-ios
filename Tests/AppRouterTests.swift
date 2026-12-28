@@ -309,6 +309,23 @@ final class AppRouterTests: XCTestCase {
         XCTAssertNil(router.menuSheet)
     }
 
+    /// «Риск» by name opens over their one screen (#915); a page they do not
+    /// have opens nothing, and a parcel stays on the screen with the map.
+    func testRiskOpensOverAMechanisatorsScreen() {
+        let router = router([MechanisatorHomeView.surface])
+        XCTAssertTrue(router.onOneScreen)
+        router.open(surface: .inventory)
+        XCTAssertNil(router.menuSheet)
+        router.open(surface: .farmRisk)
+        XCTAssertEqual(router.menuSheet?.surface, .farmRisk)
+        XCTAssertNil(router.menuSheet?.route)
+
+        let farmer = self.router(AppSurface.fallback, menu: [.tasks])
+        XCTAssertFalse(farmer.onOneScreen)
+        farmer.open(surface: .farmRisk)
+        XCTAssertNil(farmer.menuSheet, "switched off for the farm: neither on the bar nor in the menu")
+    }
+
     // MARK: - Routes land where they can be seen (#714)
 
     /// «Задачи» is in the menu on the phone: a task's notification opens it

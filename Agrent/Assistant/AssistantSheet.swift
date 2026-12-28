@@ -26,6 +26,8 @@ struct AssistantSheet: View {
     var incoming: IncomingFiles? = nil
     /// «Разговор» asked for from outside the app (#913), for the same sheet.
     var call: ConversationCall? = nil
+    /// No question is asked from here (`PastConversationSheet`).
+    var onlyToRead = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -69,7 +71,12 @@ struct AssistantSheet: View {
 
     /// Not while a question the app wrote waits for its answer: it would be
     /// asked in the old conversation.
-    private var offersPast: Bool { FeatureFlags.shared.isOn(AssistantMemoryAPI.flag) && !asksFarmData }
+    ///
+    /// Not for a mechanisator (#915): one from a role they had before cannot be
+    /// gone on with here, and the server begins a new one. «Профил» has them.
+    private var offersPast: Bool { FeatureFlags.shared.isOn(AssistantMemoryAPI.flag) && !asksFarmData && !isOperator }
+
+    private var isOperator: Bool { BottomTabsStore.shared.isOperator }
 
     private var conversation: some View {
         NavigationStack {
@@ -85,7 +92,7 @@ struct AssistantSheet: View {
                         if store.turns.isEmpty, asksFarmData {
                             AssistantFarmDataAsk(checkAgain: checkAgain)
                         } else if store.turns.isEmpty, attachment.attached == nil {
-                            AssistantWelcome(hasCosts: person.hasCosts, ask: Self.maySend(consent) ? { question in
+                            AssistantWelcome(hasCosts: person.hasCosts, isOperator: isOperator, ask: Self.maySend(consent) ? { question in
                                 store.draft = question
                                 ask()
                             } : nil)
@@ -136,13 +143,16 @@ struct AssistantSheet: View {
                     guard let page = store.pageToOpen, let turn = store.turns.last else { return }
                     store.pageTaken()
                     // Among the old ones they are choosing: the button stays.
-                    if !showingPast { openPage(page, from: turn.id) }
+                    let reader = router.map { AssistantReader.current($0) } ?? AssistantReader()
+                    if Self.opensByItself(page, for: reader, choosingAPast: showingPast) { openPage(page, from: turn.id) }
                 }
             }
             .pageBackground()
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .task(id: incoming?.waiting?.id) {
                 switch incoming?.take() {
+                // Never read for a mechanisator (#915): no form takes it.
+                case .success? where isOperator: attachment.refuse(AttachmentText.nothingToDo)
                 case .success(let file)?: await attachment.take(file, words: store.draft, person: person)
                 case .failure(let refusal)?: attachment.refuse(refusal.message)
                 case nil: break
@@ -187,7 +197,7 @@ struct AssistantSheet: View {
                 // only once something had been asked, and nobody found it.
                 ScreenAction(title: AssistantText.newConversation,
                              spoken: A11y.spokenNames(AssistantText.newConversation, "New conversation"),
-                             disabled: store.turns.isEmpty) {
+                             disabled: store.turns.isEmpty || onlyToRead) {
                     AnswerSpeaker.shared.stop()
                     store.newConversation()
                 }
@@ -276,7 +286,7 @@ struct AssistantSheet: View {
             return
         }
         guard let router, target.unavailable(for: .current(router)) == nil,
-              let opening = target.opening else { return }
+              let opening = target.opening(onOneScreen: router.onOneScreen) else { return }
         if case .cost(let id) = opening {
             openedCost = OpenedCost(id: id)
             return
@@ -391,9 +401,8 @@ struct AssistantSheet: View {
 
     @ViewBuilder
     private var composer: some View {
-        if let farm = store.otherFarm {
-            // A question from here would begin a new one under the old words.
-            Text(AssistantText.otherFarm(farm))
+        if let why = Self.insteadOfTheComposer(otherFarm: store.otherFarm, onlyToRead: onlyToRead) {
+            Text(why)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -403,8 +412,22 @@ struct AssistantSheet: View {
         } else {
             AssistantComposer(draft: Bindable(store).draft, canSend: store.canSend, answering: store.asking,
                               letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
-                              attach: attach, dictation: dictation, conversation: talk)
+                              attach: isOperator ? nil : attach, dictation: dictation, conversation: talk)
         }
+    }
+
+    /// A page the answer names opens without a tap: one this person can be
+    /// shown, unless they are choosing among their past conversations.
+    static func opensByItself(_ page: AssistantScreenTarget, for reader: AssistantReader, choosingAPast: Bool) -> Bool {
+        !choosingAPast && page.unavailable(for: reader) == nil
+            && (page.web != nil || page.opening(onOneScreen: reader.onOneScreen) != nil)
+    }
+
+    /// What stands where the question is typed, when none can be asked here: it
+    /// would begin a new conversation under the old words. One that is only
+    /// read promises no other way to go on with it.
+    static func insteadOfTheComposer(otherFarm: String?, onlyToRead: Bool) -> String? {
+        onlyToRead ? AssistantText.onlyToRead : otherFarm.map(AssistantText.otherFarm)
     }
 
     /// The suggested questions are the app's own words and are answered from
@@ -519,11 +542,9 @@ private struct AssistantTurnView: View {
                 }
                 // The prepared records: the usual forms, filled, for the
                 // person to check and save, each with its own button and its
-                // own «Записано» (#907). Only for someone who may write, and
+                // own «Записано» (#907). Only for someone who may save it, and
                 // only drafts this phone has a form for.
-                if people.user?.mayWrite ?? false {
-                    ForEach(turn.prepared) { prepared($0) }
-                }
+                ForEach(turn.prepared.filter { $0.proposal.mayBeShown(to: people.user) }) { prepared($0) }
                 // A ДНЕВНИК offered as a download (#661, owner 2026-11-17):
                 // made when tapped, from what is recorded. It needs no write
                 // right but the export's (agri-saas #3877).
@@ -576,9 +597,9 @@ private struct AssistantTurnView: View {
             .foregroundStyle(Palette.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-        } else if router != nil, target.opening != nil || target.web != nil {
+        } else if let router, target.opening != nil || target.web != nil {
             AssistantActionRow(title: target.label, icon: "arrow.up.forward.square") { openPage(target) }
-            if ScreenAsk.leavesOut(target) {
+            if ScreenAsk.leavesOut(target, onOneScreen: router.onOneScreen) {
                 Text(AssistantText.filterLeftOut)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)

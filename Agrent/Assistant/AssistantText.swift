@@ -13,6 +13,12 @@ enum AssistantText {
     static let welcome = "Какво проверяваме?"
     static let intro = "Отговарям от записите на стопанството: задачи, дневник, склад, разходи, риск и цени. "
         + "Подготвям и формите. Вие проверявате и записвате."
+    /// A mechanisator's (#915).
+    static let introForOperator = "Казвам Ви какви задачи имате, отварям ги и подготвям коментар към тях. "
+        + "Отварям и картата и казвам какъв е рискът по полетата."
+
+    /// A past conversation, for a mechanisator (#915).
+    static let onlyToRead = "Този разговор е само за четене."
 
     // MARK: - While a turn runs
 
@@ -243,6 +249,8 @@ enum AssistantText {
     static let pageSwitchedOff = "Тази страница не е включена за Вас или за стопанството."
     /// A filter asked for that the page does not have (#909).
     static let filterLeftOut = "Тази страница няма всички филтри, които поискахте. Част от списъка може да е извън въпроса Ви."
+    /// On a mechanisator's one screen, opened for some of their tasks (#915).
+    static let allOfYourTasks = "Тук са всичките Ви задачи, не само тези, за които попитахте."
     /// A form is open under the chat. It is never closed for the person.
     static let waitsForAForm = "Имате отворена форма. Ще отворя страницата, след като я запишете или затворите."
 

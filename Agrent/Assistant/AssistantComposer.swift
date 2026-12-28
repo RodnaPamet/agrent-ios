@@ -11,7 +11,8 @@ struct AssistantComposer: View {
     let letsGo: Int
     let send: () -> Void
     let stop: () -> Void
-    let attach: AttachmentButton
+    /// nil for a mechanisator: a file becomes a record, and they write none (#915).
+    let attach: AttachmentButton?
     let dictation: VoiceDictation
     let conversation: VoiceConversation
 
@@ -77,6 +78,8 @@ struct AssistantComposer: View {
                 .onChange(of: letsGo) { focused = false }
                 .padding(.vertical, 12)
                 .padding(.horizontal, typeSize.isAccessibilitySize ? 16 : 0)
+                // The paper clip is the room before the words, where there is one.
+                .padding(.leading, attach == nil && !typeSize.isAccessibilitySize ? 14 : 0)
                 .accessibilityLabel("Въпрос")
             HStack(spacing: 0) {
                 if typeSize.isAccessibilitySize {

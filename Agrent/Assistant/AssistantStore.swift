@@ -178,6 +178,13 @@ final class AssistantStore {
         otherFarm = nil
     }
 
+    /// The person became a mechanisator in this farm, or stopped being one,
+    /// while the app was open (#915). The server goes on with no conversation
+    /// across that, so neither does the screen.
+    func roleChanged(wasOperator: Bool, isOperator: Bool) {
+        if wasOperator != isOperator { newConversation() }
+    }
+
     /// A past conversation, opened from «Минали разговори» (#525): its turns
     /// on screen, and the next question continues it (`conversationId`,
     /// agri-saas #2694), as a follow-up in the same sheet would.
@@ -265,6 +272,9 @@ final class AssistantStore {
             let events = try await asker(request)
             opened = true
             for try await event in events {
+                // Stopped: an event already on its way is not for these turns,
+                // which «Нов разговор» or a new role may have emptied.
+                guard !Task.isCancelled else { return }
                 switch event {
                 case .conversation(let id):
                     conversationId = id

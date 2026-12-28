@@ -209,9 +209,9 @@ struct MainTabView: View {
         let offer = await AssistantAPI.offerOnceKnown()
         // Another file, or another account, came meanwhile.
         guard asked != nil, incoming.waiting?.id == asked else { return }
-        if offer == .yes { return router.openForFile() }
+        if offer == .yes, !tabs.isOperator { return router.openForFile() }
         incoming.forget()
-        whyNoPlace = offer == .no ? AttachmentText.noAssistant : AttachmentText.noConnection
+        whyNoPlace = offer == .unknown ? AttachmentText.noConnection : tabs.isOperator ? AttachmentText.nothingToDo : AttachmentText.noAssistant
         noPlaceForFile = true
     }
 
@@ -362,7 +362,8 @@ struct MainTabView: View {
         // The router keeps one stack for the operator's screen, so a link
         // opens on it whatever the route's own tab would have been — and no
         // menu, so no route opens a menu screen over it.
-        .onChange(of: tabs.isOperator, initial: true) { _, isOperator in
+        .onChange(of: tabs.isOperator, initial: true) { wasOperator, isOperator in
+            assistant.roleChanged(wasOperator: wasOperator, isOperator: isOperator)
             if isOperator {
                 router.adoptBar([MechanisatorHomeView.surface])
             } else {

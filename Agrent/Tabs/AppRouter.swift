@@ -74,6 +74,9 @@ final class AppRouter {
     /// whose every route opens on their one screen, as it always has.
     private(set) var menu: [AppSurface]
 
+    /// A mechanisator's app: one screen and no bar (`MechanisatorHomeView`).
+    var onOneScreen: Bool { bar == [MechanisatorHomeView.surface] }
+
     /// A menu screen the router opened for a route (#714), which
     /// `MainTabView` presents as the menu presents its own.
     var menuSheet: MenuSheet?
@@ -359,6 +362,10 @@ final class AppRouter {
             paths[home] = destination.pushed.map { NavigationPath([$0]) }
         } else if menu.contains(home) {
             menuSheet = MenuSheet(surface: home, route: destination.pushed)
+        } else if case .surface(let surface) = destination {
+            // «Риск», asked for by name on a mechanisator's one screen (#915).
+            // Not in `menu`, or a parcel would open there and not on the map.
+            if onOneScreen, MechanisatorHomeView.inTheMenu.contains(surface) { menuSheet = MenuSheet(surface: surface, route: nil) }
         } else if case .route(let route) = destination {
             tabChosen = true
             self[path: selected].append(route)

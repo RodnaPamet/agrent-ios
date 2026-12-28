@@ -69,7 +69,11 @@ struct AssistantScreenTarget: Decodable, Hashable, Sendable {
         return name.isEmpty ? nil : name
     }
 
-    var opening: AssistantDestination.Opening? { destination?.opening(id: id, name: recordName) }
+    var opening: AssistantDestination.Opening? { opening(onOneScreen: false) }
+
+    func opening(onOneScreen: Bool) -> AssistantDestination.Opening? {
+        destination?.opening(id: id, name: recordName, onOneScreen: onOneScreen)
+    }
 
     /// Why this person cannot be shown it, or nil when they can. The server
     /// has asked that already for a page of the website, and the page asks

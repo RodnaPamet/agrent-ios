@@ -9,14 +9,25 @@ enum AssistantAPI {
     /// button can go between one use and the next.
     static let flag = "assistant.enabled"
 
-    /// Whether ✨ is offered here: the flag, and not to a mechanisator, whose
-    /// role the server refuses on this route (403). A button whose every
-    /// answer is an error is worse than none (#915); a small assistant for
-    /// their own work comes later.
-    @MainActor
-    static var isOffered: Bool { offered(flag: FeatureFlags.shared.isOn(flag), isOperator: BottomTabsStore.shared.isOperator) }
+    /// The flag that opens it to a mechanisator as well (#915): their own
+    /// tasks, the map, risk and «Профил». Until the owner turns it on the
+    /// server refuses their role (403), and a button whose every answer is an
+    /// error is worse than none.
+    static let operatorFlag = "assistant.mechanisators"
 
-    static func offered(flag: Bool, isOperator: Bool) -> Bool { flag && !isOperator }
+    @MainActor
+    static var isOffered: Bool {
+        offered(flag: FeatureFlags.shared.isOn(flag), operatorFlag: FeatureFlags.shared.isOn(operatorFlag),
+                isOperator: BottomTabsStore.shared.isOperator)
+    }
+
+    static func offered(flag: Bool, operatorFlag: Bool, isOperator: Bool) -> Bool { flag && (!isOperator || operatorFlag) }
+
+    /// «Кратък анализ от Агрент» under a parcel's risk. Not for a
+    /// mechanisator: its question carries the field's yields and treatments,
+    /// which are not among the four things theirs answers about.
+    @MainActor
+    static var analysesRisk: Bool { isOffered && !BottomTabsStore.shared.isOperator }
 
     enum Offer: Equatable, Sendable { case yes, no, unknown }
 

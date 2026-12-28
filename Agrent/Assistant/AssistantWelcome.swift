@@ -5,6 +5,8 @@ import SwiftUI
 struct AssistantWelcome: View {
     /// The farm keeps its costs in the app.
     let hasCosts: Bool
+    /// A mechanisator: only what theirs answers about (#915).
+    var isOperator = false
     /// nil while Агрент may not read the farm's records: every one of these
     /// questions is about them.
     let ask: ((String) -> Void)?
@@ -15,14 +17,23 @@ struct AssistantWelcome: View {
         var id: String { question }
     }
 
-    static func suggestions(hasCosts: Bool) -> [Suggestion] {
-        [
+    static func suggestions(hasCosts: Bool, isOperator: Bool = false) -> [Suggestion] {
+        if isOperator {
+            return [
+                .init(question: "Какви задачи имам днес?", icon: "checklist"),
+                .init(question: "Какво закъснява?", icon: "clock"),
+                .init(question: "Кои парцели са с повишен риск?", icon: "exclamationmark.shield"),
+            ]
+        }
+        return [
             .init(question: "Какво е най-спешно тази седмица?", icon: "checklist"),
             hasCosts ? .init(question: "За какво похарчих най-много този сезон?", icon: "eurosign.circle") : nil,
             .init(question: "Кои парцели са с повишен риск?", icon: "exclamationmark.shield"),
             .init(question: "Каква е цената на пшеницата?", icon: "chart.line.uptrend.xyaxis"),
         ].compactMap { $0 }
     }
+
+    private var intro: String { isOperator ? AssistantText.introForOperator : AssistantText.intro }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -33,15 +44,15 @@ struct AssistantWelcome: View {
                     .accessibilityHidden(true)
                 SectionTitle(SoftHyphens.display(AssistantText.welcome), font: .title2.weight(.semibold))
                     .accessibilityLabel(AssistantText.welcome)
-                Text(SoftHyphens.display(AssistantText.intro))
-                    .accessibilityLabel(AssistantText.intro)
+                Text(SoftHyphens.display(intro))
+                    .accessibilityLabel(intro)
                     .font(.subheadline)
                     .foregroundStyle(Palette.secondaryText)
             }
             .fixedSize(horizontal: false, vertical: true)
             if let ask {
                 VStack(spacing: 8) {
-                    ForEach(Self.suggestions(hasCosts: hasCosts)) { suggestion in
+                    ForEach(Self.suggestions(hasCosts: hasCosts, isOperator: isOperator)) { suggestion in
                         AssistantActionRow(title: suggestion.question, icon: suggestion.icon, trailing: "arrow.up") {
                             ask(suggestion.question)
                         }

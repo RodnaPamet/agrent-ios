@@ -2786,13 +2786,33 @@ be read outdoors fails before any parity gap matters.
 - **What is open is sent with the question** (`OnScreen`): the task, the diary
   record or the parcel by id, a list's filters as codes. The server reads the
   record as the person; the AI provider is told only that one is open.
-- **A mechanisator has no ✨** (#915), nor the analysis under «Риск»: the
-  server refuses their role, so every answer was an error.
+- **A mechanisator has no ✨** until the server's flag for them is on (#915,
+  below), nor ever the analysis under «Риск».
 - **Not yet**: an expense, a document, a stock item and a ЕПОРД notice by id
   (no server screen for them, agri-saas #3897 follow-up); pages only the web
   has (#910); undo for a switch such as «Тема».
 - **On the server:** live since 2026-12-25 (agri-saas #3937).
 - **Unverified**: a real answer from it on a phone.
+
+### A mechanisator's assistant (2026-12-28, #915)
+
+- **Off until the owner turns on `assistant.mechanisators`** (agri-saas #4072),
+  beside `assistant.enabled`. The web never gives this role an assistant
+  (owner, 2026-12-26), so this is the phone's alone.
+- **Four things**: their own tasks, the map, risk and «Профил», in writing and
+  by voice. The server refuses the rest, whatever the phone asks.
+- **On their one screen**: «Задачи» and «Карта» both open it, «Риск» opens
+  over it. It filters by nothing, so opened for
+  «днес» it says that these are all of their tasks.
+- **A prepared comment on a task** is the only form shown. No paper clip, and a
+  file sent from another app is refused with the reason.
+- **No «Минали разговори» in the chat**: one from an earlier role is not
+  continued by the server. They stay in «Профил», to read or delete.
+  None is gone on with there either, so nothing is asked while the flag is off.
+- **A role changed while the app is open** begins a new conversation.
+- **No «Кратък анализ от Агрент» under a parcel's risk**: its question carries
+  yields and treatments.
+- **Unverified**: a real answer on a phone.
 
 ### Matched — «Склад» and a delivery by the assistant (2026-12-24, #905)
 
