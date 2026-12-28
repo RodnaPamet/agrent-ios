@@ -193,7 +193,6 @@ final class RouteContractTests: XCTestCase {
     /// period (#562) came off with the refresh once agri-saas #2839 was live
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
-        "/api/t/{tenantSlug}/grain/expected-yields": "agri-saas #4085: a crop's expected yield",
         // «Машини» (#574), built against agri-saas #2948's contract (owner,
         // 2026-11-09) — off this list by the refresh that brings them in.
         // `/machines`, `/track` and `/worked` came off with agri-saas main
