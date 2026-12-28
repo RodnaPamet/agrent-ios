@@ -90,6 +90,9 @@ final class OutboxStore {
     @ObservationIgnored private let currentOwner: () -> String?
     @ObservationIgnored private let send: (PendingOperation) async throws -> Void
     @ObservationIgnored private let identify: () async -> Void
+    /// Whoever asked for a pass while one was already running
+    /// (`flushToTheEnd`).
+    @ObservationIgnored private var waitingForTheEnd: [CheckedContinuation<Void, Never>] = []
 
     /// The identity is read on EVERY use, never captured: the same store
     /// outlives every session on the phone.
@@ -387,7 +390,12 @@ final class OutboxStore {
         // would have cost.
         pause.disarm()
         isFlushing = true
-        defer { isFlushing = false }
+        defer {
+            isFlushing = false
+            let waiting = waitingForTheEnd
+            waitingForTheEnd = []
+            for one in waiting { one.resume() }
+        }
         repeat {
             needsAnotherPass = false
             await drain()
@@ -396,6 +404,23 @@ final class OutboxStore {
             // does a 426 met during it: another turn would send the first
             // item again, to be told the same thing.
         } while needsAnotherPass && !pause.isPaused && !isClientTooOld
+    }
+
+    /// `flush`, answered only when nothing is running any more, and whether it
+    /// left the queue empty. For somebody who asked and is waiting: `flush`
+    /// itself returns at once when another pass is already running (coming
+    /// back to the app starts one), which reads as "nothing was sent".
+    ///
+    /// Nil when nobody can say. An Изход, or the deletion the question stands
+    /// before, empties the list without sending it, and that is not «изпратена».
+    func flushToTheEnd() async -> Bool? {
+        let owner = currentOwner()
+        await flush()
+        if isFlushing {
+            await withCheckedContinuation { waitingForTheEnd.append($0) }
+        }
+        guard owner != nil, currentOwner() == owner else { return nil }
+        return pending.isEmpty
     }
 
     /// An answer about who is asking rather than about what was sent — see

@@ -65,7 +65,7 @@ final class DirectConversationStore {
                 if queue.generation == generation { queue.opened(page) }
             },
             holding: { queue.isHolding(conversationID) },
-            keep: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: false) ?? false },
+            keep: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: $3) ?? false },
             keepUnclear: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: true) ?? false },
             markedRead: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) },
             unavailable: { [weak self] in
@@ -125,13 +125,7 @@ final class DirectConversationStore {
     func resend(_ entry: WaitingMessages.Entry) { queue.retry(entry.id) }
     func delete(_ entry: WaitingMessages.Entry) { queue.remove(entry.id) }
 
-    /// Under the one message it names, when that is mine, still there and on
-    /// screen. On an older page not loaded yet it shows nowhere.
-    func receipt(under message: DirectMessage) -> ReadReceipt? {
-        guard message.mine, !message.deleted, let receipt = page?.readReceipt,
-              receipt.messageID == message.id else { return nil }
-        return receipt
-    }
+    func receipt(under message: DirectMessage) -> ReadReceipt? { page?.receipt(under: message) }
 
     var state: DirectConversation.State? { answered ?? page?.state }
     var awaitingMyAnswer: Bool { state == .request && page?.openedByMe == false }
@@ -251,6 +245,7 @@ final class DirectConversationStore {
     func attach(_ photo: ChatPhotoDraft) {
         photoFailure = nil
         chat.reply(to: nil)
+        chat.nextIsAnotherMessage()
         self.photo = photo
     }
 
@@ -262,7 +257,7 @@ final class DirectConversationStore {
         }
         // What was read as a request does not count as seen: the server asks
         // for one more mark once it is accepted (agri-saas #3859).
-        if accept, isAccepted { await chat.markRead() }
+        if accept, isAccepted { await chat.markReadAgain() }
     }
 }
 

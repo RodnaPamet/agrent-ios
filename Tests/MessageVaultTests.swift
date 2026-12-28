@@ -378,7 +378,7 @@ final class MessageVaultTests: XCTestCase {
         let queue = launch()
         let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
         queue.reset()
-        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false))
         XCTAssertEqual(queue.entries, [])
         store.chat.hooks.newestPage(DirectConversation(
             id: "c1", state: .request, openedByMe: true,

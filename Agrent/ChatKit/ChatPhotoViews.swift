@@ -10,10 +10,11 @@ import SwiftUI
 struct ChatPhotoThumbnail: View {
     let messageID: String
     let photos: ChatPhotos
+    /// Why it is not here: the bubble says it too.
+    @Binding var failure: String?
     let open: () -> Void
 
     @State private var image: UIImage?
-    @State private var failure: String?
     /// Raised by a tap on a failed one: `.task` runs again.
     @State private var attempt = 0
 
@@ -169,6 +170,8 @@ struct ChatPhotoButton: View {
     let disabled: Bool
     /// Told to the composer, which does not send meanwhile.
     @Binding var preparing: Bool
+    /// The library or the camera is over the conversation.
+    @Binding var covering: Bool
     let take: (ChatPhotoDraft) -> Void
     let refuse: (String) -> Void
 
@@ -221,6 +224,7 @@ struct ChatPhotoButton: View {
             .ignoresSafeArea()
         }
         .photosPicker(isPresented: $choosing, selection: $picked, matching: .images)
+        .onChange(of: choosing || photographing) { _, over in covering = over }
         .onChange(of: picked) { _, item in
             guard let item else { return }
             picked = nil

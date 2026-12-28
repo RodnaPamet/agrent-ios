@@ -89,13 +89,16 @@ final class WaitingMessages {
         /// Under it in its conversation, and as it is taken in.
         var status: String {
             switch state {
-            case .waiting: mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting
+            case .waiting: waitingFor
             case .sending: "Изпраща се…"
             case .failed(let why): why
             }
         }
 
         var id: String { key.value }
+
+        /// What it waits for, in words.
+        var waitingFor: String { mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting }
 
         /// As a message, for the bubble that shows it. `answering` is the
         /// message it answers as the conversation has it, for one read back.

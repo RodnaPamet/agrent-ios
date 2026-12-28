@@ -21,10 +21,12 @@ struct DirectConversationView: View {
     @State private var openPhoto: ChatPhotoSubject?
     @State private var openLink: InAppPage?
     @State private var editing: DirectMessage?
+    @State private var choosingPhoto = false
     @State private var confirmingBlock = false
     @State private var flags = FeatureFlags.shared
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(BottomChrome.self) private var chrome: BottomChrome?
     @Environment(\.preparedMessage) private var prepared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -59,6 +61,10 @@ struct DirectConversationView: View {
         .sheet(item: $editing) { message in
             ChatEditSheet(original: message.body ?? "") { await store.edit(message, to: $0) }
         }
+        .onChange(of: covered) { _, over in
+            store.chat.covered = over
+            if !over { Task { await store.chat.uncovered() } }
+        }
         .writeFeedback(store.sendFeedback)
         .onAppear { if prepared != nil { store.keepsWithoutSignal = false } }
         .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
@@ -84,6 +90,13 @@ struct DirectConversationView: View {
         } message: {
             Text("Това е окончателно. Същият човек няма да може да ви пише отново.")
         }
+    }
+
+    /// One of this screen's own sheets, or the assistant, hides the messages
+    /// (`ChatEngine.covered`).
+    private var covered: Bool {
+        reporting != nil || openPhoto != nil || openLink != nil || editing != nil || choosingPhoto
+            || chrome?.isCovered == true
     }
 
     /// Who this is with: the server's name for them once the page is read
@@ -313,7 +326,7 @@ struct DirectConversationView: View {
                 ChatComposer(draft: $store.draft, sending: store.sending, canSend: store.canSend,
                              sendFailure: store.sendFailure) {
                     if store.isAccepted {
-                        ChatPhotoButton(disabled: store.sending, preparing: $store.preparingPhoto,
+                        ChatPhotoButton(disabled: store.sending, preparing: $store.preparingPhoto, covering: $choosingPhoto,
                                         take: { store.attach($0) },
                                         refuse: { store.photoFailure = $0 })
                     }

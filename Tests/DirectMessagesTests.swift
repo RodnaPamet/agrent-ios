@@ -32,7 +32,7 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(rows[0].preview, "Здравейте, имате ли семена за продан?")
         XCTAssertNil(rows[1].awaitingMyAnswer)
         XCTAssertEqual(rows[1].name, "Лично съобщение", "no one to name: a name that says what it is")
-        XCTAssertNil(rows[1].preview)
+        XCTAssertEqual(rows[1].preview, "Снимка", "no words: a photo")
 
         // An exchange row, or one missing its id, costs that row only.
         let mixed = Data("""
@@ -101,7 +101,7 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(page.messages[1].body, "нивата днес", "the caption alone; the picture is drawn")
         XCTAssertEqual(MessageBubble.spokenBody(page.messages[0]), "Снимка", "never a silent bubble")
         XCTAssertEqual(MessageBubble.spokenBody(page.messages[1]), "Снимка, нивата днес")
-        XCTAssertEqual(MessageBubble.spokenBody(page.messages[2]), "Съобщението е премахнато")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[2]), "Съобщението е изтрито")
         XCTAssertFalse(page.messages[0].tombstoned().extras.hasPhoto, "a removed photo is not fetched")
         XCTAssertTrue(page.messages[0].mayRetract, "the sender can still retract their own photo")
         XCTAssertNil(page.messages[2].body)
@@ -216,6 +216,30 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertNil(try page("").readReceipt)
         XCTAssertNil(try page(#","readReceipt":null"#).readReceipt)
         XCTAssertNil(try page(#","readReceipt":"yes""#).readReceipt)
+    }
+
+    /// Under the message it names and no other, mine and still there.
+    func testTheReceiptGoesUnderOneMessage() {
+        let at = Date(timeIntervalSince1970: 1)
+        let receipt = ReadReceipt(messageID: "m2", readAt: at)
+        let page = DirectConversation(id: "c1", state: .accepted, openedByMe: true, messages: [], olderCursor: nil,
+                                      readReceipt: receipt)
+        func under(_ id: String, mine: Bool = true, deleted: Bool = false) -> ReadReceipt? {
+            page.receipt(under: DirectMessage(id: id, mine: mine, body: "х", createdAt: at, deleted: deleted))
+        }
+        XCTAssertEqual(under("m2"), receipt)
+        XCTAssertNil(under("m1"))
+        XCTAssertNil(under("m2", mine: false))
+        XCTAssertNil(under("m2", deleted: true))
+    }
+
+    /// A photo that is not there is not announced as one that is.
+    func testAFailedPhotoSaysSo() {
+        let photo = DirectMessage(id: "m1", mine: false, body: nil, createdAt: Date(timeIntervalSince1970: 1),
+                                  extras: ChatExtras(hasPhoto: true))
+        XCTAssertEqual(MessageBubble.spokenBody(photo), "Снимка")
+        XCTAssertEqual(MessageBubble.spokenBody(photo, photoFailure: "Снимката вече не е достъпна."),
+                       "Снимка, Снимката вече не е достъпна")
     }
 
     /// Профил's switch: drawn only when the server has the setting, and kept

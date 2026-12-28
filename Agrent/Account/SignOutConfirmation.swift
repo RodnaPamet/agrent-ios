@@ -42,6 +42,8 @@ struct SignOutConfirmation: ViewModifier {
     }
 
     static let title = "Изход от профила?"
+    /// On «Изтриване на профила» too.
+    static let messagesErased = "Личните съобщения, които още не са изпратени, ще бъдат изтрити."
 
     /// What Изход costs, said before it happens.
     ///
@@ -60,7 +62,7 @@ struct SignOutConfirmation: ViewModifier {
             text += " Неизпратените записи остават на телефона и ще бъдат тук, когато влезете отново."
         }
         if messages {
-            text += " Личните съобщения, които още не са изпратени, ще бъдат изтрити."
+            text += " " + messagesErased
         }
         return text
     }

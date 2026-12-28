@@ -22,6 +22,7 @@ final class WaitingMessagesTests: XCTestCase {
     private final class Kept {
         var texts: [String] = []
         var keys: [MessageSendKey] = []
+        var unsure: [Bool] = []
     }
 
     private func entry(_ text: String, in conversation: String = "c1") -> WaitingMessages.Entry {
@@ -122,10 +123,10 @@ final class WaitingMessagesTests: XCTestCase {
         let queue = WaitingMessages(send: { _ in }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
         let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
         store.keepsWithoutSignal = false
-        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false))
         XCTAssertEqual(store.waiting, [])
         store.keepsWithoutSignal = true
-        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey()), "positive control")
+        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false), "positive control")
         XCTAssertEqual(store.waiting.map(\.text), ["здравейте"])
         queue.reset()
     }
@@ -164,7 +165,7 @@ final class WaitingMessagesTests: XCTestCase {
         let transport = FakeChatTransport()
         let engine = ChatEngine(threadID: "c1", transport: transport)
         let kept = Kept()
-        engine.hooks.keep = { text, _, key in kept.texts.append(text); kept.keys.append(key); return true }
+        engine.hooks.keep = { text, _, key, unsure in kept.unsure.append(unsure); kept.texts.append(text); kept.keys.append(key); return true }
 
         engine.draft = "без сигнал"
         transport.sendErrors = [noSignal]
@@ -182,16 +183,99 @@ final class WaitingMessagesTests: XCTestCase {
         XCTAssertNotNil(engine.sendFailure)
     }
 
+    /// Its answer was lost, then the signal: it may be there already, so it
+    /// waits as one that may have arrived, and «Изтрий» is not offered.
+    func testATextWhoseAnswerWasLostWaitsAsUnsure() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        let kept = Kept()
+        engine.hooks.keep = { text, _, key, unsure in kept.unsure.append(unsure); kept.keys.append(key); return true }
+        transport.sendErrors = [URLError(.timedOut), noSignal, noSignal]
+        engine.draft = "здравейте"
+        await engine.send()
+        await engine.send()
+        XCTAssertEqual(kept.unsure, [true])
+        XCTAssertEqual(kept.keys.first, transport.sends.first?.key)
+        engine.draft = "друго"
+        await engine.send()
+        XCTAssertEqual(kept.unsure, [true, false], "another message never left")
+
+        let entry = WaitingMessages.Entry(
+            conversationID: "c1", text: "здравейте", replyTo: nil, farmSlug: nil, key: MessageSendKey(),
+            writtenAt: Date(timeIntervalSince1970: 1), mayHaveArrived: true)
+        XCTAssertFalse(entry.mayDelete)
+        XCTAssertNotEqual(entry.waitingFor, ChatWords.waiting)
+    }
+
+    /// «Няма да бъде получено два пъти» holds for the same message under the
+    /// same key: not once it answers another message, or carries a photo.
+    func testThePromiseGoesWhenTheMessageChanges() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        engine.draft = "здравейте"
+        transport.sendErrors = [URLError(.timedOut), URLError(.timedOut)]
+        await engine.send()
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.sendUnknown)
+        engine.reply(to: DirectMessage(id: "m1", mine: false, body: "Колко?", createdAt: Date(timeIntervalSince1970: 1)))
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.earlierUnknown)
+        await engine.send()
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.sendUnknown)
+        engine.nextIsAnotherMessage()
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.earlierUnknown)
+        XCTAssertNotEqual(transport.sends.first?.key, transport.sends.last?.key)
+    }
+
     func testANewMessageGoesBehindTheWaitingOnes() async {
         let transport = FakeChatTransport()
         let engine = ChatEngine(threadID: "c1", transport: transport)
         let kept = Kept()
         engine.hooks.holding = { true }
-        engine.hooks.keep = { text, _, _ in kept.texts.append(text); return true }
+        engine.hooks.keep = { text, _, _, _ in kept.texts.append(text); return true }
         engine.draft = "второ"
         await engine.send()
         XCTAssertEqual(kept.texts, ["второ"])
         XCTAssertEqual(transport.sends, [])
+    }
+
+    /// Nothing under a sheet has been read, and a mark is what the other
+    /// person is told «Видяно» by.
+    func testACoveredConversationIsNotMarkedUntilItIsSeen() async throws {
+        func theirs(_ id: String, _ second: TimeInterval) -> DirectMessage {
+            DirectMessage(id: id, mine: false, body: id, createdAt: Date(timeIntervalSince1970: second))
+        }
+        let transport = FakeChatTransport()
+        transport.page.messages = [theirs("m1", 1)]
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        let screen = Task { await engine.run() }
+        defer { screen.cancel() }
+        for _ in 0..<200 where transport.marks.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(transport.marks.count, 1, "opened, and seen")
+
+        engine.covered = true
+        transport.page.messages.append(theirs("m2", 2))
+        await engine.refresh()
+        transport.page.messages.append(theirs("m3", 3))
+        await engine.refresh()
+        XCTAssertEqual(engine.messages.count, 3, "it is still read from the server")
+        XCTAssertEqual(transport.marks.count, 1, "marked under a sheet")
+
+        engine.covered = false
+        await engine.uncovered()
+        XCTAssertEqual(transport.marks.count, 2)
+        XCTAssertEqual(transport.marks.last, Date(timeIntervalSince1970: 3))
+
+        engine.covered = true
+        engine.covered = false
+        await engine.uncovered()
+        XCTAssertEqual(transport.marks.count, 2, "nothing came, nothing to mark")
+
+        // The one a request owes once it is accepted.
+        engine.covered = true
+        await engine.markReadAgain()
+        XCTAssertEqual(transport.marks.count, 2, "marked under a sheet")
+        engine.covered = false
+        await engine.uncovered()
+        XCTAssertEqual(transport.marks.count, 3)
     }
 
     /// Борса keeps nothing: the text stays in the field, as before.

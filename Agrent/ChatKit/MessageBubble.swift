@@ -39,6 +39,8 @@ struct MessageBubble: View {
     var onOpenLink: ((URL) -> Void)? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
+    /// Said by the thumbnail, whose own words the bubble's one label hides.
+    @State private var photoFailure: String?
 
     private var speaker: MessageSpeaker { message.speaker }
     private var time: String {
@@ -201,17 +203,22 @@ struct MessageBubble: View {
         .accessibilityInputLabels(A11y.Spoken.messageActions)
     }
 
-    private var bodyText: String { MessageBubble.spokenBody(message) }
+    private var bodyText: String { MessageBubble.spokenBody(message, photoFailure: photoFailure) }
 
     private var showsPhoto: Bool { message.extras.hasPhoto && !message.isTombstone }
     private var link: ChatLinkCard? { message.isTombstone ? nil : message.extras.link }
 
     /// What the message is, in words: what it answers, that it is a photo,
     /// its text, where its link leads — in the order they are drawn.
-    nonisolated static func spokenBody(_ message: any ChatMessage) -> String {
-        if message.isTombstone { return ChatWords.removed }
+    /// `photoFailure` is why the photo is not there: «Снимка» alone would say
+    /// that it is.
+    nonisolated static func spokenBody(_ message: any ChatMessage, photoFailure: String? = nil) -> String {
+        if message.isTombstone { return message.tombstoneText }
         let extras = message.extras
-        return [extras.quote?.spoken, extras.hasPhoto ? ChatWords.photo : nil, message.body, extras.link?.spoken]
+        // Joined into one sentence, so without the reason's own full stop.
+        let photo = photoFailure.map { "\(ChatWords.photo), \($0.hasSuffix(".") ? String($0.dropLast()) : $0)" }
+            ?? ChatWords.photo
+        return [extras.quote?.spoken, extras.hasPhoto ? photo : nil, message.body, extras.link?.spoken]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -264,7 +271,7 @@ struct MessageBubble: View {
         if message.isTombstone {
             // Keeps its place, says what happened, and is plainly not text
             // anybody wrote: italic, secondary, no fill.
-            Text(ChatWords.removed)
+            Text(message.tombstoneText)
                 .italic()
                 .foregroundStyle(Palette.secondaryText)
                 .padding(.horizontal, 12)
@@ -274,7 +281,8 @@ struct MessageBubble: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let quote = message.extras.quote { quoted(quote) }
                 if showsPhoto, let photos {
-                    ChatPhotoThumbnail(messageID: message.id, photos: photos, open: { onOpenPhoto?() })
+                    ChatPhotoThumbnail(messageID: message.id, photos: photos, failure: $photoFailure,
+                                       open: { onOpenPhoto?() })
                         .padding(4)
                 }
                 // A photo alone has no words, and no empty line for them.

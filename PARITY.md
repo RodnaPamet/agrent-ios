@@ -2203,7 +2203,7 @@ scrolls to a new message with an animation — the app's first — and reads
   - Refused (blocked, declined, gone, too long): shown in the conversation and on its row in «Съобщения», not tried again by itself, and can be deleted. Blocked, declined and gone say the same «Разговорът не е достъпен.» the open conversation says.
   - Unverified: a real phone (airplane mode, restart, a locked phone).
 - **Answering from the lock screen: not built, the push cannot carry it.** The server's APNs payload is `aps.alert`, `aps.sound` and `link`. iOS offers an action only on a notification whose payload names a category (`aps.category`), and this one names none.
-- **«Видяно 14:32»**, under the newest of my messages the other person has seen, built against the contract published on agri-saas #3859 and not yet on the server: until it sends `readReceipt`, nothing shows, and until `/me` carries `readReceipts`, Профил has no switch. No reason is given when it is absent. Accepting a request marks it read once more, as the contract asks.
+- **«Видяно 14:32»**, under the newest of my messages the other person has seen, built against the contract published on agri-saas #3859 and not yet on the server: until it sends `readReceipt`, nothing shows, and until `/me` carries `readReceipts`, Профил has no switch. No reason is given when it is absent. Accepting a request marks it read once more, as the contract asks. A conversation under one of its own sheets (a photo, a page, editing, reporting, the photo picker) or under the assistant is read from the server but not marked until it is seen again.
 
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
@@ -2559,6 +2559,32 @@ be read outdoors fails before any parity gap matters.
 - **Recovery screen:** «Предай стопанствата си» opens the same step while the deletion is pending, shown only when such a farm exists.
 - **Writes:** NOT FIRED from development, CI or A11yShots. A handover changes who owns a farm.
 - **Strings:** from agri-saas #3792 at its merge 4ce82cb0e (`farms.confirmBody` now says the new owner is emailed; `mechanisatorNotePending` on the recovery screen's sheet), `FARM_NOT_OWNED` and `HANDOVER_CANDIDATE_INELIGIBLE` included. The phone's own: «Изберете» (the picker's empty choice), «Предай стопанствата си» (the recovery screen's button), and the neutral sentence for a farm gone after a lost answer.
+
+### Matched — unsent work before deleting the account (2026-12-28, agri-saas #3796)
+
+- «Изтриване на профила» says, above the request, how many records are still
+  only on this phone and how many of them cannot go now (refused, or waiting for
+  a choice in their task). It is the banner's own queue: every farm, this person
+  only.
+- «Първо синхронизирай» sends them and says whether everything went. During a
+  pause, or in a build the server refuses, the banner's reason stands in its
+  place. The deletion is never held back.
+- The website's words, but for «записи» where it says «промени и снимки»: the
+  phone keeps no photographs in its queue.
+- The website hides the button without a signal. The phone doesn't check for one
+  first: it tries, and says that not everything was sent.
+- «Можете да опитате отново» is said only with the button there to try with;
+  otherwise «Не всичко беше изпратено.» alone.
+
+### Built — how to object, on the suspended screen (2026-12-28, agri-saas #3863)
+
+- The suspended screen says that the reason goes to the registered email, and to
+  write to us if the decision looks wrong. «Контакт» opens the website's public
+  contact page (`/dsa-contact`), which works while suspended.
+- The phone doesn't name the address: no answer it reads carries one today. The
+  website's own page is getting the same sentences and does name it. When `/me`'s
+  `403 ACCOUNT_SUSPENDED` carries the address, the phone can show it too.
+- The reason itself is not on the screen, on either.
 
 ### Built — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802, live 2026-12-23)
 
