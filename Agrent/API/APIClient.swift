@@ -939,13 +939,14 @@ actor APIClient {
         fileName: String,
         mimeType: String,
         fields: [String: String] = [:],
+        repeated: [(name: String, value: String)] = [],
         fileField: String = "file",
         idempotencyKey: String? = nil
     ) async throws -> Data {
         let boundary = "Boundary-\(UUID().uuidString)"
         let body = Self.multipartBody(
             boundary: boundary, file: file, fileName: fileName,
-            mimeType: mimeType, fields: fields, fileField: fileField)
+            mimeType: mimeType, fields: fields, repeated: repeated, fileField: fileField)
 
         // A key only where the route dedupes on it: «Документи»'s upload
         // (agri-saas #2495) does, so a retry of the same bytes after a lost
@@ -997,12 +998,16 @@ actor APIClient {
         fileName: String,
         mimeType: String,
         fields: [String: String],
+        repeated: [(name: String, value: String)] = [],
         fileField: String = "file"
     ) -> Data {
         var body = Data()
         func append(_ text: String) { body.append(Data(text.utf8)) }
 
-        for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+        // `repeated` after them, in its own order: a field sent once for each
+        // value, which a dictionary cannot hold (a channel post's mentions).
+        for (name, value) in fields.sorted(by: { $0.key < $1.key }).map({ ($0.key, $0.value) })
+            + repeated.map({ ($0.name, $0.value) }) {
             append("--\(boundary)\r\n")
             append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n")
             append("\(value)\r\n")

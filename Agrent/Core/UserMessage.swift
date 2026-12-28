@@ -1197,6 +1197,15 @@ enum UserMessage {
         "LAST_SIGN_IN_METHOD": "Това е единственият Ви начин за вход. Първо добавете друг.",
         "SIGN_IN_METHOD_NOT_FOUND": "Профилът Ви няма такъв вход.",
         "SSO_SESSION_NOT_ALLOWED": "Влезли сте през единния вход на стопанството. За това действие влезте със собствения си начин за вход.",
+        // Refused in a channel (agri-saas #3858): slowed down, closed, or not
+        // this person's to do. The server catalogue's words.
+        "CHANNEL_SLOW_MODE": "Каналът е в бавен режим. Изчакайте малко, преди да публикувате отново.",
+        "CHANNEL_ARCHIVED": "Този канал е затворен.",
+        "CHANNEL_BANNED": "Вече не можете да публикувате в този канал.",
+        "CHANNEL_NOT_A_MEMBER": "Присъединете се към канала, преди да публикувате в него.",
+        "CHANNEL_TOO_MANY_MENTIONS": "В една публикация можете да споменете най-много пет души.",
+        "CHANNEL_OWN_POST_HELPFUL": "Не можете да отбележите своя публикация като полезна.",
+        "CHANNEL_POST_DELETED": "Тази публикация е премахната.",
         "CHANNEL_NOT_THE_AUTHOR": "Само авторът може да изтрие тази публикация.",
         "CHANNEL_BANNED_CANNOT_LEAVE": "Блокирани сте в този канал, затова не можете да го напуснете.",
         "CONVERSATION_NOT_FOUND": "Разговорът не беше намерен. Може да е изтрит.",

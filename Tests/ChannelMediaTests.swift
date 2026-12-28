@@ -117,7 +117,8 @@ final class ChannelMediaTests: XCTestCase {
         XCTAssertTrue(api.contains("fileField: media.field, idempotencyKey: idempotencyKey)"),
                       "the upload drops the key")
         let view = try source("Agrent/Channels/ChannelThreadView.swift")
-        XCTAssertTrue(view.contains("postMedia(channelID, media, caption: trimmed, idempotencyKey: sendKey)"))
+        XCTAssertTrue(view.contains("postMedia(channelID, media, mentioning: named, caption: trimmed,\n"
+            + "                                                idempotencyKey: sendKey)"))
         // A different photo or recording is a different message.
         XCTAssertTrue(view.contains(".onChange(of: photo) { sendKey = UUID().uuidString }"))
         XCTAssertTrue(view.contains(".onChange(of: recorder.state) { sendKey = UUID().uuidString }"))

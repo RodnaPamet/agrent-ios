@@ -1,10 +1,18 @@
 import PhotosUI
 import SwiftUI
 
+/// What opens a thread: the post, and the channel it is in as the person had
+/// it. A post does not say which channel it belongs to, and the thread needs
+/// that for «@», «Полезно» and what a closed channel or a ban takes away.
+struct ChannelThreadLink: Hashable, Sendable {
+    let post: ChannelPost
+    let channel: Channel
+}
+
 /// One post and its replies, oldest first (#2986: a thread reads in the
 /// order it was said). The asker marks a question «Решено»; members reply.
 struct ChannelThreadView: View {
-    let parent: ChannelPost
+    let channel: Channel
 
     @State private var post: ChannelPost
     @State private var replies: [ChannelPost] = []
@@ -26,9 +34,9 @@ struct ChannelThreadView: View {
     /// The conversation «Пиши» opens goes onto «Канали»'s stack as a value.
     @Environment(\.pushRoute) private var pushRoute
 
-    init(parent: ChannelPost) {
-        self.parent = parent
-        _post = State(initialValue: parent)
+    init(_ link: ChannelThreadLink) {
+        channel = link.channel
+        _post = State(initialValue: link.post)
     }
 
     /// The post as it reads now, my own «Изтрий» included.
@@ -42,14 +50,20 @@ struct ChannelThreadView: View {
     var body: some View {
         List {
             Section {
-                ChannelPostRow(post: shown, showsMedia: true)
-                    .contextMenu { safetyItems(shown) }
-                    .accessibilityActions { safetyItems(shown) }
+                VStack(alignment: .leading, spacing: 6) {
+                    ChannelPostRow(post: shown, showsMedia: true, banned: channel.banned)
+                        .contextMenu { safetyItems(shown) }
+                        .accessibilityActions { safetyItems(shown) }
+                    ChannelHelpfulControl(post: shown, mayWrite: channel.mayWrite)
+                }
                 if let target = writeTarget(shown) {
                     writeButton(target)
                 }
             }
             .pageRow()
+            if channel.closed || channel.banned {
+                Section { ChannelStandingNote(channel: channel) }.pageRow()
+            }
             if mayResolve {
                 Section {
                     Button(post.resolvedAt == nil ? "Отбележи като решен" : "Отвори отново") {
@@ -74,16 +88,19 @@ struct ChannelThreadView: View {
                 }
                 ForEach(replies) { held in
                     let reply = removal.shown(held)
-                    ChannelPostRow(post: reply, showsMedia: true)
-                        .contextMenu {
-                            if let target = writeTarget(reply) {
-                                Button { Task { await open(target) } } label: {
-                                    Label(ChannelWords.write(target.farm), systemImage: "bubble.left")
+                    VStack(alignment: .leading, spacing: 6) {
+                        ChannelPostRow(post: reply, showsMedia: true, banned: channel.banned)
+                            .contextMenu {
+                                if let target = writeTarget(reply) {
+                                    Button { Task { await open(target) } } label: {
+                                        Label(ChannelWords.write(target.farm), systemImage: "bubble.left")
+                                    }
                                 }
+                                safetyItems(reply)
                             }
-                            safetyItems(reply)
-                        }
-                        .accessibilityActions { safetyItems(reply) }
+                            .accessibilityActions { safetyItems(reply) }
+                        ChannelHelpfulControl(post: reply, mayWrite: channel.mayWrite)
+                    }
                 }
                 if hasMore {
                     Button("Още отговори") { Task { await loadMore() } }
@@ -100,14 +117,17 @@ struct ChannelThreadView: View {
         .toolbar {
             // Not under a removed or hidden post either: the server refuses
             // that reply (agri-saas #3719).
-            if !shown.deleted, !parentHidden {
+            if !shown.deleted, !parentHidden, !channel.closed, !channel.banned {
                 ScreenAction(title: "Отговори", systemImage: "arrowshape.turn.up.left",
                              spoken: A11y.spokenNames("Отговори", "Reply")) { replying = true }
             }
         }
         .refreshable { await PullToRefresh.bounded { await loadPost(); await loadFirst() } }
         .task { await loadFirst() }
-        .onAppear { UsageEvents.shared.screen(.channelThread) }
+        .onAppear {
+            UsageEvents.shared.screen(.channelThread)
+            ChannelHelpful.shared.clearRefusal()
+        }
         // A frame names the channel, not the post, so any channel frame reads
         // this thread's replies again (#605).
         .onReceive(NotificationCenter.default.publisher(for: LiveUpdates.frameNotification)) { note in
@@ -120,7 +140,7 @@ struct ChannelThreadView: View {
         }
         .channelPostRemoval(asking: $deleting) { await loadPost(); await loadFirst() }
         .sheet(isPresented: $replying) {
-            ChannelComposer(mode: .reply(postID: post.id)) { Task { await loadFirst() } }
+            ChannelComposer(mode: .reply(postID: post.id, channelID: channel.id)) { Task { await loadFirst() } }
         }
     }
 
@@ -212,10 +232,7 @@ struct ChannelThreadView: View {
         let resolve = post.resolvedAt == nil
         do {
             try await ChannelsAPI.setResolved(post.id, resolve)
-            post = ChannelPost(id: post.id, authorUserId: post.authorUserId, body: post.body, kind: post.kind,
-                               createdAt: post.createdAt, deleted: post.deleted,
-                               resolvedAt: resolve ? Date() : nil, replyCount: post.replyCount, author: post.author,
-                               attachment: post.attachment)
+            post.resolvedAt = resolve ? Date() : nil
             failure = nil
         } catch {
             failure = UserMessage.text(for: error)
@@ -227,7 +244,14 @@ struct ChannelThreadView: View {
 struct ChannelComposer: View {
     enum Mode {
         case post(channelID: String)
-        case reply(postID: String)
+        case reply(postID: String, channelID: String)
+
+        /// The channel whose people «@» may name.
+        var channelID: String {
+            switch self {
+            case .post(let channelID), .reply(_, let channelID): channelID
+            }
+        }
     }
 
     let mode: Mode
@@ -246,6 +270,11 @@ struct ChannelComposer: View {
     }
 
     @State private var text: String
+    /// Whoever was named with «@»; the text decides who is told
+    /// (`ChannelMentions`).
+    @State private var mentions: [ChannelMention] = []
+    @State private var naming = false
+    @State private var namedEnough = false
     @State private var asQuestion = false
     @State private var alsoToChannel = false
     @State private var sending = false
@@ -298,10 +327,24 @@ struct ChannelComposer: View {
                     TextField("Текст", text: $text, prompt: .fieldPrompt(isReply ? "Вашият отговор" : "Какво искате да споделите?"),
                               axis: .vertical)
                         .lineLimit(4...12)
-                        .onChange(of: text) { sendKey = UUID().uuidString }
+                        .onChange(of: text) {
+                            sendKey = UUID().uuidString
+                            namedEnough = false
+                        }
+                    Button {
+                        namedEnough = ChannelMentions.ids(in: text, mentions).count >= ChannelMentions.perPost
+                        naming = !namedEnough
+                    } label: {
+                        Label(ChannelMentions.open, systemImage: "at")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(sending)
+                    .accessibilityInputLabels(A11y.spokenNames(ChannelMentions.open, "Спомени", "Mention"))
                 } footer: {
                     SectionFooter {
-                        if let failure {
+                        if namedEnough {
+                            Text(ChannelMentions.full).foregroundStyle(Palette.error)
+                        } else if let failure {
                             Text(failure).foregroundStyle(Palette.error)
                         } else if let counter = ChannelWords.counter(text) {
                             Text(counter)
@@ -337,6 +380,11 @@ struct ChannelComposer: View {
                     Button("Изпрати") { Task { await send() } }
                         .disabled(!ready || sending)
                         .accessibilityInputLabels(A11y.spokenNames("Изпрати", "Send"))
+                }
+            }
+            .sheet(isPresented: $naming) {
+                ChannelMentionPicker(channelID: mode.channelID) { person in
+                    (text, mentions) = ChannelMentions.naming(person, in: text, mentions)
                 }
             }
             .interactiveDismissDisabled(sending || !trimmed.isEmpty || hasMedia || recorder.state == .recording)
@@ -517,6 +565,7 @@ struct ChannelComposer: View {
         sending = true
         failure = nil
         defer { sending = false }
+        let named = ChannelMentions.ids(in: trimmed, mentions)
         do {
             switch mode {
             case .post(let channelID) where hasMedia:
@@ -528,16 +577,19 @@ struct ChannelComposer: View {
                 } else {
                     return
                 }
-                try await ChannelsAPI.postMedia(channelID, media, caption: trimmed, idempotencyKey: sendKey)
+                try await ChannelsAPI.postMedia(channelID, media, mentioning: named, caption: trimmed,
+                                                idempotencyKey: sendKey)
                 preview.stop()
                 recorder.discard()
             case .post(let channelID):
                 try await ChannelsAPI.post(channelID, .init(body: trimmed, kind: asQuestion ? "QUESTION" : "POST",
-                                                            tenantSlug: FarmPath.openSlug),
+                                                            tenantSlug: FarmPath.openSlug,
+                                                            mentionUserIds: named.isEmpty ? nil : named),
                                            idempotencyKey: sendKey)
-            case .reply(let postID):
+            case .reply(let postID, _):
                 try await ChannelsAPI.reply(postID, .init(body: trimmed, alsoToChannel: alsoToChannel,
-                                                           tenantSlug: FarmPath.openSlug),
+                                                           tenantSlug: FarmPath.openSlug,
+                                                           mentionUserIds: named.isEmpty ? nil : named),
                                             idempotencyKey: sendKey)
             }
             onSent()

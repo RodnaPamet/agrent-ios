@@ -62,6 +62,7 @@
 /api/social/blocks
 /api/social/channel-posts/{postId}
 /api/social/channel-posts/{postId}/attachment
+/api/social/channel-posts/{postId}/helpful
 /api/social/channel-posts/{postId}/replies
 /api/social/channel-posts/{postId}/resolved
 /api/social/channel-search
@@ -69,6 +70,7 @@
 /api/social/channels/{channelId}
 /api/social/channels/{channelId}/join
 /api/social/channels/{channelId}/media
+/api/social/channels/{channelId}/mentionable
 /api/social/channels/{channelId}/mute
 /api/social/channels/{channelId}/posts
 /api/social/channels/{channelId}/read

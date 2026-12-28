@@ -264,6 +264,8 @@ enum A11y {
         static let profile = spokenNames("Профил", "Profile")
         /// «Канали»'s «За Вас» (#614): mentions and replies.
         static let forYou = spokenNames("За Вас", "For you")
+        /// «Полезно» on a channel post (#1001), with its count or without.
+        static let helpful = spokenNames("Полезно", "Helpful")
         /// The Дневник page's «Дневник (PDF)» (#246) — the БАБХ register,
         /// not the journal itself, so not «Дневник» alone: that is a tab.
         static let farmRecord = spokenNames("Дневник (PDF)", "Farm record")

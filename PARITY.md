@@ -3096,3 +3096,25 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - «Покажи пръсканията през ноември» opens «Дневник» on those days, and «цената
   на ечемика» opens «Тенденции» on barley, on both.
 
+### Matched — the second part of «Канали» (2026-12-28, #1001; agri-saas #3858, #3785, #2938)
+
+- **«Предложени за Вас» and «Теми».** What suits the open farm is under «Моите
+  канали», which stay first here (the website has no such group). Nobody is
+  joined by the app.
+- **«Споменете човек»** in a new post and in a reply. The name goes at the END of
+  the text: iOS 17 does not tell an app where the cursor is. A person is told
+  only while their «@Име» stands in the text at sending. The website's
+  «Отговорете на този човек» is not here.
+- **«Полезно»** is a button on the post's own screen. In a channel's list the
+  count is shown and the press is in the row's menu: a button there would fight
+  the row's own tap.
+- **A closed channel** is in no list, as on the website. A link or «За Вас»
+  opens it, with its name and photos and nothing to write in. For
+  someone who was never in it, it is not found.
+- **A ban from one channel** says where its reason went, with the contact page for
+  a review; a refused photo there says it is for the ban.
+- **«Цени днес»** is the price of «Тенденции», by the same rule, and opens it on
+  that crop. Older than 7 days it is «Последна цена». It is read each time and
+  not kept on the phone.
+- **Not compiled or seen on a phone when written:** the screens. The rules under
+  them were run on Linux.

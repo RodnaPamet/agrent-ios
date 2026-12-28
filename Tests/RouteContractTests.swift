@@ -566,6 +566,9 @@ final class RouteContractTests: XCTestCase {
                 ChannelsAPI.onePostPath("{postId}"),
                 ChannelsAPI.activityPath(),
                 ChannelsAPI.searchPath("x", scope: .joined),
+                // #1001: agri-saas #3858.
+                ChannelsAPI.directoryPath(farm: "ferma-1"),
+                ChannelsAPI.mentionablePath("{channelId}", query: "xx"), ChannelsAPI.helpfulPath("{postId}"),
             ]),
             // #852: the AI-processing consent, agri-saas #3728.
             ("AIConsent.swift", [AIConsentAPI.path, AIConsentAPI.extraDataPath]),

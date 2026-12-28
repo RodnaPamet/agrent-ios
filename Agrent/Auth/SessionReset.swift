@@ -33,6 +33,7 @@ import Foundation
 ///     · `ChannelUnreadStore.shared` — how many new posts wait in A's channels.
 ///     · `ChannelPostRemoval.shared` — a post of A's waiting for «Отмени»: not
 ///                                      sent, so never deleted as B.
+///     · `ChannelHelpful.shared` — the posts A found useful.
 ///     · `LiveUpdates.shared` — A's live stream, closed so B opens their own.
 ///     · `NotificationsStore.shared` — A's notifications on the open farm and the count (#471).
 ///     · `OutboxStore.shared`        — its in-memory list and its pause. The
@@ -206,6 +207,7 @@ enum SessionReset {
         ExchangeUnreadStore.shared.reset()
         ChannelUnreadStore.shared.reset()
         ChannelPostRemoval.shared.reset()
+        ChannelHelpful.shared.reset()
         LiveUpdates.shared.reset()
         NotificationsStore.shared.reset()
         // A file sent from another app, still waiting (#911).

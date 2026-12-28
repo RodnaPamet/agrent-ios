@@ -9,19 +9,26 @@ enum ChannelWords {
         switch key.split(separator: ":").first.map(String.init) {
         case "crop": "Култури"
         case "oblast": "Области"
+        case "topic": "Теми"
         case "input": "Торове, препарати и горива"
         default: "Други"
         }
     }
 
-    static let groupOrder = ["Култури", "Области", "Торове, препарати и горива", "Други"]
+    static let suggested = "Предложени за Вас"
+    static let groupOrder = ["Култури", "Области", "Теми", "Торове, препарати и горива", "Други"]
 
-    /// Joined channels first, then the directory by group, each by name.
+    /// Joined channels first, then the ones that suit the open farm, then the
+    /// rest of the directory by group, each by name. A suggested channel is in
+    /// that one group, and joining it moves it to «Моите канали».
     static func sections(_ channels: [Channel]) -> [(title: String, channels: [Channel])] {
         var result: [(String, [Channel])] = []
         let mine = channels.filter(\.joined).sorted { $0.nameBg < $1.nameBg }
         if !mine.isEmpty { result.append(("Моите канали", mine)) }
-        let rest = channels.filter { !$0.joined }
+        let others = channels.filter { !$0.joined }
+        let suited = others.filter(\.suggested).sorted { $0.nameBg < $1.nameBg }
+        if !suited.isEmpty { result.append((suggested, suited)) }
+        let rest = others.filter { !$0.suggested }
         for title in groupOrder {
             let these = rest.filter { group($0.key) == title }.sorted { $0.nameBg < $1.nameBg }
             if !these.isEmpty { result.append((title, these)) }
@@ -103,6 +110,21 @@ enum ChannelWords {
         guard post.isQuestion else { return nil }
         return post.resolvedAt == nil ? "Въпрос" : "Решен въпрос"
     }
+
+    // MARK: Closed, and banned from one channel (agri-saas #3785, #3858)
+
+    static let closedHere = "Този канал е затворен."
+    /// What the ban takes, and where its reason went: the statement of reasons
+    /// is an email, so nothing here repeats it.
+    static let bannedHere = "Модератор Ви забрани да публикувате в този канал. Можете да четете публикациите, "
+        + "но не и да отваряте снимките и записите. Причината изпращаме на имейла Ви."
+    static let bannedAppeal = "Как да поискате преразглеждане"
+    static let attachmentBanned = "Не можете да отворите прикачения файл, докато забраната в този канал е в сила."
+
+    // MARK: «Полезно»
+
+    static let helpful = "Полезно"
+    static func helpfulCount(_ count: Int) -> String { count > 0 ? "\(helpful): \(count)" : helpful }
 
     /// «3 отговора», nothing for none.
     static func replies(_ count: Int) -> String? {
