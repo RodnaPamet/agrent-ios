@@ -43,7 +43,7 @@ struct ConversationDriver: ViewModifier {
             }
             .onChange(of: speaker.speaking) { before, now in
                 guard isActive else { return }
-                if now != nil { conversation.startedSpeaking() } else if before != nil { conversation.stoppedSpeaking() }
+                if now != nil { conversation.startedSpeaking() } else if before != nil, !store.asking { conversation.stoppedSpeaking() }
             }
             .onChange(of: conversation.dictation.phase) { _, phase in
                 if isActive { conversation.dictationFailed(phase) }

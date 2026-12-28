@@ -267,7 +267,7 @@ final class VoiceConversation {
     }
 
     /// Something stands over the sign itself. In the chat too: a cover nobody
-    /// told it of, under which an answer is still heard to its end.
+    /// told it of, under which an answer being read is still heard to its end.
     func endCovered() {
         if isWatched { endUnseen() } else { leave(VoiceText.endedUnseen) }
     }

@@ -104,7 +104,7 @@ struct AssistantSheet: View {
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
-                                              onSaved: { store.markSaved($0) }, onForm: { talk.leave() })
+                                              onSaved: { store.markSaved($0) }, onForm: { coverTalk() })
                                 .padding(.top, 12)
                                 .id(turn.id)
                         }
@@ -268,9 +268,7 @@ struct AssistantSheet: View {
         .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
         // Whatever covers the conversation: the answer is heard to its end, and nobody is listened to under it.
         .onChange(of: isCovered) { _, covered in
-            guard covered else { return }
-            if talk.on, store.asking { coveredTurn = store.turns.last?.id }
-            talk.leave()
+            if covered { coverTalk() }
         }
         .onAppear {
             leavingForPage = false
@@ -389,6 +387,13 @@ struct AssistantSheet: View {
         store.send(context: context)
         spokenTurn = spoken ? store.turns.last?.id : nil
         keyboardAway += 1
+    }
+
+    /// Something went up over the conversation. An answer still on its way is
+    /// spoken all the same when it comes (`speakBack`).
+    private func coverTalk() {
+        if talk.on, store.asking { coveredTurn = store.turns.last?.id }
+        talk.leave()
     }
 
     /// Reads the answer to a question that was spoken, once, where the farm has
