@@ -282,6 +282,9 @@ enum A11y {
         /// Профил's row, its page's button and the confirmation's (#281).
         /// "Delete profile" too: it is what «профила» literally says.
         static let deleteAccount = spokenNames("Изтрий профила", "Delete account", "Delete profile")
+        /// Sending what this phone still holds, before the deletion
+        /// (agri-saas #3796).
+        static let sendUnsentFirst = spokenNames("Първо синхронизирай", "Синхронизирай", "Изпрати", "Sync first")
         /// The recovery screen's way back (#281).
         static let newOwner = spokenNames("Нов собственик", "New owner")
         static let enterFarmCode = spokenNames("Въведи кода", "Въведете кода", "Код", "Enter code")
