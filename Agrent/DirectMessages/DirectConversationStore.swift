@@ -27,7 +27,12 @@ final class DirectConversationStore {
     /// moment its 200 lands, before the refetch.
     private(set) var answered: DirectConversation.State?
 
-    init(conversationID: String, me: String? = CurrentUserStore.shared.user?.id) {
+    /// The app's messages without signal; this conversation's are `waiting`.
+    @ObservationIgnored private let queue: WaitingMessages
+
+    init(conversationID: String, me: String? = CurrentUserStore.shared.user?.id,
+         queue: WaitingMessages = .shared) {
+        self.queue = queue
         self.conversationID = conversationID
         let transport = DirectChatTransport(conversationID: conversationID, me: me)
         self.transport = transport
@@ -36,10 +41,17 @@ final class DirectConversationStore {
         chat = ChatEngine(threadID: conversationID, transport: transport)
         chat.hooks = .init(
             newestPage: { [weak self] page in self?.answered = page.state },
+            holding: { queue.isHolding(conversationID) },
+            keep: { text, replyTo, key in
+                queue.add(.init(conversationID: conversationID, text: text, replyTo: replyTo,
+                                farmSlug: transport.farmSlug, key: key, writtenAt: Date()))
+                return true
+            },
             markedRead: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) },
             unavailable: { [weak self] in
                 ExchangeUnreadStore.shared.markedRead(directID: conversationID)
                 photos.forget()
+                queue.forget(conversationID: conversationID)
                 self?.photo = nil
             }
         )
@@ -62,6 +74,11 @@ final class DirectConversationStore {
     var loadingOlder: Bool { chat.loadingOlder }
     var olderFailure: String? { chat.olderFailure }
 
+    /// Written here with no signal, and not sent yet.
+    var waiting: [WaitingMessages.Entry] { queue.entries(in: conversationID) }
+    func resend(_ entry: WaitingMessages.Entry) { queue.retry(entry.id) }
+    func delete(_ entry: WaitingMessages.Entry) { queue.remove(entry.id) }
+
     var state: DirectConversation.State? { answered ?? page?.state }
     var awaitingMyAnswer: Bool { state == .request && page?.openedByMe == false }
     /// My request already holds its one message.
@@ -73,7 +90,8 @@ final class DirectConversationStore {
     var mayCompose: Bool {
         switch state {
         case .accepted: true
-        case .request: page?.openedByMe == true && !waitingForAnswer
+        // One still on the phone is that one message too.
+        case .request: page?.openedByMe == true && !waitingForAnswer && waiting.isEmpty
         case .declined, nil: false
         }
     }

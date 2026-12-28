@@ -40,6 +40,10 @@ import Foundation
 ///                                      Nor is `isClientTooOld` (#168): it is
 ///                                      the server's word on this BUILD, which
 ///                                      the next person runs too.
+///     · `WaitingMessages.shared`    — A's personal messages with no signal
+///                                      (agri-saas #3859). In memory only, by
+///                                      the owner's rule, so they are gone:
+///                                      never sent as B.
 ///     · `RateLimitPause.messages`   — A's farm's message budget. B may be on
 ///                                      another farm, and a pause that is wrong
 ///                                      for B blocks B's sends for up to a
@@ -191,6 +195,7 @@ enum SessionReset {
         InvoiceForms.shared.reset()
         DeliveryNote.reset()
         OutboxStore.shared.reset()
+        WaitingMessages.shared.reset()
         RateLimitPause.messages.reset()
         DashboardPreferences.shared.reset()
         // The crop a «Дом» price tile asked «Тенденции» for.

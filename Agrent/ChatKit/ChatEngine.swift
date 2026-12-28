@@ -34,6 +34,13 @@ final class ChatEngine<Transport: ChatTransport> {
         var newestPage: @MainActor (Transport.Page) -> Void = { _ in }
         /// A send's 201, before the refetch.
         var sent: @MainActor (Transport.Sent) -> Void = { _ in }
+        /// Earlier messages still wait on the phone, so this one goes behind
+        /// them rather than past them.
+        var holding: @MainActor () -> Bool = { false }
+        /// A text that never left the phone, with what it answers and the key
+        /// it was tried under. True when the surface keeps it, to send it
+        /// later by itself; by default none does, and it stays in the field.
+        var keep: @MainActor (String, Message?, MessageSendKey) -> Bool = { _, _, _ in false }
         /// A mark-read the server accepted.
         var markedRead: @MainActor () -> Void = {}
         /// The conversation turned out not to be available (`unavailable`).
@@ -236,7 +243,9 @@ final class ChatEngine<Transport: ChatTransport> {
     /// A 429 goes to `RateLimitPause.messages` — the FARM's budget, shared by
     /// every colleague and thread — and the composer says when from the pause
     /// itself. Nothing sends automatically when it reopens: a message is a
-    /// person's act, not the app's.
+    /// person's act, not the app's. With no signal it is different, and only
+    /// where the surface keeps the text (`Hooks.keep`): the person has sent
+    /// it, and sees that it waits.
     ///
     /// The key lives as long as this screen. A send whose response was lost,
     /// followed by leaving the conversation and coming back, mints a new key
@@ -246,6 +255,7 @@ final class ChatEngine<Transport: ChatTransport> {
               !RateLimitPause.messages.isPaused
         else { return }
         let key = sendKeys.key(threadID: threadID, text: text)
+        if hooks.holding(), kept(text, under: key) { return }
         sending = true
         sendFailure = nil
         defer { sending = false }
@@ -258,6 +268,7 @@ final class ChatEngine<Transport: ChatTransport> {
             sendFeedback.saved()
             await refresh()
         } catch {
+            if let url = error as? URLError, WriteOutcome.neverSent(url), kept(text, under: key) { return }
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
@@ -265,6 +276,19 @@ final class ChatEngine<Transport: ChatTransport> {
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
         }
+    }
+
+    /// The surface has taken the text, key and all (`Hooks.keep`), so the
+    /// field is free. Felt as a success, as a «Готово» kept on the phone is:
+    /// what the person did is done, and the message says that it waits.
+    private func kept(_ text: String, under key: MessageSendKey) -> Bool {
+        guard hooks.keep(text, replyTo, key) else { return false }
+        sendKeys.delivered()
+        replyTo = nil
+        sendFailure = nil
+        draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+        sendFeedback.saved()
+        return true
     }
 
     /// Answer this message with the next send, or none. Not while one is on

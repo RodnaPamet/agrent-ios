@@ -143,6 +143,10 @@ enum ChatWords {
     static let edit = "Редактирай"
     static let edited = "редактирано"
     static let openLink = "Отвори връзката"
+    /// Written with no signal (the owner's words, agri-saas OD7).
+    static let waiting = "Чака сигнал"
+    static let resend = "Изпрати отново"
+    static let deleteWaiting = "Изтрий"
     static let removed = "Съобщението е премахнато"
     static let photoUnreadable = "Снимката не може да бъде прочетена. Изберете друга."
 }

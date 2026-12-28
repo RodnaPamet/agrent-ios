@@ -117,7 +117,7 @@ struct DirectConversationView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     olderControl
-                    if store.messages.isEmpty {
+                    if store.messages.isEmpty, store.waiting.isEmpty {
                         RefusalNote(
                             text: store.mayCompose
                                 ? DirectWords.firstMessageNote
@@ -130,6 +130,10 @@ struct DirectConversationView: View {
                     ForEach(store.messages) { message in
                         bubble(message).id(message.id)
                     }
+                    ForEach(store.waiting) { entry in
+                        WaitingMessageView(entry: entry, retry: { store.resend(entry) },
+                                           delete: { store.delete(entry) })
+                    }
                     notice
                     Color.clear.frame(height: 0).id(Self.end)
                 }
@@ -141,6 +145,16 @@ struct DirectConversationView: View {
             .onChange(of: store.messages.last?.id) { old, new in
                 guard new != nil else { return }
                 scrollToEnd(proxy, animated: old != nil)
+            }
+            .onChange(of: store.waiting.count) { old, new in
+                if new > old {
+                    AccessibilityNotification.Announcement(ChatWords.waiting).post()
+                    scrollToEnd(proxy, animated: true)
+                } else {
+                    // One went, or was deleted: the page read next shows it
+                    // where the server put it.
+                    Task { await store.refresh() }
+                }
             }
             .onChange(of: store.state) { scrollToEnd(proxy, animated: true) }
         }

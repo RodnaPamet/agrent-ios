@@ -76,6 +76,11 @@ enum ChatPolicy {
         return false
     }
 
+    /// Under a waiting message tried several times with no clear answer. It
+    /// has kept its key, so its «Изпрати отново» is as safe as the composer's.
+    static let waitingUnknown = "Не е ясно дали съобщението е изпратено. Може да го изпратите отново, "
+        + "няма да бъде получено два пъти."
+
     /// The line under the composer after a send failed.
     ///
     /// When the outcome is unknown it says so, and says that pressing Send
