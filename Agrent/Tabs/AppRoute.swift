@@ -197,6 +197,7 @@ extension AppRoute {
         case .forYou: self = .forYou
         case .machine(_, let id): self = .machineID(id)
         case .directMessage(_, let id): self = .directConversation(id: id, title: nil)
+        case .messages: self = .exchangeInbox
         }
     }
 }

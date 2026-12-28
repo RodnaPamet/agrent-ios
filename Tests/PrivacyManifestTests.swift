@@ -46,7 +46,9 @@ final class PrivacyManifestTests: XCTestCase {
         XCTAssertEqual(declared.sorted(), [
             "NSPrivacyCollectedDataTypeAudioData",
             "NSPrivacyCollectedDataTypeCrashData",
+            "NSPrivacyCollectedDataTypeDeviceID",
             "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeEmailsOrTextMessages",
             "NSPrivacyCollectedDataTypeName",
             "NSPrivacyCollectedDataTypeOtherDiagnosticData",
             "NSPrivacyCollectedDataTypeOtherFinancialInfo",
@@ -90,6 +92,33 @@ final class PrivacyManifestTests: XCTestCase {
                        ["NSPrivacyCollectedDataTypePurposeAnalytics"])
         let source = try read("Agrent/Diagnostics/UsageEvents.swift")
         XCTAssertTrue(source.contains("func record(_ name: Name)"), "positive control: events are recorded by name")
+    }
+
+    private func purposes(of type: String) throws -> [String] {
+        let data = try Data(contentsOf: Self.root.appendingPathComponent("Agrent/Resources/PrivacyInfo.xcprivacy"))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let entries = try XCTUnwrap(plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        let entry = try XCTUnwrap(entries.first { $0["NSPrivacyCollectedDataType"] as? String == type })
+        return try XCTUnwrap(entry["NSPrivacyCollectedDataTypePurposes"] as? [String])
+    }
+
+    /// Owner, 2026-12-28 (#350): private messages and the phone's address for
+    /// alerts are declared on their own. What a farmer writes also chooses the
+    /// suggested channels and the supplier offer under an answer of Агрент,
+    /// which suppliers pay for or will.
+    func testMessagesTheAlertAddressAndOffersAreDeclared() throws {
+        let declared = try collectedTypes()
+        let messages = try read("Agrent/DirectMessages/DirectMessagesAPI.swift")
+        XCTAssertTrue(messages.contains("static func messagesPath"), "positive control: personal messages moved")
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeEmailsOrTextMessages"))
+        let push = try read("Agrent/API/PushAPI.swift")
+        XCTAssertTrue(push.contains("static func register(_ deviceToken: String"), "positive control: the registration moved")
+        XCTAssertTrue(declared.contains("NSPrivacyCollectedDataTypeDeviceID"))
+        XCTAssertEqual(try purposes(of: "NSPrivacyCollectedDataTypeOtherUserContent"), [
+            "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+            "NSPrivacyCollectedDataTypePurposeProductPersonalization",
+            "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising",
+        ])
     }
 
     /// The reasons, read from the code: Sign in with Apple asks for the

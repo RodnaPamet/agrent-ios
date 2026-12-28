@@ -193,6 +193,18 @@ final class PushLinkTests: XCTestCase {
         XCTAssertEqual(row.assigneeUserId, item.assigneeUserId)
     }
 
+    /// A night of only personal messages (agri-saas #3133): «Съобщения».
+    /// Positive control: one conversation still opens itself.
+    func testANightOfMessagesOpensTheInbox() {
+        XCTAssertEqual(PushLink.parse("/t/ferma-1/exchange/threads"), .messages(farm: "ferma-1"))
+        XCTAssertEqual(PushLink.parse("/t/ferma-1/exchange/threads")?.farm, "ferma-1")
+        XCTAssertEqual(AppRoute(.messages(farm: "ferma-1")), .exchangeInbox)
+        XCTAssertEqual(AppRoute.exchangeInbox.home, .exchange)
+        XCTAssertEqual(PushLink.parse("/t/ferma-1/exchange/threads/dm/clx0abc123"),
+                       .directMessage(farm: "ferma-1", id: "clx0abc123"))
+        XCTAssertNil(PushLink.parse("/exchange/threads"), "no farm, no link")
+    }
+
     /// The 07:15 digest (#620): «За Вас», never a channel named "for-you".
     /// Positive control: a real channel id still opens its channel.
     func testTheDigestOpensForYouAheadOfTheChannelCase() {
