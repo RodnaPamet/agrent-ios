@@ -230,6 +230,9 @@ final class HapticSiteTests: XCTestCase {
             // A message's send: ChatKit's engine since agrent-ios#196.
             "Agrent/ChatKit/ChatEngine.swift send saved",
             "Agrent/ChatKit/ChatEngine.swift send refused",
+            // A photo is a message too (agri-saas #3859).
+            "Agrent/ChatKit/ChatEngine.swift sendPhoto saved",
+            "Agrent/ChatKit/ChatEngine.swift sendPhoto refused",
             "Agrent/Admin/AdminStore.swift saveProfile saved",
             "Agrent/Admin/FarmProfileView.swift submit refused",
             // #138: a «Готово» that landed or was kept on the phone; a

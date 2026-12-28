@@ -8,8 +8,9 @@ import Foundation
 /// never supplies a person.
 ///
 /// Owner, 2026-11-13: the conversations sit in «Съобщения» beside Борса's,
-/// newest first, one list; the first version is text, mark read, and accept
-/// or decline a request. Photos, reactions and edit/retract come later.
+/// newest first, one list; the first version was text, mark read, and accept
+/// or decline a request. Photos since agri-saas #3859. Retract is still not
+/// offered.
 ///
 /// ── NOT FIRED ──
 ///
@@ -36,6 +37,9 @@ enum DirectMessagesAPI {
     static func readPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/read" }
     static func respondPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/respond" }
     static func messagePath(_ messageID: String) -> String { "/api/social/messages/\(URLEscape.segment(messageID))" }
+    /// Where a photo is sent, and where a message's photo is read.
+    static func photosPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/photos" }
+    static func photoPath(_ messageID: String) -> String { "\(messagePath(messageID))/photo" }
 
     // MARK: Reads
 
@@ -82,6 +86,30 @@ enum DirectMessagesAPI {
             idempotencyKey: nil)
         UsageEvents.note(.messageSent)
         return try await APIClient.shared.decode(data, as: DirectSent.self)
+    }
+
+    /// One photo, with its caption if it has one (agri-saas P8.6). The
+    /// server takes it only in an accepted conversation, and takes NO KEY:
+    /// a repeat is a second photo — see `ChatEngine.sendPhoto`.
+    static func sendPhoto(_ id: String, jpeg: Data, caption: String?, farmSlug: String?) async throws {
+        _ = try await APIClient.shared.postMultipart(
+            photosPath(id), file: jpeg, fileName: ChatPhotoDraft.fileName, mimeType: ChatPhotoDraft.mimeType,
+            fields: photoFields(caption: caption, farmSlug: farmSlug), fileField: "photo")
+        UsageEvents.note(.messageSent)
+    }
+
+    /// The caption is the message's `body`; both are left out when there are
+    /// none, as `SendDirectMessage` leaves the farm out.
+    static func photoFields(caption: String?, farmSlug: String?) -> [String: String] {
+        var fields: [String: String] = [:]
+        if let caption, !caption.isEmpty { fields["body"] = caption }
+        if let farmSlug, !farmSlug.isEmpty { fields["tenantSlug"] = farmSlug }
+        return fields
+    }
+
+    /// A message's photo. Straight from the network, never `ResponseCache`.
+    static func photo(_ messageID: String) async throws -> Data {
+        try await APIClient.shared.data(for: photoPath(messageID))
     }
 
     /// Forward only on the server, so a repeat or a slow clock is harmless.
@@ -261,8 +289,7 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             /// Kept on a deleted message too. Absent before agri-saas #3772.
             let sender: DmPersonIdentity?
             /// Present when the message carries a photograph. Only its presence
-            /// is read here: the timeline shows that a photo exists, and the
-            /// picture itself is not rendered yet.
+            /// is read: the bytes come from `DirectMessagesAPI.photo`.
             let attachment: Attachment?
 
             struct Attachment: Decodable, Sendable {}
@@ -286,9 +313,10 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 id: id, state: state, openedByMe: me != nil && initiatedByUserId == me,
                 messages: messages.compactMap(\.value).map {
                     DirectMessage(id: $0.id, mine: me != nil && $0.senderUserId == me,
-                                  body: $0.deletedAt == nil ? DirectMessage.shownBody($0.body, hasPhoto: $0.attachment != nil) : nil,
+                                  body: $0.deletedAt == nil ? DirectMessage.words($0.body) : nil,
                                   createdAt: $0.createdAt, deleted: $0.deletedAt != nil,
-                                  sender: $0.sender)
+                                  sender: $0.sender,
+                                  extras: $0.deletedAt == nil ? ChatExtras(hasPhoto: $0.attachment != nil) : ChatExtras())
                 },
                 olderCursor: olderCursor,
                 counterpartUserID: counterpart(me: me),
@@ -329,15 +357,18 @@ struct DirectMessage: ChatMessage {
     /// Who wrote it, as the server names them (agri-saas #3772); nil from an
     /// older server, and then the caption says «the other side» as before.
     let sender: DmPersonIdentity?
+    /// The photo and what else it carries; none on a removed message.
+    let extras: ChatExtras
 
     init(id: String, mine: Bool, body: String?, createdAt: Date, deleted: Bool = false,
-         sender: DmPersonIdentity? = nil) {
+         sender: DmPersonIdentity? = nil, extras: ChatExtras = ChatExtras()) {
         self.id = id
         self.mine = mine
         self.body = body
         self.createdAt = createdAt
         self.deleted = deleted
         self.sender = sender
+        self.extras = extras
     }
 
     /// Two people, so the other side is never a colleague.
@@ -351,18 +382,8 @@ struct DirectMessage: ChatMessage {
         DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true, sender: sender)
     }
 
-    /// Said where a photograph is: the app does not draw the picture yet, so a
-    /// photo-only message must still read as a message rather than as blank
-    /// or as removed.
-    static let photo = "Снимка"
-
-    /// What the bubble shows for a live message.
-    static func shownBody(_ body: String?, hasPhoto: Bool) -> String? {
-        let text = body.flatMap { $0.isEmpty ? nil : $0 }
-        guard hasPhoto else { return text }
-        guard let text else { return photo }
-        return photo + "\n" + text
-    }
+    /// A live message's words, or nil for a photo sent without any.
+    static func words(_ body: String?) -> String? { body.flatMap { $0.isEmpty ? nil : $0 } }
 }
 
 // MARK: - Write bodies and answers

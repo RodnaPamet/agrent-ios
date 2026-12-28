@@ -23,8 +23,12 @@ protocol ChatMessage: Identifiable, Equatable, Sendable where ID == String {
     var senderName: String? { get }
 
     /// Plain text after the server's sanitiser — render it verbatim, never as
-    /// markdown or a `LocalizedStringKey`. Null exactly when retracted.
+    /// markdown or a `LocalizedStringKey`. Null when retracted, and on a
+    /// photograph sent without words.
     var body: String? { get }
+
+    /// What it carries besides words: none, unless the surface's server has it.
+    var extras: ChatExtras { get }
 
     /// Retracted. A tombstone KEEPS ITS PLACE: dropping it would open a hole
     /// in the other party's scrollback where something they read used to be.
@@ -37,6 +41,8 @@ protocol ChatMessage: Identifiable, Equatable, Sendable where ID == String {
 }
 
 extension ChatMessage {
+    var extras: ChatExtras { ChatExtras() }
+
     /// The name to show, or nil for none — and then the caption says what
     /// the sender is to me instead (`MessageSpeaker.caption`). None, for
     /// three kinds of name:

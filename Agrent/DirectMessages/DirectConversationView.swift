@@ -18,6 +18,7 @@ struct DirectConversationView: View {
 
     @State private var confirmingDecline = false
     @State private var reporting: ReportSubject?
+    @State private var openPhoto: ChatPhotoSubject?
     @State private var confirmingBlock = false
     @State private var flags = FeatureFlags.shared
 
@@ -51,6 +52,7 @@ struct DirectConversationView: View {
         }
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockable)
         .sheet(item: $reporting, content: ReportSheet.init)
+        .sheet(item: $openPhoto) { ChatPhotoViewer(subject: $0, photos: store.photos) }
         .writeFeedback(store.sendFeedback)
         .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
         .onChange(of: store.sendFeedback) { _, feedback in prepared?.heard(feedback) }
@@ -125,7 +127,12 @@ struct DirectConversationView: View {
                         MessageBubble(
                             message: message, mayRetract: false, onRetract: {},
                             onReport: message.mine || message.deleted
-                                ? nil : { reporting = .directMessage(message.id) })
+                                ? nil : { reporting = .directMessage(message.id) },
+                            photos: store.photos,
+                            onOpenPhoto: {
+                                openPhoto = ChatPhotoSubject(
+                                    id: message.id, from: message.speaker.caption(name: message.displayName))
+                            })
                             .id(message.id)
                     }
                     notice
@@ -209,8 +216,21 @@ struct DirectConversationView: View {
             if store.awaitingMyAnswer {
                 answerButtons
             } else if store.mayCompose {
+                if let photo = store.photo {
+                    ChatPhotoPreview(photo: photo, sending: store.sending) { store.photo = nil }
+                } else if let failure = store.photoFailure {
+                    Text(failure)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ChatComposer(draft: $store.draft, sending: store.sending, canSend: store.canSend,
                              sendFailure: store.sendFailure) {
+                    if store.mayAttach {
+                        ChatPhotoButton(disabled: store.sending, take: { store.attach($0) },
+                                        refuse: { store.photoFailure = $0 })
+                    }
+                } send: {
                     await store.send()
                 }
             }

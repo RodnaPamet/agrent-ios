@@ -4,9 +4,9 @@ import Foundation
 /// (agrent-ios#196). The engine is the same for every chat surface; the
 /// server's routes are not. Борса's is `ExchangeChatTransport`.
 ///
-/// Shaped by what Борса's server does, and nothing it does not: edit,
-/// reactions, typing and the rest arrive with the surface whose API has them
-/// (owner decision, 2026-10-08).
+/// Shaped by what every surface's server does. What only one has — a direct
+/// message's photo — its store writes through `ChatEngine.sendPhoto` or `act`
+/// (owner decision, 2026-10-08: each arrives with the surface whose API has it).
 protocol ChatTransport: Sendable {
     associatedtype Page: ChatPage
     /// What a 201 answers, for the surface to read (Борса: whether the send

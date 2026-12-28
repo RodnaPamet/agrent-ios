@@ -194,6 +194,9 @@ enum A11y {
 
         /// The composer's send, which names its object.
         static let sendMessage = spokenNames("Изпрати съобщението", "Send message")
+        /// The composer's photo (agri-saas #3859): add one, take it away.
+        static let addPhoto = spokenNames("Добави снимка", "Снимка", "Add photo")
+        static let removePhoto = spokenNames("Махни снимката", "Махни", "Remove photo")
         /// Новини's topics (#231): the button, and the two scopes of the feed.
         static let newsPreferences = spokenNames("Предпочитания", "Preferences")
         static let myTopics = spokenNames("Моите теми", "My topics")

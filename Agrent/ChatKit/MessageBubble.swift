@@ -26,6 +26,10 @@ struct MessageBubble: View {
     /// else's still-present message; nil hides it. A notice names ONE
     /// message, so it lives on the bubble.
     var onReport: (() -> Void)? = nil
+    /// Where a photo's bytes come from, and what opens one whole. Nil on a
+    /// surface with no photos.
+    var photos: ChatPhotos? = nil
+    var onOpenPhoto: (() -> Void)? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -55,6 +59,9 @@ struct MessageBubble: View {
         .accessibilityLabel(MessageBubble.spoken(speaker: speaker, name: message.displayName,
                                                  body: bodyText, time: time))
         .accessibilityActions {
+            if showsPhoto, let onOpenPhoto {
+                Button(ChatWords.openPhoto, action: onOpenPhoto)
+            }
             if mayRetract {
                 Button("Премахни", action: onRetract)
             }
@@ -81,8 +88,16 @@ struct MessageBubble: View {
         }
     }
 
-    private var bodyText: String {
-        message.isTombstone ? "Съобщението е премахнато" : (message.body ?? "")
+    private var bodyText: String { MessageBubble.spokenBody(message) }
+
+    private var showsPhoto: Bool { message.extras.hasPhoto && !message.isTombstone }
+
+    /// What the message is, in words: its text, or that it is a photo, or
+    /// both. The photo first, as it is drawn.
+    nonisolated static func spokenBody(_ message: any ChatMessage) -> String {
+        if message.isTombstone { return "Съобщението е премахнато" }
+        return [message.extras.hasPhoto ? ChatWords.photo : nil, message.body]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The VoiceOver sentence: «Колега от стопанството, Мария Синтетична,
@@ -141,20 +156,31 @@ struct MessageBubble: View {
                 .padding(.vertical, 8)
                 .overlay { shape.strokeBorder(Palette.secondaryText.opacity(0.5), lineWidth: 1) }
         } else {
-            // VERBATIM. Plain text after the server's sanitiser — never
-            // markdown, never a `LocalizedStringKey`: `**` in a message is two
-            // asterisks somebody typed.
-            Text(verbatim: message.body ?? "")
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(fill, in: shape)
-                .overlay {
-                    if let edge {
-                        shape.strokeBorder(edge, lineWidth: speaker == .colleague ? 1.5 : 1)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                if showsPhoto, let photos {
+                    ChatPhotoThumbnail(messageID: message.id, photos: photos, open: { onOpenPhoto?() })
+                        .padding(4)
                 }
+                // A photo alone has no words, and no empty line for them.
+                if message.body != nil || !showsPhoto { words }
+            }
+            .background(fill, in: shape)
+            .overlay {
+                if let edge {
+                    shape.strokeBorder(edge, lineWidth: speaker == .colleague ? 1.5 : 1)
+                }
+            }
         }
+    }
+
+    /// VERBATIM. Plain text after the server's sanitiser — never markdown,
+    /// never a `LocalizedStringKey`: `**` in a message is two asterisks
+    /// somebody typed.
+    private var words: some View {
+        Text(verbatim: message.body ?? "")
+            .foregroundStyle(ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
     }
 }

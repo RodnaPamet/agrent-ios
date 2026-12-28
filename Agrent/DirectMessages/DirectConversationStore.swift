@@ -14,6 +14,14 @@ import Observation
 final class DirectConversationStore {
     let conversationID: String
     let chat: ChatEngine<DirectChatTransport>
+    @ObservationIgnored private let transport: DirectChatTransport
+    /// The pictures on screen, in memory for as long as it is.
+    @ObservationIgnored let photos: ChatPhotos
+
+    /// Chosen and not sent yet. One per message, as on the server.
+    var photo: ChatPhotoDraft?
+    /// The library or the camera handed over something that is not a picture.
+    var photoFailure: String?
 
     /// The state as last answered — the newest page, or a decision the
     /// moment its 200 lands, before the refetch.
@@ -21,12 +29,19 @@ final class DirectConversationStore {
 
     init(conversationID: String, me: String? = CurrentUserStore.shared.user?.id) {
         self.conversationID = conversationID
-        chat = ChatEngine(threadID: conversationID,
-                          transport: DirectChatTransport(conversationID: conversationID, me: me))
+        let transport = DirectChatTransport(conversationID: conversationID, me: me)
+        self.transport = transport
+        let photos = ChatPhotos { try await DirectMessagesAPI.photo($0) }
+        self.photos = photos
+        chat = ChatEngine(threadID: conversationID, transport: transport)
         chat.hooks = .init(
             newestPage: { [weak self] page in self?.answered = page.state },
             markedRead: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) },
-            unavailable: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) }
+            unavailable: { [weak self] in
+                ExchangeUnreadStore.shared.markedRead(directID: conversationID)
+                photos.forget()
+                self?.photo = nil
+            }
         )
     }
 
@@ -63,8 +78,17 @@ final class DirectConversationStore {
         }
     }
 
+    /// A photo needs an accepted conversation (`DM_PHOTO_NEEDS_ACCEPTED`): a
+    /// request is one message of words.
+    var mayAttach: Bool { state == .accepted }
+
     var canSend: Bool {
-        mayCompose && ChatPolicy.canSend(
+        // A photo needs no words, and has its own budget on the server.
+        if photo != nil {
+            if case .tooLong = MessageBody.validate(draft) { return false }
+            return mayAttach && !sending
+        }
+        return mayCompose && ChatPolicy.canSend(
             draft: draft, sending: sending, paused: RateLimitPause.messages.isPaused, refused: false)
     }
 
@@ -75,7 +99,20 @@ final class DirectConversationStore {
 
     func loadOlder() async { await chat.loadOlder() }
 
-    func send() async { await chat.send() }
+    func send() async {
+        guard let photo else { return await chat.send() }
+        photoFailure = nil
+        await chat.sendPhoto { caption in
+            try await self.transport.sendPhoto(photo.jpeg, caption: caption)
+            // Not one that became ready while this was on its way.
+            if self.photo?.id == photo.id { self.photo = nil }
+        }
+    }
+
+    func attach(_ photo: ChatPhotoDraft) {
+        photoFailure = nil
+        self.photo = photo
+    }
 
     /// Final on the server: a declined request keeps its row, so the same
     /// person cannot open it again.

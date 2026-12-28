@@ -261,6 +261,44 @@ final class ChatEngine<Transport: ChatTransport> {
         }
     }
 
+    /// Send a photo, with what is in the field as its caption.
+    ///
+    /// The write is the surface's, as only one server takes photos; what is
+    /// here is everything a send shares: one at a time, the haptic, the field
+    /// emptied, the refetch. `write` gets the caption, or nil for none.
+    ///
+    /// NO KEY, because the photo route takes none: a photo whose answer was
+    /// lost may be there already, and sending it again would show it twice.
+    /// So the conversation is read again and the line asks the person to look
+    /// first (`ChatPolicy.photoFailure`).
+    ///
+    /// Not held by `RateLimitPause.messages`, and its 429 does not close it:
+    /// photos have a budget of their own on the server.
+    func sendPhoto(_ write: (String?) async throws -> Void) async {
+        guard !sending else { return }
+        let caption: String
+        switch MessageBody.validate(draft) {
+        case .empty: caption = ""
+        case .sendable(let text): caption = text
+        case .tooLong: return
+        }
+        sending = true
+        sendFailure = nil
+        defer { sending = false }
+        do {
+            try await write(caption.isEmpty ? nil : caption)
+            draft = ChatPolicy.draftAfterDelivery(draft, sent: caption)
+            sendFeedback.saved()
+            await refresh()
+        } catch {
+            sendFeedback.refused()
+            if await confirmedUnavailable(after: error) { return }
+            if ChatPolicy.photoOutcomeUnknown(error) { await refresh() }
+            if unavailable { return }
+            sendFailure = ChatPolicy.photoFailure(for: error)
+        }
+    }
+
     /// Irreversible from here; confirmed on screen first. The web shows its
     /// SEND failure when a retract fails; this says what failed.
     func retract(_ message: Message) async {

@@ -91,6 +91,30 @@ enum ChatPolicy {
         return "Съобщението не е изпратено. \(UserMessage.text(for: error))"
     }
 
+    /// Whether a photo that failed may be in the conversation all the same.
+    ///
+    /// Wider than `outcomeUnknown`: a photo carries no key, so a wrong «не е
+    /// изпратена» costs a second copy in the other person's conversation.
+    /// Only a request that certainly never left counts as not sent.
+    static func photoOutcomeUnknown(_ error: Error) -> Bool {
+        if let url = error as? URLError { return !WriteOutcome.neverSent(url) }
+        return outcomeUnknown(error)
+    }
+
+    /// The line under the composer after a photo failed. It never promises
+    /// that a second send is safe — see `ChatEngine.sendPhoto`.
+    static func photoFailure(for error: Error) -> String {
+        if photoOutcomeUnknown(error) {
+            return "Не е ясно дали снимката е изпратена. Проверете дали е в разговора, "
+                + "преди да я изпратите отново."
+        }
+        // The server's own budget for photos, not the messages': the web's words.
+        if case APIClient.APIError.http(429, _, _, _, _) = error {
+            return "Изпратихте много снимки за кратко време. Опитайте отново по-късно."
+        }
+        return "Снимката не е изпратена. \(UserMessage.text(for: error))"
+    }
+
     /// What failed, then why — «Разговорът не може да бъде затворен. Няма
     /// интернет връзка.» The web shows only the first half.
     static func failure(_ what: String, _ error: Error) -> String {

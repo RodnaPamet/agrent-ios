@@ -19,6 +19,8 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(DirectMessagesAPI.readPath("c1"), "/api/social/conversations/c1/read")
         XCTAssertEqual(DirectMessagesAPI.respondPath("c1"), "/api/social/conversations/c1/respond")
         XCTAssertEqual(DirectMessagesAPI.conversationPath("a/b"), "/api/social/conversations/a%2Fb")
+        XCTAssertEqual(DirectMessagesAPI.photosPath("c1"), "/api/social/conversations/c1/photos")
+        XCTAssertEqual(DirectMessagesAPI.photoPath("m1"), "/api/social/messages/m1/photo")
     }
 
     func testTheInboxKeepsPersonalRowsAndDropsWhatItCannotRead() async throws {
@@ -94,8 +96,13 @@ final class DirectMessagesTests: XCTestCase {
         let page = try await DirectMessagesAPI.decodeConversation(data, me: "u1")
 
         XCTAssertEqual(page.messages.map(\.isTombstone), [false, false, true])
-        XCTAssertEqual(page.messages[0].body, DirectMessage.photo)
-        XCTAssertEqual(page.messages[1].body, DirectMessage.photo + "\n" + "нивата днес")
+        XCTAssertNil(page.messages[0].body, "no words were sent with it")
+        XCTAssertEqual(page.messages.map(\.extras.hasPhoto), [true, true, false])
+        XCTAssertEqual(page.messages[1].body, "нивата днес", "the caption alone; the picture is drawn")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[0]), "Снимка", "never a silent bubble")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[1]), "Снимка, нивата днес")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[2]), "Съобщението е премахнато")
+        XCTAssertFalse(page.messages[0].tombstoned().extras.hasPhoto, "a removed photo is not fetched")
         XCTAssertTrue(page.messages[0].mayRetract, "the sender can still retract their own photo")
         XCTAssertNil(page.messages[2].body)
     }

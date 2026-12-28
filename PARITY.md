@@ -2182,7 +2182,13 @@ scrolls to a new message with an animation — the app's first — and reads
 - The farm the person writes as goes with opening a conversation and with every send (`tenantSlug`). It is the farm active when the screen opened, kept for the screen's life, so a retried send carries the farm it was written under. The server records it once per person per conversation and refuses a farm the person is not in: «Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.»
 - An older server sends neither field. Its `title` was always the newest message's body, never a name (agri-saas `inbox.ts`), so the row is named «Лично съобщение» with that text beneath it, and bubbles are captioned «the other side». The same applies after a server rollback.
 - Blocking is unchanged: offered only once the other person has written, from the id on their message. `counterparty.userId` is null on my own request until they write, and the name shows all the same.
-- Photos: the phone does not send them yet, so the multipart `tenantSlug` is not built.
+- A photo carries it too, as the multipart field `tenantSlug`.
+
+## Photos, reactions, edits and waiting messages in a personal conversation (agri-saas #3859)
+
+- **Photos.** One per message, with or without words, only once the conversation is accepted (the server's rule). Chosen from the library or taken with the camera, turned upright, shrunk to 2000 px and sent as JPEG from the pixels alone, so no place or time leaves the phone with it. A received photo is drawn in its bubble and opens whole on a tap. Pictures are held in memory while the conversation is open and never written to disk; that is why the viewer is not Quick Look.
+  - The server's photo route takes no idempotency key, so a photo whose answer was lost is never called safe to resend: the conversation is read again and the person is asked to look first.
+  - Борса's messages have no photos on the server and are unchanged.
 
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 

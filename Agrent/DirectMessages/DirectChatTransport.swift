@@ -33,6 +33,11 @@ struct DirectChatTransport: ChatTransport {
         try await DirectMessagesAPI.send(conversationID, text: text, key: idempotencyKey, farmSlug: farmSlug)
     }
 
+    /// NOT FIRED against production — see `ChatEngine.sendPhoto`.
+    func sendPhoto(_ jpeg: Data, caption: String?) async throws {
+        try await DirectMessagesAPI.sendPhoto(conversationID, jpeg: jpeg, caption: caption, farmSlug: farmSlug)
+    }
+
     /// Not offered in the first version (owner, 2026-11-13): the screen shows
     /// no «Премахни». Wired all the same, since the route exists.
     func retract(messageID: String) async throws {

@@ -1204,6 +1204,14 @@ enum UserMessage {
         // #3772); the server refuses a farm they are no longer an active
         // member of, and "no such farm" answers the same.
         "NOT_A_MEMBER_OF_THAT_FARM": "Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.",
+        // The rest of the direct messages' refusals (agri-saas #3859), the
+        // server's own words: it sends them for a `bg` session only.
+        "DM_BODY_REQUIRED": "Съобщението не може да бъде празно.",
+        "DM_BODY_TOO_LONG": "Съобщението е твърде дълго.",
+        "DM_PHOTO_NEEDS_ACCEPTED": "Разговорът още не е приет, затова не можете да изпратите снимка.",
+        "DM_REQUEST_AWAITING_REPLY": "Можете да изпратите едно съобщение, докато заявката бъде приета.",
+        "DM_REQUEST_NOT_ACCEPTED": "Тази заявка още не е приета.",
+        "DM_REQUEST_ALREADY_ANSWERED": "На тази заявка вече е отговорено.",
         // The members routes (change role, remove, deactivate) refuse a
         // non-owner touching an OWNER's membership; the server's own words.
         "OWNER_MANAGEMENT_REQUIRED": "Само собственик на стопанството може да променя членството на друг собственик.",
