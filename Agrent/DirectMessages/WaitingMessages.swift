@@ -200,9 +200,10 @@ final class WaitingMessages {
     }
 
     /// Read back what this person left waiting, and carry on. At launch, once
-    /// `/me` has said who they are, and on every return to the app: any of
-    /// them may be the first at which the person is known and the phone has
-    /// been unlocked. Reads the file once.
+    /// `/me` has said who they are, on every return to the app, and before a
+    /// notification's answer is added (`NotificationReply`): any of them may
+    /// be the first at which the person is known and the phone has been
+    /// unlocked. Reads the file once.
     func resume() {
         guard let vault, let person = currentOwner() else { return }
         if let owner, owner != person {
@@ -365,6 +366,15 @@ final class WaitingMessages {
         entries.append(entry)
         save()
         start()
+    }
+
+    /// Not to be tried as it is, and this is the only copy: kept as a refused
+    /// one is, for the person to decide.
+    func handBack(_ entry: Entry, because why: String) {
+        var entry = entry
+        entry.state = .failed(why)
+        entries.append(entry)
+        save()
     }
 
     /// The person's «Изпрати отново», under the same key.

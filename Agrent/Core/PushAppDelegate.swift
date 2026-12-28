@@ -13,6 +13,9 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // On every launch, and before anybody signs in: iOS offers an action
+        // only for a category the app has registered.
+        UNUserNotificationCenter.current().setNotificationCategories(NotificationChoice.categories)
         return true
     }
 
@@ -44,15 +47,25 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         [.banner, .list, .sound]
     }
 
-    /// A tap opens what the notification names (`PushInbox`). Only the tap
-    /// itself: a dismissal, if a category ever reports one, opens nothing.
+    /// A tap opens what the notification names (`PushInbox`); an answer to a
+    /// personal message is sent (`NotificationReply`). Anything else, a
+    /// dismissal included, does nothing.
+    ///
+    /// Returning is what tells iOS that this is done, on every path.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        // Read here, not across the hop: the user info isn't Sendable.
-        let link = response.notification.request.content.userInfo["link"] as? String
-        await MainActor.run { PushInbox.shared.receive(link: link) }
+        // Read here, not across the hop: the response isn't Sendable.
+        let content = response.notification.request.content
+        let choice = NotificationChoice(
+            action: response.actionIdentifier, category: content.categoryIdentifier,
+            link: content.userInfo["link"] as? String,
+            text: (response as? UNTextInputNotificationResponse)?.userText)
+        switch choice {
+        case .open(let link): await MainActor.run { PushInbox.shared.receive(link: link) }
+        case .reply(let link, let text): await NotificationReply.handle(text, link: link)
+        case .nothing: break
+        }
     }
 }
