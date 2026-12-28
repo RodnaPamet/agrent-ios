@@ -22,7 +22,6 @@ final class WaitingMessagesTests: XCTestCase {
     private final class Kept {
         var texts: [String] = []
         var keys: [MessageSendKey] = []
-        var unsure: [Bool] = []
     }
 
     private func entry(_ text: String, in conversation: String = "c1") -> WaitingMessages.Entry {
@@ -123,10 +122,10 @@ final class WaitingMessagesTests: XCTestCase {
         let queue = WaitingMessages(send: { _ in }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
         let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
         store.keepsWithoutSignal = false
-        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false))
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
         XCTAssertEqual(store.waiting, [])
         store.keepsWithoutSignal = true
-        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false), "positive control")
+        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey()), "positive control")
         XCTAssertEqual(store.waiting.map(\.text), ["здравейте"])
         queue.reset()
     }
@@ -161,50 +160,76 @@ final class WaitingMessagesTests: XCTestCase {
 
     // MARK: - What the composer hands over
 
-    func testOnlyATextThatNeverLeftIsKept() async {
+    /// Taken BEFORE the first attempt, and the field is free at once.
+    func testASurfaceThatKeepsItSendsIt() async {
         let transport = FakeChatTransport()
         let engine = ChatEngine(threadID: "c1", transport: transport)
         let kept = Kept()
-        engine.hooks.keep = { text, _, key, unsure in kept.unsure.append(unsure); kept.texts.append(text); kept.keys.append(key); return true }
-
-        engine.draft = "без сигнал"
-        transport.sendErrors = [noSignal]
-        await engine.send()
-        XCTAssertEqual(kept.texts, ["без сигнал"])
-        XCTAssertEqual(kept.keys.first, transport.sends.first?.key, "the key it was tried under")
-        XCTAssertEqual(engine.draft, "")
-        XCTAssertNil(engine.sendFailure)
-
-        engine.draft = "изгубен отговор"
-        transport.sendErrors = [URLError(.timedOut)]
-        await engine.send()
-        XCTAssertEqual(kept.texts.count, 1, "it may have arrived: not one that waits for signal")
-        XCTAssertEqual(engine.draft, "изгубен отговор")
-        XCTAssertNotNil(engine.sendFailure)
-    }
-
-    /// Its answer was lost, then the signal: it may be there already, so it
-    /// waits as one that may have arrived, and «Изтрий» is not offered.
-    func testATextWhoseAnswerWasLostWaitsAsUnsure() async {
-        let transport = FakeChatTransport()
-        let engine = ChatEngine(threadID: "c1", transport: transport)
-        let kept = Kept()
-        engine.hooks.keep = { text, _, key, unsure in kept.unsure.append(unsure); kept.keys.append(key); return true }
-        transport.sendErrors = [URLError(.timedOut), noSignal, noSignal]
+        engine.hooks.keep = { text, _, key in kept.texts.append(text); kept.keys.append(key); return true }
         engine.draft = "здравейте"
         await engine.send()
+        XCTAssertEqual(kept.texts, ["здравейте"])
+        XCTAssertEqual(transport.sends, [], "not from the screen as well")
+        XCTAssertEqual(engine.draft, "")
+        XCTAssertNil(engine.sendFailure)
+        engine.draft = "здравейте"
         await engine.send()
-        XCTAssertEqual(kept.unsure, [true])
-        XCTAssertEqual(kept.keys.first, transport.sends.first?.key)
-        engine.draft = "друго"
-        await engine.send()
-        XCTAssertEqual(kept.unsure, [true, false], "another message never left")
+        XCTAssertNotEqual(kept.keys.first, kept.keys.last, "the same words again are another message")
+    }
 
-        let entry = WaitingMessages.Entry(
-            conversationID: "c1", text: "здравейте", replyTo: nil, farmSlug: nil, key: MessageSendKey(),
-            writtenAt: Date(timeIntervalSince1970: 1), mayHaveArrived: true)
-        XCTAssertFalse(entry.mayDelete)
-        XCTAssertNotEqual(entry.waitingFor, ChatWords.waiting)
+    /// A later refusal says nothing of the attempt before it.
+    func testARefusalAfterALostAnswerDoesNotSayItWasNotSent() async {
+        let refusals: [Error] = [refusal(400), refusal(404), refusal(426),
+                                 APIClient.APIError.http(status: 401, code: "TOKEN_REFRESH_FAILED", message: nil)]
+        for error in refusals {
+            let server = Server([URLError(.timedOut), error])
+            let queue = WaitingMessages(send: { try await server.take($0) }, signal: { _ in })
+            queue.add(entry("здравейте"))
+            await queue.sending?.value
+            guard case .failed(let why)? = queue.entries.first?.state else { return XCTFail("\(error) was retried") }
+            XCTAssertTrue(why.hasPrefix("Не е ясно дали"), why)
+            XCTAssertTrue(why.hasSuffix("."), why)
+            XCTAssertFalse(why.contains("не е изпратено"), why)
+            XCTAssertEqual(queue.note(for: "c1")?.failed, true)
+            XCTAssertEqual(queue.note(for: "c1")?.text.contains("неизпратено"), false)
+            XCTAssertEqual(queue.entries.first?.mayDelete, true, "or it could never be put away")
+        }
+        // Positive control: refused at once, it did not go.
+        let server = Server([refusal(400)])
+        let queue = WaitingMessages(send: { try await server.take($0) }, signal: { _ in })
+        queue.add(entry("здравейте"))
+        await queue.sending?.value
+        XCTAssertEqual(queue.note(for: "c1")?.text, "Има неизпратено съобщение")
+    }
+
+    /// The first attempt does not wait for what is stuck elsewhere, and what is
+    /// written after it in the same conversation waits for its answer.
+    func testTheFirstAttemptGoesAtOnceAndHoldsItsConversation() async throws {
+        let server = Server()
+        let (answers, answer) = AsyncStream<Void>.makeStream()
+        let queue = WaitingMessages(send: { entry in
+            try await server.take(entry)
+            if entry.text == "първо" { for await _ in answers { return } }
+        }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        queue.add(entry("заседнало", in: "c2"))
+        queue.send(entry("първо"))
+        let first = try XCTUnwrap(queue.firsts.values.first)
+        for _ in 0..<200 {
+            if await !server.got.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        queue.send(entry("второ"))
+        XCTAssertEqual(queue.entries(in: "c1").map(\.state), [.sending, .waiting])
+        let before = await server.got.map(\.text)
+        XCTAssertEqual(before, ["първо"])
+        answer.finish()
+        await first.value
+        XCTAssertEqual(queue.sent(in: "c1").map(\.text), ["първо"], "shown until the page has it")
+        XCTAssertEqual(queue.sent(in: "c1").first?.mayDelete, false)
+        XCTAssertTrue(queue.isHolding("c1"), "the second still has to go")
+        queue.opened(DirectConversation(id: "c1", state: .accepted, openedByMe: true, messages: [], olderCursor: nil))
+        XCTAssertEqual(queue.sent(in: "c1"), [])
+        queue.reset()
     }
 
     /// «Няма да бъде получено два пъти» holds for the same message under the
@@ -223,18 +248,6 @@ final class WaitingMessagesTests: XCTestCase {
         engine.nextIsAnotherMessage()
         XCTAssertEqual(engine.sendFailure, ChatPolicy.earlierUnknown)
         XCTAssertNotEqual(transport.sends.first?.key, transport.sends.last?.key)
-    }
-
-    func testANewMessageGoesBehindTheWaitingOnes() async {
-        let transport = FakeChatTransport()
-        let engine = ChatEngine(threadID: "c1", transport: transport)
-        let kept = Kept()
-        engine.hooks.holding = { true }
-        engine.hooks.keep = { text, _, _, _ in kept.texts.append(text); return true }
-        engine.draft = "второ"
-        await engine.send()
-        XCTAssertEqual(kept.texts, ["второ"])
-        XCTAssertEqual(transport.sends, [])
     }
 
     /// Nothing under a sheet has been read, and a mark is what the other

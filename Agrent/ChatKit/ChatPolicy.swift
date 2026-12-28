@@ -76,6 +76,12 @@ enum ChatPolicy {
         return false
     }
 
+    /// Refused now, but an earlier attempt of it may have arrived: «не е
+    /// изпратено» is not known, only why it cannot be found out.
+    static func refusedUnknown(_ reason: String) -> String {
+        "Не е ясно дали съобщението е изпратено. \(reason)"
+    }
+
     /// Under a waiting message tried several times with no clear answer. It
     /// has kept its key, so its «Изпрати отново» is as safe as the composer's.
     static let waitingUnknown = "Не е ясно дали съобщението е изпратено. Може да го изпратите отново, "
@@ -102,8 +108,7 @@ enum ChatPolicy {
         return "Съобщението не е изпратено. \(UserMessage.text(for: error))"
     }
 
-    /// Whether a photo that failed, or a text about to wait for signal, may be
-    /// in the conversation all the same.
+    /// Whether a photo that failed may be in the conversation all the same.
     ///
     /// Wider than `outcomeUnknown`: a photo carries no key, so a wrong «не е
     /// изпратена» costs a second copy in the other person's conversation.

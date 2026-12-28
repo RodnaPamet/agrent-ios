@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import Agrent
 
@@ -44,9 +45,6 @@ final class MessageVaultTests: XCTestCase {
         private func drop() { lock.withLock { stored = nil } }
     }
 
-    @MainActor
-    private final class KeptKeys { var keys: [MessageSendKey] = [] }
-
     private actor Server {
         private var answers: [Error?]
         private(set) var got: [WaitingMessages.Entry] = []
@@ -91,7 +89,10 @@ final class MessageVaultTests: XCTestCase {
     }
 
     /// The process ends: nothing is reset, the attempt in flight just stops.
-    private func kill(_ queue: WaitingMessages) { queue.sending?.cancel() }
+    private func kill(_ queue: WaitingMessages) {
+        queue.sending?.cancel()
+        queue.firsts.values.forEach { $0.cancel() }
+    }
 
     private func row(_ id: String, name: String, awaiting: Bool? = false, at seconds: Double = 5) -> DirectInboxItem {
         DirectInboxItem(id: id, lastMessageAt: Date(timeIntervalSince1970: seconds), unread: false, awaitingMyAnswer: awaiting,
@@ -351,26 +352,111 @@ final class MessageVaultTests: XCTestCase {
 
     // MARK: - What the conversation hands over
 
-    /// One bar and no answer: more common in a field than «no network».
-    func testALostAnswerIsKeptUnderItsKeyAndNotCalledWaiting() async {
-        let transport = FakeChatTransport()
-        let engine = ChatEngine(threadID: "c1", transport: transport)
-        let kept = KeptKeys()
-        engine.hooks.keepUnclear = { _, _, key in kept.keys.append(key); return true }
-        engine.draft = "здравейте"
-        transport.sendErrors = [URLError(.timedOut)]
-        await engine.send()
-        XCTAssertEqual(kept.keys, transport.sends.map(\.key))
-        XCTAssertEqual(engine.draft, "")
+    /// THE one that must not be lost: tapped, on its way with one bar, and the
+    /// phone locked. Or the person went back and looks for it.
+    func testTheFirstAttemptIsWrittenDownBeforeItIsMade() async {
+        let (hangs, gate) = AsyncStream<Void>.makeStream()
+        let started = expectation(description: "on its way")
+        let first = WaitingMessages(send: { _ in
+            started.fulfill()
+            for await _ in hangs { return }
+        }, signal: { _ in }, vault: vault, currentOwner: { [me] in me })
+        first.resume()
+        let store = DirectConversationStore(conversationID: "c1", title: "Тестова ферма", me: "me", queue: first)
+        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
+        XCTAssertNil(first.sending, "positive control: not the queue's own round")
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertEqual(first.entries.first?.state, .sending)
+        let reopened = DirectConversationStore(conversationID: "c1", me: "me", queue: first)
+        XCTAssertEqual(reopened.waiting.map(\.text), ["здравейте"], "back and in again: it is there")
+        XCTAssertTrue(first.isHolding("c1"), "and a later one goes behind it")
+        kill(first)
 
-        let queue = launch()
-        let store = DirectConversationStore(conversationID: "c1", title: "Тестова ферма", me: "me", queue: queue)
-        XCTAssertTrue(store.chat.hooks.keepUnclear("здравейте", nil, MessageSendKey()))
-        XCTAssertEqual(queue.entries.first?.mayHaveArrived, true)
-        XCTAssertNotEqual(queue.entries.first?.status, ChatWords.waiting)
-        XCTAssertEqual(queue.entries.first?.mayDelete, false)
-        XCTAssertEqual(queue.entries.first?.name, "Тестова ферма")
-        kill(queue)
+        let second = launch()
+        XCTAssertEqual(second.entries.map(\.key), first.entries.map(\.key))
+        XCTAssertEqual(second.entries.first?.mayHaveArrived, true)
+        XCTAssertEqual(second.entries.first?.mayDelete, false)
+        XCTAssertNotEqual(second.entries.first?.status, ChatWords.waiting)
+        XCTAssertEqual(second.entries.first?.name, "Тестова ферма")
+        kill(second)
+        gate.finish()
+    }
+
+    /// One bar and no answer: more common in a field than «no network».
+    func testALostAnswerIsAskedForAgainUnderItsKey() async {
+        let server = Server([URLError(.timedOut)])
+        let queue = launch(server, reached: true)
+        queue.send(entry("здравейте"))
+        await queue.firsts.values.first?.value
+        await queue.sending?.value
+        let keys = await server.got.map(\.key.value)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(Set(keys).count, 1)
+        XCTAssertEqual(queue.entries, [])
+        XCTAssertEqual(vault.read(for: me), .nothing, "what has gone is not kept, shown or not")
+        XCTAssertEqual(queue.sent(in: "c1").count, 1)
+        XCTAssertFalse(queue.hasUnsent)
+    }
+
+    // MARK: - A file of another version
+
+    /// Sealed as the vault seals it, but with words of our own.
+    private func seal(_ json: String) throws {
+        let key = try XCTUnwrap(keys.key)
+        let sealed = try AES.GCM.seal(Data(json.utf8), using: SymmetricKey(data: key), authenticating: Data(me.utf8))
+        try XCTUnwrap(sealed.combined).write(to: vault.url(for: me))
+    }
+
+    func testAMessageThisVersionCannotReadIsCarriedAlong() throws {
+        let first = launch()
+        first.add(entry("моите думи"))
+        kill(first)
+        guard case .kept(var kept) = vault.read(for: me) else { return XCTFail("positive control") }
+        let strange = JSONValue.object(["text": .string("от друга версия"), "kind": .number(7)])
+        kept.unread = [strange]
+        XCTAssertTrue(vault.write(kept, for: me))
+
+        let second = launch()
+        XCTAssertEqual(second.entries.map(\.text), ["моите думи"], "one that is not understood costs no other")
+        second.remember([row("c1", name: "Първа")])
+        second.remove(second.entries[0].id)
+        kill(second)
+        guard case .kept(let after) = vault.read(for: me) else { return XCTFail("it was written over") }
+        XCTAssertEqual(after.unread, [strange])
+        XCTAssertEqual(after.messages, [])
+        XCTAssertTrue(launch().hasUnsent, "signing out would erase it, and says so")
+    }
+
+    func testAFileOfALaterFormatIsLeftAlone() throws {
+        let first = launch()
+        first.add(entry("моите думи"))
+        kill(first)
+        try seal("{\"format\":\(KeptMessages.format + 1),\"messages\":[]}")
+        let file = try Data(contentsOf: vault.url(for: me))
+        XCTAssertEqual(vault.read(for: me), .unreadable)
+        let second = launch()
+        XCTAssertTrue(second.hasUnsent)
+        second.add(entry("ново"))
+        XCTAssertTrue(second.isUnkept, "and its line says so")
+        XCTAssertEqual(try Data(contentsOf: vault.url(for: me)), file)
+        kill(second)
+
+        // One without a format is this one, and what is missing is empty.
+        try seal("{\"conversations\":[{\"id\":\"c1\",\"name\":\"Първа\"}]}")
+        XCTAssertEqual(vault.read(for: me), .kept(KeptMessages(conversations: [.init(id: "c1", name: "Първа")])))
+    }
+
+    /// Their words may be left by a session the server refused, when the app
+    /// ended before the erasing. Never for a phone that is only locked.
+    func testALaunchWithNobodySignedInErasesThem() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let auth = SignOutHygieneTests.code(
+            try String(contentsOf: root.appendingPathComponent("Agrent/Auth/AuthClient.swift"), encoding: .utf8))
+        let branch = try XCTUnwrap(auth.range(of: "else if TokenStore.isMissing {"))
+        XCTAssertTrue(auth[branch.upperBound...].prefix(60).contains("SessionReset.startedSignedOut()"))
+        let store = SignOutHygieneTests.code(
+            try String(contentsOf: root.appendingPathComponent("Agrent/Auth/TokenStore.swift"), encoding: .utf8))
+        XCTAssertTrue(store.contains("SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound"))
     }
 
     /// A send that fails after the person has gone is not taken in.
@@ -378,7 +464,7 @@ final class MessageVaultTests: XCTestCase {
         let queue = launch()
         let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
         queue.reset()
-        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey(), false))
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
         XCTAssertEqual(queue.entries, [])
         store.chat.hooks.newestPage(DirectConversation(
             id: "c1", state: .request, openedByMe: true,

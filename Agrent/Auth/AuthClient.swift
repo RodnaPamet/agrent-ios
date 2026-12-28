@@ -109,6 +109,8 @@ final class AuthClient: NSObject {
                 // The app may have been ended before `stateAfterSignIn` said so.
                 if state == .signedIn { TokenStore.updateCurrent { $0.letIn() } }
             }
+        } else if TokenStore.isMissing {
+            SessionReset.startedSignedOut()
         }
         // A route answered the terms gate's 403 (`APIClient`): this session
         // goes to the terms screen, whichever provider it came from.

@@ -186,6 +186,15 @@ enum SessionReset {
         WaitingMessages.shared.reset()
     }
 
+    /// The app has started with nobody signed in. A refusal clears the tokens
+    /// first, and the app may have ended before the rest was done: what that
+    /// person had waiting is then still on the phone (#145). Only when the
+    /// Keychain says that there are none (`TokenStore.isMissing`), never while
+    /// it is locked.
+    static func startedSignedOut() {
+        WaitingMessages.shared.reset()
+    }
+
     /// Every user-data singleton back to how a fresh launch finds it.
     ///
     /// THE LIST. A new `static let shared` that holds anything of a user's

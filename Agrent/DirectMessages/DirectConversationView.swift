@@ -80,6 +80,18 @@ struct DirectConversationView: View {
                   frame.id == store.conversationID else { return }
             Task { await store.refresh() }
         }
+        // The page read next shows it where the server put it, and takes it
+        // off the phone's list (`WaitingMessages.opened`).
+        .onChange(of: store.sentCount) { before, now in
+            if now > before { Task { await store.refresh() } }
+        }
+        // Said, because the field was free long ago. And the conversation may
+        // have closed since it was read.
+        .onChange(of: store.handedBack) { before, now in
+            guard now.count > before.count, let why = now.last else { return }
+            AccessibilityNotification.Announcement(why).post()
+            Task { await store.refresh() }
+        }
         .onChange(of: store.unavailable) { _, unavailable in
             guard unavailable else { return }
             AccessibilityNotification.Announcement(ConversationAvailability.title).post()
@@ -179,10 +191,6 @@ struct DirectConversationView: View {
                 if new > old {
                     AccessibilityNotification.Announcement(store.waiting.last?.status ?? ChatWords.waiting).post()
                     scrollToEnd(proxy, animated: true)
-                } else {
-                    // One went, or was deleted: the page read next shows it
-                    // where the server put it.
-                    Task { await store.refresh() }
                 }
             }
             .onChange(of: store.state) { scrollToEnd(proxy, animated: true) }

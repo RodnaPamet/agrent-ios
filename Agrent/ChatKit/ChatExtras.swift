@@ -159,6 +159,8 @@ enum ChatWords {
     static let waiting = "Чака сигнал"
     static let resend = "Изпрати отново"
     static let deleteWaiting = "Изтрий"
+    /// The same for one that may have arrived: only this copy of it goes.
+    static let forgetWaiting = "Изтрий от телефона"
     /// The web's two words: Борса's for its threads, and the personal
     /// conversations' own.
     static let removed = "Съобщението е премахнато"

@@ -230,8 +230,8 @@ final class HapticSiteTests: XCTestCase {
             // A message's send: ChatKit's engine since agrent-ios#196.
             "Agrent/ChatKit/ChatEngine.swift send saved",
             "Agrent/ChatKit/ChatEngine.swift send refused",
-            // With no signal it is kept on the phone, as a «Готово» is; never
-            // from the queue's own later attempts (`WaitingMessages`).
+            // A personal message is kept on the phone and goes from there, as a
+            // «Готово» does; never from the queue's own attempts (`WaitingMessages`).
             "Agrent/ChatKit/ChatEngine.swift kept saved",
             // A photo is a message too (agri-saas #3859).
             "Agrent/ChatKit/ChatEngine.swift sendPhoto saved",

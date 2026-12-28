@@ -26,7 +26,8 @@ final class DirectConversationStore {
     /// meanwhile are its caption, and would go alone.
     var preparingPhoto = false
 
-    /// Whether a text with no signal waits here. Not for a message the
+    /// Whether a text is written down and sent from the phone's own list
+    /// (`WaitingMessages`), and so waits when there is no signal. Not for a message the
     /// assistant prepared: its card says «Изпратено» for what has gone, and
     /// one still waiting has not. There it stays in the field.
     @ObservationIgnored var keepsWithoutSignal = true
@@ -64,9 +65,7 @@ final class DirectConversationStore {
                 // As in `keep`: a page may land after the person has gone.
                 if queue.generation == generation { queue.opened(page) }
             },
-            holding: { queue.isHolding(conversationID) },
-            keep: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: $3) ?? false },
-            keepUnclear: { [weak self] in self?.keep($0, answering: $1, under: $2, mayHaveArrived: true) ?? false },
+            keep: { [weak self] in self?.keep($0, answering: $1, under: $2) ?? false },
             markedRead: { ExchangeUnreadStore.shared.markedRead(directID: conversationID) },
             unavailable: { [weak self] in
                 ExchangeUnreadStore.shared.markedRead(directID: conversationID)
@@ -78,14 +77,12 @@ final class DirectConversationStore {
     }
 
     /// Not once the queue has been emptied under this screen: the person has
-    /// signed out or was suspended while the send was on its way.
-    private func keep(_ text: String, answering replyTo: DirectMessage?, under key: MessageSendKey,
-                      mayHaveArrived: Bool) -> Bool {
+    /// signed out or was suspended.
+    private func keep(_ text: String, answering replyTo: DirectMessage?, under key: MessageSendKey) -> Bool {
         guard keepsWithoutSignal, queue.generation == generation else { return false }
-        queue.add(.init(conversationID: conversationID,
-                        name: page?.counterparty?.label ?? title ?? queue.name(of: conversationID),
-                        text: text, replyTo: replyTo, farmSlug: transport.farmSlug, key: key,
-                        writtenAt: Date(), mayHaveArrived: mayHaveArrived))
+        queue.send(.init(conversationID: conversationID,
+                         name: page?.counterparty?.label ?? title ?? queue.name(of: conversationID),
+                         text: text, replyTo: replyTo, farmSlug: transport.farmSlug, key: key, writtenAt: Date()))
         return true
     }
 
@@ -106,8 +103,15 @@ final class DirectConversationStore {
     var loadingOlder: Bool { chat.loadingOlder }
     var olderFailure: String? { chat.olderFailure }
 
-    /// Written here with no signal, and not sent yet.
-    var waiting: [WaitingMessages.Entry] { queue.entries(in: conversationID) }
+    /// Written here and not in the page yet: on its way, waiting, or handed
+    /// back. First those that have gone since the page was read.
+    var waiting: [WaitingMessages.Entry] { queue.sent(in: conversationID) + queue.entries(in: conversationID) }
+    /// What the page has to be read again for: one more has gone.
+    var sentCount: Int { queue.sent(in: conversationID).count }
+    /// Why each of those handed back did not go.
+    var handedBack: [String] {
+        queue.entries(in: conversationID).compactMap { if case .failed(let why) = $0.state { why } else { nil } }
+    }
     var waitingUnkept: Bool { queue.isUnkept }
     /// The message one of them answers, if its page is loaded.
     func answered(by entry: WaitingMessages.Entry) -> DirectMessage? {

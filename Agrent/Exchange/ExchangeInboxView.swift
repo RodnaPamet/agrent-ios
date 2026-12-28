@@ -56,7 +56,10 @@ struct ExchangeInboxView: View {
     private func keptList(_ kept: [KeptMessages.Conversation]) -> some View {
         List {
             keptSection(kept, explanation: store.state.failureText.map {
-                "\($0) Можете да пишете в личен разговор. "
+                // Not when all that is listed is what did not go.
+                guard !DirectMessagesAPI.isSwitchedOff, kept.contains(where: { waiting.mayWrite(in: $0.id) })
+                else { return $0 }
+                return "\($0) Можете да пишете в личен разговор. "
                     + "Съобщението чака на телефона и тръгва само, когато има сигнал."
             } ?? "Зареждане…")
         }

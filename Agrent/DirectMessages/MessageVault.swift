@@ -45,8 +45,53 @@ struct KeptMessages: Codable, Equatable, Sendable {
     /// id, and when my one message in it was sent.
     var requests: [String: Date] = [:]
     var messages: [Message] = []
+    /// Messages this version could not read, exactly as they were found.
+    var unread: [JSONValue] = []
 
-    var isEmpty: Bool { conversations.isEmpty && requests.isEmpty && messages.isEmpty }
+    var isEmpty: Bool { conversations.isEmpty && requests.isEmpty && messages.isEmpty && unread.isEmpty }
+}
+
+/// ── A file written by another version ──
+///
+/// This is the only copy of what the person wrote, so what is not understood
+/// is never written over. One message is set aside and carried along
+/// (`unread`); a whole file of a later format is left alone
+/// (`MessageVault.Reading.unreadable`). The names are the server's and come
+/// again: not understood, they are simply missing.
+extension KeptMessages {
+    /// Raised only for a change that an earlier version must not touch.
+    static let format = 1
+
+    struct LaterFormat: Error {}
+
+    private enum CodingKeys: String, CodingKey { case format, conversations, requests, messages }
+
+    init(from decoder: Decoder) throws {
+        let kept = try decoder.container(keyedBy: CodingKeys.self)
+        guard try kept.decodeIfPresent(Int.self, forKey: .format) ?? 1 <= Self.format else { throw LaterFormat() }
+        conversations = (try? kept.decodeIfPresent([Conversation].self, forKey: .conversations)) ?? []
+        requests = (try? kept.decodeIfPresent([String: Date].self, forKey: .requests)) ?? [:]
+        guard kept.contains(.messages) else { return }
+        var list = try kept.nestedUnkeyedContainer(forKey: .messages)
+        while !list.isAtEnd {
+            // One that fails is not passed over: it is read again as it is.
+            if let message = try? list.decode(Message.self) {
+                messages.append(message)
+            } else {
+                unread.append(try list.decode(JSONValue.self))
+            }
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var kept = encoder.container(keyedBy: CodingKeys.self)
+        try kept.encode(Self.format, forKey: .format)
+        try kept.encode(conversations, forKey: .conversations)
+        try kept.encode(requests, forKey: .requests)
+        var list = kept.nestedUnkeyedContainer(forKey: .messages)
+        for message in messages { try list.encode(message) }
+        for message in unread { try list.encode(message) }
+    }
 }
 
 /// `KeptMessages` as one encrypted file per person.
@@ -75,6 +120,9 @@ struct MessageVault: Sendable {
         case nothing
         case kept(KeptMessages)
         case locked
+        /// Opened, and not understood (`KeptMessages.format`): not to be
+        /// written over, though nothing new can be kept beside it.
+        case unreadable
     }
 
     /// The key's own store: the Keychain, or a test's variable.
@@ -115,9 +163,9 @@ struct MessageVault: Sendable {
             return .nothing
         case .key(let key):
             guard let box = try? AES.GCM.SealedBox(combined: sealed),
-                  let plain = try? AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: Data(owner.utf8)),
-                  let kept = try? JSONDecoder().decode(KeptMessages.self, from: plain)
+                  let plain = try? AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: Data(owner.utf8))
             else { return .nothing }
+            guard let kept = try? JSONDecoder().decode(KeptMessages.self, from: plain) else { return .unreadable }
             return .kept(kept)
         }
     }
