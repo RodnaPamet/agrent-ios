@@ -76,14 +76,12 @@ Testers install the **TestFlight** app from the App Store and accept the invite.
 ## Export compliance
 
 Answered in the build: `ITSAppUsesNonExemptEncryption = false` in `project.yml`,
-so builds do not stop at "Missing Compliance". That is correct because the app's
-only cryptography is Apple's own HTTPS/Keychain (exempt) and SHA-256 hashing
-(not encryption). If the app ever encrypts data itself, change it to `true` and
-answer the questions in App Store Connect.
-
-**Open since #145:** it does now. `MessageVault` encrypts a person's unsent
-messages on the phone with CryptoKit AES-GCM. The owner has to say which answer
-stands before that reaches TestFlight.
+so builds do not stop at "Missing Compliance". The app's cryptography is all
+Apple's own: HTTPS and the Keychain, SHA-256 hashing (not encryption), and since
+#145 CryptoKit AES-GCM over a person's own unsent messages on their phone
+(`MessageVault`). The owner's answer for that last one, 2026-12-28: exempt, so
+the value stays `false`. A cipher that is not Apple's, or another use, is a new
+question for the owner.
 
 ## What runs beside the key
 

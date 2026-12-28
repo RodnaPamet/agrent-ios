@@ -195,19 +195,15 @@ targets:
         # App Store Connect (without this key each TestFlight build sits at
         # "Missing Compliance" until someone clicks through the questionnaire).
         #
-        # `false` is the truthful answer, not the convenient one. The app's
-        # only encryption is (a) HTTPS through URLSession and the Keychain —
-        # both Apple's OS-provided implementations, which are exempt — and
-        # (b) CryptoKit SHA-256 for PKCE, cache filenames and idempotency
-        # keys, which is hashing, not encryption for confidentiality. If a
-        # future change adds its own cipher (e.g. encrypting files with
-        # CryptoKit AES/ChaChaPoly), this must become `true` and the owner
-        # must answer the export questions in App Store Connect.
+        # The app's encryption is (a) HTTPS through URLSession and the
+        # Keychain, (b) CryptoKit SHA-256 for PKCE, cache filenames and
+        # idempotency keys, which is hashing and not encryption, and (c) since
+        # #145, CryptoKit AES-GCM over a person's own unsent messages on this
+        # phone (`MessageVault`). All of it is Apple's, in the OS.
         #
-        # THAT CHANGE IS HERE (#145): `MessageVault` encrypts a person's unsent
-        # messages with CryptoKit AES-GCM. The value waits for the owner's
-        # answer and was not changed for them; `check-app-bundle.py` and
-        # docs/testflight.md say the same value.
+        # `false` with (c) in it is the OWNER'S answer (2026-12-28): exempt.
+        # Ask again before adding a cipher that is not Apple's, or encrypting
+        # for anything but keeping the person's own data on their phone.
         ITSAppUsesNonExemptEncryption: false
         # The callback scheme. ASWebAuthenticationSession intercepts it, and
         # Config.swift's header requires it registered here too.
