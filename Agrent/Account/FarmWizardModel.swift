@@ -43,7 +43,12 @@ final class FarmWizardModel {
     private(set) var eik = ""
     private(set) var eikState: EikState = .idle
     var name = "" {
-        didSet { persist() }
+        didSet {
+            // Once changed it is the person's, also when they type the
+            // register's name back — as on the web.
+            if name != prefilled { prefilled = nil }
+            persist()
+        }
     }
     private(set) var busy = false
     private(set) var error: String?
@@ -87,7 +92,7 @@ final class FarmWizardModel {
     @ObservationIgnored private var checking: Task<Void, Never>?
     /// The name the register put in the field for the ЕИК typed NOW, so it can
     /// be replaced, or taken out with its number — but never a name the farmer
-    /// typed themselves. Nil once the number is another one.
+    /// typed themselves. Nil once the number is another one, or the name is.
     @ObservationIgnored private var prefilled: String?
 
     /// The server's `FARM_NAME_MAX`. It counts UTF-16 units, as JavaScript does.
@@ -204,9 +209,9 @@ final class FarmWizardModel {
     /// The number is no longer the one the register named, so its name goes
     /// too. One the person typed, or changed, stays.
     private func dropRegisterName() {
-        guard let filled = prefilled else { return }
+        guard prefilled != nil else { return }
         prefilled = nil
-        if name == filled { name = "" }
+        name = ""
     }
 
     // MARK: - The ЕИК, live
@@ -238,7 +243,13 @@ final class FarmWizardModel {
                     : verdict.valid ? .valid(registryName: verdict.registryName?.recorded)
                     : .invalid
                 // Only VALID is kept; a refusal or an ЕГН unkeeps it.
-                verifiedEik = verdict.valid && !verdict.looksLikeEgn ? trimmed : nil
+                let verified = verdict.valid && !verdict.looksLikeEgn ? trimmed : nil
+                // Written only when it changed. SwiftUI may build the screen
+                // again while a wizard is open; that spare model resumes the
+                // draft and asks too, and its late answer would write back
+                // the name as it was, over one typed since.
+                guard verified != verifiedEik else { return }
+                verifiedEik = verified
                 self.persist()
             } catch {
                 guard !Task.isCancelled else { return }

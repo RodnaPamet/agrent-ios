@@ -110,6 +110,24 @@ final class FarmWizardDraftTests: XCTestCase {
         }
     }
 
+    /// SwiftUI builds a spare wizard when the screen around an open one is
+    /// drawn again. Its answer, coming late, does not write the draft back to
+    /// how it was before the person typed.
+    func testASpareWizardDoesNotPutTheOldNameBack() async throws {
+        let open = wizard()
+        open.choose(.company)
+        open.setEik("123456789")
+        try await settle(open)
+        open.confirmEik()
+
+        let spare = wizard()
+        XCTAssertEqual(spare.eikState, .checking, "positive control: it asks too")
+        open.name = "Моето стопанство"
+        try await settle(spare)
+        XCTAssertEqual(spare.eikState, .valid(registryName: "Синтетично ЕООД"))
+        XCTAssertEqual(drafts.draft(for: "usr_1")?.name, "Моето стопанство")
+    }
+
     /// The rule the draft exists under: an ЕГН never reaches the phone's
     /// storage — and neither does a half-typed or a refused ЕИК.
     func testOnlyAVerifiedEikIsKept() async throws {

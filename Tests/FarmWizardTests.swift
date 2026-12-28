@@ -247,6 +247,20 @@ final class FarmWizardModelTests: XCTestCase {
         XCTAssertEqual(wizard.name, "Измислено Алфа — Север")
     }
 
+    /// The register's name changed and then typed back is a typed name too.
+    func testARegisterNameTypedBackIsThePersons() async throws {
+        for next in [beta, unnamed] {
+            let wizard = registerWizard()
+            try await confirm(alpha, in: wizard)
+            wizard.name = "Измислено Алфа"
+            wizard.name = "Измислено Алфа ЕООД"
+            try await confirm(next, in: wizard)
+            XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД", "lost at \(next)")
+            becomeIndividual(wizard)
+            XCTAssertEqual(wizard.name, "Измислено Алфа ЕООД")
+        }
+    }
+
     /// The first company's name, typed by hand after its number has gone, is
     /// a typed name like any other.
     func testANameTypedAfterItsNumberHasGoneIsThePersons() async throws {
