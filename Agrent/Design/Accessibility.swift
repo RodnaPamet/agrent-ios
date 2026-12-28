@@ -201,6 +201,7 @@ enum A11y {
         /// A message that waits for signal.
         static let resendMessage = spokenNames("Изпрати отново", "Send again")
         static let deleteWaiting = spokenNames("Изтрий", "Delete")
+        static let forgetWaiting = spokenNames("Изтрий от телефона", "Изтрий", "Delete")
         static let clearQuote = spokenNames("Спри отговора", "Спри", "Cancel reply")
         static let openPhoto = spokenNames("Отвори снимката", "Отвори", "Open photo")
         /// A message's ⋯. NOT «Действия», the conversation's own menu above it.

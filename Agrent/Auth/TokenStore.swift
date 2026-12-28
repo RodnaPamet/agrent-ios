@@ -190,9 +190,12 @@ enum TokenStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
+            // Asked as `load` asks: for the data, which a locked phone refuses.
+            kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        return SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound
+        var item: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &item) == errSecItemNotFound
     }
 
     /// The tokens AND whose they were.

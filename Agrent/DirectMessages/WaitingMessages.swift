@@ -119,6 +119,9 @@ final class WaitingMessages {
     /// Those that have gone since their conversation was last read, so that a
     /// message does not vanish between the server's answer and the page.
     private var gone: [Entry] = []
+    /// The server's ids for them. One page without its message may have been
+    /// on its way already when the message was stored; a second was not.
+    @ObservationIgnored private var expected: [String: String] = [:]
 
     /// Kept by another version of the app, and not understood by this one:
     /// carried along as they are, never sent, until the person signs out.
@@ -164,7 +167,8 @@ final class WaitingMessages {
     /// It must not say more than the open conversation does.
     nonisolated static let unavailableNote = "Съобщението не е изпратено. \(ConversationAvailability.title)."
 
-    typealias Send = @Sendable (Entry) async throws -> Void
+    /// Returns the id the server gave it.
+    typealias Send = @Sendable (Entry) async throws -> String?
     /// Returns once another attempt is worth making; `tries` have failed.
     typealias Signal = @Sendable (_ tries: Int) async -> Void
 
@@ -263,7 +267,12 @@ final class WaitingMessages {
     /// had gone, or the one read right after it does.
     func opened(_ page: DirectConversation) {
         // Guarded: every poll comes here, and a change redraws who reads it.
-        if gone.contains(where: { $0.conversationID == page.id }) { gone.removeAll { $0.conversationID == page.id } }
+        let here = Set(gone.filter { entry in
+            guard entry.conversationID == page.id else { return false }
+            guard let id = expected.removeValue(forKey: entry.id) else { return true }
+            return page.messages.contains { $0.id == id }
+        }.map(\.id))
+        if !here.isEmpty { gone.removeAll { here.contains($0.id) } }
         let mine = page.waitingForAnswer ? page.messages.last(where: \.mine)?.createdAt : nil
         guard requests[page.id] != mine else { return }
         requests[page.id] = mine
@@ -403,6 +412,7 @@ final class WaitingMessages {
         firsts = [:]
         entries = []
         gone = []
+        expected = [:]
         unread = []
         conversations = []
         requests = [:]
@@ -455,13 +465,16 @@ final class WaitingMessages {
 
     /// One attempt of one already written down as on its way.
     private func attempt(_ entry: Entry) async {
+        // Signed out before it began.
+        if Task.isCancelled { return }
         do {
-            try await deliver(entry)
+            let id = try await deliver(entry)
             if Task.isCancelled { return }
             entries.removeAll { $0.id == entry.id }
             var sent = entry
             sent.state = .sent
             gone.append(sent)
+            expected[entry.id] = id
             save()
         } catch {
             if Task.isCancelled { return }
@@ -483,9 +496,9 @@ final class WaitingMessages {
 
     // MARK: - The real ones
 
-    nonisolated static func post(_ entry: Entry) async throws {
-        _ = try await DirectMessagesAPI.send(entry.conversationID, text: entry.text, replyTo: entry.replyToID,
-                                             key: entry.key, farmSlug: entry.farmSlug)
+    nonisolated static func post(_ entry: Entry) async throws -> String? {
+        try await DirectMessagesAPI.send(entry.conversationID, text: entry.text, replyTo: entry.replyToID,
+                                         key: entry.key, farmSlug: entry.farmSlug).messageId
     }
 
     /// Until the phone has a network. After a failure on one it does have —

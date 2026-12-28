@@ -85,6 +85,10 @@ struct DirectConversationView: View {
         .onChange(of: store.sentCount) { before, now in
             if now > before { Task { await store.refresh() } }
         }
+        .onChange(of: store.nowWaiting?.id) {
+            guard let entry = store.nowWaiting else { return }
+            AccessibilityNotification.Announcement(entry.status).post()
+        }
         // Said, because the field was free long ago. And the conversation may
         // have closed since it was read.
         .onChange(of: store.handedBack) { before, now in
@@ -188,10 +192,7 @@ struct DirectConversationView: View {
                 scrollToEnd(proxy, animated: old != nil)
             }
             .onChange(of: store.waiting.count) { old, new in
-                if new > old {
-                    AccessibilityNotification.Announcement(store.waiting.last?.status ?? ChatWords.waiting).post()
-                    scrollToEnd(proxy, animated: true)
-                }
+                if new > old { scrollToEnd(proxy, animated: true) }
             }
             .onChange(of: store.state) { scrollToEnd(proxy, animated: true) }
         }
@@ -219,10 +220,6 @@ struct DirectConversationView: View {
         }
         .defaultScrollAnchor(store.unavailable ? .top : .bottom)
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: store.waiting.count) { old, new in
-            guard new > old else { return }
-            AccessibilityNotification.Announcement(store.waiting.last?.status ?? ChatWords.waiting).post()
-        }
     }
 
     /// No «Премахни» in the first version (owner, 2026-11-13).

@@ -37,7 +37,8 @@ struct WaitingMessageView: View {
                     }
                     Button(entry.mayHaveArrived ? ChatWords.forgetWaiting : ChatWords.deleteWaiting, role: .destructive, action: delete)
                         .frame(minHeight: 44)
-                        .accessibilityInputLabels(A11y.Spoken.deleteWaiting)
+                        .accessibilityInputLabels(entry.mayHaveArrived
+                            ? A11y.Spoken.forgetWaiting : A11y.Spoken.deleteWaiting)
                 }
                 .font(.footnote)
                 .buttonStyle(.borderless)

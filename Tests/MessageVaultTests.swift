@@ -49,9 +49,10 @@ final class MessageVaultTests: XCTestCase {
         private var answers: [Error?]
         private(set) var got: [WaitingMessages.Entry] = []
         init(_ answers: [Error?] = []) { self.answers = answers }
-        func take(_ entry: WaitingMessages.Entry) throws {
+        func take(_ entry: WaitingMessages.Entry) throws -> String? {
             got.append(entry)
             if !answers.isEmpty, let error = answers.removeFirst() { throw error }
+            return nil
         }
     }
 
@@ -140,7 +141,7 @@ final class MessageVaultTests: XCTestCase {
         let started = expectation(description: "on its way")
         let first = WaitingMessages(send: { _ in
             started.fulfill()
-            for await _ in hangs { return }
+            for await _ in hangs {}
             throw CancellationError()
         }, signal: { _ in }, vault: vault, currentOwner: { [me] in me })
         first.resume()
@@ -359,7 +360,8 @@ final class MessageVaultTests: XCTestCase {
         let started = expectation(description: "on its way")
         let first = WaitingMessages(send: { _ in
             started.fulfill()
-            for await _ in hangs { return }
+            for await _ in hangs {}
+            return nil
         }, signal: { _ in }, vault: vault, currentOwner: { [me] in me })
         first.resume()
         let store = DirectConversationStore(conversationID: "c1", title: "Тестова ферма", me: "me", queue: first)
@@ -456,7 +458,7 @@ final class MessageVaultTests: XCTestCase {
         XCTAssertTrue(auth[branch.upperBound...].prefix(60).contains("SessionReset.startedSignedOut()"))
         let store = SignOutHygieneTests.code(
             try String(contentsOf: root.appendingPathComponent("Agrent/Auth/TokenStore.swift"), encoding: .utf8))
-        XCTAssertTrue(store.contains("SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound"))
+        XCTAssertTrue(store.contains("SecItemCopyMatching(query as CFDictionary, &item) == errSecItemNotFound"))
     }
 
     /// A send that fails after the person has gone is not taken in.

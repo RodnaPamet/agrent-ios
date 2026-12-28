@@ -110,7 +110,16 @@ final class DirectConversationStore {
     var sentCount: Int { queue.sent(in: conversationID).count }
     /// Why each of those handed back did not go.
     var handedBack: [String] {
-        queue.entries(in: conversationID).compactMap { if case .failed(let why) = $0.state { why } else { nil } }
+        queue.entries(in: conversationID).compactMap { entry -> String? in
+            guard case .failed(let why) = entry.state else { return nil }
+            return why
+        }
+    }
+    /// The last one written, once it waits after its first attempt and not at
+    /// each later one.
+    var nowWaiting: WaitingMessages.Entry? {
+        guard let last = queue.entries(in: conversationID).last, last.state == .waiting, last.tries <= 1 else { return nil }
+        return last
     }
     var waitingUnkept: Bool { queue.isUnkept }
     /// The message one of them answers, if its page is loaded.
@@ -154,7 +163,8 @@ final class DirectConversationStore {
         // A photo needs no words, and has its own budget on the server.
         if photo != nil {
             if case .tooLong = MessageBody.validate(draft) { return false }
-            return isAccepted && !sending
+            // Not past the words sent just before it.
+            return isAccepted && !sending && !waiting.contains { $0.state == .sending }
         }
         return mayCompose && ChatPolicy.canSend(
             draft: draft, sending: sending, paused: RateLimitPause.messages.isPaused, refused: false)
@@ -168,6 +178,8 @@ final class DirectConversationStore {
     func loadOlder() async { await chat.loadOlder() }
 
     func send() async {
+        // Emptied under this screen: whoever wrote this is not here any more.
+        guard queue.generation == generation else { return }
         guard let photo else { return await chat.send() }
         photoFailure = nil
         await chat.sendPhoto { caption in

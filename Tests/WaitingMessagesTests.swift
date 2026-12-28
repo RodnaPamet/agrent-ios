@@ -12,9 +12,10 @@ final class WaitingMessagesTests: XCTestCase {
         private var answers: [Error?]
         private(set) var got: [WaitingMessages.Entry] = []
         init(_ answers: [Error?] = []) { self.answers = answers }
-        func take(_ entry: WaitingMessages.Entry) throws {
+        func take(_ entry: WaitingMessages.Entry) throws -> String? {
             got.append(entry)
             if !answers.isEmpty, let error = answers.removeFirst() { throw error }
+            return nil
         }
     }
 
@@ -119,7 +120,7 @@ final class WaitingMessagesTests: XCTestCase {
 
     /// The assistant's card says «Изпратено» for what has gone.
     func testAPreparedMessageDoesNotWait() {
-        let queue = WaitingMessages(send: { _ in }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        let queue = WaitingMessages(send: { _ in nil }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
         let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
         store.keepsWithoutSignal = false
         XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
@@ -208,8 +209,9 @@ final class WaitingMessagesTests: XCTestCase {
         let server = Server()
         let (answers, answer) = AsyncStream<Void>.makeStream()
         let queue = WaitingMessages(send: { entry in
-            try await server.take(entry)
-            if entry.text == "първо" { for await _ in answers { return } }
+            _ = try await server.take(entry)
+            if entry.text == "първо" { for await _ in answers {} }
+            return "m-1"
         }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
         queue.add(entry("заседнало", in: "c2"))
         queue.send(entry("първо"))
@@ -227,9 +229,53 @@ final class WaitingMessagesTests: XCTestCase {
         XCTAssertEqual(queue.sent(in: "c1").map(\.text), ["първо"], "shown until the page has it")
         XCTAssertEqual(queue.sent(in: "c1").first?.mayDelete, false)
         XCTAssertTrue(queue.isHolding("c1"), "the second still has to go")
-        queue.opened(DirectConversation(id: "c1", state: .accepted, openedByMe: true, messages: [], olderCursor: nil))
-        XCTAssertEqual(queue.sent(in: "c1"), [])
+        func page(_ messages: [DirectMessage]) -> DirectConversation {
+            DirectConversation(id: "c1", state: .accepted, openedByMe: true, messages: messages, olderCursor: nil)
+        }
+        queue.opened(page([]))
+        XCTAssertEqual(queue.sent(in: "c1").count, 1, "read before the message was stored")
+        queue.opened(page([]))
+        XCTAssertEqual(queue.sent(in: "c1"), [], "but it does not stay for ever")
         queue.reset()
+    }
+
+    func testAPageWithTheMessageTakesItsPlace() async {
+        let queue = WaitingMessages(send: { _ in "m-1" }, signal: { _ in })
+        queue.send(entry("здравейте"))
+        await queue.firsts.values.first?.value
+        XCTAssertEqual(queue.sent(in: "c1").count, 1, "positive control")
+        queue.opened(DirectConversation(
+            id: "c1", state: .accepted, openedByMe: true,
+            messages: [DirectMessage(id: "m-1", mine: true, body: "здравейте", createdAt: Date(timeIntervalSince1970: 1))],
+            olderCursor: nil))
+        XCTAssertEqual(queue.sent(in: "c1"), [])
+    }
+
+    func testOneSentAsThePersonSignsOutDoesNotGo() async {
+        let server = Server()
+        let queue = WaitingMessages(send: { try await server.take($0) }, signal: { _ in })
+        queue.send(entry("здравейте"))
+        let first = queue.firsts.values.first
+        queue.reset()
+        await first?.value
+        let got = await server.got
+        XCTAssertEqual(got, [])
+        XCTAssertEqual(queue.sent(in: "c1"), [])
+    }
+
+    /// Said once, when it turns out that there is no signal, and not at every
+    /// later attempt.
+    func testThatItWaitsIsSaidOnce() async {
+        let server = Server([noSignal])
+        let queue = WaitingMessages(send: { try await server.take($0) },
+                                    signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
+        queue.send(entry("здравейте"))
+        XCTAssertNil(store.nowWaiting, "on its way")
+        await queue.firsts.values.first?.value
+        XCTAssertEqual(store.nowWaiting?.status, ChatWords.waiting)
+        queue.reset()
+        XCTAssertNil(store.nowWaiting)
     }
 
     /// «Няма да бъде получено два пъти» holds for the same message under the
