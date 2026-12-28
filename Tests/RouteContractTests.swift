@@ -193,6 +193,7 @@ final class RouteContractTests: XCTestCase {
     /// period (#562) came off with the refresh once agri-saas #2839 was live
     /// (2026-11-07).
     private static let pendingServerRoutes: [String: String] = [
+        "/api/t/{tenantSlug}/grain/expected-yields": "agri-saas #4085: a crop's expected yield",
         // «Машини» (#574), built against agri-saas #2948's contract (owner,
         // 2026-11-09) — off this list by the refresh that brings them in.
         // `/machines`, `/track` and `/worked` came off with agri-saas main
@@ -343,6 +344,7 @@ final class RouteContractTests: XCTestCase {
                                          ParcelCommentsAPI.notePath(parcel, "{commentId}")]),
             // Whether a parcel is in a nitrate vulnerable zone (agri-saas #3525).
             ("NitrateZoneAPI.swift", [NitrateZoneAPI.path(parcel)]),
+            ("ExpectedYieldSheet.swift", [ExpectedYieldAPI.path]),
             // The water near a parcel and the strips along it (agri-saas #3521).
             ("WaterStripsAPI.swift", [WaterStripsAPI.path(parcel)]),
             // «Какво важи» — the rules that apply to a parcel (agri-saas #3521).

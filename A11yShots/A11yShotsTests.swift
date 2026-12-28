@@ -3363,6 +3363,17 @@ final class A11yShotsTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("09d-calculator-one-crop", app: app)
 
+        // The number the harvest comes from (agri-saas #4085).
+        let expected = app.buttons["expectedYield.WHEAT"]
+        XCTAssertTrue(expected.waitForExistence(timeout: 5), "no expected yield on the crop\n\(app.debugDescription)")
+        expected.tap()
+        let field = app.textFields["expectedYield.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the row opened no field\n\(app.debugDescription)")
+        XCTAssertEqual(field.value as? String, "500")
+        Thread.sleep(forTimeInterval: 1)
+        capture("09e-expected-yield", app: app)
+        app.buttons["Отказ"].tap()
+
         choose("Всички", from: app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Култура:'")).firstMatch,
                in: app)
     }

@@ -363,11 +363,13 @@ final class PerAreaWordingTests: XCTestCase {
     func testLandWithoutAYieldSaysWhereToEnterOne() throws {
         let none = perArea(uncertainty: .refused, refusal: "NO_STANDING_CROP_AREA", areaDca: 0, costAreaDca: 324.78)
         XCTAssertTrue(none.hasNoForecast)
-        XCTAssertEqual(none.yieldNote, "Очакваният добив се въвежда на сайта, в „Планиране“.")
-        let part = try XCTUnwrap(perArea(areaDca: 120, costAreaDca: 444.78).yieldNote)
+        XCTAssertEqual(none.yieldNote(entersHere: false), "Очакваният добив се въвежда на сайта, в „Планиране“.")
+        XCTAssertNil(none.yieldNote(entersHere: true), "the row above asks for it")
+        let part = try XCTUnwrap(perArea(areaDca: 120, costAreaDca: 444.78).yieldNote(entersHere: false))
         XCTAssertTrue(part.hasPrefix("Реколтата и приходът са само за тях."), part)
-        XCTAssertNil(perArea(areaDca: 450, costAreaDca: 450).yieldNote)
-        XCTAssertNil(perArea(uncertainty: .refused, refusal: "NO_STANDING_CROP_VALUE", areaDca: 450, costAreaDca: 450).yieldNote)
+        XCTAssertEqual(perArea(areaDca: 120, costAreaDca: 444.78).yieldNote(entersHere: true), "Реколтата и приходът са само за тях.")
+        XCTAssertNil(perArea(areaDca: 450, costAreaDca: 450).yieldNote(entersHere: false))
+        XCTAssertNil(perArea(uncertainty: .refused, refusal: "NO_STANDING_CROP_VALUE", areaDca: 450, costAreaDca: 450).yieldNote(entersHere: false))
     }
 
     func testAPartialMarginIsCalledUnderstated() {

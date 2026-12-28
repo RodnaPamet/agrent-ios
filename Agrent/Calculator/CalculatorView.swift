@@ -5,6 +5,8 @@ struct CalculatorView: View {
     @State private var changes = CostChanges.shared
     @State private var costs = CostsStore()
     @State private var addingCost = false
+    /// The crop whose expected yield is being entered (agri-saas #4085).
+    @State private var yieldOf: CalculatorRow?
     /// Whose role decides whether «Нов разход» is offered.
     @State private var people = CurrentUserStore.shared
     /// A «Разходи» row swiped away (#481), and the one being asked about.
@@ -81,6 +83,15 @@ struct CalculatorView: View {
                 // every write control does.
                 if people.user?.mayWrite ?? true {
                     ScreenAction(title: "Нов разход", spoken: A11y.Spoken.newCost) { addingCost = true }
+                }
+            }
+            .sheet(item: $yieldOf) { row in
+                ExpectedYieldSheet(row: row, harvestYear: store.state.value?.harvestYear ?? 0,
+                                   national: benchmarks.state.value?.yield(for: row.commodity).map {
+                                       (BenchmarkWords.yieldLabel($0), BenchmarkWords.yieldValue($0))
+                                   }) { kgPerDca in
+                    try await ExpectedYieldAPI.save(.init(commodity: row.commodity, kgPerDca: kgPerDca))
+                    await store.load()
                 }
             }
             .sheet(isPresented: $addingCost) {
@@ -691,7 +702,8 @@ struct CalculatorView: View {
             if let refusal = row.perArea.refusalText {
                 RefusalNote(text: refusal)
             }
-            if let note = row.perArea.yieldNote {
+            if store.state.value?.harvestYear != nil { expectedYield(row) }
+            if let note = row.perArea.yieldNote(entersHere: store.state.value?.harvestYear != nil) {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
@@ -762,6 +774,27 @@ struct CalculatorView: View {
 
     /// The country's average yield for the crop (#638), under the yield the
     /// farm expects, so the two read together.
+    /// The number the harvest is worked out from, and the one place to change
+    /// it. Only shown to somebody who may not write.
+    @ViewBuilder
+    private func expectedYield(_ row: CalculatorRow) -> some View {
+        if people.user?.mayWrite ?? true {
+            Button { yieldOf = row } label: {
+                ValueRow(ExpectedYield.title) {
+                    HStack(spacing: 6) {
+                        Text(row.farmYieldKgPerDca.map(ExpectedYield.value) ?? ExpectedYield.enter)
+                        Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("expectedYield.\(row.commodity)")
+        } else if let kgPerDca = row.farmYieldKgPerDca {
+            ValueRow(ExpectedYield.title) { Text(ExpectedYield.value(kgPerDca)) }
+        }
+    }
+
     @ViewBuilder
     private func nationalYield(_ commodity: String) -> some View {
         if let national = benchmarks.state.value?.yield(for: commodity) {

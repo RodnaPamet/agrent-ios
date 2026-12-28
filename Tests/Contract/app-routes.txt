@@ -201,6 +201,7 @@
 /api/t/{tenantSlug}/grain/costs/invoice-scan
 /api/t/{tenantSlug}/grain/costs/summary
 /api/t/{tenantSlug}/grain/costs/{costEntryId}
+/api/t/{tenantSlug}/grain/expected-yields
 /api/t/{tenantSlug}/insurance/leads
 /api/t/{tenantSlug}/insurance/products
 /api/t/{tenantSlug}/inventory/count

@@ -34,6 +34,9 @@ struct CalculatorPayload: Decodable, Equatable, Sendable {
     /// What the support rates come to on each crop's land (agri-saas #3996).
     /// nil from a server before it.
     var support: FarmSupport? = nil
+    /// The harvest the expected yields are for (agri-saas #4085). nil from a
+    /// server before it, which takes none.
+    var harvestYear: Int? = nil
 }
 
 /// The published support on the farm's land, in euro. An estimate, and in no
@@ -129,6 +132,8 @@ struct CalculatorRow: Decodable, Equatable, Sendable, Identifiable {
     /// a per-dca cost by THIS. Optional, so a server from before it reads.
     let occupiedAreaHa: Double?
     let standingCropExpectedKg: Double
+    /// One number for all the farm's land with the crop. nil: not entered.
+    var farmYieldKgPerDca: Double? = nil
     let standingCropValue: Double?
 
     let perArea: PerArea
@@ -288,12 +293,15 @@ extension PerArea {
 
     var hasNoForecast: Bool { refusalCode == "NO_STANDING_CROP_AREA" }
 
-    /// Where an expected yield is entered, when some of the land has none
-    /// (agri-saas #4082). The app has no place for it yet.
-    var yieldNote: String? {
-        if hasNoForecast { return "Очакваният добив се въвежда на сайта, в „Планиране“." }
+    /// What the figures stand on, when some of the land has no expected yield
+    /// (agri-saas #4082). `entersHere`: the row above takes one (#4085); a
+    /// server before that has it on the website alone.
+    func yieldNote(entersHere: Bool) -> String? {
+        if hasNoForecast { return entersHere ? nil : "Очакваният добив се въвежда на сайта, в „Планиране“." }
         guard forecastAreaDca != nil else { return nil }
-        return "Реколтата и приходът са само за тях. За другата земя добивът се въвежда на сайта, в „Планиране“."
+        return entersHere
+            ? "Реколтата и приходът са само за тях."
+            : "Реколтата и приходът са само за тях. За другата земя добивът се въвежда на сайта, в „Планиране“."
     }
 
     /// Why there are no per-decare figures, in the web's words
