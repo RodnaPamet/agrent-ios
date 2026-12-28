@@ -184,8 +184,10 @@ enum ChannelsAPI {
     /// instead of publishing the photo or recording twice (agri-saas #3195).
     /// NOT FIRED from tests, CI or A11yShots.
     static func postMedia(_ channelID: String, _ media: ChannelMedia, mentioning: [String], caption: String,
-                          idempotencyKey: String) async throws {
+                          tenantSlug: String?, idempotencyKey: String) async throws {
         var fields: [String: String] = [:]
+        // The farm it is made as, as in `NewPost`: without it the post names no farm.
+        if let tenantSlug { fields["tenantSlug"] = tenantSlug }
         if !caption.isEmpty { fields["body"] = caption }
         if let durationMs = media.durationMs { fields["durationMs"] = String(durationMs) }
         _ = try await APIClient.shared.postMultipart(

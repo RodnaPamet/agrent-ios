@@ -578,7 +578,7 @@ struct ChannelComposer: View {
                     return
                 }
                 try await ChannelsAPI.postMedia(channelID, media, mentioning: named, caption: trimmed,
-                                                idempotencyKey: sendKey)
+                                                tenantSlug: FarmPath.openSlug, idempotencyKey: sendKey)
                 preview.stop()
                 recorder.discard()
             case .post(let channelID):
