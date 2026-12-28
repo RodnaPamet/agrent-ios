@@ -57,6 +57,10 @@ private struct MechanisatorHome: View {
     /// them; adding, editing and removing stay with the farm's writers.
     @State private var markers = FarmMarkersStore()
     @State private var markerOpen: FarmMarkersAPI.Marker?
+    /// Агрент opened this screen for some of the tasks only (#915). It has no
+    /// filter, so it says that these are all of them, until it is left.
+    @State private var ask = ScreenAsk.shared
+    @State private var askedForSome = false
     @Environment(\.pushRoute) private var pushRoute
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -78,6 +82,12 @@ private struct MechanisatorHome: View {
                 DispatchQueue.main.async { open(picked) }
             }
         }
+        .onChange(of: ask.pending, initial: true) {
+            guard ask.take(for: MechanisatorHomeView.surface) != nil else { return }
+            askedForSome = true
+            AccessibilityNotification.Announcement(AssistantText.allOfYourTasks).post()
+        }
+        .onDisappear { askedForSome = false }
         .task { if parcels.blocks.value == nil { await parcels.load() } }
         .task { if tasks.state.value == nil { await tasks.load() } }
         .task { tracked = try? await MachinesAPI.tracked() }
@@ -180,6 +190,13 @@ private struct MechanisatorHome: View {
     private var list: some View {
         List {
             Group {
+                if askedForSome {
+                    Text(AssistantText.allOfYourTasks)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowSeparator(.hidden)
+                }
                 taskRows
                 parcelRows
                 markerRows
@@ -190,6 +207,7 @@ private struct MechanisatorHome: View {
         .listStyle(.plain)
         .pageBackground()
         .refreshable {
+            askedForSome = false
             await PullToRefresh.bounded {
                 await tasks.load()
                 await parcels.load()

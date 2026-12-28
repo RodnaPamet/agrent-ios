@@ -61,7 +61,7 @@ final class ScreenAsk {
     /// record's own page is not a list: its words found the record.
     ///
     /// A mechanisator's one screen shows all of their tasks and filters by
-    /// nothing (#915).
+    /// nothing (#915): it says so itself when it was asked to.
     nonisolated static func leavesOut(_ target: AssistantScreenTarget, onOneScreen: Bool = false) -> Bool {
         guard target.id == nil, !target.params.isEmpty else { return false }
         if onOneScreen { return true }

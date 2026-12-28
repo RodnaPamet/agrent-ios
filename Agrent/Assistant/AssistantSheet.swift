@@ -143,11 +143,8 @@ struct AssistantSheet: View {
                     guard let page = store.pageToOpen, let turn = store.turns.last else { return }
                     store.pageTaken()
                     // Among the old ones they are choosing: the button stays.
-                    // Nor on a mechanisator's one screen without the filter they
-                    // asked for (#915): the chat would close over the words
-                    // that say so.
-                    let unfiltered = router?.onOneScreen == true && ScreenAsk.leavesOut(page, onOneScreen: true)
-                    if !showingPast, !unfiltered { openPage(page, from: turn.id) }
+                    let reader = router.map { AssistantReader.current($0) } ?? AssistantReader()
+                    if Self.opensByItself(page, for: reader, choosingAPast: showingPast) { openPage(page, from: turn.id) }
                 }
             }
             .pageBackground()
@@ -297,8 +294,7 @@ struct AssistantSheet: View {
         if router.waitsForAForm { held = turn }
         switch opening {
         case .surface(let surface):
-            // Their one screen takes no filter, and would leave it waiting.
-            if !router.onOneScreen { ScreenAsk.shared.request(target.params, on: surface) }
+            ScreenAsk.shared.request(target.params, on: surface)
             router.open(surface: surface)
         case .route(let route): router.open(route)
         case .page(let page): router.open(page: page)
@@ -405,8 +401,7 @@ struct AssistantSheet: View {
 
     @ViewBuilder
     private var composer: some View {
-        if let why = store.otherFarm.map(AssistantText.otherFarm) ?? (onlyToRead ? AssistantText.onlyToRead : nil) {
-            // A question from here would begin a new one under the old words.
+        if let why = Self.insteadOfTheComposer(otherFarm: store.otherFarm, onlyToRead: onlyToRead) {
             Text(why)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -419,6 +414,20 @@ struct AssistantSheet: View {
                               letsGo: keyboardAway, send: ask, stop: store.stopByPerson,
                               attach: isOperator ? nil : attach, dictation: dictation, conversation: talk)
         }
+    }
+
+    /// A page the answer names opens without a tap: one this person can be
+    /// shown, unless they are choosing among their past conversations.
+    static func opensByItself(_ page: AssistantScreenTarget, for reader: AssistantReader, choosingAPast: Bool) -> Bool {
+        !choosingAPast && page.unavailable(for: reader) == nil
+            && (page.web != nil || page.opening(onOneScreen: reader.onOneScreen) != nil)
+    }
+
+    /// What stands where the question is typed, when none can be asked here: it
+    /// would begin a new conversation under the old words. One that is only
+    /// read promises no other way to go on with it.
+    static func insteadOfTheComposer(otherFarm: String?, onlyToRead: Bool) -> String? {
+        onlyToRead ? AssistantText.onlyToRead : otherFarm.map(AssistantText.otherFarm)
     }
 
     /// The suggested questions are the app's own words and are answered from

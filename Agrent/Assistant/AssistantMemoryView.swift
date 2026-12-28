@@ -219,7 +219,7 @@ struct AssistantMemoryView: View {
                 ForEach(conversations.items) { conversation in
                     Button { reading = conversation } label: { PastConversationRow(conversation: conversation) }
                         .buttonStyle(.plain)
-                        .accessibilityHint(AssistantMemoryText.openHint)
+                        .accessibilityHint(AssistantMemoryText.openHint(onlyToRead: BottomTabsStore.shared.isOperator))
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             ForgetButton { conversations.forgetSaying(conversation) }
                         }
@@ -228,7 +228,7 @@ struct AssistantMemoryView: View {
                 forgetAllButton(AssistantMemoryText.forgetAllConversations) { confirmingConversations = true }
             }
         } header: {
-            InfoHeader(AssistantMemoryText.conversationsTitle, explains: AssistantMemoryText.conversationsNote)
+            InfoHeader(AssistantMemoryText.conversationsTitle, explains: AssistantMemoryText.conversationsNote(onlyToRead: BottomTabsStore.shared.isOperator))
         } footer: {
             SectionFooter(AssistantMemoryText.conversationsDelete)
         }
@@ -348,7 +348,10 @@ enum AssistantMemoryText {
     static let editPlaceholder = "Какво да помни Агрент"
     static let editNote = "Вашите думи — Агрент не ги пренаписва."
     static let editHint = "Отваря за поправка"
-    static let openHint = "Отваря разговора, за да го прочетете и продължите"
+    /// A mechanisator only reads them (#915).
+    static func openHint(onlyToRead: Bool) -> String {
+        onlyToRead ? "Отваря разговора, за да го прочетете" : "Отваря разговора, за да го прочетете и продължите"
+    }
     /// The bar names what went, so «Отмени» is a choice about a sentence
     /// the person can read, not about a row that is no longer there.
     static func forgotten(_ point: AssistantMemoryAPI.Point) -> String {
@@ -366,7 +369,9 @@ enum AssistantMemoryText {
     static let notForgotten = "Не е изтрито"
 
     static let conversationsTitle = "Минали разговори"
-    static let conversationsNote = "Всички Ваши разговори с Агрент, от всички стопанства. Докоснете, за да прочетете и продължите разговор, или плъзнете, за да го изтриете."
+    static func conversationsNote(onlyToRead: Bool) -> String {
+        "Всички Ваши разговори с Агрент, от всички стопанства. Докоснете, за да прочетете\(onlyToRead ? "" : " и продължите") разговор, или плъзнете, за да го изтриете."
+    }
     static let conversationsDelete = "Запазват се, докато съществува профилът Ви, и Агрент може да погледне в тях, когато го попитате за нещо отпреди. Изтриването на разговор не изтрива запомненото от него — то е отделно, по-горе."
     static let noConversationsTitle = "Няма записани разговори"
     static let noConversationsMessage = "Когато разговаряте с Агрент, разговорът ще се появи тук и ще можете да го изтриете."
