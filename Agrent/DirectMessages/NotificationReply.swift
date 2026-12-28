@@ -205,8 +205,10 @@ struct NotificationReply {
             return "Отговорът не е изпратен и не е запазен. "
                 + "Известието не е за разговор на профила, с който сте влезли."
         case .sessionEnded:
-            return "Излязохте от Agrent, преди да стане ясно дали отговорът е изпратен. "
-                + "Влезте отново и проверете в разговора."
+            // Not «Излязохте»: the server may have ended it. What waited went
+            // with it (`SessionReset`), so there is nothing to promise.
+            return "Сесията Ви приключи и текстът на отговора не е запазен. "
+                + "Влезте отново и проверете в разговора дали е изпратен."
         }
     }
 

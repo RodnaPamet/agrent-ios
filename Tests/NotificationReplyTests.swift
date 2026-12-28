@@ -420,6 +420,12 @@ final class NotificationReplyTests: XCTestCase {
         }
         XCTAssertNotEqual(NotificationReply.notice(for: .waiting, kept: true),
                           NotificationReply.notice(for: .waiting, kept: false), "kept nowhere is said")
+        // Each of these leaves nothing in «Съобщения», and says so.
+        for lost in [NotificationReply.Outcome.signedOut, .notYours, .sessionEnded] {
+            let notice = NotificationReply.notice(for: lost, kept: true) ?? ""
+            XCTAssertTrue(notice.contains("не е запазен"), notice)
+            XCTAssertFalse(notice.contains("Излязохте"), "the server may have ended it")
+        }
         XCTAssertEqual(NotificationReply.noticeLink(for: .waiting, link: link), link)
         XCTAssertNil(NotificationReply.noticeLink(for: .notYours, link: link))
     }
