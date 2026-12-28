@@ -48,8 +48,8 @@ struct AssistantSheet: View {
     @State private var ownTalk = VoiceConversation()
     /// The question that was spoken, until its answer is read (#913).
     @State private var spokenTurn: UUID?
-    /// It was asked in a conversation (`speakBack`).
-    @State private var askedInTalk = false
+    /// The question whose conversation something over it ended (`speakBack`).
+    @State private var coveredTurn: UUID?
     @State private var people = CurrentUserStore.shared
     @State private var consent = AIConsent.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
@@ -238,7 +238,6 @@ struct AssistantSheet: View {
         .onChange(of: store.asking) { _, asking in
             if asking {
                 // Ended before the answer, a conversation's question still hears it.
-                askedInTalk = talk.on
                 if talk.on { spokenTurn = store.turns.last?.id }
             } else if talk.on { spokenTurn = nil } else { speakBack() }
         }
@@ -268,7 +267,11 @@ struct AssistantSheet: View {
         }
         .sheet(item: $openedCost) { CostEditByHand(recordID: $0.id) }
         // Whatever covers the conversation: the answer is heard to its end, and nobody is listened to under it.
-        .onChange(of: isCovered) { _, covered in if covered { talk.leave() } }
+        .onChange(of: isCovered) { _, covered in
+            guard covered else { return }
+            if talk.on, store.asking { coveredTurn = store.turns.last?.id }
+            talk.leave()
+        }
         .onAppear {
             leavingForPage = false
             held = nil
@@ -395,8 +398,7 @@ struct AssistantSheet: View {
     private func speakBack() {
         guard let turn = store.turns.last, turn.id == spokenTurn else { return }
         spokenTurn = nil
-        let endedByPage = askedInTalk && (webPage != nil || openedCost != nil)
-        guard endedByPage || AnswerSpeaker.speaksBack && !UIAccessibility.isVoiceOverRunning,
+        guard turn.id == coveredTurn || AnswerSpeaker.speaksBack && !UIAccessibility.isVoiceOverRunning,
               VoiceConsent.shared.givenToVoice, let text = turn.aloud else { return }
         AnswerSpeaker.shared.speak(text, for: turn.id)
     }
@@ -463,7 +465,7 @@ private struct AssistantTurnView: View {
     let held: Bool
     /// The form that was saved, by its own id: an answer can hold several.
     let onSaved: (UUID) -> Void
-    /// A form went up over the conversation.
+    /// A form or a document went up over the conversation.
     let onForm: () -> Void
     @State private var people = CurrentUserStore.shared
     @Environment(AppRouter.self) private var router: AppRouter?
@@ -544,7 +546,7 @@ private struct AssistantTurnView: View {
                 // made when tapped, from what is recorded. It needs no write
                 // right but the export's (agri-saas #3877).
                 ForEach(documents.filter { !$0.isExport || people.user?.mayExport ?? true }, id: \.self) { document in
-                    AssistantDocumentButton(document: document)
+                    AssistantDocumentButton(document: document, onShown: onForm)
                 }
                 ReadAloudButton(turn: turn)
                 if let note {

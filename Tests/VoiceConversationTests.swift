@@ -302,6 +302,77 @@ final class VoiceConversationTests: XCTestCase {
         }
     }
 
+    @MainActor
+    @Observable
+    final class Stage { var phase = ScenePhase.active }
+
+    private struct OnStage<Content: View>: View {
+        let stage: Stage
+        let content: Content
+        var body: some View { content.environment(\.scenePhase, stage.phase) }
+    }
+
+    /// What could not be sent is not left on the phone, the strip put away or not.
+    func testLeavingTheAppOrTheFarmThrowsAwayWhatWasNotSent() async throws {
+        for leavesTheApp in [true, false] {
+            let s = await scene(answers: [.failure(URLError(.notConnectedToInternet))])
+            await s.talk.start()
+            s.talk.chatClosed(forPage: true)
+            s.microphone.says()
+            await s.talk.dictation.settled()
+            s.talk.dictationFailed(s.talk.dictation.phase)
+            s.talk.putAway()
+            XCTAssertNotNil(s.microphone.sound(), "positive control")
+            if leavesTheApp {
+                let stage = Stage()
+                let driver = ConversationDriver(conversation: s.talk, store: answering("Нищо."), page: { nil })
+                let window = try host(OnStage(stage: stage, content: Color.clear.modifier(driver)))
+                stage.phase = .background
+                await eventually("the recording is gone") { s.microphone.sound() == nil }
+                window.isHidden = true
+            } else {
+                s.talk.stopForGood()
+                XCTAssertNil(s.microphone.sound())
+            }
+        }
+    }
+
+    /// «Прочети на глас» while it listens: nothing said over it is a question.
+    func testReadingAloudClosesTheMicrophone() async {
+        let s = await scene()
+        await s.talk.start()
+        s.speaker.speak("Имате 250 килограма.", for: UUID())
+        XCTAssertEqual(s.talk.phase(answering: false), .listening, "an open microphone is never called speaking")
+        s.talk.startedSpeaking()
+        XCTAssertEqual(s.microphone.state, .idle)
+        XCTAssertNil(s.talk.dictation.heard)
+        XCTAssertEqual(s.talk.phase(answering: false), .speaking)
+        s.speaker.stop()
+        s.talk.stoppedSpeaking()
+        await s.talk.settled()
+        XCTAssertEqual(s.microphone.started, 2, "and then it listens again")
+        s.talk.end()
+    }
+
+    /// In the chat as well: a document over it, or anything nobody listed.
+    func testACoverOverTheChatEndsIt() async throws {
+        let s = await scene()
+        s.talk.chatOpened(from: nil)
+        await s.talk.start()
+        let bar = ConversationBar(conversation: s.talk, answering: false)
+        let window = try host(bar.modifier(ConversationDriver(
+            conversation: s.talk, store: answering("Нищо."), page: { nil })))
+        defer { window.isHidden = true }
+        await eventually("the bar is on the screen") { s.talk.isSeen }
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(s.talk.on, "seen, it goes on")
+        window.rootViewController?.present(UIViewController(), animated: false)
+        await eventually("nobody sees that it listens") { !s.talk.on }
+        XCTAssertEqual(s.microphone.state, .idle)
+        XCTAssertEqual(s.talk.ended, VoiceText.endedUnseen)
+        window.rootViewController?.dismiss(animated: false)
+    }
+
     /// The strip, drawn: it is there to be seen, and hidden by a sheet it is not.
     func testTheStripIsSeenUntilSomethingCoversIt() async throws {
         let s = await scene()
@@ -347,7 +418,8 @@ final class VoiceConversationTests: XCTestCase {
         for target in [AssistantScreenTarget(destination: nil, label: "Отвори Аренда", mode: .now, web: "/rent"),
                        AssistantScreenTarget(destination: .cost, label: "Отвори разход", id: "c1", mode: .now)] {
             (router, store) = await opened(target)
-            XCTAssertNotNil(router.fileSheet, target.label)
+            XCTAssertEqual(router.fileSheet?.page, router.pageInSight, "the next question is asked from there")
+            XCTAssertNotNil(router.fileSheet?.page, target.label)
             XCTAssertEqual(store.pageToOpen, target)
             XCTAssertEqual(router.tab, .dashboard)
         }
@@ -598,7 +670,7 @@ final class VoiceConversationTests: XCTestCase {
         XCTAssertTrue(app.contains("@State private var talk = VoiceConversation()"))
         XCTAssertTrue(app.contains(".environment(talk)"))
         XCTAssertTrue(app.contains("ConversationDriver(conversation: talk, store: assistant"))
-        XCTAssertTrue(app.contains("talk.end()"), "another farm, or signed out")
+        XCTAssertTrue(app.contains("talk.stopForGood()"), "another farm, or signed out")
         XCTAssertTrue(try source("Assistant/AssistantSheet.swift").contains("isActive: !isFarms"))
         XCTAssertFalse(try source("Assistant/Voice/ConversationStrip.swift").contains("hidesWhileScrollingDown"))
     }

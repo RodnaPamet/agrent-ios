@@ -3031,7 +3031,8 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   разговора» says whether it listens, thinks or speaks; «Край» ends it, and the
   words lead back to the chat. Where the strip cannot be seen (a form, the
   keyboard) the conversation ends and says why. A form an answer prepared ends it
-  too, and so does a page of the website: the answer is heard to its end.
+  too, and so does a page of the website or a document: the answer is heard to
+  its end. «Прочети на глас» pressed while it listens closes the microphone.
 - **An answer that prepared something brings the chat back**, for its card and
   «Запази» are there. A page the same answer asks for is then a button in the chat.
 - A lost signal does not end it while the chat asks whether the voice is on; the

@@ -242,8 +242,10 @@ final class AppRouter {
 
     /// Show the conversation for a file sent to the app (#911), by the same
     /// rules as `open(_:)`: a form the person has open is finished first.
-    func openForFile() {
-        reveal(.file)
+    /// `page` is what they were looking at, when it comes back over that: read
+    /// before the sheet is up, for the questions asked in it.
+    func openForFile(from page: AssistantPageContext? = nil) {
+        reveal(.file(page))
     }
 
     /// Something is up that the router may not close: a form, a question, a
@@ -338,7 +340,7 @@ final class AppRouter {
         guard let home = destination.home else {
             switch destination {
             case .page(let page): menuPage = MenuPageSheet(page: page)
-            case .file: fileSheet = FileSheet()
+            case .file(let page): fileSheet = FileSheet(page: page)
             case .route, .surface: break
             }
             return
@@ -377,7 +379,7 @@ final class AppRouter {
         case route(AppRoute)
         case surface(AppSurface)
         case page(MenuPage)
-        case file
+        case file(AssistantPageContext?)
 
         /// The screen it belongs on; none for a page or a file, which open a
         /// sheet of their own wherever the person is.
@@ -410,4 +412,5 @@ struct MenuSheet: Identifiable {
 /// The conversation opened for a file (#911). A new identity for each opening.
 struct FileSheet: Identifiable {
     let id = UUID()
+    let page: AssistantPageContext?
 }

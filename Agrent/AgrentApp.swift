@@ -319,8 +319,8 @@ struct MainTabView: View {
         .sheet(item: $router.fileSheet, onDismiss: {
             entry = pendingEntry
             pendingEntry = nil
-        }) { _ in
-            AssistantSheet(store: assistant, context: nil, open: { prepared in
+        }) { sheet in
+            AssistantSheet(store: assistant, context: sheet.page, open: { prepared in
                 pendingEntry = prepared
                 router.fileSheet = nil
             }, incoming: incoming, call: call)
@@ -351,12 +351,12 @@ struct MainTabView: View {
         .environment(talk)
         .modifier(ConversationDriver(conversation: talk, store: assistant, page: { router.pageInSight },
                                      openPage: { router.openFromConversation($0, store: assistant) },
-                                     showChat: { router.openForFile() }))
+                                     showChat: { router.openForFile(from: router.pageInSight) }))
         // Another farm, or signed out: an answer on its way is not wanted, and
         // nobody is listened to.
         .onDisappear {
             assistant.stop()
-            talk.end()
+            talk.stopForGood()
         }
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on

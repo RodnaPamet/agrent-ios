@@ -137,8 +137,9 @@ final class VoiceConversation {
     }
 
     func phase(answering: Bool) -> Phase {
-        if speaker.speaking != nil { return .speaking }
+        // First: an open microphone is never called anything else.
         if dictation.phase == .recording { return .listening }
+        if speaker.speaking != nil { return .speaking }
         if waitsForPerson { return .waiting }
         return answering || dictation.phase == .working ? .thinking : .soon
     }
@@ -186,6 +187,13 @@ final class VoiceConversation {
         release()
     }
 
+    /// The app was left, or its farm: a recording that could not be sent goes
+    /// too. The chat that would send it may never be opened again.
+    func stopForGood() {
+        end()
+        dictation.cancel()
+    }
+
     private func shut() {
         on = false
         next?.cancel()
@@ -203,9 +211,10 @@ final class VoiceConversation {
 
     /// A form went up over the conversation. The answer is heard to its end
     /// there, and nothing listens after it.
-    func leave() {
+    func leave(_ why: String? = nil) {
         guard on else { return }
         shut()
+        ended = why
         dictation.cancel()
         if speaker.speaking == nil { release() }
     }
@@ -255,6 +264,12 @@ final class VoiceConversation {
     /// open where nothing shows it.
     func endUnseen() {
         if isWatched { end(VoiceText.endedUnseen) }
+    }
+
+    /// Something stands over the sign itself. In the chat too: a cover nobody
+    /// told it of, under which an answer is still heard to its end.
+    func endCovered() {
+        if isWatched { endUnseen() } else { leave(VoiceText.endedUnseen) }
     }
 
     /// Its sign is the strip's, not the chat's.
@@ -424,6 +439,17 @@ final class VoiceConversation {
         waitsForPerson = false
         speaker.speak(words, for: turn)
         if speaker.speaking == nil { end(VoiceText.endedWithoutVoice) }
+    }
+
+    /// «Прочети на глас» was pressed while it listened. The microphone would take
+    /// the answer for a question: what it has is thrown away, and the end of the
+    /// reading listens again.
+    func startedSpeaking() {
+        guard on, opening || dictation.phase == .recording else { return }
+        next?.cancel()
+        ear += 1
+        opening = false
+        dictation.cancel()
     }
 
     func stoppedSpeaking() {

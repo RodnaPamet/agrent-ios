@@ -21,7 +21,12 @@ struct ConversationDriver: ViewModifier {
     @State private var speaker = AnswerSpeaker.shared
     @Environment(\.scenePhase) private var scenePhase
 
-    private var isWatched: Bool { isActive && conversation.isWatched }
+    /// Where its sign has to be seen. A new place is a new count (`watch`).
+    private enum Place { case none, chat, outside }
+    private var place: Place {
+        guard isActive, conversation.on else { return .none }
+        return conversation.isWatched ? .outside : .chat
+    }
 
     func body(content: Content) -> some View {
         content
@@ -37,7 +42,8 @@ struct ConversationDriver: ViewModifier {
                 if needsChat { showChat() }
             }
             .onChange(of: speaker.speaking) { before, now in
-                if isActive, before != nil, now == nil { conversation.stoppedSpeaking() }
+                guard isActive else { return }
+                if now != nil { conversation.startedSpeaking() } else if before != nil { conversation.stoppedSpeaking() }
             }
             .onChange(of: conversation.dictation.phase) { _, phase in
                 if isActive { conversation.dictationFailed(phase) }
@@ -48,10 +54,7 @@ struct ConversationDriver: ViewModifier {
                 openPage(target)
             }
             .onChange(of: scenePhase) { _, phase in
-                guard isActive, phase == .background else { return }
-                conversation.end()
-                // Over a page the chat is not there to throw it away.
-                if conversation.outside { conversation.dictation.cancel() }
+                if isActive, phase == .background { conversation.stopForGood() }
             }
             // Said once, however many screens draw the strip. In the chat its bar says it.
             .onChange(of: conversation.trouble) { _, why in
@@ -61,7 +64,7 @@ struct ConversationDriver: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                 if isActive { conversation.endUnseen() }
             }
-            .task(id: isWatched) { if isWatched { await watch() } }
+            .task(id: place) { if place != .none { await watch() } }
     }
 
     /// Three looks in a row, for the time a sheet takes to open or close.
@@ -72,7 +75,7 @@ struct ConversationDriver: ViewModifier {
             guard !Task.isCancelled else { return }
             missed = conversation.isSeen ? 0 : missed + 1
         }
-        conversation.endUnseen()
+        conversation.endCovered()
     }
 }
 
@@ -90,9 +93,9 @@ extension AppRouter {
     func openFromConversation(_ target: AssistantScreenTarget, store: AssistantStore, farm: String? = FarmPath.openSlug) {
         guard !store.hasPrepared else { return store.pageTaken() }
         let isWeb = target.web.flatMap { FarmWebAddress.page($0, farm: farm) } != nil
-        if isWeb { return openForFile() }
+        if isWeb { return openForFile(from: pageInSight) }
         guard target.unavailable(for: .current(self)) == nil, let opening = target.opening else { return store.pageTaken() }
-        if case .cost = opening { return openForFile() }
+        if case .cost = opening { return openForFile(from: pageInSight) }
         store.pageTaken()
         store.leftForPage()
         open(opening, params: target.params)

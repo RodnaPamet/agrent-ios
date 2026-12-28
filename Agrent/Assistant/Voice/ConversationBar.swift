@@ -35,6 +35,7 @@ struct ConversationBar: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ConversationSign(conversation: conversation))
         .accessibilityElement(children: .contain)
         .accessibilityAction(.magicTap) { conversation.act() }
     }

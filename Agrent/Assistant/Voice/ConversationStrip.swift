@@ -180,8 +180,8 @@ extension VoiceConversation.Phase {
 
 // MARK: - Whether it can be seen
 
-/// Marks where the strip is drawn, for `isSeen`.
-private struct ConversationSign: UIViewRepresentable {
+/// Marks where the strip or the chat's bar is drawn, for `isSeen`.
+struct ConversationSign: UIViewRepresentable {
     let conversation: VoiceConversation
 
     func makeUIView(context: Context) -> UIView {
@@ -196,7 +196,7 @@ private struct ConversationSign: UIViewRepresentable {
 }
 
 extension VoiceConversation {
-    /// The strip is on the screen the person is looking at: a form, a picker or
+    /// Its sign is on the screen the person is looking at: a form, a picker or
     /// another sheet over it hides it. A menu or a question in the middle of the
     /// screen does not.
     var isSeen: Bool {
