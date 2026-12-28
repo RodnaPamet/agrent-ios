@@ -112,6 +112,18 @@ final class AssistantStore {
         running = Task { await run(request, at: index) }
     }
 
+    /// What was said in a conversation (#913), asked as it was said. Words begun
+    /// by hand stay in the field.
+    func send(spoken words: String, context: AssistantPageContext?) {
+        let begun = draft
+        draft = words
+        send(context: context)
+        draft = begun
+    }
+
+    /// Said, and not asked: it stands in the field.
+    func keep(spoken words: String) { draft = VoiceDictation.joined(draft, words) }
+
     func markSaved(_ form: UUID) {
         saved.insert(form)
         waiting.remove(form)
@@ -153,6 +165,9 @@ final class AssistantStore {
               !openedPages.contains(turn.id) else { return nil }
         return open
     }
+
+    /// The newest answer came with something to save.
+    var hasPrepared: Bool { turns.last?.prepared.isEmpty == false }
 
     /// That page is opened, or cannot be: not tried a second time.
     func pageTaken() {

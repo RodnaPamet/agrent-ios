@@ -703,7 +703,7 @@ struct DashboardView: View {
         if let block = store.home.value?.awaitingAnswer, block.isShown {
             blockSection(HomeBlockWords.awaitingTitle, opens: router == nil ? nil : { open(.exchangeInbox) }) {
                 ForEach(block.items) { item in
-                    let preview = item.preview?.recorded ?? HomeBlockWords.awaitingNoPreview
+                    let preview = item.words
                     let when = item.lastMessageAt.map { BgDate.messageTime($0) }
                     // The time under the message, as on the thread rows: side
                     // by side, the two cut each other short at the larger

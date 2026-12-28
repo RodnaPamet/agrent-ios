@@ -180,21 +180,24 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// #3772 as after it (agri-saas `inbox.ts`). Never a name: a server
     /// without `counterparty` has no name to give.
     let title: String?
+    /// The newest message was deleted. Absent from a server that does not say.
+    let newestDeleted: Bool
     /// Who the conversation is with, by their published name and farm.
     /// Absent from a server before #3772.
     let counterparty: DmCounterparty?
 
     private enum CodingKeys: String, CodingKey {
-        case source, id, lastMessageAt, unread, awaitingMyAnswer, title, counterparty
+        case source, id, lastMessageAt, unread, awaitingMyAnswer, title, newestDeleted, counterparty
     }
 
     init(id: String, lastMessageAt: Date, unread: Bool, awaitingMyAnswer: Bool?, title: String?,
-         counterparty: DmCounterparty? = nil) {
+         newestDeleted: Bool = false, counterparty: DmCounterparty? = nil) {
         self.id = id
         self.lastMessageAt = lastMessageAt
         self.unread = unread
         self.awaitingMyAnswer = awaitingMyAnswer
         self.title = title
+        self.newestDeleted = newestDeleted
         self.counterparty = counterparty
     }
 
@@ -209,6 +212,7 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
         unread = try c.decodeIfPresent(Bool.self, forKey: .unread) ?? false
         awaitingMyAnswer = try c.decodeIfPresent(Bool.self, forKey: .awaitingMyAnswer)
         title = try c.decodeIfPresent(String.self, forKey: .title)
+        newestDeleted = try c.decodeIfPresent(Bool.self, forKey: .newestDeleted) ?? false
         // A shape this build cannot read costs the name, never the row.
         counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
     }
@@ -220,10 +224,11 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     var name: String { counterparty?.label ?? DirectWords.untitled }
 
     /// The newest message's text, under the name, from either server. None is
-    /// a photo sent without words — or a deleted message, which the server
-    /// does not tell apart here.
+    /// a photo sent without words, or a deleted message (`newestDeleted`).
     var preview: String {
-        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return ChatWords.photo }
+        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return newestDeleted ? ChatWords.deleted : ChatWords.photo
+        }
         return text
     }
 }

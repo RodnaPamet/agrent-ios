@@ -22,6 +22,10 @@ struct VoiceConsentState: Decodable, Equatable, Sendable {
 final class VoiceConsent {
     static let shared = VoiceConsent()
 
+    /// The person takes it back. Said before the server is told: a conversation
+    /// ends with the tap, whatever the signal.
+    nonisolated static let withdrawn = Notification.Name("VoiceConsent.withdrawn")
+
     /// nil until the server has said.
     private(set) var state: VoiceConsentState?
     private(set) var saving = false
@@ -76,6 +80,7 @@ final class VoiceConsent {
     @discardableResult
     func set(_ agree: Bool) async -> Bool {
         guard !saving else { return false }
+        if !agree { NotificationCenter.default.post(name: Self.withdrawn, object: self) }
         saving = true
         failure = nil
         defer { saving = false }

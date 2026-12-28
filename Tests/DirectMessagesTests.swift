@@ -158,6 +158,20 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertEqual(rows.map(\.preview), ["Имате ли люцерна?", "Колко струва тонът?"])
     }
 
+    /// Both come with no text; the server says which it is (agri-saas #3859).
+    /// One that does not say is a photo, as before.
+    func testADeletedMessageIsNotCalledAPhoto() throws {
+        let json = #"""
+        {"items":[
+          {"source":"dm","id":"gone","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null,"newestDeleted":true},
+          {"source":"dm","id":"photo","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null,"newestDeleted":false},
+          {"source":"dm","id":"old","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null}
+        ],"nextCursor":null,"hasMore":false}
+        """#
+        let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
+        XCTAssertEqual(rows.map(\.preview), [ChatWords.deleted, ChatWords.photo, ChatWords.photo])
+    }
+
     func testAnUnreadableCounterpartyCostsTheNameNotTheRow() throws {
         let json = #"""
         {"items":[{"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":false,

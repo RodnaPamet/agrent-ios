@@ -24,6 +24,10 @@ final class VoiceNoteRecorder {
         case failed(String)
     }
 
+    /// A voice note begins, recorded or played: a conversation with Агрент would
+    /// take it for the person's words, and ends (#913).
+    nonisolated static let begins = Notification.Name("VoiceNote.begins")
+
     private(set) var state: State = .idle
     /// Seconds recorded so far, for the counter while recording.
     private(set) var elapsed: TimeInterval = 0
@@ -69,6 +73,8 @@ final class VoiceNoteRecorder {
             state = .denied
             return
         }
+        // Measured by somebody, it is the conversation's own.
+        if onLevel == nil { NotificationCenter.default.post(name: Self.begins, object: nil) }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
@@ -194,6 +200,7 @@ final class VoiceNotePlayer {
             }
             player = made
         }
+        NotificationCenter.default.post(name: VoiceNoteRecorder.begins, object: nil)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
         player?.play()
