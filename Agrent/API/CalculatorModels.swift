@@ -218,6 +218,10 @@ struct CalculatorRow: Decodable, Equatable, Sendable, Identifiable {
     /// deriving it matches rather than diverges.
     var expectedTonnes: Double { standingCropExpectedKg / 1000 }
 
+    /// No yield entered, no grain in store and no cost: the server's net
+    /// worth is a true 0 that says nothing about the crop.
+    var nothingToValue: Bool { perArea.hasNoForecast && netWorth == 0 }
+
     /// The margin per decare when it may be shown: the value is in
     /// `priceCurrency`, so that is what a cost must agree with to be
     /// subtracted. See `PerArea.marginRefusal`.
@@ -282,6 +286,16 @@ extension PerArea {
         return areaDca
     }
 
+    var hasNoForecast: Bool { refusalCode == "NO_STANDING_CROP_AREA" }
+
+    /// Where an expected yield is entered, when some of the land has none
+    /// (agri-saas #4082). The app has no place for it yet.
+    var yieldNote: String? {
+        if hasNoForecast { return "Очакваният добив се въвежда на сайта, в „Планиране“." }
+        guard forecastAreaDca != nil else { return nil }
+        return "Реколтата и приходът са само за тях. За другата земя добивът се въвежда на сайта, в „Планиране“."
+    }
+
     /// Why there are no per-decare figures, in the web's words
     /// (`grain.calculator.perAreaNoArea` / `perAreaNoValue`); nil when there
     /// are some. They used to vanish without a word: «Площ» stood alone, and
@@ -313,7 +327,7 @@ extension PerArea {
     /// bound (`uncertaintyAtMost`). A bare figure there reads as measured.
     func marginText(priceCurrency: String?) -> String? {
         shownMargin(priceCurrency: priceCurrency)
-            .map { uncertainty == .atMost ? "най-много \(Num.text($0))" : Num.text($0) }
+            .map { uncertainty == .atMost ? "най-много \(Money.text($0, priceCurrency))" : Money.text($0, priceCurrency) }
     }
 
     /// The margin, unless the cost it subtracts cannot be subtracted.

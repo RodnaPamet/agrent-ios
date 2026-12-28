@@ -125,6 +125,13 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Differs — the calculator's words for a decare (agri-saas #4082)
+
+«Очакван приход / дка» (was «Стойност / дка») and «Марж / дка» carry their
+currency. Land with no expected yield is named, with the place to enter one:
+«Планиране» on the website, which the app has no screen for. A crop with no
+yield, no grain and no cost shows no «Нетна стойност» rather than «0,00».
+
 ### Matched — a margin the cost can't be subtracted from (agri-saas #2259, #2272)
 
 A crop's «Марж / дка» is not shown when its cost can't be subtracted from

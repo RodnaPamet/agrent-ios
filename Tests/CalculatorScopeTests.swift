@@ -54,6 +54,19 @@ final class CalculatorScopeTests: XCTestCase {
         XCTAssertEqual(figures.margin.without, ["SUNFLOWER"])
     }
 
+    /// A crop with no yield entered and nothing else: 0 is not its worth.
+    func testACropWithNothingEnteredHasNoNetWorth() async throws {
+        var bare = try row("WHEAT", area: 0, land: 324.78, value: nil, cost: 0, margin: nil)
+        bare["netWorth"] = 0
+        var perArea = try XCTUnwrap(bare["perArea"] as? [String: Any])
+        perArea["refusalCode"] = "NO_STANDING_CROP_AREA"
+        bare["perArea"] = perArea
+        var spent = bare
+        spent["netWorth"] = -500
+        let rows = try await payload([bare, spent]).rows
+        XCTAssertEqual(rows.map(\.nothingToValue), [true, false], "a cost is still shown")
+    }
+
     /// Weighted, never a plain average: 400 дка at 200 and 100 дка at 100 is
     /// 180 a decare, not 150.
     func testRatesAreWeightedByArea() async throws {
@@ -150,7 +163,7 @@ final class CalculatorScopeTests: XCTestCase {
         XCTAssertEqual(rows[0].perArea.costText, Money.text(20, "BGN"), "the cost rate is not refused")
         XCTAssertNil(rows[0].perArea.marginText(priceCurrency: rows[0].priceCurrency))
         XCTAssertEqual(rows[0].perArea.marginRefusalText(priceCurrency: rows[0].priceCurrency), Self.mismatch)
-        XCTAssertEqual(rows[1].perArea.marginText(priceCurrency: rows[1].priceCurrency), Num.text(70),
+        XCTAssertEqual(rows[1].perArea.marginText(priceCurrency: rows[1].priceCurrency), Money.text(70, rows[1].priceCurrency),
                        "positive control: one currency on both sides")
         XCTAssertNil(rows[1].perArea.marginRefusalText(priceCurrency: rows[1].priceCurrency))
         let margin = FarmFigures(rows: rows).margin
