@@ -5,7 +5,8 @@ import Foundation
 /// `redirectURI`'s scheme must ALSO be registered in Info.plist under
 /// CFBundleURLTypes, and must appear in the server's
 /// `NATIVE_AUTH_REDIRECT_ALLOWLIST`. All three have to agree or sign-in fails
-/// with `redirect_uri_not_allowed` — see README, "Before the app can sign in".
+/// with `redirect_uri_not_allowed`. The server's list is read when its container is
+/// CREATED: a restart applies nothing.
 enum Config {
     static let baseURL = URL(string: "https://app.agrent.bg")!
 
