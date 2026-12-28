@@ -8,8 +8,8 @@ import SwiftUI
 struct ConversationStrip: View {
     let conversation: VoiceConversation
     let answering: Bool
-    /// Back to the chat. Nil over a page that would lose what was typed in it.
-    var open: (() -> Void)?
+    /// Back to the chat.
+    let open: () -> Void
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -44,22 +44,17 @@ struct ConversationStrip: View {
         .accessibilityAction(.magicTap) { conversation.act() }
     }
 
-    @ViewBuilder
     private func state(_ words: String, icon: String, name: String? = nil) -> some View {
-        let label = ConversationState(words: words, icon: icon)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        if let open {
-            Button(action: open) { label.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(name ?? words)
-                .accessibilityHint(VoiceText.backToChatHint)
-                .accessibilityInputLabels(A11y.spokenNames(AssistantText.backToChat, "Разговор", "Conversation"))
-                .accessibilityShowsLargeContentViewer { Label(words, systemImage: icon) }
-        } else {
-            label
-                .accessibilityLabel(name ?? words)
-                .accessibilityShowsLargeContentViewer { Label(words, systemImage: icon) }
+        Button(action: open) {
+            ConversationState(words: words, icon: icon)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name ?? words)
+        .accessibilityHint(VoiceText.backToChatHint)
+        .accessibilityInputLabels(A11y.spokenNames(AssistantText.backToChat, "Разговор", "Conversation"))
+        .accessibilityShowsLargeContentViewer { Label(words, systemImage: icon) }
     }
 
     private func button(_ title: String, spoken: [String], action: @escaping () -> Void) -> some View {
@@ -76,20 +71,6 @@ struct ConversationStrip: View {
         .fixedSize()
         .accessibilityInputLabels(A11y.spokenNames(title, spoken[0], spoken[1]))
         .accessibilityShowsLargeContentViewer { Text(title) }
-    }
-}
-
-/// The strip under a page of the website, which covers the chat.
-struct ConversationUnderPage: View {
-    let conversation: VoiceConversation
-    let store: AssistantStore
-
-    var body: some View {
-        if conversation.showsOutside {
-            ConversationStrip(conversation: conversation, answering: store.asking)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-        }
     }
 }
 

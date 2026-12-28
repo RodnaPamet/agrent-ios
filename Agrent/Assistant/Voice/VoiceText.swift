@@ -38,6 +38,7 @@ enum VoiceText {
     static let endedByCallMidWord = "Разговорът спря заради обаждане. Каквото казвахте тогава, не е изпратено."
     static let endedByHeadphones = "Слушалките се изключиха и разговорът спря."
     static let endedWithoutVoice = "Разговорът спря, защото отговорът не можа да се прочете."
+    static let endedSwitchedOff = "Разговорът спря, защото гласът на Агрент вече не е достъпен."
     static let endedByVoiceNote = "Разговорът спря заради гласовото съобщение."
     static let endedUnseen = "Разговорът спря, защото нямаше къде да се вижда, че слушам."
     static let endedWithWordsKept = "Разговорът спря. Каквото казахте, е в полето за въпрос."

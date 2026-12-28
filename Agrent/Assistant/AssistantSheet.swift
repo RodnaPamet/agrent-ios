@@ -48,6 +48,8 @@ struct AssistantSheet: View {
     @State private var ownTalk = VoiceConversation()
     /// The question that was spoken, until its answer is read (#913).
     @State private var spokenTurn: UUID?
+    /// It was asked in a conversation (`speakBack`).
+    @State private var askedInTalk = false
     @State private var people = CurrentUserStore.shared
     @State private var consent = AIConsent.shared
     /// Counted up to put the keyboard away (`ComposerField.letsGo`).
@@ -65,7 +67,6 @@ struct AssistantSheet: View {
         AIConsentGate(settings: offersSettings ? $showingSettings : nil) { conversation }
             // Turned on or off there: the microphone and the voice follow at once.
             .sheet(isPresented: $showingSettings, onDismiss: { Task { await checkVoice() } }) { AssistantSettingsSheet() }
-            .onChange(of: webPage != nil) { _, up in talk.covered(byPage: up) }
             .modifier(ConversationDriver(conversation: talk, store: store, isActive: !isFarms, page: { context }))
     }
 
@@ -146,7 +147,13 @@ struct AssistantSheet: View {
                     guard let page = store.pageToOpen, let turn = store.turns.last else { return }
                     store.pageTaken()
                     // Among the old ones they are choosing: the button stays.
-                    if !showingPast { openPage(page, from: turn.id) }
+                    // And in a conversation, which says «докоснете „Запази“» of
+                    // the card that is here.
+                    if !showingPast, !(talk.on && store.hasPrepared) { openPage(page, from: turn.id) }
+                }
+                // Brought back over a page for what was prepared: it is there.
+                .task {
+                    if talk.on, store.hasPrepared, let last = store.turns.last { show(last, in: proxy) }
                 }
             }
             .pageBackground()
@@ -212,7 +219,7 @@ struct AssistantSheet: View {
             SoilGuideView().environment(\.routedSurface, nil).environment(\.sheetStack, true)
         }
         .sheet(isPresented: $showingPast) { PastConversationsList(store: store) }
-        .sheet(item: $webPage) { webSheet($0) }
+        .sheet(item: $webPage) { FarmWebPage(title: $0.title, page: $0.page) }
         .sheet(isPresented: Bindable(dictation).asking) { VoiceConsentSheet { Task { await dictation.agreed() } } }
         .task {
             await checkVoice()
@@ -231,6 +238,7 @@ struct AssistantSheet: View {
         .onChange(of: store.asking) { _, asking in
             if asking {
                 // Ended before the answer, a conversation's question still hears it.
+                askedInTalk = talk.on
                 if talk.on { spokenTurn = store.turns.last?.id }
             } else if talk.on { spokenTurn = nil } else { speakBack() }
         }
@@ -278,19 +286,11 @@ struct AssistantSheet: View {
         }
     }
 
-    /// The conversation goes on under a page of the website. No way back in the
-    /// strip there: it would throw away what was filled in on the page.
-    private func webSheet(_ page: OpenedWebPage) -> some View {
-        VStack(spacing: 0) {
-            FarmWebPage(title: page.title, page: page.page)
-            ConversationUnderPage(conversation: talk, store: store)
-        }
-        .background(Palette.Surface.page)
-    }
-
     private func checkVoice() async {
         await dictation.check(flagOn: FeatureFlags.shared.isOn(VoiceAPI.flag),
-                              mayManage: people.user?.permissions?.canAdmin == true)
+                              mayManage: people.user?.permissions?.canAdmin == true, talking: { talk.on })
+        // Before the voice is stopped: its end would open the microphone.
+        talk.voiceChecked()
         AnswerSpeaker.shared.offer(dictation.speaks)
     }
 
@@ -389,17 +389,20 @@ struct AssistantSheet: View {
     }
 
     /// Reads the answer to a question that was spoken, once, where the farm has
-    /// the AI voice on. VoiceOver has a
-    /// voice of its own and reads the same words.
+    /// the AI voice on. VoiceOver has a voice of its own and reads the same
+    /// words. A conversation says every answer, so one is said also when the page
+    /// it opened has just ended the conversation. Ended by «Край», it is not.
     private func speakBack() {
         guard let turn = store.turns.last, turn.id == spokenTurn else { return }
         spokenTurn = nil
-        guard AnswerSpeaker.speaksBack, VoiceConsent.shared.givenToVoice, !UIAccessibility.isVoiceOverRunning, let text = turn.aloud else { return }
+        let endedByPage = askedInTalk && (webPage != nil || openedCost != nil)
+        guard endedByPage || AnswerSpeaker.speaksBack && !UIAccessibility.isVoiceOverRunning,
+              VoiceConsent.shared.givenToVoice, let text = turn.aloud else { return }
         AnswerSpeaker.shared.speak(text, for: turn.id)
     }
 
     private var isCovered: Bool {
-        openedCost != nil || showingSoilGuide || showingSettings || showingPast || attachment.opened != nil
+        openedCost != nil || webPage != nil || showingSoilGuide || showingSettings || showingPast || attachment.opened != nil
     }
 
     @ViewBuilder

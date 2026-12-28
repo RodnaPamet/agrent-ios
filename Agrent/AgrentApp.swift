@@ -350,7 +350,8 @@ struct MainTabView: View {
         .environment(assistant)
         .environment(talk)
         .modifier(ConversationDriver(conversation: talk, store: assistant, page: { router.pageInSight },
-                                     openPage: { router.openFromConversation($0, store: assistant) }))
+                                     openPage: { router.openFromConversation($0, store: assistant) },
+                                     showChat: { router.openForFile() }))
         // Another farm, or signed out: an answer on its way is not wanted, and
         // nobody is listened to.
         .onDisappear {

@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 @testable import Agrent
 
@@ -74,26 +75,31 @@ final class VoiceConversationTests: XCTestCase {
         let microphone: Microphone
         let talk: VoiceConversation
         let speaker: AnswerSpeaker
+        let consent: VoiceConsent
         let awake: () -> [Bool]
+        let released: () -> Int
     }
 
     private func scene(answers: [Result<VoiceAPI.Transcript, any Error>] = [], agreed: Bool = true, voiceOver: Bool = false,
+                       available: @escaping @MainActor () async throws -> VoiceAPI.Availability = {
+                           .init(available: true, reason: nil, speaks: true)
+                       },
                        tone: @escaping @MainActor (ListeningTone) async -> Void = { _ in }) async -> Scene {
         let microphone = Microphone()
-        var left = answers, awake: [Bool] = []
+        var left = answers, awake: [Bool] = [], released = 0
         let consent = VoiceConsent(
             read: { VoiceConsentState(required: !agreed, currentVersion: VoiceText.version, version: agreed ? VoiceText.version : nil) },
             write: { VoiceConsentState(required: !$0, currentVersion: VoiceText.version, version: VoiceText.version) })
         let dictation = VoiceDictation(
-            recorder: microphone, consent: consent, available: { .init(available: true, reason: nil, speaks: true) },
+            recorder: microphone, consent: consent, available: available,
             transcribe: { _ in try left.removeFirst().get() })
         await dictation.check(flagOn: true, mayManage: false)
         // Its sound never comes, so it «speaks» until it is stopped.
         let speaker = AnswerSpeaker { _ in try await Task.sleep(for: .seconds(60)); return Data() }
         speaker.offer(true)
         let talk = VoiceConversation(dictation: dictation, speaker: speaker, consent: consent, breath: .zero,
-                                     voiceOver: { voiceOver }, tone: tone) { awake.append($0) }
-        return Scene(microphone: microphone, talk: talk, speaker: speaker, awake: { awake })
+                                     voiceOver: { voiceOver }, tone: tone, release: { released += 1 }) { awake.append($0) }
+        return Scene(microphone: microphone, talk: talk, speaker: speaker, consent: consent, awake: { awake }, released: { released })
     }
 
     private func said(_ text: String) -> Result<VoiceAPI.Transcript, any Error> { .success(.init(text: text, heard: true, message: nil)) }
@@ -205,10 +211,12 @@ final class VoiceConversationTests: XCTestCase {
 
     // MARK: - Over a page
 
-    private func answering(_ text: String) -> AssistantStore {
+    private func answering(_ text: String, preparing proposal: AssistantProposal? = nil,
+                           opening page: AssistantScreenTarget? = nil, after wait: Duration = .zero) -> AssistantStore {
         AssistantStore(ask: { _ in
-            AsyncThrowingStream { stream in
-                stream.yield(.answer(text: text, links: [], proposal: nil, promotions: [], documents: [], open: nil, choices: [], proposals: []))
+            try await Task.sleep(for: wait)
+            return AsyncThrowingStream { stream in
+                stream.yield(.answer(text: text, links: [], proposal: proposal, promotions: [], documents: [], open: page, choices: [], proposals: []))
                 stream.yield(.done(truncatedAny: false, partialAny: false))
                 stream.finish()
             }
@@ -244,6 +252,171 @@ final class VoiceConversationTests: XCTestCase {
         s.talk.chatClosed(forPage: false)
         XCTAssertFalse(s.talk.on, "put away by the person")
         XCTAssertEqual(s.microphone.state, .idle)
+    }
+
+    private func task() throws -> AssistantProposal {
+        let json = #"{"kind":"task","draft":{"title":"Оран на Юг 1","farmTaskType":"TILLAGE","dueOn":"2026-12-30","chosenParcels":[{"id":"p1","label":"Юг 1"}]}}"#
+        return try APIClientTestDecoder.decode(AssistantProposal.self, from: json)
+    }
+
+    /// Hosted, for what the views themselves do. The caller hides the window.
+    private func host(_ view: some View) throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        return window
+    }
+
+    private func eventually(_ what: String, _ holds: () -> Bool) async {
+        for _ in 0..<60 where !holds() { try? await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(holds(), what)
+    }
+
+    /// Over a page the voice says «докоснете „Запази“», and that is in the chat.
+    func testWhatWasPreparedOverAPageBringsTheChatBack() async throws {
+        let proposal = try task()
+        for prepares in [true, false] {
+            let s = await scene()
+            let store = answering("Подготвих задачата.", preparing: prepares ? proposal : nil, after: .milliseconds(200))
+            var shown = 0
+            s.talk.chatOpened(from: nil)
+            await s.talk.start()
+            s.talk.chatClosed(forPage: true)
+            // Its question has been heard, and the microphone is closed.
+            s.talk.dictation.cancel()
+            // With its strip: a conversation that cannot be seen ends.
+            let strip = ConversationStrip(conversation: s.talk, answering: false, open: {})
+            let window = try host(strip.modifier(ConversationDriver(
+                conversation: s.talk, store: store, page: { nil }, showChat: { shown += 1 })))
+            await eventually("the strip is on the screen") { s.talk.isSeen }
+            store.send(spoken: "Задача за оран на Юг 1", context: nil)
+            await eventually("the answer is said") { s.talk.phase(answering: store.asking) == .speaking }
+            XCTAssertEqual(shown, prepares ? 1 : 0)
+            XCTAssertTrue(s.talk.on, "it goes on in the chat")
+            window.isHidden = true
+            s.talk.chatOpened(from: nil)
+            XCTAssertFalse(s.talk.needsChat(store), "it is there")
+            s.talk.end()
+        }
+    }
+
+    /// The strip, drawn: it is there to be seen, and hidden by a sheet it is not.
+    func testTheStripIsSeenUntilSomethingCoversIt() async throws {
+        let s = await scene()
+        await s.talk.start()
+        s.talk.chatClosed(forPage: true)
+        XCTAssertFalse(s.talk.isSeen, "not drawn yet")
+        let window = try host(VStack {
+            Spacer()
+            ConversationStrip(conversation: s.talk, answering: false, open: {})
+        })
+        defer { window.isHidden = true }
+        await eventually("the strip is on the screen") { s.talk.isSeen }
+        let strip = try XCTUnwrap(s.talk.signs.allObjects.first)
+        XCTAssertGreaterThanOrEqual(strip.bounds.height, 56, "large enough for a glove")
+        XCTAssertLessThanOrEqual(strip.bounds.width, window.bounds.width)
+
+        window.rootViewController?.present(UIViewController(), animated: false)
+        await eventually("a sheet hides it") { !s.talk.isSeen }
+        s.talk.endUnseen()
+        XCTAssertEqual(s.talk.trouble, VoiceText.endedUnseen)
+        window.rootViewController?.dismiss(animated: false)
+    }
+
+    /// Where an answer's page opens with the chat closed.
+    func testThePageAnAnswerOpensWithTheChatClosed() async throws {
+        func opened(_ target: AssistantScreenTarget, preparing: AssistantProposal? = nil) async -> (AppRouter, AssistantStore) {
+            let router = AppRouter(bar: [.dashboard, .journal], presented: { 0 }, later: { _ in })
+            let store = answering("Ето.", preparing: preparing, opening: target)
+            store.send(spoken: "Отвори го", context: nil)
+            await store.settled()
+            XCTAssertEqual(store.pageToOpen, target)
+            router.openFromConversation(target, store: store, farm: "test-farm")
+            return (router, store)
+        }
+        let diary = AssistantScreenTarget(destination: .diary, label: "Отвори Дневник", mode: .now)
+        var (router, store) = await opened(diary)
+        XCTAssertEqual(router.tab, .journal)
+        XCTAssertNil(router.fileSheet)
+        XCTAssertNil(store.pageToOpen, "once")
+        XCTAssertTrue(store.isAway)
+
+        // The website's and an expense open over the chat, which opens them itself.
+        for target in [AssistantScreenTarget(destination: nil, label: "Отвори Аренда", mode: .now, web: "/rent"),
+                       AssistantScreenTarget(destination: .cost, label: "Отвори разход", id: "c1", mode: .now)] {
+            (router, store) = await opened(target)
+            XCTAssertNotNil(router.fileSheet, target.label)
+            XCTAssertEqual(store.pageToOpen, target)
+            XCTAssertEqual(router.tab, .dashboard)
+        }
+
+        // «Борса» is not on this person's bar.
+        (router, store) = await opened(AssistantScreenTarget(destination: .exchange, label: "Отвори Борса", mode: .now))
+        XCTAssertEqual(router.tab, .dashboard)
+        XCTAssertNil(store.pageToOpen)
+
+        // The card is in the chat: nothing leads away from it.
+        (router, store) = await opened(diary, preparing: try task())
+        XCTAssertEqual(router.tab, .dashboard)
+        XCTAssertNil(store.pageToOpen)
+        XCTAssertFalse(store.isAway)
+    }
+
+    /// Back in the chat on a weak signal: it goes on. The server's «no» ends it.
+    func testOnlyTheServerTurnsARunningConversationOff() async {
+        var answer: Result<VoiceAPI.Availability, any Error> = .success(.init(available: true, reason: nil, speaks: true))
+        let s = await scene(available: { try answer.get() })
+        await s.talk.start()
+        func check() async {
+            await s.talk.dictation.check(flagOn: true, mayManage: false, talking: { s.talk.on })
+            s.talk.voiceChecked()
+        }
+        answer = .failure(URLError(.timedOut))
+        await check()
+        XCTAssertTrue(s.talk.on)
+        XCTAssertTrue(s.talk.dictation.speaks)
+        XCTAssertEqual(s.microphone.state, .recording, "not a word is cut")
+
+        answer = .success(.init(available: true, reason: nil, speaks: false))
+        await check()
+        XCTAssertFalse(s.talk.on)
+        XCTAssertEqual(s.talk.ended, VoiceText.endedSwitchedOff)
+        XCTAssertEqual(s.microphone.started, 1, "its end does not open the microphone")
+
+        answer = .failure(URLError(.timedOut))
+        await check()
+        XCTAssertFalse(s.talk.dictation.offered, "with nobody talking, unknown is no microphone")
+    }
+
+    /// «Диктуване с глас» turned off in «Профил», over which it goes on.
+    func testTakingTheAgreementBackEndsItAtOnce() async {
+        let s = await scene()
+        await s.talk.start()
+        s.talk.chatClosed(forPage: true)
+        await s.consent.set(false)
+        XCTAssertFalse(s.talk.on)
+        XCTAssertEqual(s.microphone.state, .idle)
+        XCTAssertFalse(s.talk.showsOutside, "the person knows why")
+    }
+
+    /// Music the microphone stopped goes on, and an answer still being heard is not cut.
+    func testThePhonesSoundIsGivenBack() async {
+        var s = await scene()
+        await s.talk.start()
+        XCTAssertEqual(s.released(), 0)
+        s.talk.end()
+        XCTAssertEqual(s.released(), 1, "ended while it listened")
+
+        s = await scene()
+        await s.talk.start()
+        s.talk.dictation.cancel()
+        s.talk.answered("Имате 250 килограма.", turn: UUID())
+        s.talk.leave()
+        XCTAssertEqual(s.released(), 0, "the answer is heard to its end")
+        XCTAssertNotNil(s.speaker.speaking)
+        s.speaker.stop()
     }
 
     func testOneTapEndsItOverAPage() async {
@@ -432,8 +605,7 @@ final class VoiceConversationTests: XCTestCase {
 
     /// What will be saved is said from the draft, and that saving is a tap.
     func testAPreparedTaskIsReadBackFromItself() throws {
-        let json = #"{"kind":"task","draft":{"title":"Оран на Юг 1","farmTaskType":"TILLAGE","dueOn":"2026-12-30","chosenParcels":[{"id":"p1","label":"Юг 1"}]}}"#
-        let proposal = try APIClientTestDecoder.decode(AssistantProposal.self, from: json)
+        let proposal = try task()
         let words = try XCTUnwrap(VoiceConversation.words("Подготвих задачата.", prepared: [proposal]))
         for said in ["Подготвих задачата.", "Нова задача.", "Какво: Оран на Юг 1.", "Срок: 30 декември 2026", SpokenAnswer.said(VoiceText.tapToSave)] {
             XCTAssertTrue(words.contains(said), "\(said) is not in: \(words)")

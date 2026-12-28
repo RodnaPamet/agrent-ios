@@ -3031,7 +3031,11 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   разговора» says whether it listens, thinks or speaks; «Край» ends it, and the
   words lead back to the chat. Where the strip cannot be seen (a form, the
   keyboard) the conversation ends and says why. A form an answer prepared ends it
-  too.
+  too, and so does a page of the website: the answer is heard to its end.
+- **An answer that prepared something brings the chat back**, for its card and
+  «Запази» are there. A page the same answer asks for is then a button in the chat.
+- A lost signal does not end it while the chat asks whether the voice is on; the
+  server's «no» does. Turning «Диктуване с глас» off ends it with the tap.
 - **Beside VoiceOver** the microphone waits until VoiceOver has finished, and a
   short tone says that it is open. If VoiceOver moves or an announcement ends
   meanwhile, the recording is thrown away, a lower tone says so, and «Микрофон»

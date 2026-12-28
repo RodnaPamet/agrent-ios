@@ -14,6 +14,9 @@ struct ConversationDriver: ViewModifier {
     let page: @MainActor () -> AssistantPageContext?
     /// Opens the page an answer asked for with the chat closed.
     var openPage: @MainActor (AssistantScreenTarget) -> Void = { _ in }
+    /// Brings the closed chat back, for what an answer prepared: its card and
+    /// «Запази» are nowhere else.
+    var showChat: @MainActor () -> Void = {}
 
     @State private var speaker = AnswerSpeaker.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -28,7 +31,10 @@ struct ConversationDriver: ViewModifier {
             }
             .onChange(of: store.asking) { _, asking in
                 guard isActive else { return }
-                if asking { conversation.forgetWhy() } else { conversation.answerCame(store) }
+                guard !asking else { return conversation.forgetWhy() }
+                let needsChat = conversation.needsChat(store)
+                conversation.answerCame(store)
+                if needsChat { showChat() }
             }
             .onChange(of: speaker.speaking) { before, now in
                 if isActive, before != nil, now == nil { conversation.stoppedSpeaking() }
@@ -79,9 +85,11 @@ extension AppRouter {
 
     /// The page an answer asked for with the chat closed. The website's pages and
     /// an expense open over the chat, so it comes back for them and opens them
-    /// itself.
-    func openFromConversation(_ target: AssistantScreenTarget, store: AssistantStore) {
-        let isWeb = target.web.flatMap { FarmWebAddress.page($0, farm: FarmPath.openSlug) } != nil
+    /// itself. An answer that prepared something opens none: its card is in the
+    /// chat, which comes back for it, and the page is a button there.
+    func openFromConversation(_ target: AssistantScreenTarget, store: AssistantStore, farm: String? = FarmPath.openSlug) {
+        guard !store.hasPrepared else { return store.pageTaken() }
+        let isWeb = target.web.flatMap { FarmWebAddress.page($0, farm: farm) } != nil
         if isWeb { return openForFile() }
         guard target.unavailable(for: .current(self)) == nil, let opening = target.opening else { return store.pageTaken() }
         if case .cost = opening { return openForFile() }

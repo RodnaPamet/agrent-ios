@@ -166,6 +166,9 @@ final class AssistantStore {
         return open
     }
 
+    /// The newest answer came with something to save.
+    var hasPrepared: Bool { turns.last?.prepared.isEmpty == false }
+
     /// That page is opened, or cannot be: not tried a second time.
     func pageTaken() {
         if let last = turns.last { openedPages.insert(last.id) }

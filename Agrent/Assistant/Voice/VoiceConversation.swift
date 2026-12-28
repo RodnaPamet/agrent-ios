@@ -42,7 +42,7 @@ final class VoiceConversation {
     private(set) var ended: String?
     /// The agreement to the AI voice stands before the first one.
     var asking = false
-    /// It goes on over a page: the chat has closed, or the page covers it.
+    /// It goes on over a page: the chat has closed for it.
     private(set) var outside = false
     /// The chat is up, whatever covers it.
     private(set) var chatIsUp = false
@@ -58,6 +58,8 @@ final class VoiceConversation {
     @ObservationIgnored private let keepsAwake: @MainActor (Bool) -> Void
     @ObservationIgnored private let voiceOver: @MainActor () -> Bool
     @ObservationIgnored private let tone: @MainActor (ListeningTone) async -> Void
+    /// Gives the phone's sound back: music the microphone stopped goes on.
+    @ObservationIgnored private let release: @MainActor () -> Void
     /// Until when VoiceOver is taken to be talking.
     @ObservationIgnored private var voiceOverUntil = Date.distantPast
     /// The microphone is on its way to being open.
@@ -77,6 +79,9 @@ final class VoiceConversation {
          breath: Duration = .milliseconds(300),
          voiceOver: @escaping @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning },
          tone: @escaping @MainActor (ListeningTone) async -> Void = { await $0.play() },
+         release: @escaping @MainActor () -> Void = {
+             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+         },
          keepsAwake: @escaping @MainActor (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }) {
         let dictation = dictation ?? VoiceDictation()
         self.dictation = dictation
@@ -86,6 +91,7 @@ final class VoiceConversation {
         self.keepsAwake = keepsAwake
         self.voiceOver = voiceOver
         self.tone = tone
+        self.release = release
         dictation.nobodySpoke = { [weak self] in self?.end(VoiceText.endedInSilence) }
         let center = NotificationCenter.default
         watch = Watch([
@@ -100,6 +106,10 @@ final class VoiceConversation {
             },
             center.addObserver(forName: VoiceNoteRecorder.begins, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.end(VoiceText.endedByVoiceNote) }
+            },
+            // The person's own doing, so no reason is given.
+            center.addObserver(forName: VoiceConsent.withdrawn, object: self.consent, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.end() }
             },
             center.addObserver(forName: UIAccessibility.elementFocusedNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.voiceOverMoved() }
@@ -172,6 +182,8 @@ final class VoiceConversation {
         ended = why
         dictation.cancel()
         speaker.stop()
+        // After both: a session in use is not let go.
+        release()
     }
 
     private func shut() {
@@ -195,6 +207,13 @@ final class VoiceConversation {
         guard on else { return }
         shut()
         dictation.cancel()
+        if speaker.speaking == nil { release() }
+    }
+
+    /// The server has answered whether the voice is on, or could not be asked:
+    /// then nothing has changed (`VoiceDictation.check`).
+    func voiceChecked() {
+        if on, !Self.isOffered(dictation: dictation) { end(VoiceText.endedSwitchedOff) }
     }
 
     /// Another question, or the chat was reopened: it is old news.
@@ -217,8 +236,9 @@ final class VoiceConversation {
         if !forPage { end() }
     }
 
-    /// A page over the chat that carries the conversation's strip.
-    func covered(byPage: Bool) { if chatIsUp { outside = byPage && on } }
+    /// The answer prepared something, and what is said of it («докоснете „Запази“»)
+    /// is true only in the chat, which is closed.
+    func needsChat(_ store: AssistantStore) -> Bool { on && !chatIsUp && store.hasPrepared }
 
     /// Why it ended, or why what was said was not sent, for the strip.
     var trouble: String? { on ? nil : ended ?? dictation.trouble }
@@ -260,6 +280,7 @@ final class VoiceConversation {
         // Refused by the phone, or something stands in the way: said there, so
         // nothing of it is cleared here.
         shut()
+        release()
         if outside, dictation.trouble == nil { ended = VoiceText.noConversation }
     }
 

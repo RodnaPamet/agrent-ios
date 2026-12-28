@@ -50,7 +50,7 @@ final class ConversationCallTests: XCTestCase {
         XCTAssertFalse(talk.on)
         XCTAssertEqual(talk.ended, VoiceText.noConversation)
         for sentence in [VoiceText.noConversation, VoiceText.endedUnseen, VoiceText.endedWithWordsKept, VoiceText.notListening,
-                         VoiceText.endedByVoiceNote, AssistantText.notForYou,
+                         VoiceText.endedByVoiceNote, VoiceText.endedSwitchedOff, AssistantText.notForYou,
                          AssistantText.noConnection, AttachmentText.noConnection] {
             XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
         }
