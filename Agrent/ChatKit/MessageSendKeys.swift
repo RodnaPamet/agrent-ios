@@ -65,6 +65,13 @@ struct MessageSendKeys: Equatable, Sendable {
         pending = nil
     }
 
+    /// What is being sent is no longer the same message though its text is:
+    /// the message it answers changed. Under the old key the server would
+    /// give back the first one, with the first quote.
+    mutating func changed() {
+        pending = nil
+    }
+
     /// Whether a retry of this exact send would reuse a key. For tests and for
     /// a screen that wants to say «опитайте отново» rather than «изпрати».
     func isPending(threadID: String, text: String) -> Bool {

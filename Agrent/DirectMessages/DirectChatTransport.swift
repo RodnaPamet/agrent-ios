@@ -29,8 +29,9 @@ struct DirectChatTransport: ChatTransport {
     }
 
     /// NOT FIRED against production — see `ChatEngine.send`.
-    func send(text: String, idempotencyKey: MessageSendKey) async throws -> DirectSent {
-        try await DirectMessagesAPI.send(conversationID, text: text, key: idempotencyKey, farmSlug: farmSlug)
+    func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> DirectSent {
+        try await DirectMessagesAPI.send(conversationID, text: text, replyTo: replyTo, key: idempotencyKey,
+                                         farmSlug: farmSlug)
     }
 
     /// NOT FIRED against production — see `ChatEngine.sendPhoto`.

@@ -1212,6 +1212,8 @@ enum UserMessage {
         "DM_REACTION_REQUIRED": "Изберете реакция.",
         "DM_REACTION_LIMIT": "Достигнахте максималния брой реакции към това съобщение.",
         "DM_REACTION_TOO_LONG": "Това не е реакция.",
+        "DM_REPLY_TARGET_NOT_FOUND": "Това съобщение не е в този разговор и не може да бъде цитирано.",
+        "DM_LINK_URL_INVALID": "Тази връзка не може да бъде прочетена. Връзката трябва да започва с https://.",
         "DM_REQUEST_AWAITING_REPLY": "Можете да изпратите едно съобщение, докато заявката бъде приета.",
         "DM_REQUEST_NOT_ACCEPTED": "Тази заявка още не е приета.",
         "DM_REQUEST_ALREADY_ANSWERED": "На тази заявка вече е отговорено.",

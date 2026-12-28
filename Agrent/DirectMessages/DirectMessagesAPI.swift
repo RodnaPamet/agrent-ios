@@ -9,7 +9,8 @@ import Foundation
 ///
 /// Owner, 2026-11-13: the conversations sit in «Съобщения» beside Борса's,
 /// newest first, one list; the first version was text, mark read, and accept
-/// or decline a request. Photos and reactions since agri-saas #3859. Retract is still not
+/// or decline a request. Photos, reactions, edits, quotes and link cards since
+/// agri-saas #3859. Retract is still not
 /// offered.
 ///
 /// ── NOT FIRED ──
@@ -81,9 +82,11 @@ enum DirectMessagesAPI {
 
     /// The key travels in the BODY here, not a header: a repeat with it
     /// returns the first attempt's message with `deduplicated: true`.
-    static func send(_ id: String, text: String, key: MessageSendKey, farmSlug: String?) async throws -> DirectSent {
+    static func send(_ id: String, text: String, replyTo: String? = nil, key: MessageSendKey,
+                     farmSlug: String?) async throws -> DirectSent {
         let data = try await APIClient.shared.postReturningData(
-            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value, farmSlug: farmSlug),
+            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value, farmSlug: farmSlug,
+                                                      replyTo: replyTo),
             idempotencyKey: nil)
         UsageEvents.note(.messageSent)
         return try await APIClient.shared.decode(data, as: DirectSent.self)
@@ -118,6 +121,12 @@ enum DirectMessagesAPI {
         } else {
             _ = try await APIClient.shared.deleteReturningData(reactionsPath(messageID), body: body)
         }
+    }
+
+    /// New words for a message of mine. The server refuses anyone else's, a
+    /// removed one, and any in a conversation not accepted.
+    static func edit(_ messageID: String, text: String) async throws {
+        _ = try await APIClient.shared.patchReturningData(messagePath(messageID), body: ["body": text])
     }
 
     /// A message's photo. Straight from the network, never `ResponseCache`.
@@ -314,12 +323,36 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 let emoji: String
             }
 
-            private enum CodingKeys: String, CodingKey {
-                case id, senderUserId, body, createdAt, deletedAt, attachment, sender, reactions
+            let editedAt: Date?
+            let replyTo: Reply?
+            let linkCard: Link?
+
+            struct Reply: Decodable, Sendable {
+                let senderUserId: String
+                let body: String?
+                let deleted: Bool?
             }
 
-            func extras(me: String?) -> ChatExtras {
-                ChatExtras(hasPhoto: attachment != nil, reactions: Wire.grouped(reactions, me: me))
+            struct Link: Decodable, Sendable {
+                let url: String
+                let title: String?
+                let description: String?
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case id, senderUserId, body, createdAt, deletedAt, attachment, sender, reactions
+                case editedAt, replyTo, linkCard
+            }
+
+            func extras(me: String?, counterparty: DmPersonIdentity?) -> ChatExtras {
+                ChatExtras(
+                    hasPhoto: attachment != nil, reactions: Wire.grouped(reactions, me: me), edited: editedAt != nil,
+                    quote: replyTo.map { reply in
+                        let mine = me != nil && reply.senderUserId == me
+                        return ChatQuote(author: DirectMessage.author(mine: mine, identity: counterparty), mine: mine,
+                                         body: reply.body, deleted: reply.deleted ?? false)
+                    },
+                    link: linkCard.flatMap { ChatLinkCard(url: $0.url, title: $0.title, description: $0.description) })
             }
 
             init(from decoder: any Decoder) throws {
@@ -334,6 +367,9 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 // A shape this build cannot read costs that reaction, never the message.
                 let given = try? c.decode([Lossy<Reaction>].self, forKey: .reactions)
                 reactions = (given ?? []).compactMap(\.value)
+                editedAt = try? c.decodeIfPresent(Date.self, forKey: .editedAt)
+                replyTo = try? c.decodeIfPresent(Reply.self, forKey: .replyTo)
+                linkCard = try? c.decodeIfPresent(Link.self, forKey: .linkCard)
             }
         }
 
@@ -358,7 +394,7 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                                   body: $0.deletedAt == nil ? DirectMessage.words($0.body) : nil,
                                   createdAt: $0.createdAt, deleted: $0.deletedAt != nil,
                                   sender: $0.sender,
-                                  extras: $0.deletedAt == nil ? $0.extras(me: me) : ChatExtras())
+                                  extras: $0.deletedAt == nil ? $0.extras(me: me, counterparty: counterparty?.identity) : ChatExtras())
                 },
                 olderCursor: olderCursor,
                 counterpartUserID: counterpart(me: me),
@@ -424,6 +460,26 @@ struct DirectMessage: ChatMessage {
         DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true, sender: sender)
     }
 
+    /// With the new words the server took for it.
+    func edited(_ text: String) -> DirectMessage {
+        var extras = self.extras
+        extras.edited = true
+        return DirectMessage(id: id, mine: mine, body: text, createdAt: createdAt, deleted: deleted,
+                             sender: sender, extras: extras)
+    }
+
+    /// Whose words a quote says it holds: what the caption over their bubble
+    /// says, by the same rules for a name (`ChatMessage.displayName`).
+    static func author(mine: Bool, identity: DmPersonIdentity?) -> String {
+        let someone = DirectMessage(id: "", mine: mine, body: nil, createdAt: .distantPast, sender: identity)
+        return someone.speaker.caption(name: someone.displayName)
+    }
+
+    /// This message, for the composer that is answering it.
+    var asQuote: ChatQuote {
+        ChatQuote(author: DirectMessage.author(mine: mine, identity: sender), mine: mine, body: body, deleted: deleted)
+    }
+
     /// A live message's words, or nil for a photo sent without any.
     static func words(_ body: String?) -> String? { body.flatMap { $0.isEmpty ? nil : $0 } }
 }
@@ -436,11 +492,18 @@ struct SendDirectMessage: Encodable, Equatable, Sendable {
     /// The farm the person writes as (agri-saas #3772). Left out when there
     /// is none, which an older server never sees and a newer one accepts.
     let tenantSlug: String?
+    /// The message it answers.
+    let replyToMessageId: String?
+    /// An address in the words, for the server to fetch and make a card of.
+    /// Worked out from the words alone, so a retry carries the same one.
+    let linkUrl: String?
 
-    init(body: String, idempotencyKey: String, farmSlug: String? = nil) {
+    init(body: String, idempotencyKey: String, farmSlug: String? = nil, replyTo: String? = nil) {
         self.body = body
         self.idempotencyKey = idempotencyKey
         self.tenantSlug = farmSlug.flatMap { $0.isEmpty ? nil : $0 }
+        self.replyToMessageId = replyTo
+        self.linkUrl = ChatLinkCard.address(in: body)
     }
 }
 

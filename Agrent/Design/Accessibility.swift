@@ -196,6 +196,9 @@ enum A11y {
         static let sendMessage = spokenNames("Изпрати съобщението", "Send message")
         /// The composer's photo (agri-saas #3859): add one, take it away.
         static let addPhoto = spokenNames("Добави снимка", "Снимка", "Add photo")
+        static let openLink = spokenNames("Отвори връзката", "Връзка", "Open link")
+        static let reply = spokenNames("Отговори", "Reply")
+        static let clearQuote = spokenNames("Спри отговора", "Спри", "Cancel reply")
         static let openPhoto = spokenNames("Отвори снимката", "Отвори", "Open photo")
         /// A message's ⋯. NOT «Действия», the conversation's own menu above it.
         static let messageActions = spokenNames("Действия със съобщението", "Реакция", "Message actions")

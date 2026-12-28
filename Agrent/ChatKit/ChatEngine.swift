@@ -68,6 +68,10 @@ final class ChatEngine<Transport: ChatTransport> {
     private(set) var sending = false
     private(set) var sendFailure: String?
 
+    /// The message the next send answers. Goes out with it, and is cleared
+    /// by it.
+    private(set) var replyTo: Message?
+
     /// The outcome of the person's own send, for the screen to play. Only
     /// `send()` changes it: a poll, the refetch after a write, mark-read and
     /// the other writes never do. See `WriteFeedback`.
@@ -161,6 +165,7 @@ final class ChatEngine<Transport: ChatTransport> {
         sendFailure = nil
         actionFailure = nil
         olderFailure = nil
+        replyTo = nil
         hooks.unavailable()
     }
 
@@ -245,8 +250,9 @@ final class ChatEngine<Transport: ChatTransport> {
         sendFailure = nil
         defer { sending = false }
         do {
-            let sent = try await transport.send(text: text, idempotencyKey: key)
+            let sent = try await transport.send(text: text, replyTo: replyTo?.id, idempotencyKey: key)
             sendKeys.delivered()
+            replyTo = nil
             draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
             hooks.sent(sent)
             sendFeedback.saved()
@@ -259,6 +265,14 @@ final class ChatEngine<Transport: ChatTransport> {
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
         }
+    }
+
+    /// Answer this message with the next send, or none. Not while one is on
+    /// its way: what it answers has already gone with it.
+    func reply(to message: Message?) {
+        guard !sending, message?.id != replyTo?.id else { return }
+        replyTo = message
+        sendKeys.changed()
     }
 
     /// Send a photo, with what is in the field as its caption.

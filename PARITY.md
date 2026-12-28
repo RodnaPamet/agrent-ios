@@ -2191,6 +2191,10 @@ scrolls to a new message with an animation — the app's first — and reads
   - Борса's messages have no photos on the server and are unchanged.
 - **Reactions.** 👍 ❤️ 😂 😮 😢 🙏, by a long press on the message or its «⋯» button, which VoiceOver and Voice Control reach. They show under the message; a tap on one puts mine on or takes it off. The server takes any emoji and the web offers no set, so these six are the phone's own choice; another one still shows. Only in an accepted conversation.
 
+- **Editing.** «Редактирай» on my own message with words, in the same menu; an edited one says «редактирано» after its time. No time limit, as on the server.
+- **Quotes.** «Отговори» puts the message above the field and goes with the next send. A photo cannot answer a message (the server's photo route takes no quote), so choosing one replaces the other, as on the web.
+- **Link cards.** A received card shows the page's title, first words and always its real address, and opens in the app's browser. The first `https://` address in a message goes with it as `linkUrl`, and the SERVER reads that page to make the card; the phone never does. The web shows cards but does not send `linkUrl` yet.
+
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
 - «Начало»'s news strip shows the server's ranked ten (`trends/news?sort=important`): the most important of the last 48 h, scored by a model after each twice-daily pull, within the person's topics. «Новини» stays newest-first. Before the ranked list loads, or on an older server, the strip shows the feed's newest.

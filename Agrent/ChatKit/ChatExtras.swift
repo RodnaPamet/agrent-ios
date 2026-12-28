@@ -7,6 +7,11 @@ struct ChatExtras: Equatable, Sendable {
     var hasPhoto = false
     /// In the order they were first given.
     var reactions: [ChatReaction] = []
+    /// Changed by its sender since it was sent.
+    var edited = false
+    /// The message it answers.
+    var quote: ChatQuote?
+    var link: ChatLinkCard?
 
     /// With my own `emoji` put on or taken off, as the server will answer it
     /// next — so a tap shows at once, on a message of any age: the refetch
@@ -22,6 +27,70 @@ struct ChatExtras: Equatable, Sendable {
             next.reactions.append(ChatReaction(emoji: emoji, count: 1, mine: true))
         }
         return next
+    }
+}
+
+/// The message another one answers, as the server previews it.
+struct ChatQuote: Equatable, Sendable {
+    /// Whose words they are, as a bubble's caption says: «Вие», or the name.
+    let author: String
+    let mine: Bool
+    /// Its words, or what stands for them: a photo, a removed message.
+    let text: String
+
+    init(author: String, mine: Bool, body: String?, deleted: Bool) {
+        self.author = author
+        self.mine = mine
+        text = deleted ? ChatWords.removed : (body.flatMap { $0.isEmpty ? nil : $0 } ?? ChatWords.photo)
+    }
+
+    var heading: String { mine ? "Отговор на Ваше съобщение" : "Отговор на \(author)" }
+
+    /// Read before the answer itself. Cut short: the whole message is a few
+    /// swipes up, and it may be 4000 characters.
+    var spoken: String {
+        let start = text.count > 120 ? String(text.prefix(120)) + "…" : text
+        return "\(heading): \(start)"
+    }
+}
+
+/// The page a message links to, as the server read it when it was sent.
+struct ChatLinkCard: Equatable, Sendable {
+    let url: URL
+    let title: String?
+    let description: String?
+
+    /// Nil unless the address is https, the only kind the server stores.
+    init?(url: String, title: String?, description: String?) {
+        guard let parsed = URL(string: url), parsed.scheme?.lowercased() == "https", parsed.host() != nil else { return nil }
+        self.url = parsed
+        self.title = title.flatMap { $0.isEmpty ? nil : $0 }
+        self.description = description.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Where it leads. Always shown: the title is the page's to choose, and
+    /// a page can call itself anything.
+    var host: String { url.host() ?? url.absoluteString }
+    var spoken: String { "Връзка: " + [title, host].compactMap { $0 }.joined(separator: ", ") }
+
+    /// The first https address in what is being sent, for the server to make
+    /// a card of; nil for none.
+    ///
+    /// Only what the server certainly takes (`httpsUrl()`: https, at most
+    /// 2000 long): a card is a courtesy, and an address it refused would
+    /// refuse the message with it. «agrent.bg» alone is left as words, since
+    /// guessing its scheme is not what the person wrote. Nor one that carries
+    /// a user name or a password.
+    static func address(in text: String) -> String? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let range = Range(match.range, in: text), text[range].lowercased().hasPrefix("https://"),
+                  let url = match.url, url.scheme?.lowercased() == "https", url.user() == nil, url.password() == nil,
+                  let host = url.host(), host.contains("."), url.absoluteString.utf16.count <= 2000
+            else { continue }
+            return url.absoluteString
+        }
+        return nil
     }
 }
 
@@ -69,5 +138,11 @@ enum ChatWords {
     static let removePhoto = "Махни снимката"
     static let openPhoto = "Отвори снимката"
     static let messageActions = "Действия със съобщението"
+    static let reply = "Отговори"
+    static let clearQuote = "Спри отговора"
+    static let edit = "Редактирай"
+    static let edited = "редактирано"
+    static let openLink = "Отвори връзката"
+    static let removed = "Съобщението е премахнато"
     static let photoUnreadable = "Снимката не може да бъде прочетена. Изберете друга."
 }

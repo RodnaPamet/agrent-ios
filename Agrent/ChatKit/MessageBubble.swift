@@ -33,11 +33,18 @@ struct MessageBubble: View {
     /// Puts my reaction on, or takes it off. Nil where the server has none,
     /// or the conversation takes none.
     var onReact: ((_ emoji: String) -> Void)? = nil
+    var onReply: (() -> Void)? = nil
+    /// Set by the screen only on my own words.
+    var onEdit: (() -> Void)? = nil
+    var onOpenLink: ((URL) -> Void)? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var speaker: MessageSpeaker { message.speaker }
-    private var time: String { BgDate.messageTime(message.createdAt) }
+    private var time: String {
+        let sent = BgDate.messageTime(message.createdAt)
+        return message.extras.edited && !message.isTombstone ? "\(sent), \(ChatWords.edited)" : sent
+    }
 
     var body: some View {
         VStack(alignment: speaker.isOurSide ? .trailing : .leading, spacing: 4) {
@@ -79,8 +86,17 @@ struct MessageBubble: View {
         .accessibilityLabel(MessageBubble.spoken(speaker: speaker, name: message.displayName,
                                                  body: bodyText, time: time))
         .accessibilityActions {
+            if let onReply {
+                Button(ChatWords.reply, action: onReply)
+            }
+            if let onEdit {
+                Button(ChatWords.edit, action: onEdit)
+            }
             if showsPhoto, let onOpenPhoto {
                 Button(ChatWords.openPhoto, action: onOpenPhoto)
+            }
+            if let link, let onOpenLink {
+                Button(ChatWords.openLink) { onOpenLink(link.url) }
             }
             if mayRetract {
                 Button("Премахни", action: onRetract)
@@ -112,11 +128,29 @@ struct MessageBubble: View {
                 }
             }
         }
+        if let onReply {
+            Button(action: onReply) {
+                Label(ChatWords.reply, systemImage: "arrowshape.turn.up.left")
+            }
+            .accessibilityInputLabels(A11y.Spoken.reply)
+        }
+        if let onEdit {
+            Button(action: onEdit) {
+                Label(ChatWords.edit, systemImage: "pencil")
+            }
+            .accessibilityInputLabels(A11y.Spoken.edit)
+        }
         if showsPhoto, let onOpenPhoto {
             Button(action: onOpenPhoto) {
                 Label(ChatWords.openPhoto, systemImage: "photo")
             }
             .accessibilityInputLabels(A11y.Spoken.openPhoto)
+        }
+        if let link, let onOpenLink {
+            Button { onOpenLink(link.url) } label: {
+                Label(ChatWords.openLink, systemImage: "safari")
+            }
+            .accessibilityInputLabels(A11y.Spoken.openLink)
         }
         // «Премахни» only on MY OWN still-present messages (never a
         // colleague's: the server checks the person since #1323).
@@ -156,12 +190,14 @@ struct MessageBubble: View {
     private var bodyText: String { MessageBubble.spokenBody(message) }
 
     private var showsPhoto: Bool { message.extras.hasPhoto && !message.isTombstone }
+    private var link: ChatLinkCard? { message.isTombstone ? nil : message.extras.link }
 
-    /// What the message is, in words: its text, or that it is a photo, or
-    /// both. The photo first, as it is drawn.
+    /// What the message is, in words: what it answers, that it is a photo,
+    /// its text, where its link leads — in the order they are drawn.
     nonisolated static func spokenBody(_ message: any ChatMessage) -> String {
-        if message.isTombstone { return "Съобщението е премахнато" }
-        return [message.extras.hasPhoto ? ChatWords.photo : nil, message.body]
+        if message.isTombstone { return ChatWords.removed }
+        let extras = message.extras
+        return [extras.quote?.spoken, extras.hasPhoto ? ChatWords.photo : nil, message.body, extras.link?.spoken]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -214,7 +250,7 @@ struct MessageBubble: View {
         if message.isTombstone {
             // Keeps its place, says what happened, and is plainly not text
             // anybody wrote: italic, secondary, no fill.
-            Text("Съобщението е премахнато")
+            Text(ChatWords.removed)
                 .italic()
                 .foregroundStyle(Palette.secondaryText)
                 .padding(.horizontal, 12)
@@ -222,12 +258,14 @@ struct MessageBubble: View {
                 .overlay { shape.strokeBorder(Palette.secondaryText.opacity(0.5), lineWidth: 1) }
         } else {
             VStack(alignment: .leading, spacing: 0) {
+                if let quote = message.extras.quote { quoted(quote) }
                 if showsPhoto, let photos {
                     ChatPhotoThumbnail(messageID: message.id, photos: photos, open: { onOpenPhoto?() })
                         .padding(4)
                 }
                 // A photo alone has no words, and no empty line for them.
                 if message.body != nil || !showsPhoto { words }
+                if let link { card(link) }
             }
             .background(fill, in: shape)
             .overlay {
@@ -236,6 +274,46 @@ struct MessageBubble: View {
                 }
             }
         }
+    }
+
+    /// The message this one answers, over the answer: whose, and how it starts.
+    private func quoted(_ quote: ChatQuote) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: quote.author).font(.caption.weight(.semibold))
+            Text(verbatim: quote.text).font(.caption).lineLimit(2)
+        }
+        .foregroundStyle(ink)
+        .padding(.leading, 8)
+        .overlay(alignment: .leading) { Capsule().fill(ink).frame(width: 2) }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
+    /// The linked page: its title and first words as it gave them, and
+    /// always the address it is really at.
+    private func card(_ link: ChatLinkCard) -> some View {
+        Button { onOpenLink?(link.url) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                if let title = link.title {
+                    Text(verbatim: title).font(.footnote.weight(.semibold)).lineLimit(2)
+                }
+                if let description = link.description {
+                    Text(verbatim: description).font(.caption).lineLimit(2)
+                }
+                Label { Text(verbatim: link.host) } icon: { Image(systemName: "link") }
+                    .font(.caption)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(Palette.Field.text)
+            .padding(10)
+            .frame(minHeight: 44, alignment: .leading)
+            .background(Palette.Field.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onOpenLink == nil)
+        .padding([.horizontal, .bottom], 8)
     }
 
     /// VERBATIM. Plain text after the server's sanitiser — never markdown,

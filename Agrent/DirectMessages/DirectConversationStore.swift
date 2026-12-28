@@ -78,15 +78,11 @@ final class DirectConversationStore {
         }
     }
 
-    /// A photo needs an accepted conversation (`DM_PHOTO_NEEDS_ACCEPTED`): a
-    /// request is one message of words.
-    var mayAttach: Bool { state == .accepted }
-
     var canSend: Bool {
         // A photo needs no words, and has its own budget on the server.
         if photo != nil {
             if case .tooLong = MessageBody.validate(draft) { return false }
-            return mayAttach && !sending
+            return isAccepted && !sending
         }
         return mayCompose && ChatPolicy.canSend(
             draft: draft, sending: sending, paused: RateLimitPause.messages.isPaused, refused: false)
@@ -109,8 +105,45 @@ final class DirectConversationStore {
         }
     }
 
-    /// Reactions need an accepted conversation too (`DM_REQUEST_NOT_ACCEPTED`).
-    var mayReact: Bool { state == .accepted }
+    /// Photos, reactions, edits and quotes need an accepted conversation
+    /// (`DM_PHOTO_NEEDS_ACCEPTED`, `DM_REQUEST_NOT_ACCEPTED`): a request is
+    /// one message of words.
+    var isAccepted: Bool { state == .accepted }
+
+    /// The message the next one answers.
+    var replyTo: DirectMessage? { chat.replyTo }
+
+    /// A photo and a quote replace each other, as on the web: the photo route
+    /// takes no quote.
+    func reply(to message: DirectMessage?) {
+        guard !sending else { return }
+        chat.reply(to: message)
+        if message != nil { photo = nil }
+    }
+
+    /// My own words, still there. A photo sent without any has none to change.
+    func mayEdit(_ message: DirectMessage) -> Bool {
+        isAccepted && message.mine && !message.isTombstone && message.body != nil
+    }
+
+    /// Nil when the server took the new words, else what to say in the sheet.
+    ///
+    /// Not through `chat.act`, whose failure line is under the sheet. NOT
+    /// FIRED against production: the other person sees it.
+    func edit(_ message: DirectMessage, to text: String) async -> String? {
+        do {
+            try await DirectMessagesAPI.edit(message.id, text: text)
+        } catch {
+            // The same words again are the same edit, so this one IS safe.
+            if ChatPolicy.outcomeUnknown(error) {
+                return "Не е ясно дали промяната е запазена. Запазете я отново."
+            }
+            return ChatPolicy.failure("Промяната не е запазена.", error)
+        }
+        chat.update(message.id) { $0.edited(text) }
+        Task { await chat.refresh() }
+        return nil
+    }
 
     /// Puts my `emoji` on this message, or takes it off if it is there.
     ///
@@ -134,6 +167,7 @@ final class DirectConversationStore {
 
     func attach(_ photo: ChatPhotoDraft) {
         photoFailure = nil
+        chat.reply(to: nil)
         self.photo = photo
     }
 

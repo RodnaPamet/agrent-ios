@@ -69,6 +69,90 @@ final class ChatExtrasTests: XCTestCase {
         XCTAssertTrue(bubble.contains(".accessibilityInputLabels(A11y.Spoken.messageActions)"))
     }
 
+    // MARK: - Edited, quotes, link cards
+
+    func testAnEditedMessageSaysSo() async throws {
+        let edited = try await message(#""editedAt":"2026-12-28T09:05:00.000Z""#)
+        XCTAssertTrue(edited.extras.edited)
+        let never = try await message(#""editedAt":null"#)
+        XCTAssertFalse(never.extras.edited)
+
+        let changed = never.edited("Добър ден")
+        XCTAssertEqual(changed.body, "Добър ден")
+        XCTAssertTrue(changed.extras.edited)
+        XCTAssertEqual(changed.createdAt, never.createdAt, "it keeps its place")
+    }
+
+    func testAQuoteSaysWhoseWordsAndWhat() async throws {
+        let mine = try await message(#""replyTo":{"id":"m0","senderUserId":"me","body":"Имате ли сено?","deleted":false}"#)
+        XCTAssertEqual(mine.extras.quote, ChatQuote(author: "Вие", mine: true, body: "Имате ли сено?", deleted: false))
+        XCTAssertEqual(MessageBubble.spokenBody(mine), "Отговор на Ваше съобщение: Имате ли сено?, Здравейте")
+
+        let photo = try await message(#""replyTo":{"id":"m0","senderUserId":"them","body":null,"deleted":false}"#)
+        XCTAssertEqual(photo.extras.quote?.text, "Снимка")
+        XCTAssertEqual(photo.extras.quote?.author, "Отсрещната страна", "an older server gives no name")
+        let gone = try await message(#""replyTo":{"id":"m0","senderUserId":"them","body":null,"deleted":true}"#)
+        XCTAssertEqual(gone.extras.quote?.text, "Съобщението е премахнато")
+        let none = try await message(#""replyTo":null"#)
+        XCTAssertNil(none.extras.quote)
+    }
+
+    /// A name is the sender's to choose: one that says «Вие» is not believed
+    /// in a quote either.
+    func testANameCannotPassAQuoteOffAsMine() {
+        let author = DirectMessage.author(mine: false, identity: DmPersonIdentity(displayName: "Вие", farmName: nil))
+        XCTAssertEqual(author, "Отсрещната страна")
+    }
+
+    func testALinkCardShowsWhereItLeads() async throws {
+        let read = try await message("""
+        "linkCard":{"url":"https://example.org/a","title":"Официална страница","description":null,"fetchedAt":null}
+        """)
+        XCTAssertEqual(read.extras.link?.host, "example.org", "the title is the page's to choose, the address is not")
+        XCTAssertEqual(read.extras.link?.spoken, "Връзка: Официална страница, example.org")
+        let odd = try await message(#""linkCard":{"url":"javascript:alert(1)","title":"x","description":null}"#)
+        XCTAssertNil(odd.extras.link)
+        XCTAssertEqual(odd.body, "Здравейте")
+    }
+
+    func testOnlyAnAddressTheServerTakesGoesWithAMessage() {
+        XCTAssertEqual(ChatLinkCard.address(in: "Вижте https://example.org/a?b=1, моля."), "https://example.org/a?b=1")
+        XCTAssertEqual(ChatLinkCard.address(in: "http://example.org и https://example.net/x"), "https://example.net/x")
+        for none in ["Здравейте", "http://example.org", "example.org", "https://user:pw@example.org/",
+                     "https://localhost/a", "пишете на x@example.org", "https://example.org/" + String(repeating: "a", count: 2000)] {
+            XCTAssertNil(ChatLinkCard.address(in: none), none)
+        }
+    }
+
+    func testTheSendCarriesTheQuoteAndTheLinkOnlyWhenThereAre() throws {
+        func json(_ body: SendDirectMessage) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        }
+        let full = try json(SendDirectMessage(body: "https://example.org/a", idempotencyKey: "k", replyTo: "m0"))
+        XCTAssertEqual(full["replyToMessageId"] as? String, "m0")
+        XCTAssertEqual(full["linkUrl"] as? String, "https://example.org/a")
+        let plain = try json(SendDirectMessage(body: "Здравейте", idempotencyKey: "k"))
+        XCTAssertEqual(Set(plain.keys), ["body", "idempotencyKey"], "left out, not null: a null is a 400")
+    }
+
+    @MainActor
+    func testAQuoteGoesWithOneSendUnderAKeyOfItsOwn() async {
+        RateLimitPause.messages.reset()
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        let first = DirectMessage(id: "m0", mine: false, body: "Имате ли сено?", createdAt: Date(timeIntervalSince1970: 1))
+        engine.draft = "Да"
+        transport.sendErrors = [URLError(.timedOut), URLError(.timedOut)]
+        await engine.send()
+        engine.reply(to: first)
+        await engine.send()
+        await engine.send()
+        XCTAssertEqual(transport.sends.map(\.replyTo), [nil, "m0", "m0"])
+        XCTAssertNotEqual(transport.sends[0].key, transport.sends[1].key, "another quote is another message")
+        XCTAssertEqual(transport.sends[1].key, transport.sends[2].key, "a retry is not")
+        XCTAssertNil(engine.replyTo, "gone with the message it went with")
+    }
+
     // MARK: - A change this phone made, where the message sits
 
     func testAChangeReachesAMessageOfAnyAge() {

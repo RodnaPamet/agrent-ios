@@ -19,6 +19,8 @@ struct DirectConversationView: View {
     @State private var confirmingDecline = false
     @State private var reporting: ReportSubject?
     @State private var openPhoto: ChatPhotoSubject?
+    @State private var openLink: InAppPage?
+    @State private var editing: DirectMessage?
     @State private var confirmingBlock = false
     @State private var flags = FeatureFlags.shared
 
@@ -53,6 +55,10 @@ struct DirectConversationView: View {
         .personBlockConfirmation(isPresented: $confirmingBlock, userID: blockable)
         .sheet(item: $reporting, content: ReportSheet.init)
         .sheet(item: $openPhoto) { ChatPhotoViewer(subject: $0, photos: store.photos) }
+        .sheet(item: $openLink) { InAppBrowser(url: $0.url).ignoresSafeArea() }
+        .sheet(item: $editing) { message in
+            ChatEditSheet(original: message.body ?? "") { await store.edit(message, to: $0) }
+        }
         .writeFeedback(store.sendFeedback)
         .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
         .onChange(of: store.sendFeedback) { _, feedback in prepared?.heard(feedback) }
@@ -122,20 +128,7 @@ struct DirectConversationView: View {
                         .padding(.top, 24)
                     }
                     ForEach(store.messages) { message in
-                        // No «Премахни» in the first version (owner, 2026-11-13).
-                        // «Сигнализирай» on the other person's live messages.
-                        MessageBubble(
-                            message: message, mayRetract: false, onRetract: {},
-                            onReport: message.mine || message.deleted
-                                ? nil : { reporting = .directMessage(message.id) },
-                            photos: store.photos,
-                            onOpenPhoto: {
-                                openPhoto = ChatPhotoSubject(
-                                    id: message.id, from: message.speaker.caption(name: message.displayName))
-                            },
-                            onReact: store.mayReact
-                                ? { emoji in Task { await store.react(to: message, with: emoji) } } : nil)
-                            .id(message.id)
+                        bubble(message).id(message.id)
                     }
                     notice
                     Color.clear.frame(height: 0).id(Self.end)
@@ -151,6 +144,36 @@ struct DirectConversationView: View {
             }
             .onChange(of: store.state) { scrollToEnd(proxy, animated: true) }
         }
+    }
+
+    /// No «Премахни» in the first version (owner, 2026-11-13).
+    /// «Сигнализирай» on the other person's live messages. Each action is
+    /// worked out before the view: nil is what hides it.
+    private func bubble(_ message: DirectMessage) -> some View {
+        let open = store.isAccepted && !message.deleted
+        let report: (() -> Void)? = message.mine || message.deleted
+            ? nil : { reporting = .directMessage(message.id) }
+        let react: ((String) -> Void)? = open
+            ? { emoji in Task { await store.react(to: message, with: emoji) } } : nil
+        let answer: (() -> Void)? = open ? { reply(to: message) } : nil
+        let edit: (() -> Void)? = store.mayEdit(message) ? { editing = message } : nil
+        return MessageBubble(
+            message: message, mayRetract: false, onRetract: {}, onReport: report,
+            photos: store.photos,
+            onOpenPhoto: {
+                openPhoto = ChatPhotoSubject(
+                    id: message.id, from: message.speaker.caption(name: message.displayName))
+            },
+            onReact: react, onReply: answer, onEdit: edit,
+            onOpenLink: { openLink = InAppPage(url: $0) })
+    }
+
+    /// Said, because the quote appears above the field, away from the
+    /// message VoiceOver is on.
+    private func reply(to message: DirectMessage) {
+        store.reply(to: message)
+        guard let quote = store.replyTo?.asQuote else { return }
+        AccessibilityNotification.Announcement(quote.spoken).post()
     }
 
     private static let end = "direct-conversation-end"
@@ -218,6 +241,9 @@ struct DirectConversationView: View {
             if store.awaitingMyAnswer {
                 answerButtons
             } else if store.mayCompose {
+                if let quote = store.replyTo?.asQuote {
+                    ChatQuoteBar(quote: quote, disabled: store.sending) { store.reply(to: nil) }
+                }
                 if let photo = store.photo {
                     ChatPhotoPreview(photo: photo, sending: store.sending) { store.photo = nil }
                 } else if let failure = store.photoFailure {
@@ -228,7 +254,7 @@ struct DirectConversationView: View {
                 }
                 ChatComposer(draft: $store.draft, sending: store.sending, canSend: store.canSend,
                              sendFailure: store.sendFailure) {
-                    if store.mayAttach {
+                    if store.isAccepted {
                         ChatPhotoButton(disabled: store.sending, take: { store.attach($0) },
                                         refuse: { store.photoFailure = $0 })
                     }

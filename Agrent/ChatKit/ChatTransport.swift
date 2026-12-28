@@ -20,8 +20,10 @@ protocol ChatTransport: Sendable {
     func older(before cursor: String) async throws -> Page
 
     /// One send of the TRIMMED text (`MessageBody`), under the key that makes
-    /// a retry of an unknown outcome safe (`MessageSendKeys`).
-    func send(text: String, idempotencyKey: MessageSendKey) async throws -> Sent
+    /// a retry of an unknown outcome safe (`MessageSendKeys`). `replyTo` is
+    /// the id of the message it answers; always nil where the surface never
+    /// calls `ChatEngine.reply`.
+    func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> Sent
 
     /// Retract one of my own messages.
     func retract(messageID: String) async throws

@@ -11,7 +11,7 @@ struct FakeChatPage: ChatPage {
 }
 
 final class FakeChatTransport: ChatTransport, @unchecked Sendable {
-    struct Send: Equatable { let text: String; let key: MessageSendKey }
+    struct Send: Equatable { let text: String; let replyTo: String?; let key: MessageSendKey }
 
     var page = FakeChatPage(messages: [])
     var sendErrors: [Error] = []
@@ -25,8 +25,8 @@ final class FakeChatTransport: ChatTransport, @unchecked Sendable {
         return page
     }
     func older(before cursor: String) async throws -> FakeChatPage { page }
-    func send(text: String, idempotencyKey: MessageSendKey) async throws -> String {
-        sends.append(Send(text: text, key: idempotencyKey))
+    func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> String {
+        sends.append(Send(text: text, replyTo: replyTo, key: idempotencyKey))
         if !sendErrors.isEmpty { throw sendErrors.removeFirst() }
         return "m-sent"
     }

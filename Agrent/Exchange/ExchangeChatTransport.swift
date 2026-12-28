@@ -18,8 +18,9 @@ struct ExchangeChatTransport: ChatTransport {
         return try await ExchangeAPI.decodeThread(from: data)
     }
 
-    /// NOT FIRED against production — see `ChatEngine.send`.
-    func send(text: String, idempotencyKey: MessageSendKey) async throws -> ExchangeMessageSent {
+    /// NOT FIRED against production — see `ChatEngine.send`. Борса's server
+    /// has no quotes, and its screen offers none.
+    func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> ExchangeMessageSent {
         try await ExchangeAPI.sendMessage(threadID: threadID, text: text, idempotencyKey: idempotencyKey)
     }
 
