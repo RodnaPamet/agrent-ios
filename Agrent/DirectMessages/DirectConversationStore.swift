@@ -28,7 +28,7 @@ final class DirectConversationStore {
 
     /// Whether a text with no signal waits here. Not for a message the
     /// assistant prepared: its card says «Изпратено» for what has gone, and
-    /// one kept in memory has not. There it stays in the field.
+    /// one still waiting has not. There it stays in the field.
     @ObservationIgnored var keepsWithoutSignal = true
 
     /// The state as last answered — the newest page, or a decision the
@@ -38,9 +38,14 @@ final class DirectConversationStore {
     /// The app's messages without signal; this conversation's are `waiting`.
     @ObservationIgnored private let queue: WaitingMessages
 
-    init(conversationID: String, me: String? = CurrentUserStore.shared.user?.id,
-         queue: WaitingMessages = .shared) {
+    /// The server has said that personal messages are off for this person.
+    @ObservationIgnored private let switchedOff: @MainActor () -> Bool
+
+    init(conversationID: String, title: String? = nil, me: String? = CurrentUserStore.shared.user?.id,
+         queue: WaitingMessages = .shared,
+         switchedOff: @escaping @MainActor () -> Bool = { DirectMessagesAPI.isSwitchedOff }) {
         self.queue = queue
+        self.switchedOff = switchedOff
         self.conversationID = conversationID
         let transport = DirectChatTransport(conversationID: conversationID, me: me)
         self.transport = transport
@@ -52,7 +57,8 @@ final class DirectConversationStore {
             holding: { queue.isHolding(conversationID) },
             keep: { [weak self] text, replyTo, key in
                 guard self?.keepsWithoutSignal == true else { return false }
-                queue.add(.init(conversationID: conversationID, text: text, replyTo: replyTo,
+                let name = self?.page?.counterparty?.label ?? title ?? queue.name(of: conversationID)
+                queue.add(.init(conversationID: conversationID, name: name, text: text, replyTo: replyTo,
                                 farmSlug: transport.farmSlug, key: key, writtenAt: Date()))
                 return true
             },
@@ -60,7 +66,7 @@ final class DirectConversationStore {
             unavailable: { [weak self] in
                 ExchangeUnreadStore.shared.markedRead(directID: conversationID)
                 photos.forget()
-                queue.forget(conversationID: conversationID)
+                queue.unavailable(conversationID)
                 self?.photo = nil
             }
         )
@@ -85,6 +91,20 @@ final class DirectConversationStore {
 
     /// Written here with no signal, and not sent yet.
     var waiting: [WaitingMessages.Entry] { queue.entries(in: conversationID) }
+    var waitingUnkept: Bool { queue.isUnkept }
+    /// The message one of them answers, if its page is loaded.
+    func answered(by entry: WaitingMessages.Entry) -> DirectMessage? {
+        messages.first { $0.id == entry.replyToID }
+    }
+
+    /// Nothing of the conversation could be read, because there is no signal,
+    /// and the server last listed it as one I may write in (#145). What I
+    /// write waits. If that has changed meanwhile, the server says so when it
+    /// goes, as it would to anyone.
+    var writesUnread: Bool {
+        conversation == nil && !unavailable && chat.loadUnanswered && keepsWithoutSignal && !switchedOff()
+            && queue.mayWrite(in: conversationID)
+    }
     func resend(_ entry: WaitingMessages.Entry) { queue.retry(entry.id) }
     func delete(_ entry: WaitingMessages.Entry) { queue.remove(entry.id) }
 
@@ -109,7 +129,8 @@ final class DirectConversationStore {
         case .accepted: true
         // One still on the phone is that one message too.
         case .request: page?.openedByMe == true && !waitingForAnswer && waiting.isEmpty
-        case .declined, nil: false
+        case .declined: false
+        case nil: writesUnread
         }
     }
 

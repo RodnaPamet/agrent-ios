@@ -327,6 +327,9 @@ Shipped and proven end to end on a device simulator (2026-09-21):
    inbox and a conversation say «Няма интернет връзка.» rather than showing
    a copy. Nor is a message queued: a line of a negotiation delivered hours
    late is not the line that was written (`PendingOperations`' header).
+   A PERSONAL message is, since #145 (owner, 2026-12-28): the person's own
+   unsent words and the names of their conversations, encrypted
+   (`MessageVault`), and nothing the other person wrote.
 4. **Every English word an operator can see comes from the server.** Measured
    2026-09-22 over every user-visible string constructor in the app: the only
    non-Cyrillic literals are `Agrent`, a `·` separator, `%` and a currency-code

@@ -102,6 +102,8 @@ final class AuthClient: NSObject {
             if tokens.suspended == true {
                 state = .suspended(erasesAt: tokens.suspendedErasesAt)
                 suspensionFromKeychain = true
+                // Again: the app may have been ended before it was done.
+                SessionReset.accountSuspended()
             } else {
                 state = Self.held(tokens) ?? .signedIn
                 // The app may have been ended before `stateAfterSignIn` said so.
@@ -651,6 +653,7 @@ final class AuthClient: NSObject {
         guard let next = Self.stateOnSuspension(state, tokens: TokenStore.load()) else { return }
         if case .suspended = state {} else {
             suspensionNotice = nil
+            SessionReset.accountSuspended()
             Log.auth.info("account suspended; showing the suspended screen")
         }
         state = next

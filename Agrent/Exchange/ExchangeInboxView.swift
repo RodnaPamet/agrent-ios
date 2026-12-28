@@ -18,6 +18,9 @@ struct ExchangeInboxView: View {
     var showListings: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
+    /// What of mine is still on the phone, and whom I can write to with no
+    /// signal (#145).
+    @State private var waiting = WaitingMessages.shared
 
     var body: some View {
         // A container that outlives the switch below, so the first load
@@ -44,9 +47,19 @@ struct ExchangeInboxView: View {
             ProgressView("Зареждане…").frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .failed(let message):
-            ErrorState(message: message) { await store.load() }
+            let kept = waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
+            if kept.isEmpty {
+                ErrorState(message: message) { await store.load() }
+            } else {
+                List {
+                    keptSection(kept, explanation: "\(message) Можете да пишете в личен разговор. "
+                        + "Съобщението чака на телефона и тръгва само, когато има сигнал.")
+                }
+                .refreshable { await PullToRefresh.bounded { await store.load() } }
+                .pageBackground()
+            }
 
-        case .loaded(let rows, _) where rows.isEmpty && store.direct.isEmpty:
+        case .loaded(let rows, _) where rows.isEmpty && store.direct.isEmpty && unlisted.isEmpty:
             EmptyState(
                 "Няма разговори",
                 icon: "bubble.left.and.bubble.right",
@@ -63,6 +76,9 @@ struct ExchangeInboxView: View {
             // listing are several people since #1323 (`ExchangeInbox.siblings`).
             let siblings = ExchangeInbox.siblings(rows)
             List {
+                if !unlisted.isEmpty {
+                    keptSection(unlisted, explanation: nil)
+                }
                 Section {
                     // Personal conversations among them by time (#593).
                     ForEach(InboxEntry.merged(rows, store.direct)) { entry in
@@ -74,7 +90,7 @@ struct ExchangeInboxView: View {
                             }
                         case .direct(let item):
                             NavigationLink(value: AppRoute.directConversation(id: item.id, title: item.name)) {
-                                DirectInboxRow(item: item)
+                                DirectInboxRow(item: item, note: waiting.note(for: item.id))
                             }
                         }
                     }
@@ -84,6 +100,27 @@ struct ExchangeInboxView: View {
             .refreshable { await PullToRefresh.bounded { await store.load() } }
             .pageBackground()
         }
+    }
+
+    /// Something of mine waits for these, and the server does not list them:
+    /// it has not answered yet, or they are no longer available to me.
+    private var unlisted: [KeptMessages.Conversation] {
+        waiting.unlisted(besides: store.direct.map(\.id))
+    }
+
+    private func keptSection(_ kept: [KeptMessages.Conversation], explanation: String?) -> some View {
+        Section {
+            ForEach(kept) { conversation in
+                NavigationLink(value: AppRoute.directConversation(id: conversation.id, title: conversation.name)) {
+                    KeptConversationRow(conversation: conversation, note: waiting.note(for: conversation.id))
+                }
+            }
+        } header: {
+            SectionHeader("Лични разговори")
+        } footer: {
+            SectionFooter { if let explanation { Text(explanation) } }
+        }
+        .pageRow()
     }
 }
 

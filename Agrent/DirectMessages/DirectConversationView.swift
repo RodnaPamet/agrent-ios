@@ -29,8 +29,8 @@ struct DirectConversationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(conversationID: String, title: String?) {
-        _store = State(initialValue: DirectConversationStore(conversationID: conversationID))
-        self.title = DirectWords.name(title)
+        _store = State(initialValue: DirectConversationStore(conversationID: conversationID, title: title))
+        self.title = DirectWords.name(title ?? WaitingMessages.shared.name(of: conversationID))
     }
 
     var body: some View {
@@ -100,10 +100,18 @@ struct DirectConversationView: View {
     @ViewBuilder
     private var content: some View {
         if store.unavailable {
-            EmptyState(ConversationAvailability.title, icon: "lock", message: ConversationAvailability.message)
+            if store.waiting.isEmpty {
+                EmptyState(ConversationAvailability.title, icon: "lock", message: ConversationAvailability.message)
+            } else {
+                // What I wrote and did not go is still mine to discard.
+                waitingAlone(ConversationAvailability.message, icon: "lock")
+            }
         } else if store.conversation != nil {
             messageList
                 .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        } else if let failure = store.loadFailure, store.writesUnread || !store.waiting.isEmpty {
+            waitingAlone("\(failure) Съобщенията ще се покажат, когато има връзка.", icon: "wifi.slash")
+                .safeAreaInset(edge: .bottom, spacing: 0) { if store.mayCompose { footer } }
         } else if let failure = store.loadFailure {
             ErrorState(message: failure) { await store.refresh() }
         } else {
@@ -139,10 +147,7 @@ struct DirectConversationView: View {
                         }
                         .id(message.id)
                     }
-                    ForEach(store.waiting) { entry in
-                        WaitingMessageView(entry: entry, retry: { store.resend(entry) },
-                                           delete: { store.delete(entry) })
-                    }
+                    waitingMessages
                     notice
                     Color.clear.frame(height: 0).id(Self.end)
                 }
@@ -166,6 +171,34 @@ struct DirectConversationView: View {
                 }
             }
             .onChange(of: store.state) { scrollToEnd(proxy, animated: true) }
+        }
+    }
+
+    private var waitingMessages: some View {
+        ForEach(store.waiting) { entry in
+            WaitingMessageView(entry: entry, answering: store.answered(by: entry), unkept: store.waitingUnkept,
+                               retry: { store.resend(entry) }, delete: { store.delete(entry) })
+        }
+    }
+
+    /// The conversation with nothing of it to show but what I wrote and has
+    /// not gone (#145).
+    private func waitingAlone(_ why: String, icon: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                RefusalNote(text: why, icon: icon)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                waitingMessages
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+        }
+        .defaultScrollAnchor(store.unavailable ? .top : .bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: store.waiting.count) { old, new in
+            guard new > old else { return }
+            AccessibilityNotification.Announcement(ChatWords.waiting).post()
         }
     }
 

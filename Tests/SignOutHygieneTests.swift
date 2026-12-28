@@ -524,9 +524,14 @@ final class SignOutHygieneTests: XCTestCase {
         for line in written {
             XCTAssertTrue(line.hasSuffix("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"), line)
         }
-        // The one file that writes to the Keychain.
+        // And the key of the messages with no signal (#145).
+        let vault = Self.code(read("Agrent/DirectMessages/MessageVault.swift"))
+        XCTAssertTrue(vault.contains(
+            "[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"))
+        // The two files that write to the Keychain.
         let writers = appSources().filter { Self.code($0.text).contains("SecItemAdd(") }
-        XCTAssertEqual(writers.map { ($0.path as NSString).lastPathComponent }, ["TokenStore.swift"])
+        XCTAssertEqual(Set(writers.map { ($0.path as NSString).lastPathComponent }),
+                       ["TokenStore.swift", "MessageVault.swift"])
     }
 
     // MARK: - sign-out and sign-in, as written

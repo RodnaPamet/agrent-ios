@@ -159,7 +159,12 @@ final class ProfileTests: XCTestCase {
         let withQueue = SignOutConfirmation.message(unsent: true)
         XCTAssertTrue(withQueue.hasPrefix(plain))
         XCTAssertTrue(withQueue.contains("Неизпратените записи остават на телефона"))
-        for text in [plain, withQueue, ProfileView.unavailable] {
+        // Unlike the records, these do not stay (#145).
+        let withBoth = SignOutConfirmation.message(unsent: true, messages: true)
+        XCTAssertTrue(withBoth.hasPrefix(withQueue))
+        XCTAssertTrue(withBoth.contains("ще бъдат изтрити"))
+        XCTAssertFalse(SignOutConfirmation.message(unsent: false, messages: true).contains("остават на телефона"))
+        for text in [plain, withQueue, withBoth, ProfileView.unavailable] {
             XCTAssertTrue(text.hasSuffix("."), "not a full sentence: \(text)")
             XCTAssertNil(text.range(of: "[A-Za-z]", options: .regularExpression),
                          "Latin letters in Bulgarian UI text: \(text)")

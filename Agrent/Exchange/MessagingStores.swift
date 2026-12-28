@@ -202,7 +202,10 @@ final class ExchangeUnreadStore {
     /// The personal half, once the server switches it on. Its own read, so a
     /// failure on either side keeps that side's last count.
     func refreshDirect() async {
-        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else { return }
+        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else {
+            if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
+            return
+        }
         let epoch = SessionEpoch.current
         if let rows = try? await DirectMessagesAPI.inbox() { apply(direct: rows, asOf: epoch) }
     }
@@ -210,6 +213,7 @@ final class ExchangeUnreadStore {
     func apply(direct rows: [DirectInboxItem], asOf epoch: Int) {
         guard SessionEpoch.isCurrent(epoch) else { return }
         unreadDirectIDs = Set(rows.filter(\.unread).map(\.id))
+        WaitingMessages.shared.remember(rows)
     }
 
     func markedRead(directID: String) {
@@ -298,6 +302,7 @@ extension ExchangeInboxStore {
     func loadDirect() async {
         guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else {
             direct = []
+            if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
             return
         }
         let epoch = SessionEpoch.current

@@ -4,18 +4,30 @@ import SwiftUI
 /// and under it that it waits for signal, or why it did not go.
 struct WaitingMessageView: View {
     let entry: WaitingMessages.Entry
+    /// The message it answers, if the conversation has it (`Entry.message`).
+    var answering: DirectMessage?
+    /// It could not be written down (`WaitingMessages.isUnkept`).
+    var unkept = false
     let retry: () -> Void
     let delete: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            MessageBubble(message: entry.message, mayRetract: false, onRetract: {})
+            MessageBubble(message: entry.message(answering: answering), mayRetract: false, onRetract: {})
             Label(status, systemImage: failed ? "exclamationmark.circle" : "clock")
                 .font(.footnote)
                 .foregroundStyle(failed ? Palette.error : Palette.secondaryText)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
+            // Its words are not kept (`KeptMessages`), but that it answers
+            // something is the person's own doing, and goes with it.
+            if entry.replyToID != nil, entry.replyTo == nil, answering == nil {
+                note("В отговор на съобщение от разговора.")
+            }
+            if unkept {
+                note("Не можа да се запази на телефона. Ако затворите Agrent, ще се изгуби.")
+            }
             if entry.mayDelete {
                 HStack(spacing: 20) {
                     if failed {
@@ -32,6 +44,15 @@ struct WaitingMessageView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 2)
     }
 
     private var failed: Bool {

@@ -41,9 +41,13 @@ import Foundation
 ///                                      the server's word on this BUILD, which
 ///                                      the next person runs too.
 ///     · `WaitingMessages.shared`    — A's personal messages with no signal
-///                                      (agri-saas #3859). In memory only, by
-///                                      the owner's rule, so they are gone:
-///                                      never sent as B.
+///                                      (agri-saas #3859), and the names of
+///                                      A's conversations. From memory, from
+///                                      the disk and with their key (#145), so
+///                                      they are gone: never sent as B, nor
+///                                      shown. A suspension ends no session
+///                                      but erases these too
+///                                      (`accountSuspended`).
 ///     · `RateLimitPause.messages`   — A's farm's message budget. B may be on
 ///                                      another farm, and a pause that is wrong
 ///                                      for B blocks B's sends for up to a
@@ -173,6 +177,13 @@ enum SessionReset {
         cache: ResponseCache? = .shared
     ) -> Task<Void, Never> {
         endSession(clearTokens: clearTokens, identity: identity, cache: cache)
+    }
+
+    /// The server suspended the account. The session goes on, on its one
+    /// screen, but what this person had waiting to send does not stay on the
+    /// phone behind it (#145, owner, 2026-12-28).
+    static func accountSuspended() {
+        WaitingMessages.shared.reset()
     }
 
     /// Every user-data singleton back to how a fresh launch finds it.

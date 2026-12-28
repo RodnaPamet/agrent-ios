@@ -21,6 +21,14 @@ import Foundation
 enum DirectMessagesAPI {
     static let flag = "social.direct-messages"
 
+    /// The server has ANSWERED, and the flag is off. On a launch with no
+    /// signal every flag reads off because none is known; this one then keeps
+    /// its last value (#145, owner, 2026-10-20), which is that there are kept
+    /// names at all: they are written only while it is on.
+    @MainActor static var isSwitchedOff: Bool {
+        FeatureFlags.shared.isKnown && !FeatureFlags.shared.isOn(flag)
+    }
+
     /// Only the personal rows. The server's inbox also merges Борса's
     /// threads, but the phone reads those from the farm's own inbox, which
     /// carries the listing a row needs. An unknown `source` is a 400 there,

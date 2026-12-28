@@ -386,6 +386,7 @@ struct MainTabView: View {
                 LiveUpdates.shared.stop()
             }
             if phase == .active {
+                if auth.state == .signedIn { WaitingMessages.shared.resume() }
                 // Another admin may have changed the farm's logo (#802).
                 Task { await FarmLogoStore.shared.load() }
                 Task {
@@ -419,6 +420,8 @@ struct MainTabView: View {
             }
         }
         .task {
+            // Personal messages with no signal (#145), before anything waits.
+            WaitingMessages.shared.resume()
             // NOT AWAITED, and caching it was not enough.
             //
             // `/api/auth/me` was the only uncached read in the app, so on
@@ -442,6 +445,8 @@ struct MainTabView: View {
                 // The store adopts the bar itself now — see
                 // `CurrentUserStore.commit` — so a foreground refresh does too.
                 _ = await CurrentUserStore.shared.load()
+                // Once more, for a session whose person was not known yet.
+                if auth.state == .signedIn { WaitingMessages.shared.resume() }
                 // AFTER the user resolves, so a MECHANISATOR — who has no
                 // Борса — is not sent to collect a 403 for a badge.
                 await unread.refresh()

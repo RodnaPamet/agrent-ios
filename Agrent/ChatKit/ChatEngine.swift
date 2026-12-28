@@ -15,6 +15,8 @@ import Observation
 /// in memory for as long as its screen does. Another person's words must not
 /// outlive a lost phone, and the app's cache survives sign-out. Offline, a
 /// conversation is an honest «Няма интернет връзка.», not yesterday's copy.
+/// What the person themselves wrote and could not send is another matter, and
+/// not the engine's: the surface that takes it (`Hooks.keep`) says where.
 ///
 /// ── Every write is BUILT AND UNFIRED ──
 ///
@@ -60,6 +62,10 @@ final class ChatEngine<Transport: ChatTransport> {
     /// on screen: one missed request must not blank what the farmer is
     /// reading, which is what the web does.
     private(set) var loadFailure: String?
+
+    /// `loadFailure` is the network's and not an answer: the server has said
+    /// nothing about this conversation.
+    private(set) var loadUnanswered = false
 
     /// The server said this conversation is not available to this PERSON
     /// (`ChatTransport.isUnavailable`). Final for this screen — the messages
@@ -142,6 +148,7 @@ final class ChatEngine<Transport: ChatTransport> {
                 becomeUnavailable()
             } else if conversation == nil {
                 loadFailure = UserMessage.text(for: error)
+                loadUnanswered = error is URLError
             }
             return error
         }
@@ -149,6 +156,7 @@ final class ChatEngine<Transport: ChatTransport> {
         latestPage = page
         hooks.newestPage(page)
         loadFailure = nil
+        loadUnanswered = false
 
         let shouldMark: Bool
         if var current = conversation {

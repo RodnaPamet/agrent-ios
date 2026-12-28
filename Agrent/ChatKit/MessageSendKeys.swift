@@ -17,6 +17,13 @@ struct MessageSendKey: Equatable, Sendable {
         let minted = mint()
         value = minted.isEmpty ? UUID().uuidString : minted
     }
+
+    /// The key of a message kept on the phone, read back. Not a way to make
+    /// one: nil for an empty value, which no minted key is.
+    init?(kept value: String) {
+        guard !value.isEmpty else { return nil }
+        self.value = value
+    }
 }
 
 /// Which key a Send uses, across retries — what makes an UNKNOWN send

@@ -26,6 +26,7 @@ struct SignOutConfirmation: ViewModifier {
 
     @Environment(AuthClient.self) private var auth
     @State private var outbox = OutboxStore.shared
+    @State private var messages = WaitingMessages.shared
 
     func body(content: Content) -> some View {
         content.confirmationDialog(Self.title, isPresented: $isPresented, titleVisibility: .visible) {
@@ -36,7 +37,7 @@ struct SignOutConfirmation: ViewModifier {
             Button("Отказ", role: .cancel) {}
                 .accessibilityInputLabels(A11y.Spoken.cancel)
         } message: {
-            Text(Self.message(unsent: !outbox.pending.isEmpty))
+            Text(Self.message(unsent: !outbox.pending.isEmpty, messages: !messages.entries.isEmpty))
         }
     }
 
@@ -50,11 +51,18 @@ struct SignOutConfirmation: ViewModifier {
     /// that leaving throws them away — so when there are any, the question
     /// says they are safe. "Come back", not "will be sent": a refused item is
     /// parked too, and it will not be sent.
-    static func message(unsent: Bool) -> String {
-        let base = "За да продължите, ще трябва да влезете отново."
-        guard unsent else { return base }
-        return base + " Неизпратените записи остават на телефона и ще бъдат тук, "
-            + "когато влезете отново."
+    ///
+    /// Personal messages still waiting are the opposite: they are erased
+    /// (#145), and this is the last moment at which that can be said.
+    static func message(unsent: Bool, messages: Bool = false) -> String {
+        var text = "За да продължите, ще трябва да влезете отново."
+        if unsent {
+            text += " Неизпратените записи остават на телефона и ще бъдат тук, когато влезете отново."
+        }
+        if messages {
+            text += " Личните съобщения, които още не са изпратени, ще бъдат изтрити."
+        }
+        return text
     }
 }
 
