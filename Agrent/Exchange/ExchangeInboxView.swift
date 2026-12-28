@@ -62,6 +62,7 @@ struct ExchangeInboxView: View {
                 return "\($0) Можете да пишете в личен разговор. "
                     + "Съобщението чака на телефона и тръгва само, когато има сигнал."
             } ?? "Зареждане…")
+            .pageRow()
         }
         .refreshable { await PullToRefresh.bounded { await store.load() } }
         .pageBackground()
@@ -94,7 +95,7 @@ struct ExchangeInboxView: View {
             let siblings = ExchangeInbox.siblings(rows)
             List {
                 if !unlisted.isEmpty {
-                    keptSection(unlisted, explanation: nil)
+                    keptSection(unlisted, explanation: nil).pageRow()
                 }
                 Section {
                     // Personal conversations among them by time (#593).
@@ -142,7 +143,6 @@ struct ExchangeInboxView: View {
         } footer: {
             SectionFooter { if let explanation { Text(explanation) } }
         }
-        .pageRow()
     }
 }
 
