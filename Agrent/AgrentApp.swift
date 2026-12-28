@@ -320,6 +320,9 @@ struct MainTabView: View {
         }) { _ in
             AssistantSheet(store: assistant, context: nil, open: { prepared in
                 pendingEntry = prepared
+                // Before the sheet goes, so nothing under it reads as seen
+                // between the two.
+                router.recordFormIsUp = true
                 router.fileSheet = nil
             }, incoming: incoming, call: call)
         }
@@ -328,6 +331,7 @@ struct MainTabView: View {
                                onSaved: { assistant.markSaved(entry.id) },
                                onWaiting: { assistant.markWaiting(entry.id) })
         }
+        .onChange(of: pendingEntry != nil || entry != nil) { _, up in router.recordFormIsUp = up }
         .alert(AttachmentText.fileFromElsewhere, isPresented: $noPlaceForFile) {
             Button("Затвори", role: .cancel) {}
         } message: {

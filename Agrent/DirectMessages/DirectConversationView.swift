@@ -27,6 +27,8 @@ struct DirectConversationView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BottomChrome.self) private var chrome: BottomChrome?
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(\.routedSurface) private var surface
     @Environment(\.preparedMessage) private var prepared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -108,11 +110,11 @@ struct DirectConversationView: View {
         }
     }
 
-    /// One of this screen's own sheets, or the assistant, hides the messages
-    /// (`ChatEngine.covered`).
+    /// One of this screen's own sheets, the assistant, or a sheet of the
+    /// app's over the bar hides the messages (`ChatEngine.covered`).
     private var covered: Bool {
         reporting != nil || openPhoto != nil || openLink != nil || editing != nil || choosingPhoto
-            || chrome?.isCovered == true
+            || chrome?.isCovered == true || router?.covers(surface) == true
     }
 
     /// Who this is with: the server's name for them once the page is read

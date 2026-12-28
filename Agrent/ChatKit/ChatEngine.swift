@@ -76,7 +76,13 @@ final class ChatEngine<Transport: ChatTransport> {
     /// not read it.
     private(set) var unavailable = false
 
-    var draft = ""
+    var draft = "" {
+        didSet {
+            // Emptied: what is typed next is another message, though it may
+            // be the same word.
+            if case .empty = MessageBody.validate(draft) { nextIsAnotherMessage() }
+        }
+    }
     private(set) var sending = false
     private(set) var sendFailure: String?
 
@@ -98,6 +104,14 @@ final class ChatEngine<Transport: ChatTransport> {
     private(set) var olderFailure: String?
 
     @ObservationIgnored private var sendKeys = MessageSendKeys()
+    /// The key of a send whose answer was lost, until it is known.
+    @ObservationIgnored private var unanswered: MessageSendKey?
+    /// My messages a poll brought while a send was on its way: it may be one
+    /// of them, if its answer is then lost.
+    @ObservationIgnored private var cameWhileSending: [Message] = []
+    /// Texts the server answered for and no page has shown yet. One that
+    /// shows up is that send, not another whose answer was lost.
+    @ObservationIgnored private var toAppear: [String] = []
     @ObservationIgnored private var readMarking = ReadMarking()
 
     /// On screen and the app active: a `run()` is going. A refetch that
@@ -179,6 +193,8 @@ final class ChatEngine<Transport: ChatTransport> {
         if var current = conversation {
             let arrival = current.mergeNewest(page)
             conversation = current
+            let mine = arrival.new.filter { $0.mine && !isExpected($0) }
+            if sending { cameWhileSending += mine } else { settle(mine) }
             if !isVisible, arrival.fromSomeoneElse { missed = true }
             shouldMark = readMarking.shouldMark(fromSomeoneElse: arrival.fromSomeoneElse || missed, visible: isVisible)
             if shouldMark { missed = false }
@@ -293,6 +309,7 @@ final class ChatEngine<Transport: ChatTransport> {
         if kept(text, under: key) { return }
         sending = true
         sendFailure = nil
+        cameWhileSending = []
         defer { sending = false }
         do {
             let sent = try await transport.send(text: text, replyTo: replyTo?.id, idempotencyKey: key)
@@ -301,14 +318,22 @@ final class ChatEngine<Transport: ChatTransport> {
             draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
             hooks.sent(sent)
             sendFeedback.saved()
+            if !cameWhileSending.contains(where: { $0.body == text }) { toAppear.append(text) }
             await refresh()
         } catch {
+            if ChatPolicy.mayHaveArrived(error) {
+                unanswered = key
+                // A poll had it before the wait ran out: it went.
+                if settle(cameWhileSending) { return sendFeedback.saved() }
+            }
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
             if RateLimitPause.messages.absorb(error) { return }
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
+            // The field was emptied meanwhile, and the key with it.
+            if sendKeys.text(for: key) == nil { nextIsAnotherMessage() }
         }
     }
 
@@ -325,19 +350,47 @@ final class ChatEngine<Transport: ChatTransport> {
         return true
     }
 
+    /// The message whose answer was lost is in the conversation after all, so
+    /// it is finished as its 201 would have: the field too, because its text
+    /// left there would go out again, now under a new key.
+    ///
+    /// Only by a message that has just arrived: the same word said last week
+    /// proves nothing. One whose text the server changed is not recognised, and keeps
+    /// its key, which is the safe side.
+    @discardableResult
+    private func settle(_ new: [Message]) -> Bool {
+        guard let lost = unanswered, let text = sendKeys.text(for: lost),
+              new.contains(where: { $0.body == text }) else { return false }
+        unanswered = nil
+        sendKeys.delivered()
+        replyTo = nil
+        sendFailure = nil
+        draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+        return true
+    }
+
+    /// A send already answered for, showing up now.
+    private func isExpected(_ message: Message) -> Bool {
+        guard let index = toAppear.firstIndex(where: { $0 == message.body }) else { return false }
+        toAppear.remove(at: index)
+        return true
+    }
+
     /// Answer this message with the next send, or none. Not while one is on
     /// its way: what it answers has already gone with it.
     func reply(to message: Message?) {
         guard !sending, message?.id != replyTo?.id else { return }
         replyTo = message
-        sendKeys.changed()
         nextIsAnotherMessage()
     }
 
     /// What goes next is not the message whose answer was lost, by its quote
-    /// or its photo. So the line under the field may no longer say that
+    /// or its photo, or because the field was emptied. So it gets a key of its
+    /// own — under the old one the server would answer it as a repeat and
+    /// store nothing — and the line under the field may no longer say that
     /// sending again is safe: that held for the same message only.
     func nextIsAnotherMessage() {
+        sendKeys.changed()
         if sendFailure == ChatPolicy.sendUnknown { sendFailure = ChatPolicy.earlierUnknown }
     }
 
@@ -362,6 +415,7 @@ final class ChatEngine<Transport: ChatTransport> {
         case .sendable(let text): caption = text
         case .tooLong: return
         }
+        nextIsAnotherMessage()
         sending = true
         sendFailure = nil
         defer { sending = false }

@@ -72,12 +72,16 @@ struct MessageSendKeys: Equatable, Sendable {
         pending = nil
     }
 
-    /// What is being sent is no longer the same message though its text is:
-    /// the message it answers changed. Under the old key the server would
-    /// give back the first one, with the first quote.
+    /// What is being sent is no longer the same message though its text may
+    /// be: the message it answers changed, a photo goes with it, or the field
+    /// was emptied in between. Under the old key the server would give back
+    /// the first one and store nothing.
     mutating func changed() {
         pending = nil
     }
+
+    /// The text still waiting under `key`, if it is the pending one.
+    func text(for key: MessageSendKey) -> String? { pending?.key == key ? pending?.text : nil }
 
     /// Whether a retry of this exact send would reuse a key. For tests and for
     /// a screen that wants to say «опитайте отново» rather than «изпрати».
