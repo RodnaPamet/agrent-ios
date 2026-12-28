@@ -16,6 +16,8 @@ final class FakeChatTransport: ChatTransport, @unchecked Sendable {
     var page = FakeChatPage(messages: [])
     var sendErrors: [Error] = []
     var newestError: Error?
+    /// What happens on the screen before the answer comes.
+    var whileSending: (@MainActor () async -> Void)?
     private(set) var reads = 0
     /// The newest message shown at each mark-read.
     /// Locked: a test waits for one while the engine's loop makes it.
@@ -32,6 +34,7 @@ final class FakeChatTransport: ChatTransport, @unchecked Sendable {
     func older(before cursor: String) async throws -> FakeChatPage { page }
     func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> String {
         sends.append(Send(text: text, replyTo: replyTo, key: idempotencyKey))
+        await whileSending?()
         if !sendErrors.isEmpty { throw sendErrors.removeFirst() }
         return "m-sent"
     }

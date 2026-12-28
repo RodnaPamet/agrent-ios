@@ -324,6 +324,57 @@ final class WaitingMessagesTests: XCTestCase {
         XCTAssertNotEqual(transport.sends.first?.key, transport.sends.last?.key)
     }
 
+    /// The poll had it before the wait ran out, which is the usual order.
+    func testAMessageAPollBroughtDuringTheSendIsSent() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        await engine.refresh()
+        transport.sendErrors = [URLError(.timedOut)]
+        transport.whileSending = {
+            transport.page.messages = [DirectMessage(id: "m1", mine: true, body: "Добре",
+                                                     createdAt: Date(timeIntervalSince1970: 1))]
+            await engine.refresh()
+        }
+        engine.draft = "Добре"
+        await engine.send()
+        XCTAssertEqual(engine.draft, "")
+        XCTAssertNil(engine.sendFailure)
+        XCTAssertEqual(engine.sendFeedback.outcome, .saved)
+    }
+
+    /// Emptied while it was on its way: the key is gone, so no promise that
+    /// writing it again is safe.
+    func testEmptyingTheFieldDuringASendMakesNoPromise() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        transport.sendErrors = [URLError(.timedOut)]
+        transport.whileSending = { engine.draft = "" }
+        engine.draft = "Добре"
+        await engine.send()
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.earlierUnknown)
+    }
+
+    /// Two alike: the first, answered but not shown yet, is not taken for
+    /// the second, whose answer was lost.
+    func testAnAnsweredMessageIsNotTakenForALostOne() async {
+        let transport = FakeChatTransport()
+        let engine = ChatEngine(threadID: "c1", transport: transport)
+        await engine.refresh()
+        transport.newestError = URLError(.timedOut)
+        engine.draft = "Да"
+        await engine.send()
+        XCTAssertEqual(engine.draft, "", "positive control: the first was answered")
+        transport.sendErrors = [URLError(.timedOut)]
+        engine.draft = "Да"
+        await engine.send()
+        transport.newestError = nil
+        transport.page.messages = [DirectMessage(id: "m1", mine: true, body: "Да",
+                                                 createdAt: Date(timeIntervalSince1970: 1))]
+        await engine.refresh()
+        XCTAssertEqual(engine.draft, "Да", "the second is not lost without a word")
+        XCTAssertEqual(engine.sendFailure, ChatPolicy.sendUnknown)
+    }
+
     /// Борса keeps nothing: the text stays in the field, as before.
     func testASurfaceThatKeepsNothingIsUnchanged() async {
         let transport = FakeChatTransport()

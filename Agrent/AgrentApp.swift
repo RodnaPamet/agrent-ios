@@ -320,6 +320,9 @@ struct MainTabView: View {
         }) { _ in
             AssistantSheet(store: assistant, context: nil, open: { prepared in
                 pendingEntry = prepared
+                // Before the sheet goes, so nothing under it reads as seen
+                // between the two.
+                router.recordFormIsUp = true
                 router.fileSheet = nil
             }, incoming: incoming, call: call)
         }

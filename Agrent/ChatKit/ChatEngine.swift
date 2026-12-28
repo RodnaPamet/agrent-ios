@@ -102,6 +102,12 @@ final class ChatEngine<Transport: ChatTransport> {
     @ObservationIgnored private var sendKeys = MessageSendKeys()
     /// The key of a send whose answer was lost, until it is known.
     @ObservationIgnored private var unanswered: MessageSendKey?
+    /// My messages a poll brought while a send was on its way: it may be one
+    /// of them, if its answer is then lost.
+    @ObservationIgnored private var cameWhileSending: [Message] = []
+    /// Texts the server answered for and no page has shown yet. One that
+    /// shows up is that send, not another whose answer was lost.
+    @ObservationIgnored private var toAppear: [String] = []
     @ObservationIgnored private var readMarking = ReadMarking()
 
     /// On screen and the app active: a `run()` is going. A refetch that
@@ -181,7 +187,8 @@ final class ChatEngine<Transport: ChatTransport> {
         if var current = conversation {
             let arrival = current.mergeNewest(page)
             conversation = current
-            settle(arrival.new)
+            let mine = arrival.new.filter { $0.mine && !isExpected($0) }
+            if sending { cameWhileSending += mine } else { settle(mine) }
             if !isVisible, arrival.fromSomeoneElse { missed = true }
             shouldMark = readMarking.shouldMark(fromSomeoneElse: arrival.fromSomeoneElse || missed, visible: isVisible)
             if shouldMark { missed = false }
@@ -295,6 +302,7 @@ final class ChatEngine<Transport: ChatTransport> {
         if hooks.holding(), kept(text, under: key) { return }
         sending = true
         sendFailure = nil
+        cameWhileSending = []
         defer { sending = false }
         do {
             let sent = try await transport.send(text: text, replyTo: replyTo?.id, idempotencyKey: key)
@@ -303,16 +311,23 @@ final class ChatEngine<Transport: ChatTransport> {
             draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
             hooks.sent(sent)
             sendFeedback.saved()
+            if !cameWhileSending.contains(where: { $0.body == text }) { toAppear.append(text) }
             await refresh()
         } catch {
             if let url = error as? URLError, WriteOutcome.neverSent(url), kept(text, under: key) { return }
+            if ChatPolicy.mayHaveArrived(error) {
+                unanswered = key
+                // A poll had it before the wait ran out: it went.
+                if settle(cameWhileSending) { return sendFeedback.saved() }
+            }
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
-            if ChatPolicy.mayHaveArrived(error) { unanswered = key }
             if RateLimitPause.messages.absorb(error) { return }
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
+            // The field was emptied meanwhile, and the key with it.
+            if sendKeys.text(for: key) == nil { nextIsAnotherMessage() }
         }
     }
 
@@ -334,17 +349,25 @@ final class ChatEngine<Transport: ChatTransport> {
     /// left there would go out again, now under a new key.
     ///
     /// Only by a message that has just arrived: the same word said last week
-    /// proves nothing. Not while a send is on its way, which has its own
-    /// answer. One whose text the server changed is not recognised, and keeps
+    /// proves nothing. One whose text the server changed is not recognised, and keeps
     /// its key, which is the safe side.
-    private func settle(_ new: [Message]) {
-        guard !sending, let lost = unanswered, let text = sendKeys.text(for: lost),
-              new.contains(where: { $0.mine && $0.body == text }) else { return }
+    @discardableResult
+    private func settle(_ new: [Message]) -> Bool {
+        guard let lost = unanswered, let text = sendKeys.text(for: lost),
+              new.contains(where: { $0.body == text }) else { return false }
         unanswered = nil
         sendKeys.delivered()
         replyTo = nil
         sendFailure = nil
         draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+        return true
+    }
+
+    /// A send already answered for, showing up now.
+    private func isExpected(_ message: Message) -> Bool {
+        guard let index = toAppear.firstIndex(where: { $0 == message.body }) else { return false }
+        toAppear.remove(at: index)
+        return true
     }
 
     /// Answer this message with the next send, or none. Not while one is on
