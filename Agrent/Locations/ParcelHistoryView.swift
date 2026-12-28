@@ -601,7 +601,7 @@ struct ParcelHistoryView: View {
     /// words.
     @ViewBuilder
     private func riskDetails(_ reading: ParcelRisk, _ freshness: Freshness?) -> some View {
-        if AssistantAPI.isOffered {
+        if AssistantAPI.analysesRisk {
             Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
                 riskReading(reading, freshness)
             }
@@ -641,7 +641,7 @@ struct ParcelHistoryView: View {
             .buttonStyle(.borderless)
             .accessibilityInputLabels(A11y.spokenNames("Прагове", "Вредители", "Thresholds"))
         }
-        if AssistantAPI.isOffered {
+        if AssistantAPI.analysesRisk {
             Button { analysing = RiskQuestion(text: question(reading, freshness)) } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "sparkles")

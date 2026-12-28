@@ -149,6 +149,15 @@ final class MechanisatorHomeTests: XCTestCase {
         XCTAssertEqual(ordered.map(\.parcel.name), ["Нива 2", "Нива 10", "Бахча", "Ливада"])
     }
 
+    /// Opened for «днес», the screen says these are all of them — over tasks,
+    /// not over an empty list or one that was not read (#915).
+    func testItSaysTheseAreAllOnlyOverTasks() {
+        XCTAssertTrue(MechanisatorHomeView.saysAll(askedForSome: true, current: 3))
+        XCTAssertFalse(MechanisatorHomeView.saysAll(askedForSome: true, current: 0))
+        XCTAssertFalse(MechanisatorHomeView.saysAll(askedForSome: true, current: nil))
+        XCTAssertFalse(MechanisatorHomeView.saysAll(askedForSome: false, current: 3))
+    }
+
     // MARK: - The root
 
     /// The root draws this screen for an operator and the tabs for everyone

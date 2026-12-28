@@ -127,6 +127,49 @@ final class AssistantDestinationTests: XCTestCase {
         }
     }
 
+    /// Everything the server may answer a mechanisator with opens on their one
+    /// screen (#915), and what it may not does not.
+    func testAMechanisatorsPagesOpenOnTheirOneScreen() {
+        let router = AppRouter(bar: [MechanisatorHomeView.surface])
+        let worker = AssistantReader(isOperator: true, onOneScreen: true,
+                                     surfaces: AssistantReader.current(router).surfaces)
+        XCTAssertEqual(worker.surfaces, [.tasks, .farmRisk])
+        for destination in [AssistantDestination.tasks, .task, .map, .block, .parcel, .risk, .profile] {
+            XCTAssertNil(destination.unavailable(for: worker), destination.rawValue)
+        }
+        for destination in [AssistantDestination.stock, .costs, .trends, .exchange, .library, .members, .diary] {
+            XCTAssertNotNil(destination.unavailable(for: worker), destination.rawValue)
+        }
+        XCTAssertEqual(AssistantDestination.map.opening(id: nil, name: nil, onOneScreen: true),
+                       .surface(MechanisatorHomeView.surface))
+        XCTAssertEqual(AssistantDestination.map.opening(id: nil, name: nil, onOneScreen: false), .surface(.locations))
+    }
+
+    /// Their one screen filters by nothing, and the answer says so (#915).
+    func testAFilterIsSaidToBeLeftOutOnTheirOneScreen() {
+        let late = AssistantScreenTarget(destination: .tasks, label: "Задачи", params: ["due": "overdue"])
+        XCTAssertFalse(ScreenAsk.leavesOut(late))
+        XCTAssertTrue(ScreenAsk.leavesOut(late, onOneScreen: true))
+        XCTAssertFalse(ScreenAsk.leavesOut(AssistantScreenTarget(destination: .tasks, label: "Задачи"), onOneScreen: true))
+    }
+
+    /// The page asked for opens without a tap for both, a filter the one screen
+    /// lacks included; one the person cannot be shown never does.
+    func testWhichPageOpensByItself() {
+        let worker = AssistantReader(isOperator: true, onOneScreen: true, surfaces: [.tasks, .farmRisk])
+        let owner = AssistantReader(isAdmin: true, surfaces: Set(AppSurface.allCases))
+        let today = AssistantScreenTarget(destination: .tasks, label: "Задачи", params: ["due": "today"], mode: .now)
+        let stock = AssistantScreenTarget(destination: .stock, label: "Склад", mode: .now)
+        let nameless = AssistantScreenTarget(destination: .task, label: "Задача", mode: .now)
+        for reader in [worker, owner] {
+            XCTAssertTrue(AssistantSheet.opensByItself(today, for: reader, choosingAPast: false))
+            XCTAssertFalse(AssistantSheet.opensByItself(today, for: reader, choosingAPast: true))
+            XCTAssertFalse(AssistantSheet.opensByItself(nameless, for: reader, choosingAPast: false))
+        }
+        XCTAssertFalse(AssistantSheet.opensByItself(stock, for: worker, choosingAPast: false))
+        XCTAssertTrue(AssistantSheet.opensByItself(stock, for: owner, choosingAPast: false))
+    }
+
     // MARK: - Opened once, and only by the newest answer
 
     func testThePageOpensOnce() async {

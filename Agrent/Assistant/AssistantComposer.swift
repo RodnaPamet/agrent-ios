@@ -11,7 +11,8 @@ struct AssistantComposer: View {
     let letsGo: Int
     let send: () -> Void
     let stop: () -> Void
-    let attach: AttachmentButton
+    /// nil for a mechanisator: a file becomes a record, and they write none (#915).
+    let attach: AttachmentButton?
     let dictation: VoiceDictation
     let conversation: VoiceConversation
 
@@ -30,7 +31,7 @@ struct AssistantComposer: View {
             }
             Group {
                 if conversation.on {
-                    ConversationBar(conversation: conversation, dictation: dictation, answering: answering)
+                    ConversationBar(conversation: conversation, answering: answering)
                 } else if dictation.busy { VoiceBar(dictation: dictation) } else { bar }
             }
             .padding(.horizontal, 4)
@@ -54,7 +55,8 @@ struct AssistantComposer: View {
         .padding(.bottom, 10)
         .background(Palette.Surface.page)
         .onChange(of: dictation.heard) {
-            guard let words = dictation.takeHeard(), conversation.isQuestion(words) else { return }
+            // A conversation asks for itself (`ConversationDriver`).
+            guard !conversation.on, let words = dictation.takeHeard() else { return }
             let goes = VoiceDictation.goesByItself(over: draft)
             draft = VoiceDictation.joined(draft, words)
             if goes { send() }
@@ -77,6 +79,8 @@ struct AssistantComposer: View {
                 .onChange(of: letsGo) { focused = false }
                 .padding(.vertical, 12)
                 .padding(.horizontal, typeSize.isAccessibilitySize ? 16 : 0)
+                // The paper clip is the room before the words, where there is one.
+                .padding(.leading, attach == nil && !typeSize.isAccessibilitySize ? 14 : 0)
                 .accessibilityLabel("Въпрос")
             HStack(spacing: 0) {
                 if typeSize.isAccessibilitySize {
@@ -121,7 +125,7 @@ struct AssistantComposer: View {
                 .contentShape(Rectangle())
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityHint("Агрент слуша отново след всеки отговор")
+        .accessibilityHint("Агрент слуша отново след всеки отговор. С VoiceOver говорете след сигнала.")
         .accessibilityInputLabels(A11y.spokenNames(VoiceText.converse, "Разговор", "Conversation"))
     }
 

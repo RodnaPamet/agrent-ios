@@ -102,9 +102,18 @@ final class VoiceDictation {
         }
     }
 
-    /// Asked when the conversation opens. Unknown is no microphone.
-    func check(flagOn: Bool, mayManage: Bool) async {
-        guard flagOn, let answer = try? await available() else {
+    /// Asked when the conversation opens. Unknown is no microphone, except while
+    /// somebody is talking: `talking` keeps what is there until the server itself
+    /// says that it is off, for a weak signal cut the answer off mid-sentence.
+    func check(flagOn: Bool, mayManage: Bool, talking: @MainActor () -> Bool = { false }) async {
+        let said: VoiceAPI.Availability?
+        do {
+            said = try await flagOn ? available() : nil
+        } catch {
+            if talking(), !Self.isRefusal(error) { return }
+            said = nil
+        }
+        guard let answer = said else {
             offered = false
             speaks = false
             return
@@ -113,6 +122,13 @@ final class VoiceDictation {
         farmIsOff = answer.farmIsOff
         offered = answer.available || (farmIsOff && mayManage)
         if offered || speaks { await consent.refreshIfUnknown() }
+    }
+
+    /// The server's own «not for you», and not a lost signal or a page of the
+    /// network's that was no answer at all.
+    private static func isRefusal(_ error: any Error) -> Bool {
+        if case APIClient.APIError.http(let status, _, _, _, _) = error { return status == 403 || status == 404 }
+        return false
     }
 
     /// The microphone's tap. The agreement first, and the phone's own

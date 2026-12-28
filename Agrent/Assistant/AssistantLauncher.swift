@@ -11,9 +11,12 @@ struct AssistantLauncher: View {
     /// The bar tab this stack belongs to: the page the assistant is told
     /// the person is on. nil in a sheet's stack, which sends no page.
     let surface: AppSurface?
+    /// Told when the chat or its form covers the stack.
+    let chrome: BottomChrome
     /// On a page that has no ✨ of its own — Админ, «Машини» — only the way
     /// back to the chat that opened it (#909).
     var onlyAsWayBack = false
+    var place = AssistantSpot.Place()
 
     @State private var open = false
     /// The farm's one conversation, which `MainTabView` holds beside the
@@ -21,6 +24,8 @@ struct AssistantLauncher: View {
     @Environment(AssistantStore.self) private var shared: AssistantStore?
     /// Where nothing holds one: a stack outside the app's tabs.
     @State private var own = AssistantStore()
+    /// «Разговор», which goes on over the page an answer opened (#913).
+    @Environment(VoiceConversation.self) private var talk: VoiceConversation?
     /// A prepared entry chosen in the sheet, opened in «Нов запис» once the
     /// sheet has gone.
     @State private var pending: PreparedEntry?
@@ -31,30 +36,52 @@ struct AssistantLauncher: View {
     /// Kept while the chat or its form is up: they are presented from here,
     /// and would go with the button.
     private var isShown: Bool {
-        AssistantAPI.isOffered && (!onlyAsWayBack || store.isAway || open || entry != nil)
+        talking != nil || AssistantAPI.isOffered && (!onlyAsWayBack || store.isAway || open || entry != nil)
+    }
+
+    private var talking: VoiceConversation? { talk?.showsOutside == true ? talk : nil }
+
+    private func openChat() {
+        store.cameBack()
+        open = true
+    }
+
+    private var button: some View {
+        Button(action: openChat) {
+            if store.isAway { wayBack } else { sparkles }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityInputLabels(store.isAway
+            ? A11y.spokenNames(AssistantText.backToChat, "Назад", "Разговор")
+            : A11y.spokenNames("Агрент", "Асистент", "Assistant"))
+        .accessibilityShowsLargeContentViewer {
+            Label(name, systemImage: "sparkles")
+        }
+        // Out of the way while the page scrolls down (owner,
+        // 2026-11-26), back on the way up. On the BUTTON, not the
+        // launcher: hiding removes the view, and the launcher presents
+        // the chat and the form, which must outlive a scroll.
+        .hidesWhileScrollingDown()
     }
 
     var body: some View {
         if isShown {
-            Button {
-                store.cameBack()
-                open = true
-            } label: {
-                if store.isAway { wayBack } else { sparkles }
+            ZStack(alignment: .bottomTrailing) {
+                // As large as the screen, and only what is drawn takes a finger.
+                Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+                if let talking {
+                    ConversationStrip(conversation: talking, answering: store.asking, open: openChat)
+                        .padding(.horizontal, AssistantSpot.edgeInset)
+                        .padding(.top, place.stripTop ?? 0)
+                        .padding(.bottom, place.stripTop == nil ? place.stripBottom : 0)
+                        .frame(maxHeight: .infinity, alignment: place.stripTop == nil ? .bottom : .top)
+                } else {
+                    button
+                        .padding(.trailing, place.trailing)
+                        .padding(.bottom, place.bottom)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(name)
-            .accessibilityInputLabels(store.isAway
-                ? A11y.spokenNames(AssistantText.backToChat, "Назад", "Разговор")
-                : A11y.spokenNames("Агрент", "Асистент", "Assistant"))
-            .accessibilityShowsLargeContentViewer {
-                Label(name, systemImage: "sparkles")
-            }
-            // Out of the way while the page scrolls down (owner,
-            // 2026-11-26), back on the way up. On the BUTTON, not the
-            // launcher: hiding removes the view, and the launcher presents
-            // the chat and the form, which must outlive a scroll.
-            .hidesWhileScrollingDown()
             .sheet(isPresented: $open, onDismiss: {
                 if let pending {
                     entry = pending
@@ -74,6 +101,8 @@ struct AssistantLauncher: View {
                                    onSaved: { store.markSaved(entry.id) },
                                    onWaiting: { store.markWaiting(entry.id) })
             }
+            .onChange(of: open || pending != nil || entry != nil) { _, over in chrome.isCovered = over }
+            .onDisappear { chrome.isCovered = false }
         }
     }
 
@@ -123,6 +152,10 @@ struct AssistantLauncher: View {
 final class BottomChrome {
     private var heights: [UUID: CGFloat] = [:]
 
+    /// The assistant is over this stack: a conversation under it is not
+    /// being read (`ChatEngine.covered`).
+    var isCovered = false
+
     var height: CGFloat { heights.values.reduce(0, +) }
 
     func report(_ id: UUID, _ height: CGFloat) {
@@ -165,13 +198,10 @@ extension View {
                     // it presents the chat and the form, and an `if` between
                     // two copies would drop them on every navigation.
                     //
-                    // In a row as wide as the screen, its right edge where
-                    // the disc's is: the words grow to the left.
-                    let centre = AssistantSpot.centre(under: spot.map { proxy[$0] },
-                                                      in: proxy.size, bottomChrome: chrome.height)
-                    AssistantLauncher(surface: surface, onlyAsWayBack: onlyAsWayBack)
-                        .frame(width: proxy.size.width, alignment: .trailing)
-                        .position(x: centre.x + AssistantSpot.diameter / 2 - proxy.size.width / 2, y: centre.y)
+                    // By its lower right corner: the words grow to the left.
+                    AssistantLauncher(surface: surface, chrome: chrome, onlyAsWayBack: onlyAsWayBack,
+                                      place: .init(under: spot.map { proxy[$0] }, in: proxy.size,
+                                                   bottomChrome: chrome.height))
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
             }
@@ -186,6 +216,26 @@ enum AssistantSpot {
     static let bottomGap: CGFloat = 12
     /// Below the control it is placed under.
     static let gapBelow: CGFloat = 4
+
+    /// The room around ✨ and around the conversation's strip.
+    struct Place: Equatable {
+        var trailing: CGFloat = 0
+        var bottom: CGFloat = 0
+        /// Over the row of ✨: «Назад» and «Затвори» stand at its other end.
+        var stripBottom: CGFloat = 0
+        /// Under the control a screen names, growing down from it.
+        var stripTop: CGFloat?
+
+        init() {}
+
+        init(under spot: CGRect?, in size: CGSize, bottomChrome: CGFloat) {
+            let centre = AssistantSpot.centre(under: spot, in: size, bottomChrome: bottomChrome)
+            trailing = size.width - centre.x - AssistantSpot.diameter / 2
+            bottom = size.height - centre.y - AssistantSpot.diameter / 2
+            stripBottom = bottom + AssistantSpot.diameter + 8
+            stripTop = spot == nil ? nil : centre.y - AssistantSpot.diameter / 2
+        }
+    }
 
     static func centre(under spot: CGRect?, in size: CGSize, bottomChrome: CGFloat) -> CGPoint {
         let r = diameter / 2

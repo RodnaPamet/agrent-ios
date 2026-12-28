@@ -48,6 +48,11 @@ import Observation
 /// a launch with signal — failing closed, which for a dark-launch rail is the
 /// only safe direction.
 ///
+/// ONE surface keeps its last value (#145, owner, 2026-10-20): writing a
+/// personal message, whose whole point is to work with no signal. Not here,
+/// where every other flag would come along: see
+/// `DirectMessagesAPI.isSwitchedOff`.
+///
 /// ── When a flip reaches the phone: the next return to the foreground ──
 ///
 /// `/me` is read at launch and sign-in (`CurrentUserStore.load`, memoised for

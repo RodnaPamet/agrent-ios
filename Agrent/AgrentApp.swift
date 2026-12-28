@@ -178,6 +178,8 @@ struct MainTabView: View {
     /// same reason as the router: every farm's starts empty, and nobody
     /// reads the last person's.
     @State private var assistant = AssistantStore()
+    /// «Разговор» with it (#913), which goes on over the pages it opens.
+    @State private var talk = VoiceConversation()
     /// A file sent from another app (#911).
     @State private var incoming = IncomingFiles.shared
     @State private var noPlaceForFile = false
@@ -209,9 +211,9 @@ struct MainTabView: View {
         let offer = await AssistantAPI.offerOnceKnown()
         // Another file, or another account, came meanwhile.
         guard asked != nil, incoming.waiting?.id == asked else { return }
-        if offer == .yes { return router.openForFile() }
+        if offer == .yes, !tabs.isOperator { return router.openForFile() }
         incoming.forget()
-        whyNoPlace = offer == .no ? AttachmentText.noAssistant : AttachmentText.noConnection
+        whyNoPlace = offer == .unknown ? AttachmentText.noConnection : tabs.isOperator ? AttachmentText.nothingToDo : AttachmentText.noAssistant
         noPlaceForFile = true
     }
 
@@ -317,9 +319,12 @@ struct MainTabView: View {
         .sheet(item: $router.fileSheet, onDismiss: {
             entry = pendingEntry
             pendingEntry = nil
-        }) { _ in
-            AssistantSheet(store: assistant, context: nil, open: { prepared in
+        }) { sheet in
+            AssistantSheet(store: assistant, context: sheet.page, open: { prepared in
                 pendingEntry = prepared
+                // Before the sheet goes, so nothing under it reads as seen
+                // between the two.
+                router.recordFormIsUp = true
                 router.fileSheet = nil
             }, incoming: incoming, call: call)
         }
@@ -328,6 +333,7 @@ struct MainTabView: View {
                                onSaved: { assistant.markSaved(entry.id) },
                                onWaiting: { assistant.markWaiting(entry.id) })
         }
+        .onChange(of: pendingEntry != nil || entry != nil) { _, up in router.recordFormIsUp = up }
         .alert(AttachmentText.fileFromElsewhere, isPresented: $noPlaceForFile) {
             Button("Затвори", role: .cancel) {}
         } message: {
@@ -346,8 +352,16 @@ struct MainTabView: View {
         }
         .environment(router)
         .environment(assistant)
-        // Another farm, or signed out: an answer on its way is not wanted.
-        .onDisappear { assistant.stop() }
+        .environment(talk)
+        .modifier(ConversationDriver(conversation: talk, store: assistant, page: { router.pageInSight },
+                                     openPage: { router.openFromConversation($0, store: assistant) },
+                                     showChat: { router.openForFile(from: router.pageInSight) }))
+        // Another farm, or signed out: an answer on its way is not wanted, and
+        // nobody is listened to.
+        .onDisappear {
+            assistant.stop()
+            talk.stopForGood()
+        }
         // A link to a farm's page (`/f/{handle}`) opens its screen (#536).
         // The app claims `/f/*` only once this has shipped (agri-saas, on
         // the owner's word); a link this phone has no screen for is not
@@ -358,7 +372,8 @@ struct MainTabView: View {
         // The router keeps one stack for the operator's screen, so a link
         // opens on it whatever the route's own tab would have been — and no
         // menu, so no route opens a menu screen over it.
-        .onChange(of: tabs.isOperator, initial: true) { _, isOperator in
+        .onChange(of: tabs.isOperator, initial: true) { wasOperator, isOperator in
+            assistant.roleChanged(wasOperator: wasOperator, isOperator: isOperator)
             if isOperator {
                 router.adoptBar([MechanisatorHomeView.surface])
             } else {
@@ -386,6 +401,7 @@ struct MainTabView: View {
                 LiveUpdates.shared.stop()
             }
             if phase == .active {
+                if auth.state == .signedIn { WaitingMessages.shared.resume() }
                 // Another admin may have changed the farm's logo (#802).
                 Task { await FarmLogoStore.shared.load() }
                 Task {
@@ -419,6 +435,8 @@ struct MainTabView: View {
             }
         }
         .task {
+            // Personal messages with no signal (#145), before anything waits.
+            WaitingMessages.shared.resume()
             // NOT AWAITED, and caching it was not enough.
             //
             // `/api/auth/me` was the only uncached read in the app, so on
@@ -442,6 +460,8 @@ struct MainTabView: View {
                 // The store adopts the bar itself now — see
                 // `CurrentUserStore.commit` — so a foreground refresh does too.
                 _ = await CurrentUserStore.shared.load()
+                // Once more, for a session whose person was not known yet.
+                if auth.state == .signedIn { WaitingMessages.shared.resume() }
                 // AFTER the user resolves, so a MECHANISATOR — who has no
                 // Борса — is not sent to collect a 403 for a badge.
                 await unread.refresh()

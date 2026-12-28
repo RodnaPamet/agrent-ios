@@ -86,8 +86,13 @@ struct VoiceNotice: View {
         }
     }
 
-    private var said: String? {
-        switch dictation.phase {
+    private var said: String? { dictation.trouble }
+}
+
+extension VoiceDictation {
+    /// Why nothing was written.
+    var trouble: String? {
+        switch phase {
         case .failed(let why, _): why
         case .denied: VoiceText.denied
         case .idle, .recording, .working: nil

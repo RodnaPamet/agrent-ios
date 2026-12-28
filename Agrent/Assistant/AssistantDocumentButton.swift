@@ -7,6 +7,8 @@ import SwiftUI
 /// period says so in the Дневник's own words.
 struct AssistantDocumentButton: View {
     let document: AssistantDocument
+    /// It is up over the conversation.
+    let onShown: () -> Void
     @State private var making = false
     @State private var file: URL?
     @State private var failure: String?
@@ -18,7 +20,7 @@ struct AssistantDocumentButton: View {
         .accessibilityHint(failure ?? AssistantDocumentText.hint)
         .quickLookPreview($file)
         // A pack of boundaries or a contract is not left behind.
-        .onChange(of: file) { _, now in if now == nil { ExportsAPI.removeKept() } }
+        .onChange(of: file) { _, now in if now == nil { ExportsAPI.removeKept() } else { onShown() } }
     }
 
     private func make() async {

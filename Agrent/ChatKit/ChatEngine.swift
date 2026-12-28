@@ -15,6 +15,8 @@ import Observation
 /// in memory for as long as its screen does. Another person's words must not
 /// outlive a lost phone, and the app's cache survives sign-out. Offline, a
 /// conversation is an honest «Няма интернет връзка.», not yesterday's copy.
+/// What the person themselves wrote and could not send is another matter, and
+/// not the engine's: the surface that takes it (`Hooks.keep`) says where.
 ///
 /// ── Every write is BUILT AND UNFIRED ──
 ///
@@ -34,6 +36,12 @@ final class ChatEngine<Transport: ChatTransport> {
         var newestPage: @MainActor (Transport.Page) -> Void = { _ in }
         /// A send's 201, before the refetch.
         var sent: @MainActor (Transport.Sent) -> Void = { _ in }
+        /// A text about to be sent, with what it answers and its key. True when
+        /// the surface takes it: it keeps the text, sends it itself, and says
+        /// what became of it. Asked BEFORE the first attempt, because one that
+        /// is only in this screen is lost with it, or with the app. By default
+        /// none does, and the text stays in the field until its answer.
+        var keep: @MainActor (String, Message?, MessageSendKey) -> Bool = { _, _, _ in false }
         /// A mark-read the server accepted.
         var markedRead: @MainActor () -> Void = {}
         /// The conversation turned out not to be available (`unavailable`).
@@ -54,6 +62,10 @@ final class ChatEngine<Transport: ChatTransport> {
     /// reading, which is what the web does.
     private(set) var loadFailure: String?
 
+    /// `loadFailure` is the network's and not an answer: the server has said
+    /// nothing about this conversation.
+    private(set) var loadUnanswered = false
+
     /// The server said this conversation is not available to this PERSON
     /// (`ChatTransport.isUnavailable`). Final for this screen — the messages
     /// already shown are cleared, polling stops, and the screen says so
@@ -64,9 +76,19 @@ final class ChatEngine<Transport: ChatTransport> {
     /// not read it.
     private(set) var unavailable = false
 
-    var draft = ""
+    var draft = "" {
+        didSet {
+            // Emptied: what is typed next is another message, though it may
+            // be the same word.
+            if case .empty = MessageBody.validate(draft) { nextIsAnotherMessage() }
+        }
+    }
     private(set) var sending = false
     private(set) var sendFailure: String?
+
+    /// The message the next send answers. Goes out with it, and is cleared
+    /// by it.
+    private(set) var replyTo: Message?
 
     /// The outcome of the person's own send, for the screen to play. Only
     /// `send()` changes it: a poll, the refetch after a write, mark-read and
@@ -82,6 +104,14 @@ final class ChatEngine<Transport: ChatTransport> {
     private(set) var olderFailure: String?
 
     @ObservationIgnored private var sendKeys = MessageSendKeys()
+    /// The key of a send whose answer was lost, until it is known.
+    @ObservationIgnored private var unanswered: MessageSendKey?
+    /// My messages a poll brought while a send was on its way: it may be one
+    /// of them, if its answer is then lost.
+    @ObservationIgnored private var cameWhileSending: [Message] = []
+    /// Texts the server answered for and no page has shown yet. One that
+    /// shows up is that send, not another whose answer was lost.
+    @ObservationIgnored private var toAppear: [String] = []
     @ObservationIgnored private var readMarking = ReadMarking()
 
     /// On screen and the app active: a `run()` is going. A refetch that
@@ -93,7 +123,25 @@ final class ChatEngine<Transport: ChatTransport> {
     /// flag cleared by the old loop's `defer` would say "not visible" under
     /// a loop that is.
     @ObservationIgnored private var runningLoops = 0
-    private var isVisible: Bool { runningLoops > 0 }
+    private var isVisible: Bool { runningLoops > 0 && !covered }
+
+    /// Something of the screen's own is over the conversation: a photo, a
+    /// page, a sheet, the camera. It is still polled, so it is current when
+    /// it is seen again, but nothing under a sheet has been read — and the
+    /// other person is told «Видяно» by a mark (agri-saas #3859).
+    @ObservationIgnored var covered = false
+    /// Something arrived from someone else while nobody could see it: under
+    /// a sheet, or from a read that landed as the app went away.
+    @ObservationIgnored private var missed = false
+
+    /// The conversation is on screen again: one mark for what came under it,
+    /// or the first one if it was never made. `covered` is the screen's to
+    /// clear, at once: this may run after its next sheet is already up.
+    func uncovered() async {
+        guard conversation != nil, readMarking.shouldMark(fromSomeoneElse: missed, visible: isVisible) else { return }
+        missed = false
+        await markRead()
+    }
 
     init(threadID: String, transport: Transport) {
         self.threadID = threadID
@@ -131,6 +179,7 @@ final class ChatEngine<Transport: ChatTransport> {
                 becomeUnavailable()
             } else if conversation == nil {
                 loadFailure = UserMessage.text(for: error)
+                loadUnanswered = error is URLError
             }
             return error
         }
@@ -138,12 +187,17 @@ final class ChatEngine<Transport: ChatTransport> {
         latestPage = page
         hooks.newestPage(page)
         loadFailure = nil
+        loadUnanswered = false
 
         let shouldMark: Bool
         if var current = conversation {
             let arrival = current.mergeNewest(page)
             conversation = current
-            shouldMark = readMarking.shouldMark(after: arrival, visible: isVisible)
+            let mine = arrival.new.filter { $0.mine && !isExpected($0) }
+            if sending { cameWhileSending += mine } else { settle(mine) }
+            if !isVisible, arrival.fromSomeoneElse { missed = true }
+            shouldMark = readMarking.shouldMark(fromSomeoneElse: arrival.fromSomeoneElse || missed, visible: isVisible)
+            if shouldMark { missed = false }
         } else {
             conversation = ChatConversation(page)
             shouldMark = readMarking.shouldMarkAfterFirstLoad(visible: isVisible)
@@ -161,6 +215,7 @@ final class ChatEngine<Transport: ChatTransport> {
         sendFailure = nil
         actionFailure = nil
         olderFailure = nil
+        replyTo = nil
         hooks.unavailable()
     }
 
@@ -171,6 +226,13 @@ final class ChatEngine<Transport: ChatTransport> {
         guard transport.isUnavailable(error) else { return false }
         await refresh()
         return unavailable
+    }
+
+    /// A mark the surface owes for what is already read: once a request is
+    /// accepted (agri-saas #3859). Later, when the messages are not in sight.
+    func markReadAgain() async {
+        guard isVisible else { missed = true; return }
+        await markRead()
     }
 
     /// Mark read, and the interim race rule after it.
@@ -231,33 +293,143 @@ final class ChatEngine<Transport: ChatTransport> {
     /// A 429 goes to `RateLimitPause.messages` — the FARM's budget, shared by
     /// every colleague and thread — and the composer says when from the pause
     /// itself. Nothing sends automatically when it reopens: a message is a
-    /// person's act, not the app's.
+    /// person's act, not the app's. It is different only where the surface
+    /// takes the text (`Hooks.keep`): the person has sent it, and sees that
+    /// it waits.
     ///
     /// The key lives as long as this screen. A send whose response was lost,
     /// followed by leaving the conversation and coming back, mints a new key
-    /// on the next tap — the one case this cannot replay.
+    /// on the next tap — the one case this cannot replay. A surface that takes
+    /// the text keeps its key too, and can.
     func send() async {
         guard case .sendable(let text) = MessageBody.validate(draft), !sending,
               !RateLimitPause.messages.isPaused
         else { return }
         let key = sendKeys.key(threadID: threadID, text: text)
+        if kept(text, under: key) { return }
         sending = true
         sendFailure = nil
+        cameWhileSending = []
         defer { sending = false }
         do {
-            let sent = try await transport.send(text: text, idempotencyKey: key)
+            let sent = try await transport.send(text: text, replyTo: replyTo?.id, idempotencyKey: key)
             sendKeys.delivered()
+            replyTo = nil
             draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
             hooks.sent(sent)
             sendFeedback.saved()
+            if !cameWhileSending.contains(where: { $0.body == text }) { toAppear.append(text) }
             await refresh()
         } catch {
+            if ChatPolicy.mayHaveArrived(error) {
+                unanswered = key
+                // A poll had it before the wait ran out: it went.
+                if settle(cameWhileSending) { return sendFeedback.saved() }
+            }
             // A 429 is a refusal too: the message did not go, and the
             // composer now says when it can.
             sendFeedback.refused()
             if RateLimitPause.messages.absorb(error) { return }
             if await confirmedUnavailable(after: error) { return }
             sendFailure = ChatPolicy.sendFailure(for: error)
+            // The field was emptied meanwhile, and the key with it.
+            if sendKeys.text(for: key) == nil { nextIsAnotherMessage() }
+        }
+    }
+
+    /// The surface has taken the text, key and all (`Hooks.keep`), so the
+    /// field is free. Felt as a success, as a «Готово» kept on the phone is:
+    /// what the person did is done, and the message says where it is.
+    private func kept(_ text: String, under key: MessageSendKey) -> Bool {
+        guard hooks.keep(text, replyTo, key) else { return false }
+        sendKeys.delivered()
+        replyTo = nil
+        sendFailure = nil
+        draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+        sendFeedback.saved()
+        return true
+    }
+
+    /// The message whose answer was lost is in the conversation after all, so
+    /// it is finished as its 201 would have: the field too, because its text
+    /// left there would go out again, now under a new key.
+    ///
+    /// Only by a message that has just arrived: the same word said last week
+    /// proves nothing. One whose text the server changed is not recognised, and keeps
+    /// its key, which is the safe side.
+    @discardableResult
+    private func settle(_ new: [Message]) -> Bool {
+        guard let lost = unanswered, let text = sendKeys.text(for: lost),
+              new.contains(where: { $0.body == text }) else { return false }
+        unanswered = nil
+        sendKeys.delivered()
+        replyTo = nil
+        sendFailure = nil
+        draft = ChatPolicy.draftAfterDelivery(draft, sent: text)
+        return true
+    }
+
+    /// A send already answered for, showing up now.
+    private func isExpected(_ message: Message) -> Bool {
+        guard let index = toAppear.firstIndex(where: { $0 == message.body }) else { return false }
+        toAppear.remove(at: index)
+        return true
+    }
+
+    /// Answer this message with the next send, or none. Not while one is on
+    /// its way: what it answers has already gone with it.
+    func reply(to message: Message?) {
+        guard !sending, message?.id != replyTo?.id else { return }
+        replyTo = message
+        nextIsAnotherMessage()
+    }
+
+    /// What goes next is not the message whose answer was lost, by its quote
+    /// or its photo, or because the field was emptied. So it gets a key of its
+    /// own — under the old one the server would answer it as a repeat and
+    /// store nothing — and the line under the field may no longer say that
+    /// sending again is safe: that held for the same message only.
+    func nextIsAnotherMessage() {
+        sendKeys.changed()
+        if sendFailure == ChatPolicy.sendUnknown { sendFailure = ChatPolicy.earlierUnknown }
+    }
+
+    /// Send a photo, with what is in the field as its caption.
+    ///
+    /// The write is the surface's, as only one server takes photos; what is
+    /// here is everything a send shares: one at a time, the haptic, the field
+    /// emptied, the refetch. `write` gets the caption, or nil for none.
+    ///
+    /// NO KEY, because the photo route takes none: a photo whose answer was
+    /// lost may be there already, and sending it again would show it twice.
+    /// So the conversation is read again and the line asks the person to look
+    /// first (`ChatPolicy.photoFailure`).
+    ///
+    /// Not held by `RateLimitPause.messages`, and its 429 does not close it:
+    /// photos have a budget of their own on the server.
+    func sendPhoto(_ write: (String?) async throws -> Void) async {
+        guard !sending else { return }
+        let caption: String
+        switch MessageBody.validate(draft) {
+        case .empty: caption = ""
+        case .sendable(let text): caption = text
+        case .tooLong: return
+        }
+        nextIsAnotherMessage()
+        sending = true
+        sendFailure = nil
+        defer { sending = false }
+        do {
+            try await write(caption.isEmpty ? nil : caption)
+            draft = ChatPolicy.draftAfterDelivery(draft, sent: caption)
+            sendFeedback.saved()
+            await refresh()
+        } catch {
+            sendFeedback.refused()
+            if await confirmedUnavailable(after: error) { return }
+            if ChatPolicy.mayHaveArrived(error) { await refresh() }
+            if unavailable { return }
+            sendFailure = ChatPolicy.photoFailure(for: error)
         }
     }
 
@@ -271,10 +443,19 @@ final class ChatEngine<Transport: ChatTransport> {
         }
     }
 
+    /// A change the server has accepted, shown where the message sits. For a
+    /// surface's own writes, inside `act`.
+    func update(_ messageID: String, _ change: (Message) -> Message) {
+        conversation?.update(messageID, change)
+    }
+
     /// A write that is not a send — a retract, or one of the surface's own
     /// (Борса's close and block) — one at a time, its failure said as what
     /// failed and why, and the newest page read after it.
-    func act(_ what: String, _ write: () async throws -> Void) async {
+    ///
+    /// `rereads` false leaves the reading to the caller, for a write the
+    /// person may follow with another at once.
+    func act(_ what: String, rereads: Bool = true, _ write: () async throws -> Void) async {
         guard !acting else { return }
         acting = true
         actionFailure = nil
@@ -286,6 +467,6 @@ final class ChatEngine<Transport: ChatTransport> {
             actionFailure = ChatPolicy.failure(what, error)
             return
         }
-        await refresh()
+        if rereads { await refresh() }
     }
 }

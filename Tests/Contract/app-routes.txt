@@ -22,6 +22,7 @@
 /api/account/passkeys
 /api/account/passkeys/options
 /api/account/passkeys/{passkeyId}
+/api/account/read-receipts
 /api/account/sign-in-methods
 /api/account/sign-in-methods/connect
 /api/account/sign-in-methods/connect/apple
@@ -74,10 +75,13 @@
 /api/social/conversations
 /api/social/conversations/{conversationId}
 /api/social/conversations/{conversationId}/messages
+/api/social/conversations/{conversationId}/photos
 /api/social/conversations/{conversationId}/read
 /api/social/conversations/{conversationId}/respond
 /api/social/inbox
 /api/social/messages/{messageId}
+/api/social/messages/{messageId}/photo
+/api/social/messages/{messageId}/reactions
 /api/social/profile
 /api/social/referrals
 /api/social/reports

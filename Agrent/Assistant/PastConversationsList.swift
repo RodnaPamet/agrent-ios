@@ -75,7 +75,7 @@ struct PastConversationsList: View {
                                                 isOpening: conversation.id == opening)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint(AssistantMemoryText.openHint)
+                        .accessibilityHint(AssistantMemoryText.openHint(onlyToRead: false))
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             ForgetButton {
                                 if opening == conversation.id { opening = nil }

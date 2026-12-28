@@ -40,6 +40,14 @@ import Foundation
 ///                                      Nor is `isClientTooOld` (#168): it is
 ///                                      the server's word on this BUILD, which
 ///                                      the next person runs too.
+///     · `WaitingMessages.shared`    — A's personal messages with no signal
+///                                      (agri-saas #3859), and the names of
+///                                      A's conversations. From memory, from
+///                                      the disk and with their key (#145), so
+///                                      they are gone: never sent as B, nor
+///                                      shown. A suspension ends no session
+///                                      but erases these too
+///                                      (`accountSuspended`).
 ///     · `RateLimitPause.messages`   — A's farm's message budget. B may be on
 ///                                      another farm, and a pause that is wrong
 ///                                      for B blocks B's sends for up to a
@@ -171,6 +179,22 @@ enum SessionReset {
         endSession(clearTokens: clearTokens, identity: identity, cache: cache)
     }
 
+    /// The server suspended the account. The session goes on, on its one
+    /// screen, but what this person had waiting to send does not stay on the
+    /// phone behind it (#145, owner, 2026-12-28).
+    static func accountSuspended() {
+        WaitingMessages.shared.reset()
+    }
+
+    /// The app has started with nobody signed in. A refusal clears the tokens
+    /// first, and the app may have ended before the rest was done: what that
+    /// person had waiting is then still on the phone (#145). Only when the
+    /// Keychain says that there are none (`TokenStore.isMissing`), never while
+    /// it is locked.
+    static func startedSignedOut() {
+        WaitingMessages.shared.reset()
+    }
+
     /// Every user-data singleton back to how a fresh launch finds it.
     ///
     /// THE LIST. A new `static let shared` that holds anything of a user's
@@ -191,6 +215,7 @@ enum SessionReset {
         InvoiceForms.shared.reset()
         DeliveryNote.reset()
         OutboxStore.shared.reset()
+        WaitingMessages.shared.reset()
         RateLimitPause.messages.reset()
         DashboardPreferences.shared.reset()
         // The crop a «Дом» price tile asked «Тенденции» for.

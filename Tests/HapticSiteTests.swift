@@ -230,6 +230,12 @@ final class HapticSiteTests: XCTestCase {
             // A message's send: ChatKit's engine since agrent-ios#196.
             "Agrent/ChatKit/ChatEngine.swift send saved",
             "Agrent/ChatKit/ChatEngine.swift send refused",
+            // A personal message is kept on the phone and goes from there, as a
+            // «Готово» does; never from the queue's own attempts (`WaitingMessages`).
+            "Agrent/ChatKit/ChatEngine.swift kept saved",
+            // A photo is a message too (agri-saas #3859).
+            "Agrent/ChatKit/ChatEngine.swift sendPhoto saved",
+            "Agrent/ChatKit/ChatEngine.swift sendPhoto refused",
             "Agrent/Admin/AdminStore.swift saveProfile saved",
             "Agrent/Admin/FarmProfileView.swift submit refused",
             // #138: a «Готово» that landed or was kept on the phone; a
@@ -291,6 +297,7 @@ final class HapticSiteTests: XCTestCase {
         // Whole files that are only the app's own work, or the person's tap
         // on a batch whose result the banner states row by row.
         for path in ["Agrent/Core/OutboxStore.swift", "Agrent/Core/OutboxBanner.swift",
+                     "Agrent/DirectMessages/WaitingMessages.swift",
                      "Agrent/Core/PullToRefresh.swift", "Agrent/Core/CachedResource.swift",
                      "Agrent/Core/OfflinePrefetch.swift"] {
             XCTAssertFalse(try source(path).contains("Feedback"), "\(path) plays a haptic")

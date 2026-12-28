@@ -18,6 +18,9 @@ struct ExchangeInboxView: View {
     var showListings: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
+    /// What of mine is still on the phone, and whom I can write to with no
+    /// signal (#145).
+    @State private var waiting = WaitingMessages.shared
 
     var body: some View {
         // A container that outlives the switch below, so the first load
@@ -39,6 +42,34 @@ struct ExchangeInboxView: View {
 
     @ViewBuilder
     private var content: some View {
+        let kept = waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
+        if store.state.value == nil, !kept.isEmpty {
+            keptList(kept)
+        } else {
+            listed
+        }
+    }
+
+    /// Nothing read yet, or it cannot be. ONE list for both: the store goes
+    /// back to `loading` at every poll, and a spinner in its place would take
+    /// the names, and VoiceOver's place among them, away each time.
+    private func keptList(_ kept: [KeptMessages.Conversation]) -> some View {
+        List {
+            keptSection(kept, explanation: store.state.failureText.map {
+                // Not when all that is listed is what did not go.
+                guard !DirectMessagesAPI.isSwitchedOff, kept.contains(where: { waiting.mayWrite(in: $0.id) })
+                else { return $0 }
+                return "\($0) Можете да пишете в личен разговор. "
+                    + "Съобщението чака на телефона и тръгва само, когато има сигнал."
+            } ?? "Зареждане…")
+            .pageRow()
+        }
+        .refreshable { await PullToRefresh.bounded { await store.load() } }
+        .pageBackground()
+    }
+
+    @ViewBuilder
+    private var listed: some View {
         switch store.state {
         case .loading:
             ProgressView("Зареждане…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,7 +77,7 @@ struct ExchangeInboxView: View {
         case .failed(let message):
             ErrorState(message: message) { await store.load() }
 
-        case .loaded(let rows, _) where rows.isEmpty && store.direct.isEmpty:
+        case .loaded(let rows, _) where rows.isEmpty && store.direct.isEmpty && unlisted.isEmpty:
             EmptyState(
                 "Няма разговори",
                 icon: "bubble.left.and.bubble.right",
@@ -63,6 +94,9 @@ struct ExchangeInboxView: View {
             // listing are several people since #1323 (`ExchangeInbox.siblings`).
             let siblings = ExchangeInbox.siblings(rows)
             List {
+                if !unlisted.isEmpty {
+                    keptSection(unlisted, explanation: nil).pageRow()
+                }
                 Section {
                     // Personal conversations among them by time (#593).
                     ForEach(InboxEntry.merged(rows, store.direct)) { entry in
@@ -74,7 +108,7 @@ struct ExchangeInboxView: View {
                             }
                         case .direct(let item):
                             NavigationLink(value: AppRoute.directConversation(id: item.id, title: item.name)) {
-                                DirectInboxRow(item: item)
+                                DirectInboxRow(item: item, note: waiting.note(for: item.id))
                             }
                         }
                     }
@@ -83,6 +117,31 @@ struct ExchangeInboxView: View {
             }
             .refreshable { await PullToRefresh.bounded { await store.load() } }
             .pageBackground()
+        }
+    }
+
+    /// Something of mine waits for these, and the server does not list them.
+    /// All the kept names while its list of personal conversations is still
+    /// to come: Борса's rows are read first, and «Няма разговори» between the
+    /// two would be untrue.
+    private var unlisted: [KeptMessages.Conversation] {
+        guard store.directRead else {
+            return waiting.listedUnread(switchedOff: DirectMessagesAPI.isSwitchedOff)
+        }
+        return waiting.unlisted(besides: store.direct.map(\.id))
+    }
+
+    private func keptSection(_ kept: [KeptMessages.Conversation], explanation: String?) -> some View {
+        Section {
+            ForEach(kept) { conversation in
+                NavigationLink(value: AppRoute.directConversation(id: conversation.id, title: conversation.name)) {
+                    KeptConversationRow(conversation: conversation, note: waiting.note(for: conversation.id))
+                }
+            }
+        } header: {
+            SectionHeader("Лични разговори")
+        } footer: {
+            SectionFooter { if let explanation { Text(explanation) } }
         }
     }
 }

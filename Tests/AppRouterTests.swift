@@ -193,6 +193,30 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.locations], path(.notifications))
     }
 
+    /// A conversation open on «Борса» is not being read under «Задачи», opened
+    /// over it for a notification (agri-saas #3859) — nor under the app's
+    /// other sheets. One with no tab is inside such a sheet, and is seen.
+    func testTheAppsOwnSheetsCoverATabsScreenAndNotTheirOwn() {
+        let router = router([.journal, .exchange], menu: [.tasks])
+        XCTAssertFalse(router.covers(.exchange))
+        router.open(.taskID("wi_9"))
+        XCTAssertEqual(router.menuSheet?.surface, .tasks, "positive control: it is up")
+        XCTAssertTrue(router.covers(.exchange))
+        XCTAssertFalse(router.covers(nil), "a conversation inside the sheet would never be marked read")
+        router.menuSheet = nil
+        XCTAssertFalse(router.covers(.exchange))
+
+        router.menuPage = MenuPageSheet(page: .admin)
+        XCTAssertTrue(router.covers(.exchange))
+        router.menuPage = nil
+        router.fileSheet = FileSheet(page: nil)
+        XCTAssertTrue(router.covers(.exchange))
+        router.fileSheet = nil
+        router.recordFormIsUp = true
+        XCTAssertTrue(router.covers(.exchange))
+        XCTAssertFalse(router.covers(nil))
+    }
+
     /// A menu row opens its screen in the router's sheet (#722): there a
     /// form keeps what was typed over a trip to the background. One at a
     /// time — a second row while one is up is the caller's.
@@ -283,6 +307,23 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.tab, .tasks)
         XCTAssertEqual(router.paths[.tasks], path(try task("wi_1")))
         XCTAssertNil(router.menuSheet)
+    }
+
+    /// «Риск» by name opens over their one screen (#915); a page they do not
+    /// have opens nothing, and a parcel stays on the screen with the map.
+    func testRiskOpensOverAMechanisatorsScreen() {
+        let router = router([MechanisatorHomeView.surface])
+        XCTAssertTrue(router.onOneScreen)
+        router.open(surface: .inventory)
+        XCTAssertNil(router.menuSheet)
+        router.open(surface: .farmRisk)
+        XCTAssertEqual(router.menuSheet?.surface, .farmRisk)
+        XCTAssertNil(router.menuSheet?.route)
+
+        let farmer = self.router(AppSurface.fallback, menu: [.tasks])
+        XCTAssertFalse(farmer.onOneScreen)
+        farmer.open(surface: .farmRisk)
+        XCTAssertNil(farmer.menuSheet, "switched off for the farm: neither on the bar nor in the menu")
     }
 
     // MARK: - Routes land where they can be seen (#714)

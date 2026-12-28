@@ -2182,7 +2182,28 @@ scrolls to a new message with an animation — the app's first — and reads
 - The farm the person writes as goes with opening a conversation and with every send (`tenantSlug`). It is the farm active when the screen opened, kept for the screen's life, so a retried send carries the farm it was written under. The server records it once per person per conversation and refuses a farm the person is not in: «Не сте член на това стопанство. Изберете друго стопанство и опитайте отново.»
 - An older server sends neither field. Its `title` was always the newest message's body, never a name (agri-saas `inbox.ts`), so the row is named «Лично съобщение» with that text beneath it, and bubbles are captioned «the other side». The same applies after a server rollback.
 - Blocking is unchanged: offered only once the other person has written, from the id on their message. `counterparty.userId` is null on my own request until they write, and the name shows all the same.
-- Photos: the phone does not send them yet, so the multipart `tenantSlug` is not built.
+- A photo carries it too, as the multipart field `tenantSlug`.
+
+## Photos, reactions, edits and waiting messages in a personal conversation (agri-saas #3859)
+
+- **Photos.** One per message, with or without words, only once the conversation is accepted (the server's rule). Chosen from the library or taken with the camera, turned upright, shrunk to 2000 px and sent as JPEG from the pixels alone, so no place or time leaves the phone with it. A received photo is drawn in its bubble and opens whole on a tap. Pictures are held in memory while the conversation is open and never written to disk; that is why the viewer is not Quick Look.
+  - The server's photo route takes no idempotency key, so a photo whose answer was lost is never called safe to resend: the conversation is read again and the person is asked to look first.
+  - Борса's messages have no photos on the server and are unchanged.
+- **Reactions.** 👍 ❤️ 😄 😮 😢 🙏, by a long press on the message or its «⋯» button, which VoiceOver and Voice Control reach. They show under the message; a tap on one puts mine on or takes it off. The web's six (agri-saas #3859); another one the server sends still shows. Only in an accepted conversation.
+
+- **Editing.** «Редактирай» on my own message with words, in the same menu; an edited one says «редактирано» after its time. No time limit, as on the server.
+- **Quotes.** «Отговори» puts the message above the field and goes with the next send. A photo cannot answer a message (the server's photo route takes no quote), so choosing one replaces the other, as on the web.
+- **Link cards.** A received card shows the page's title, first words and always its real address, and opens in the app's browser. The first `https://` address in a message goes with it as `linkUrl`, and the SERVER reads that page to make the card; the phone never does. The web shows cards but does not send `linkUrl` yet.
+- **«Чака сигнал»** (#145). Every text leaves the field as it is sent and stands at the end of its conversation, «Изпраща се…», then «Изпратено» until the page has it. It is written down before its first attempt, so locking the phone or leaving the conversation meanwhile loses nothing. With no signal it waits there and goes by itself when there is a network, under its first key, in the order written. It can be deleted while it waits. Once an attempt may have arrived it says «Проверява се дали е изпратено…» and cannot be deleted until that is known. A message the assistant prepared does not wait: it stays in the field, as its card must not say «Изпратено» for it. It survives leaving the conversation and closing the app; signing out erases it. One the server refuses, or five unclear answers, says why and offers «Изпрати отново» and «Изтрий»; it no longer comes back into the field. Photos, edits and reactions do not wait: a photo stays above the field to be sent again (it is held while a text sent just before it is on its way, but not behind one that waits for signal), and Борса's messages keep today's behaviour.
+  - **The exception to «messaging never touches the disk» (owner, 2026-12-28, #145; it replaces agri-saas OD7 for these two things only).** Kept: the person's own unsent personal messages, until each is sent, discarded or the person signs out, and the names of their conversations, with each one's id and whether it is their own request still unanswered (and when it was sent). Not kept: anything the other person wrote. A waiting answer keeps the id of the message it answers, not its words, and the inbox row's last line is not kept because it can be theirs.
+  - How: one file per person in Application Support, AES-GCM with a random key in the Keychain for this device only, file protection until the first unlock, out of every backup (`MessageVault`). Изход, a session the server ended, «Изтрий профила» and a suspension erase the file and the key; Изход says so first when something is waiting. A refused session clears the tokens first, so a start with none erases again; never when the Keychain is only locked. The file carries a format number: a message another version wrote and this one cannot read is carried along untouched, and a file of a later format is not written over.
+  - With no signal «Съобщения» lists the names, and a conversation opens with nothing but its field and what waits. They are the newest twenty, the server's page. A request still to be answered is not among them, nor my own unanswered one once its page has been opened on this phone, until the list shows something newer in it or it is opened again: the server's list does not tell it from an accepted conversation, so one never opened here is offered and the message then refused in words. The server's `social.direct-messages` flag keeps its last value there (owner, 2026-10-20): the names are kept only while it is on, and go when a fresh `/me` says it is off.
+  - Sent once: `sendDirectMessage` (agri-saas 9ae1340) looks up (sender, `idempotencyKey`) before any check of the conversation and answers 200 with the message it has; the pair is unique in the database and never expires. The key is in the BODY. An attempt is written down before it is made, the first included, so one cut off by the app's end comes back as «Проверява се дали е изпратено…». A 409 from that unique pair is not taken for a refusal. The route's flag check comes first, so a refusal after a lost answer is no proof that the message did not arrive: it says «Не е ясно дали съобщението е изпратено.» with the reason, the row in «Съобщения» says the same, and the button «Изтрий от телефона».
+  - A send whose answer never came (a timeout, a 5xx) is kept too, as «Проверява се…», and tried again under its key; it used to stay in the field. Борса's still does. If it did arrive, the conversation shows it twice, once as «Проверява се…», until the next attempt is answered: the page carries no key to match the two by.
+  - Refused (blocked, declined, gone, too long): shown in the conversation and on its row in «Съобщения», not tried again by itself, and can be deleted. Blocked, declined and gone say the same «Разговорът не е достъпен.» the open conversation says.
+  - Unverified: a real phone (airplane mode, restart, a locked phone).
+- **Answering from the lock screen: not built, the push cannot carry it.** The server's APNs payload is `aps.alert`, `aps.sound` and `link`. iOS offers an action only on a notification whose payload names a category (`aps.category`), and this one names none.
+- **«Видяно 14:32»**, under the newest of my messages the other person has seen, built against the contract published on agri-saas #3859 and not yet on the server: until it sends `readReceipt`, nothing shows, and until `/me` carries `readReceipts`, Профил has no switch. No reason is given when it is absent. Accepting a request marks it read once more, as the contract asks. A conversation under one of its own sheets (a photo, a page, editing, reporting, the photo picker), under the assistant, or — in a tab of the bar — under a sheet the app itself opens over the bar is read from the server but not marked until it is seen again.
 
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 
@@ -2765,13 +2786,33 @@ be read outdoors fails before any parity gap matters.
 - **What is open is sent with the question** (`OnScreen`): the task, the diary
   record or the parcel by id, a list's filters as codes. The server reads the
   record as the person; the AI provider is told only that one is open.
-- **A mechanisator has no ✨** (#915), nor the analysis under «Риск»: the
-  server refuses their role, so every answer was an error.
+- **A mechanisator has no ✨** until the server's flag for them is on (#915,
+  below), nor ever the analysis under «Риск».
 - **Not yet**: an expense, a document, a stock item and a ЕПОРД notice by id
   (no server screen for them, agri-saas #3897 follow-up); pages only the web
   has (#910); undo for a switch such as «Тема».
 - **On the server:** live since 2026-12-25 (agri-saas #3937).
 - **Unverified**: a real answer from it on a phone.
+
+### A mechanisator's assistant (2026-12-28, #915)
+
+- **Off until the owner turns on `assistant.mechanisators`** (agri-saas #4072),
+  beside `assistant.enabled`. The web never gives this role an assistant
+  (owner, 2026-12-26), so this is the phone's alone.
+- **Four things**: their own tasks, the map, risk and «Профил», in writing and
+  by voice. The server refuses the rest, whatever the phone asks.
+- **On their one screen**: «Задачи» and «Карта» both open it, «Риск» opens
+  over it. It filters by nothing, so opened for
+  «днес» it says that these are all of their tasks.
+- **A prepared comment on a task** is the only form shown. No paper clip, and a
+  file sent from another app is refused with the reason.
+- **No «Минали разговори» in the chat**: one from an earlier role is not
+  continued by the server. They stay in «Профил», to read or delete.
+  None is gone on with there either, so nothing is asked while the flag is off.
+- **A role changed while the app is open** begins a new conversation.
+- **No «Кратък анализ от Агрент» under a parcel's risk**: its question carries
+  yields and treatments.
+- **Unverified**: a real answer on a phone.
 
 ### Matched — «Склад» and a delivery by the assistant (2026-12-24, #905)
 
@@ -3027,6 +3068,23 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
   the press is the person's, as the tap is.
 - «Разговор» listens again by itself after each answer. The website has the
   microphone and no such loop.
+- **It goes on over the page an answer opens.** A strip in the place of «Назад към
+  разговора» says whether it listens, thinks or speaks; «Край» ends it, and the
+  words lead back to the chat. Where the strip cannot be seen (a form, the
+  keyboard) the conversation ends and says why. A form an answer prepared ends it
+  too, and so does a page of the website or a document: the answer is heard to
+  its end. «Прочети на глас» pressed while it listens closes the microphone.
+- **An answer that prepared something brings the chat back**, for its card and
+  «Запази» are there. A page the same answer asks for is then a button in the chat.
+- A lost signal does not end it while the chat asks whether the voice is on; the
+  server's «no» does. Turning «Диктуване с глас» off ends it with the tap.
+- **Beside VoiceOver** the microphone waits until VoiceOver has finished, and a
+  short tone says that it is open. If VoiceOver moves or an announcement ends
+  meanwhile, the recording is thrown away, a lower tone says so, and «Микрофон»
+  opens it again (or a double tap with two fingers while VoiceOver is on the strip).
+  iOS does not say when VoiceOver is talking, so the wait is by the length of what
+  it reads, and a banner it reads by itself may not be noticed. **Unverified on a
+  phone.**
 
 ### Matched — when each farm notifies the person (2026-12-26, #926)
 

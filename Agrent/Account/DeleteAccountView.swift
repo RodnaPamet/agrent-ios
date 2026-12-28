@@ -51,6 +51,7 @@ struct DeleteAccountView: View {
     @State private var confirmingSignOut = false
     @State private var handover = FarmHandoverStore()
     @State private var outbox = OutboxStore.shared
+    @State private var messages = WaitingMessages.shared
 
     private typealias Words = AccountDeletionText
 
@@ -68,6 +69,19 @@ struct DeleteAccountView: View {
             FarmHandoverSections(store: handover)
 
             UnsentWorkSection(outbox: outbox, deleting: auth.requestingDeletion)
+
+            // Not records, and in no count above (#145).
+            if messages.hasUnsent {
+                Section {
+                    Label {
+                        Text(SignOutConfirmation.messagesErased).fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Palette.warning)
+                }
+                .pageRow()
+            }
 
             Section {
                 Button(role: .destructive) {

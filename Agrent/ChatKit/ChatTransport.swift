@@ -4,9 +4,9 @@ import Foundation
 /// (agrent-ios#196). The engine is the same for every chat surface; the
 /// server's routes are not. Борса's is `ExchangeChatTransport`.
 ///
-/// Shaped by what Борса's server does, and nothing it does not: edit,
-/// reactions, typing and the rest arrive with the surface whose API has them
-/// (owner decision, 2026-10-08).
+/// Shaped by what every surface's server does. What only one has — a direct
+/// message's photo — its store writes through `ChatEngine.sendPhoto` or `act`
+/// (owner decision, 2026-10-08: each arrives with the surface whose API has it).
 protocol ChatTransport: Sendable {
     associatedtype Page: ChatPage
     /// What a 201 answers, for the surface to read (Борса: whether the send
@@ -20,8 +20,10 @@ protocol ChatTransport: Sendable {
     func older(before cursor: String) async throws -> Page
 
     /// One send of the TRIMMED text (`MessageBody`), under the key that makes
-    /// a retry of an unknown outcome safe (`MessageSendKeys`).
-    func send(text: String, idempotencyKey: MessageSendKey) async throws -> Sent
+    /// a retry of an unknown outcome safe (`MessageSendKeys`). `replyTo` is
+    /// the id of the message it answers; always nil where the surface never
+    /// calls `ChatEngine.reply`.
+    func send(text: String, replyTo: String?, idempotencyKey: MessageSendKey) async throws -> Sent
 
     /// Retract one of my own messages.
     func retract(messageID: String) async throws

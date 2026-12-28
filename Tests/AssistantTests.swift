@@ -460,7 +460,7 @@ final class AssistantTests: XCTestCase {
     // MARK: - Words
 
     func testEverySentenceIsBulgarian() {
-        var sentences = [AssistantText.intro, AssistantText.noAnswer, AssistantText.interrupted,
+        var sentences = [AssistantText.intro, AssistantText.introForOperator, AssistantText.onlyToRead, AssistantText.allOfYourTasks, AssistantText.noAnswer, AssistantText.interrupted,
                          AssistantText.switchedOff, AssistantText.writing, AssistantText.reading("list_blocks")]
         sentences += ["ASSISTANT_NO_GROUNDING", "ASSISTANT_OUT_OF_SCOPE", "ASSISTANT_HIGH_STAKES_NEEDS_SOURCE",
                       "ASSISTANT_EGRESS_BLOCKED", "ASSISTANT_INPUT_REJECTED", "SOMETHING_NEW"].map(AssistantText.refusal)
@@ -517,11 +517,27 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(chrome.height, 80, "a bar that grew is reported once, not twice")
     }
 
-    /// The server refuses a mechanisator here (#915).
-    func testAMechanisatorIsNotOfferedTheAssistant() {
-        XCTAssertTrue(AssistantAPI.offered(flag: true, isOperator: false))
-        XCTAssertFalse(AssistantAPI.offered(flag: true, isOperator: true))
-        XCTAssertFalse(AssistantAPI.offered(flag: false, isOperator: false))
+    /// The server refuses a mechanisator until their own flag is on (#915),
+    /// and that flag alone opens nothing.
+    func testAMechanisatorIsOfferedItOnlyByTheirOwnFlag() {
+        XCTAssertEqual(AssistantAPI.operatorFlag, "assistant.mechanisators")
+        XCTAssertTrue(AssistantAPI.offered(flag: true, operatorFlag: true, isOperator: true))
+        XCTAssertFalse(AssistantAPI.offered(flag: true, operatorFlag: false, isOperator: true))
+        XCTAssertFalse(AssistantAPI.offered(flag: false, operatorFlag: true, isOperator: true))
+        XCTAssertTrue(AssistantAPI.offered(flag: true, operatorFlag: false, isOperator: false))
+        XCTAssertFalse(AssistantAPI.offered(flag: false, operatorFlag: true, isOperator: false))
+    }
+
+    /// A mechanisator may save a note on a task and no other form, whatever
+    /// the answer carries (#915).
+    func testAMechanisatorIsShownOnlyTheNoteOnATask() {
+        func person(_ role: String) -> CurrentUser { CurrentUser(id: "usr_1", name: nil, email: nil, role: role) }
+        for kind in AssistantProposal.Kind.allCases {
+            let form = AssistantProposal(kind: kind.rawValue, draft: nil)
+            XCTAssertEqual(form.mayBeShown(to: person("MECHANISATOR")), kind == .taskComment, kind.rawValue)
+            XCTAssertTrue(form.mayBeShown(to: person("OWNER")), kind.rawValue)
+            XCTAssertFalse(form.mayBeShown(to: nil), "not before the person is read: \(kind.rawValue)")
+        }
     }
 
     func testTheFlagIsTheServers() {
@@ -554,5 +570,46 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(all.count, 4)
         XCTAssertEqual(AssistantWelcome.suggestions(hasCosts: false).count, 3)
         XCTAssertTrue(all.allSatisfy { $0.question.hasSuffix("?") && UserMessage.isBulgarianSentence($0.question) })
+    }
+
+    /// What stands in place of the composer. Only to read, it promises no
+    /// other way to go on, whichever farm it is from.
+    func testWhatReplacesTheComposer() {
+        XCTAssertNil(AssistantSheet.insteadOfTheComposer(otherFarm: nil, onlyToRead: false))
+        XCTAssertEqual(AssistantSheet.insteadOfTheComposer(otherFarm: "Тестово", onlyToRead: false),
+                       AssistantText.otherFarm("Тестово"))
+        for farm in [nil, "Тестово"] {
+            XCTAssertEqual(AssistantSheet.insteadOfTheComposer(otherFarm: farm, onlyToRead: true), AssistantText.onlyToRead)
+        }
+        for said in [AssistantText.onlyToRead, AssistantMemoryText.openHint(onlyToRead: true),
+                     AssistantMemoryText.conversationsNote(onlyToRead: true)] {
+            XCTAssertFalse(said.contains("продълж") || said.contains("започнете"), said)
+        }
+        XCTAssertTrue(AssistantMemoryText.openHint(onlyToRead: false).contains("продължите"), "positive control")
+        XCTAssertTrue(AssistantMemoryText.conversationsNote(onlyToRead: false).contains("продължите"), "positive control")
+    }
+
+    /// A role changed under an open app begins a new conversation, both ways;
+    /// the same role read again does not (#915).
+    func testARoleChangeBeginsANewConversation() {
+        for (was, now) in [(false, true), (true, false), (true, true), (false, false)] {
+            let store = AssistantStore(ask: { _ in AsyncThrowingStream { $0.finish() } })
+            store.draft = "Какво е спешно?"
+            store.send(context: nil)
+            XCTAssertEqual(store.turns.count, 1)
+            store.roleChanged(wasOperator: was, isOperator: now)
+            XCTAssertEqual(store.turns.isEmpty, was != now)
+        }
+    }
+
+    /// Nothing offered to a mechanisator is about what theirs does not answer
+    /// (#915).
+    func testAMechanisatorIsOfferedOnlyTheirOwnQuestions() {
+        let theirs = AssistantWelcome.suggestions(hasCosts: true, isOperator: true).map(\.question)
+        XCTAssertEqual(theirs, ["Какви задачи имам днес?", "Какво закъснява?", "Кои парцели са с повишен риск?"])
+        for word in ["разход", "цен", "склад", "дневник"] {
+            XCTAssertFalse(AssistantText.introForOperator.lowercased().contains(word), word)
+            XCTAssertTrue(AssistantText.intro.lowercased().contains(word), "positive control: \(word)")
+        }
     }
 }

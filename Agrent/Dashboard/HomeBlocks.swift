@@ -65,8 +65,12 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
         struct Item: Decodable, Equatable, Identifiable, Sendable {
             let conversationId: String
             let lastMessageAtRaw: String
-            /// The newest message's text, or nil when it was deleted.
+            /// The newest message's text. Nil when it was deleted, or is a
+            /// photo without words.
             let preview: String?
+            /// Which of the two. Nil from a server that does not say: then as
+            /// before, «Изтрито съобщение».
+            let newestDeleted: Bool?
             /// Who wrote: the same identity a direct message's sender carries
             /// (`DmPersonIdentity`, agri-saas #3772) — a name and a farm,
             /// never an id. Nil from a server before it, or one this build
@@ -78,11 +82,16 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
             /// «{name}, {farm}», whichever there is, «Потребител» for neither
             /// (as #878 names a sender); nil only when `from` is missing.
             var name: String? { from?.label }
+            var words: String {
+                preview?.recorded ?? (newestDeleted == false ? ChatWords.photo : HomeBlockWords.awaitingNoPreview)
+            }
 
-            init(conversationId: String, lastMessageAtRaw: String, preview: String?, from: DmPersonIdentity? = nil) {
+            init(conversationId: String, lastMessageAtRaw: String, preview: String?, newestDeleted: Bool? = nil,
+                 from: DmPersonIdentity? = nil) {
                 self.conversationId = conversationId
                 self.lastMessageAtRaw = lastMessageAtRaw
                 self.preview = preview
+                self.newestDeleted = newestDeleted
                 self.from = from
             }
 
@@ -91,12 +100,13 @@ struct HomeBlocks: Decodable, Equatable, Sendable {
                 conversationId = try c.decode(String.self, forKey: .conversationId)
                 lastMessageAtRaw = try c.decode(String.self, forKey: .lastMessageAtRaw)
                 preview = try c.decodeIfPresent(String.self, forKey: .preview)
+                newestDeleted = try c.decodeIfPresent(Bool.self, forKey: .newestDeleted)
                 // An odd `from` costs the name, never the row.
                 from = (try? c.decodeIfPresent(DmPersonIdentity.self, forKey: .from)) ?? nil
             }
 
             enum CodingKeys: String, CodingKey {
-                case conversationId, preview, from
+                case conversationId, preview, newestDeleted, from
                 case lastMessageAtRaw = "lastMessageAt"
             }
         }

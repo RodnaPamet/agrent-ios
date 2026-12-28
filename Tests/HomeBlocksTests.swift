@@ -32,6 +32,16 @@ final class HomeBlocksTests: XCTestCase {
         XCTAssertEqual(home.topThreads.items.first?.replyCount, 4)
     }
 
+    func testAPhotoIsNotCalledADeletedMessage() {
+        func words(_ deleted: Bool?, _ text: String? = nil) -> String {
+            HomeBlocks.AwaitingAnswer.Item(conversationId: "c", lastMessageAtRaw: "", preview: text, newestDeleted: deleted).words
+        }
+        XCTAssertEqual(words(false), ChatWords.photo)
+        XCTAssertEqual(words(true), HomeBlockWords.awaitingNoPreview)
+        XCTAssertEqual(words(nil), HomeBlockWords.awaitingNoPreview, "an older server: as before")
+        XCTAssertEqual(words(false, "Здравейте"), "Здравейте")
+    }
+
     // MARK: - Who is waiting (`from`, the DM sender's identity)
 
     /// One row per case: both names, only the person, only the farm,

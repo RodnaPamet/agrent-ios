@@ -41,7 +41,9 @@ struct ReadMarking: Equatable, Sendable {
         shouldMark(fromSomeoneElse: false, visible: visible)
     }
 
-    private mutating func shouldMark(fromSomeoneElse: Bool, visible: Bool) -> Bool {
+    /// `fromSomeoneElse` may be a message that came while the conversation
+    /// was covered (`ChatEngine.covered`), marked once it is seen again.
+    mutating func shouldMark(fromSomeoneElse: Bool, visible: Bool) -> Bool {
         guard visible else { return false }
         if !markedOnce {
             markedOnce = true

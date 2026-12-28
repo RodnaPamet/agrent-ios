@@ -17,6 +17,13 @@ struct MessageSendKey: Equatable, Sendable {
         let minted = mint()
         value = minted.isEmpty ? UUID().uuidString : minted
     }
+
+    /// The key of a message kept on the phone, read back. Not a way to make
+    /// one: nil for an empty value, which no minted key is.
+    init?(kept value: String) {
+        guard !value.isEmpty else { return nil }
+        self.value = value
+    }
 }
 
 /// Which key a Send uses, across retries — what makes an UNKNOWN send
@@ -64,6 +71,17 @@ struct MessageSendKeys: Equatable, Sendable {
     mutating func delivered() {
         pending = nil
     }
+
+    /// What is being sent is no longer the same message though its text may
+    /// be: the message it answers changed, a photo goes with it, or the field
+    /// was emptied in between. Under the old key the server would give back
+    /// the first one and store nothing.
+    mutating func changed() {
+        pending = nil
+    }
+
+    /// The text still waiting under `key`, if it is the pending one.
+    func text(for key: MessageSendKey) -> String? { pending?.key == key ? pending?.text : nil }
 
     /// Whether a retry of this exact send would reuse a key. For tests and for
     /// a screen that wants to say «опитайте отново» rather than «изпрати».

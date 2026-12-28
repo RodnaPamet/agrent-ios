@@ -112,6 +112,18 @@ final class AssistantStore {
         running = Task { await run(request, at: index) }
     }
 
+    /// What was said in a conversation (#913), asked as it was said. Words begun
+    /// by hand stay in the field.
+    func send(spoken words: String, context: AssistantPageContext?) {
+        let begun = draft
+        draft = words
+        send(context: context)
+        draft = begun
+    }
+
+    /// Said, and not asked: it stands in the field.
+    func keep(spoken words: String) { draft = VoiceDictation.joined(draft, words) }
+
     func markSaved(_ form: UUID) {
         saved.insert(form)
         waiting.remove(form)
@@ -154,6 +166,9 @@ final class AssistantStore {
         return open
     }
 
+    /// The newest answer came with something to save.
+    var hasPrepared: Bool { turns.last?.prepared.isEmpty == false }
+
     /// That page is opened, or cannot be: not tried a second time.
     func pageTaken() {
         if let last = turns.last { openedPages.insert(last.id) }
@@ -176,6 +191,13 @@ final class AssistantStore {
         conversationId = nil
         earlierLeftOut = false
         otherFarm = nil
+    }
+
+    /// The person became a mechanisator in this farm, or stopped being one,
+    /// while the app was open (#915). The server goes on with no conversation
+    /// across that, so neither does the screen.
+    func roleChanged(wasOperator: Bool, isOperator: Bool) {
+        if wasOperator != isOperator { newConversation() }
     }
 
     /// A past conversation, opened from «Минали разговори» (#525): its turns
@@ -265,6 +287,9 @@ final class AssistantStore {
             let events = try await asker(request)
             opened = true
             for try await event in events {
+                // Stopped: an event already on its way is not for these turns,
+                // which «Нов разговор» or a new role may have emptied.
+                guard !Task.isCancelled else { return }
                 switch event {
                 case .conversation(let id):
                     conversationId = id

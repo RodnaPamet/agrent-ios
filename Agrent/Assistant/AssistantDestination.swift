@@ -116,6 +116,12 @@ enum AssistantDestination: String, CaseIterable, Sendable {
         }
     }
 
+    /// The same for a mechanisator, whose whole app is one screen (#465): it
+    /// holds the farm's map and their tasks, so both words open it.
+    func opening(id: String?, name: String?, onOneScreen: Bool) -> Opening? {
+        onOneScreen && self == .map ? .surface(MechanisatorHomeView.surface) : opening(id: id, name: name)
+    }
+
     /// Why this person cannot be shown the page here, or nil when they can.
     ///
     /// The server already checked the role. The phone checks again because
@@ -141,7 +147,7 @@ enum AssistantDestination: String, CaseIterable, Sendable {
         default:
             // A surface the farm has switched off is in neither the bar nor
             // the menu, and the router would open nothing.
-            if case .surface(let surface)? = opening(id: nil, name: nil), !reader.surfaces.contains(surface) {
+            if case .surface(let surface)? = opening(id: nil, name: nil, onOneScreen: reader.onOneScreen), !reader.surfaces.contains(surface) {
                 AssistantText.pageSwitchedOff
             } else {
                 nil
@@ -155,6 +161,8 @@ struct AssistantReader: Sendable {
     var isAdmin = false
     var isOperator = false
     var runsThePlatform = false
+    /// A mechanisator's app (`MechanisatorHomeView`).
+    var onOneScreen = false
     /// The surfaces in the bar and in «Меню».
     var surfaces: Set<AppSurface> = []
     var flags: Set<String> = []
@@ -173,7 +181,8 @@ struct AssistantReader: Sendable {
             // Unknown until the person is read, and then not an invitation.
             isOperator: user?.isOperator ?? true,
             runsThePlatform: FarmStore.shared.activeFarm?.offersPlatformPrices == true,
-            surfaces: Set(router.bar).union(router.menu),
+            onOneScreen: router.onOneScreen,
+            surfaces: Set(router.bar).union(router.menu).union(router.onOneScreen ? MechanisatorHomeView.inTheMenu : []),
             flags: Set(askedFlags.filter { FeatureFlags.shared.isOn($0) }))
     }
 }

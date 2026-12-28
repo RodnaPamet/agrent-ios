@@ -8,8 +8,10 @@ import Foundation
 /// never supplies a person.
 ///
 /// Owner, 2026-11-13: the conversations sit in «Съобщения» beside Борса's,
-/// newest first, one list; the first version is text, mark read, and accept
-/// or decline a request. Photos, reactions and edit/retract come later.
+/// newest first, one list; the first version was text, mark read, and accept
+/// or decline a request. Photos, reactions, edits, quotes and link cards since
+/// agri-saas #3859. Retract is still not
+/// offered.
 ///
 /// ── NOT FIRED ──
 ///
@@ -18,6 +20,21 @@ import Foundation
 /// development, CI or A11yShots: the owner makes the first real send.
 enum DirectMessagesAPI {
     static let flag = "social.direct-messages"
+
+    /// The server has ANSWERED, and the flag is off. On a launch with no
+    /// signal every flag reads off because none is known; this one then keeps
+    /// its last value (#145, owner, 2026-10-20), which is that there are kept
+    /// names at all: they are written only while it is on.
+    @MainActor static var isSwitchedOff: Bool {
+        FeatureFlags.shared.isKnown && !FeatureFlags.shared.isOn(flag)
+    }
+
+    /// Whether to read the inbox. The flag, or its last value while none is
+    /// known: when the signal comes back to an app that was opened without
+    /// it, `/me` is not read again until the next return to the app.
+    @MainActor static var isOnAsLastKnown: Bool {
+        FeatureFlags.shared.isKnown ? FeatureFlags.shared.isOn(flag) : !WaitingMessages.shared.conversations.isEmpty
+    }
 
     /// Only the personal rows. The server's inbox also merges Борса's
     /// threads, but the phone reads those from the farm's own inbox, which
@@ -36,6 +53,10 @@ enum DirectMessagesAPI {
     static func readPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/read" }
     static func respondPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/respond" }
     static func messagePath(_ messageID: String) -> String { "/api/social/messages/\(URLEscape.segment(messageID))" }
+    /// Where a photo is sent, and where a message's photo is read.
+    static func photosPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/photos" }
+    static func reactionsPath(_ messageID: String) -> String { "\(messagePath(messageID))/reactions" }
+    static func photoPath(_ messageID: String) -> String { "\(messagePath(messageID))/photo" }
 
     // MARK: Reads
 
@@ -76,12 +97,56 @@ enum DirectMessagesAPI {
 
     /// The key travels in the BODY here, not a header: a repeat with it
     /// returns the first attempt's message with `deduplicated: true`.
-    static func send(_ id: String, text: String, key: MessageSendKey, farmSlug: String?) async throws -> DirectSent {
+    static func send(_ id: String, text: String, replyTo: String? = nil, key: MessageSendKey,
+                     farmSlug: String?) async throws -> DirectSent {
         let data = try await APIClient.shared.postReturningData(
-            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value, farmSlug: farmSlug),
+            messagesPath(id), body: SendDirectMessage(body: text, idempotencyKey: key.value, farmSlug: farmSlug,
+                                                      replyTo: replyTo),
             idempotencyKey: nil)
         UsageEvents.note(.messageSent)
         return try await APIClient.shared.decode(data, as: DirectSent.self)
+    }
+
+    /// One photo, with its caption if it has one (agri-saas P8.6). The
+    /// server takes it only in an accepted conversation, and takes NO KEY:
+    /// a repeat is a second photo — see `ChatEngine.sendPhoto`.
+    static func sendPhoto(_ id: String, jpeg: Data, caption: String?, farmSlug: String?) async throws {
+        _ = try await APIClient.shared.postMultipart(
+            photosPath(id), file: jpeg, fileName: ChatPhotoDraft.fileName, mimeType: ChatPhotoDraft.mimeType,
+            fields: photoFields(caption: caption, farmSlug: farmSlug), fileField: "photo")
+        UsageEvents.note(.messageSent)
+    }
+
+    /// The caption is the message's `body`; both are left out when there are
+    /// none, as `SendDirectMessage` leaves the farm out.
+    static func photoFields(caption: String?, farmSlug: String?) -> [String: String] {
+        var fields: [String: String] = [:]
+        if let caption, !caption.isEmpty { fields["body"] = caption }
+        if let farmSlug, !farmSlug.isEmpty { fields["tenantSlug"] = farmSlug }
+        return fields
+    }
+
+    /// My reaction, put on or taken off. Putting on one that is there is no
+    /// error on the server; taking off one that is not is a 404, which means
+    /// what was wanted — see `DirectConversationStore.react`.
+    static func react(_ messageID: String, emoji: String, on: Bool) async throws {
+        let body = ["emoji": emoji]
+        if on {
+            _ = try await APIClient.shared.postReturningData(reactionsPath(messageID), body: body, idempotencyKey: nil)
+        } else {
+            _ = try await APIClient.shared.deleteReturningData(reactionsPath(messageID), body: body)
+        }
+    }
+
+    /// New words for a message of mine. The server refuses anyone else's, a
+    /// removed one, and any in a conversation not accepted.
+    static func edit(_ messageID: String, text: String) async throws {
+        _ = try await APIClient.shared.patchReturningData(messagePath(messageID), body: ["body": text])
+    }
+
+    /// A message's photo. Straight from the network, never `ResponseCache`.
+    static func photo(_ messageID: String) async throws -> Data {
+        try await APIClient.shared.data(for: photoPath(messageID))
     }
 
     /// Forward only on the server, so a repeat or a slow clock is harmless.
@@ -115,21 +180,24 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// #3772 as after it (agri-saas `inbox.ts`). Never a name: a server
     /// without `counterparty` has no name to give.
     let title: String?
+    /// The newest message was deleted. Absent from a server that does not say.
+    let newestDeleted: Bool
     /// Who the conversation is with, by their published name and farm.
     /// Absent from a server before #3772.
     let counterparty: DmCounterparty?
 
     private enum CodingKeys: String, CodingKey {
-        case source, id, lastMessageAt, unread, awaitingMyAnswer, title, counterparty
+        case source, id, lastMessageAt, unread, awaitingMyAnswer, title, newestDeleted, counterparty
     }
 
     init(id: String, lastMessageAt: Date, unread: Bool, awaitingMyAnswer: Bool?, title: String?,
-         counterparty: DmCounterparty? = nil) {
+         newestDeleted: Bool = false, counterparty: DmCounterparty? = nil) {
         self.id = id
         self.lastMessageAt = lastMessageAt
         self.unread = unread
         self.awaitingMyAnswer = awaitingMyAnswer
         self.title = title
+        self.newestDeleted = newestDeleted
         self.counterparty = counterparty
     }
 
@@ -144,6 +212,7 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
         unread = try c.decodeIfPresent(Bool.self, forKey: .unread) ?? false
         awaitingMyAnswer = try c.decodeIfPresent(Bool.self, forKey: .awaitingMyAnswer)
         title = try c.decodeIfPresent(String.self, forKey: .title)
+        newestDeleted = try c.decodeIfPresent(Bool.self, forKey: .newestDeleted) ?? false
         // A shape this build cannot read costs the name, never the row.
         counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
     }
@@ -154,9 +223,12 @@ struct DirectInboxItem: Decodable, Equatable, Sendable, Identifiable {
     /// it is rather than quote a message as if it were one.
     var name: String { counterparty?.label ?? DirectWords.untitled }
 
-    /// The newest message's text, under the name, from either server.
-    var preview: String? {
-        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+    /// The newest message's text, under the name, from either server. None is
+    /// a photo sent without words, or a deleted message (`newestDeleted`).
+    var preview: String {
+        guard let text = title?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return newestDeleted ? ChatWords.deleted : ChatWords.photo
+        }
         return text
     }
 }
@@ -230,6 +302,8 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
     var counterpartUserID: String? = nil
     /// The other person, named; nil from a server before agri-saas #3772.
     var counterparty: DmCounterparty? = nil
+    /// See `ReadReceipt`: nil says nothing, and never why.
+    var readReceipt: ReadReceipt? = nil
 
     struct Wire: Decodable, Sendable {
         let id: String
@@ -238,8 +312,11 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
         let olderCursor: String?
         let messages: [Lossy<Message>]
         let counterparty: DmCounterparty?
+        let readReceipt: ReadReceipt?
 
-        private enum CodingKeys: String, CodingKey { case id, state, initiatedByUserId, olderCursor, messages, counterparty }
+        private enum CodingKeys: String, CodingKey {
+            case id, state, initiatedByUserId, olderCursor, messages, counterparty, readReceipt
+        }
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -250,6 +327,7 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             messages = try c.decode([Lossy<Message>].self, forKey: .messages)
             // A shape this build cannot read costs the name, never the page.
             counterparty = (try? c.decodeIfPresent(DmCounterparty.self, forKey: .counterparty)) ?? nil
+            readReceipt = (try? c.decodeIfPresent(ReadReceipt.self, forKey: .readReceipt)) ?? nil
         }
 
         struct Message: Decodable, Sendable {
@@ -261,13 +339,49 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             /// Kept on a deleted message too. Absent before agri-saas #3772.
             let sender: DmPersonIdentity?
             /// Present when the message carries a photograph. Only its presence
-            /// is read here: the timeline shows that a photo exists, and the
-            /// picture itself is not rendered yet.
+            /// is read: the bytes come from `DirectMessagesAPI.photo`.
             let attachment: Attachment?
 
             struct Attachment: Decodable, Sendable {}
 
-            private enum CodingKeys: String, CodingKey { case id, senderUserId, body, createdAt, deletedAt, attachment, sender }
+            let reactions: [Reaction]
+
+            struct Reaction: Decodable, Sendable {
+                let userId: String
+                let emoji: String
+            }
+
+            let editedAt: Date?
+            let replyTo: Reply?
+            let linkCard: Link?
+
+            struct Reply: Decodable, Sendable {
+                let senderUserId: String
+                let body: String?
+                let deleted: Bool?
+            }
+
+            struct Link: Decodable, Sendable {
+                let url: String
+                let title: String?
+                let description: String?
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case id, senderUserId, body, createdAt, deletedAt, attachment, sender, reactions
+                case editedAt, replyTo, linkCard
+            }
+
+            func extras(me: String?, counterparty: DmPersonIdentity?) -> ChatExtras {
+                ChatExtras(
+                    hasPhoto: attachment != nil, reactions: Wire.grouped(reactions, me: me), edited: editedAt != nil,
+                    quote: replyTo.map { reply in
+                        let mine = me != nil && reply.senderUserId == me
+                        return ChatQuote(author: DirectMessage.author(mine: mine, identity: counterparty), mine: mine,
+                                         body: reply.body, deleted: reply.deleted ?? false)
+                    },
+                    link: linkCard.flatMap { ChatLinkCard(url: $0.url, title: $0.title, description: $0.description) })
+            }
 
             init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -278,6 +392,26 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
                 attachment = try c.decodeIfPresent(Attachment.self, forKey: .attachment)
                 sender = (try? c.decodeIfPresent(DmPersonIdentity.self, forKey: .sender)) ?? nil
+                // A shape this build cannot read costs that reaction, never the message.
+                let given = try? c.decode([Lossy<Reaction>].self, forKey: .reactions)
+                reactions = (given ?? []).compactMap(\.value)
+                editedAt = try? c.decodeIfPresent(Date.self, forKey: .editedAt)
+                replyTo = try? c.decodeIfPresent(Reply.self, forKey: .replyTo)
+                linkCard = try? c.decodeIfPresent(Link.self, forKey: .linkCard)
+            }
+        }
+
+        /// One entry an emoji, in the order they came.
+        static func grouped(_ reactions: [Message.Reaction], me: String?) -> [ChatReaction] {
+            reactions.reduce(into: []) { grouped, reaction in
+                let mine = me != nil && reaction.userId == me
+                if let index = grouped.firstIndex(where: { ChatReaction.same($0.emoji, reaction.emoji) }) {
+                    grouped[index].count += 1
+                    // Mine as I wrote it: that is what takes it off.
+                    if mine { grouped[index] = ChatReaction(emoji: reaction.emoji, count: grouped[index].count, mine: true) }
+                } else {
+                    grouped.append(ChatReaction(emoji: reaction.emoji, count: 1, mine: mine))
+                }
             }
         }
 
@@ -286,13 +420,15 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 id: id, state: state, openedByMe: me != nil && initiatedByUserId == me,
                 messages: messages.compactMap(\.value).map {
                     DirectMessage(id: $0.id, mine: me != nil && $0.senderUserId == me,
-                                  body: $0.deletedAt == nil ? DirectMessage.shownBody($0.body, hasPhoto: $0.attachment != nil) : nil,
+                                  body: $0.deletedAt == nil ? DirectMessage.words($0.body) : nil,
                                   createdAt: $0.createdAt, deleted: $0.deletedAt != nil,
-                                  sender: $0.sender)
+                                  sender: $0.sender,
+                                  extras: $0.deletedAt == nil ? $0.extras(me: me, counterparty: counterparty?.identity) : ChatExtras())
                 },
                 olderCursor: olderCursor,
                 counterpartUserID: counterpart(me: me),
-                counterparty: counterparty)
+                counterparty: counterparty,
+                readReceipt: readReceipt)
         }
 
         func counterpart(me: String?) -> String? {
@@ -303,6 +439,13 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
             if initiatedByUserId != me { return initiatedByUserId }
             return messages.compactMap(\.value).first { $0.senderUserId != me }?.senderUserId
         }
+    }
+
+    /// «Видяно» under the one message it names, when that is mine and still
+    /// there. One on an older page not loaded yet has it nowhere.
+    func receipt(under message: DirectMessage) -> ReadReceipt? {
+        guard message.mine, !message.deleted, let readReceipt, readReceipt.messageID == message.id else { return nil }
+        return readReceipt
     }
 
     /// The request is mine to answer.
@@ -323,21 +466,24 @@ struct DirectMessage: ChatMessage {
     /// The server stores a photograph with no caption as `body: null`
     /// (agri-saas P8.6), and a retracted message as `deletedAt` set — the two
     /// are different facts. Reading "no body" as "removed" showed every
-    /// photo-only message as «Съобщението е премахнато» and hid the sender's
+    /// photo-only message as removed and hid the sender's
     /// own retract control (#681).
     let deleted: Bool
     /// Who wrote it, as the server names them (agri-saas #3772); nil from an
     /// older server, and then the caption says «the other side» as before.
     let sender: DmPersonIdentity?
+    /// The photo and what else it carries; none on a removed message.
+    var extras: ChatExtras
 
     init(id: String, mine: Bool, body: String?, createdAt: Date, deleted: Bool = false,
-         sender: DmPersonIdentity? = nil) {
+         sender: DmPersonIdentity? = nil, extras: ChatExtras = ChatExtras()) {
         self.id = id
         self.mine = mine
         self.body = body
         self.createdAt = createdAt
         self.deleted = deleted
         self.sender = sender
+        self.extras = extras
     }
 
     /// Two people, so the other side is never a colleague.
@@ -346,23 +492,34 @@ struct DirectMessage: ChatMessage {
     /// the phone does not need their own name read back to them.
     var senderName: String? { mine ? nil : sender?.label }
     var isTombstone: Bool { deleted }
+    var tombstoneText: String { ChatWords.deleted }
 
     func tombstoned() -> DirectMessage {
         DirectMessage(id: id, mine: mine, body: nil, createdAt: createdAt, deleted: true, sender: sender)
     }
 
-    /// Said where a photograph is: the app does not draw the picture yet, so a
-    /// photo-only message must still read as a message rather than as blank
-    /// or as removed.
-    static let photo = "Снимка"
-
-    /// What the bubble shows for a live message.
-    static func shownBody(_ body: String?, hasPhoto: Bool) -> String? {
-        let text = body.flatMap { $0.isEmpty ? nil : $0 }
-        guard hasPhoto else { return text }
-        guard let text else { return photo }
-        return photo + "\n" + text
+    /// With the new words the server took for it.
+    func edited(_ text: String) -> DirectMessage {
+        var extras = self.extras
+        extras.edited = true
+        return DirectMessage(id: id, mine: mine, body: text, createdAt: createdAt, deleted: deleted,
+                             sender: sender, extras: extras)
     }
+
+    /// Whose words a quote says it holds: what the caption over their bubble
+    /// says, by the same rules for a name (`ChatMessage.displayName`).
+    static func author(mine: Bool, identity: DmPersonIdentity?) -> String {
+        let someone = DirectMessage(id: "", mine: mine, body: nil, createdAt: .distantPast, sender: identity)
+        return someone.speaker.caption(name: someone.displayName)
+    }
+
+    /// This message, for the composer that is answering it.
+    var asQuote: ChatQuote {
+        ChatQuote(author: DirectMessage.author(mine: mine, identity: sender), mine: mine, body: body, deleted: deleted)
+    }
+
+    /// A live message's words, or nil for a photo sent without any.
+    static func words(_ body: String?) -> String? { body.flatMap { $0.isEmpty ? nil : $0 } }
 }
 
 // MARK: - Write bodies and answers
@@ -373,11 +530,18 @@ struct SendDirectMessage: Encodable, Equatable, Sendable {
     /// The farm the person writes as (agri-saas #3772). Left out when there
     /// is none, which an older server never sees and a newer one accepts.
     let tenantSlug: String?
+    /// The message it answers.
+    let replyToMessageId: String?
+    /// An address in the words, for the server to fetch and make a card of.
+    /// Worked out from the words alone, so a retry carries the same one.
+    let linkUrl: String?
 
-    init(body: String, idempotencyKey: String, farmSlug: String? = nil) {
+    init(body: String, idempotencyKey: String, farmSlug: String? = nil, replyTo: String? = nil) {
         self.body = body
         self.idempotencyKey = idempotencyKey
         self.tenantSlug = farmSlug.flatMap { $0.isEmpty ? nil : $0 }
+        self.replyToMessageId = replyTo
+        self.linkUrl = ChatLinkCard.address(in: body)
     }
 }
 

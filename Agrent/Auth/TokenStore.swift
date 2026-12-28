@@ -183,6 +183,21 @@ enum TokenStore {
         return try? JSONDecoder().decode(Tokens.self, from: data)
     }
 
+    /// There are none. Not the same as `load() == nil`, which a phone not yet
+    /// unlocked since it started answers too.
+    static var isMissing: Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            // Asked as `load` asks: for the data, which a locked phone refuses.
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &item) == errSecItemNotFound
+    }
+
     /// The tokens AND whose they were.
     ///
     /// The identity goes with them because an identity that outlives its

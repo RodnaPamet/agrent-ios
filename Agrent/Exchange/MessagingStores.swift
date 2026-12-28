@@ -202,7 +202,10 @@ final class ExchangeUnreadStore {
     /// The personal half, once the server switches it on. Its own read, so a
     /// failure on either side keeps that side's last count.
     func refreshDirect() async {
-        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else { return }
+        guard DirectMessagesAPI.isOnAsLastKnown else {
+            if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
+            return
+        }
         let epoch = SessionEpoch.current
         if let rows = try? await DirectMessagesAPI.inbox() { apply(direct: rows, asOf: epoch) }
     }
@@ -210,6 +213,7 @@ final class ExchangeUnreadStore {
     func apply(direct rows: [DirectInboxItem], asOf epoch: Int) {
         guard SessionEpoch.isCurrent(epoch) else { return }
         unreadDirectIDs = Set(rows.filter(\.unread).map(\.id))
+        WaitingMessages.shared.remember(rows)
     }
 
     func markedRead(directID: String) {
@@ -255,6 +259,9 @@ final class ExchangeInboxStore {
     /// by time (owner, 2026-11-13). Empty while the server keeps them off,
     /// and kept as last read when a poll of them fails.
     private(set) var direct: [DirectInboxItem] = []
+    /// `direct` is the server's own list and not merely empty. Until then the
+    /// kept names stand in for it (#145).
+    private(set) var directRead = false
 
     /// Poll every `inboxInterval` until cancelled — by the screen leaving or
     /// the app going inactive. The first pass is immediate, so returning to
@@ -296,13 +303,15 @@ extension ExchangeInboxStore {
     /// inbox failing: Борса's rows already loaded, and these keep their last
     /// state.
     func loadDirect() async {
-        guard FeatureFlags.shared.isOn(DirectMessagesAPI.flag) else {
+        guard DirectMessagesAPI.isOnAsLastKnown else {
             direct = []
+            if DirectMessagesAPI.isSwitchedOff { WaitingMessages.shared.forgetNames() }
             return
         }
         let epoch = SessionEpoch.current
         guard let rows = try? await DirectMessagesAPI.inbox(), SessionEpoch.isCurrent(epoch) else { return }
         direct = rows
+        directRead = true
         ExchangeUnreadStore.shared.apply(direct: rows, asOf: epoch)
     }
 }

@@ -19,6 +19,8 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(DirectMessagesAPI.readPath("c1"), "/api/social/conversations/c1/read")
         XCTAssertEqual(DirectMessagesAPI.respondPath("c1"), "/api/social/conversations/c1/respond")
         XCTAssertEqual(DirectMessagesAPI.conversationPath("a/b"), "/api/social/conversations/a%2Fb")
+        XCTAssertEqual(DirectMessagesAPI.photosPath("c1"), "/api/social/conversations/c1/photos")
+        XCTAssertEqual(DirectMessagesAPI.photoPath("m1"), "/api/social/messages/m1/photo")
     }
 
     func testTheInboxKeepsPersonalRowsAndDropsWhatItCannotRead() async throws {
@@ -30,7 +32,7 @@ final class DirectMessagesTests: XCTestCase {
         XCTAssertEqual(rows[0].preview, "Здравейте, имате ли семена за продан?")
         XCTAssertNil(rows[1].awaitingMyAnswer)
         XCTAssertEqual(rows[1].name, "Лично съобщение", "no one to name: a name that says what it is")
-        XCTAssertNil(rows[1].preview)
+        XCTAssertEqual(rows[1].preview, "Снимка", "no words: a photo")
 
         // An exchange row, or one missing its id, costs that row only.
         let mixed = Data("""
@@ -94,8 +96,13 @@ final class DirectMessagesTests: XCTestCase {
         let page = try await DirectMessagesAPI.decodeConversation(data, me: "u1")
 
         XCTAssertEqual(page.messages.map(\.isTombstone), [false, false, true])
-        XCTAssertEqual(page.messages[0].body, DirectMessage.photo)
-        XCTAssertEqual(page.messages[1].body, DirectMessage.photo + "\n" + "нивата днес")
+        XCTAssertNil(page.messages[0].body, "no words were sent with it")
+        XCTAssertEqual(page.messages.map(\.extras.hasPhoto), [true, true, false])
+        XCTAssertEqual(page.messages[1].body, "нивата днес", "the caption alone; the picture is drawn")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[0]), "Снимка", "never a silent bubble")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[1]), "Снимка, нивата днес")
+        XCTAssertEqual(MessageBubble.spokenBody(page.messages[2]), "Съобщението е изтрито")
+        XCTAssertFalse(page.messages[0].tombstoned().extras.hasPhoto, "a removed photo is not fetched")
         XCTAssertTrue(page.messages[0].mayRetract, "the sender can still retract their own photo")
         XCTAssertNil(page.messages[2].body)
     }
@@ -151,6 +158,20 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertEqual(rows.map(\.preview), ["Имате ли люцерна?", "Колко струва тонът?"])
     }
 
+    /// Both come with no text; the server says which it is (agri-saas #3859).
+    /// One that does not say is a photo, as before.
+    func testADeletedMessageIsNotCalledAPhoto() throws {
+        let json = #"""
+        {"items":[
+          {"source":"dm","id":"gone","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null,"newestDeleted":true},
+          {"source":"dm","id":"photo","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null,"newestDeleted":false},
+          {"source":"dm","id":"old","lastMessageAt":"2026-12-22T08:00:00.000Z","title":null}
+        ],"nextCursor":null,"hasMore":false}
+        """#
+        let rows = try decoder().decode(DirectInboxPage.self, from: Data(json.utf8)).items.compactMap(\.value)
+        XCTAssertEqual(rows.map(\.preview), [ChatWords.deleted, ChatWords.photo, ChatWords.photo])
+    }
+
     func testAnUnreadableCounterpartyCostsTheNameNotTheRow() throws {
         let json = #"""
         {"items":[{"source":"dm","id":"d1","lastMessageAt":"2026-12-22T08:00:00.000Z","unread":false,
@@ -193,6 +214,59 @@ final class DirectSenderIdentityTests: XCTestCase {
         XCTAssertNil(page.counterparty)
         XCTAssertNil(page.messages[0].senderName)
         XCTAssertEqual(page.counterpartUserID, "them")
+    }
+
+    /// «Видяно» (agri-saas #3859): only what the server says, and nothing
+    /// from one before the field, on null, or on a shape this cannot read.
+    func testTheReadReceipt() throws {
+        func page(_ receipt: String) throws -> DirectConversation {
+            let json = #"{"id":"c1","state":"ACCEPTED","initiatedByUserId":"me","olderCursor":null,"messages":[]"#
+                + receipt + "}"
+            return try decoder().decode(DirectConversation.Wire.self, from: Data(json.utf8)).resolved(me: "me")
+        }
+        let seen = try XCTUnwrap(page(#","readReceipt":{"messageId":"m2","readAt":"2026-12-28T12:32:10Z"}"#).readReceipt)
+        XCTAssertEqual(seen.messageID, "m2")
+        XCTAssertEqual(seen.text(now: seen.readAt), "Видяно \(BgDate.time(seen.readAt))")
+        XCTAssertNil(try page("").readReceipt)
+        XCTAssertNil(try page(#","readReceipt":null"#).readReceipt)
+        XCTAssertNil(try page(#","readReceipt":"yes""#).readReceipt)
+    }
+
+    /// Under the message it names and no other, mine and still there.
+    func testTheReceiptGoesUnderOneMessage() {
+        let at = Date(timeIntervalSince1970: 1)
+        let receipt = ReadReceipt(messageID: "m2", readAt: at)
+        let page = DirectConversation(id: "c1", state: .accepted, openedByMe: true, messages: [], olderCursor: nil,
+                                      readReceipt: receipt)
+        func under(_ id: String, mine: Bool = true, deleted: Bool = false) -> ReadReceipt? {
+            page.receipt(under: DirectMessage(id: id, mine: mine, body: "х", createdAt: at, deleted: deleted))
+        }
+        XCTAssertEqual(under("m2"), receipt)
+        XCTAssertNil(under("m1"))
+        XCTAssertNil(under("m2", mine: false))
+        XCTAssertNil(under("m2", deleted: true))
+    }
+
+    /// A photo that is not there is not announced as one that is.
+    func testAFailedPhotoSaysSo() {
+        let photo = DirectMessage(id: "m1", mine: false, body: nil, createdAt: Date(timeIntervalSince1970: 1),
+                                  extras: ChatExtras(hasPhoto: true))
+        XCTAssertEqual(MessageBubble.spokenBody(photo), "Снимка")
+        XCTAssertEqual(MessageBubble.spokenBody(photo, photoFailure: "Снимката вече не е достъпна."),
+                       "Снимка, Снимката вече не е достъпна")
+    }
+
+    /// Профил's switch: drawn only when the server has the setting, and kept
+    /// when the held person is rebuilt.
+    func testTheReadReceiptSetting() async throws {
+        func me(_ more: String) async throws -> CurrentUser {
+            try await MeAPI.decode(from: Data(#"{"user":{"id":"u1","role":"OWNER"\#(more)},"featureFlags":{}}"#.utf8))
+        }
+        let off = try await me(#","readReceipts":false"#)
+        XCTAssertEqual(off.readReceipts, false)
+        XCTAssertEqual(off.inFarm(role: "ADMIN").readReceipts, false)
+        let older = try await me("")
+        XCTAssertNil(older.readReceipts)
     }
 
     /// Blocking stays for someone who has written, though the server now
