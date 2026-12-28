@@ -272,6 +272,9 @@ final class AssistantStore {
             let events = try await asker(request)
             opened = true
             for try await event in events {
+                // Stopped: an event already on its way is not for these turns,
+                // which «Нов разговор» or a new role may have emptied.
+                guard !Task.isCancelled else { return }
                 switch event {
                 case .conversation(let id):
                     conversationId = id

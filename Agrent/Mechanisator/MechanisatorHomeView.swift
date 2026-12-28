@@ -32,6 +32,10 @@ struct MechanisatorHomeView: View {
     /// What their menu keeps that the assistant can open by name (#915).
     nonisolated static let inTheMenu: Set<AppSurface> = [.farmRisk]
 
+    /// Whether to say that these are all of their tasks: only over tasks, never
+    /// over a list that is empty or was not read.
+    nonisolated static func saysAll(askedForSome: Bool, current: Int?) -> Bool { askedForSome && (current ?? 0) > 0 }
+
     var body: some View {
         RoutedStack {
             MechanisatorHome()
@@ -58,8 +62,10 @@ private struct MechanisatorHome: View {
     @State private var markers = FarmMarkersStore()
     @State private var markerOpen: FarmMarkersAPI.Marker?
     /// Агрент opened this screen for some of the tasks only (#915). It has no
-    /// filter, so it says that these are all of them, until it is left.
+    /// filter, so it says that these are all of them, until it is left or
+    /// Агрент is opened again.
     @State private var ask = ScreenAsk.shared
+    @Environment(AssistantStore.self) private var assistant: AssistantStore?
     @State private var askedForSome = false
     @Environment(\.pushRoute) private var pushRoute
     @Environment(\.colorSchemeContrast) private var contrast
@@ -68,6 +74,16 @@ private struct MechanisatorHome: View {
         VStack(spacing: 0) {
             map
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.42 }
+            // Above the list, which may be scrolled to its parcels.
+            if MechanisatorHomeView.saysAll(askedForSome: askedForSome, current: tasks.current?.count) {
+                Text(AssistantText.allOfYourTasks)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+            }
             list
         }
         .background(Palette.Surface.page)
@@ -85,8 +101,14 @@ private struct MechanisatorHome: View {
         .onChange(of: ask.pending, initial: true) {
             guard ask.take(for: MechanisatorHomeView.surface) != nil else { return }
             askedForSome = true
-            AccessibilityNotification.Announcement(AssistantText.allOfYourTasks).post()
+            Task {
+                // Once the chat has closed: said under it, it is cut off.
+                try? await Task.sleep(for: .seconds(1))
+                guard MechanisatorHomeView.saysAll(askedForSome: askedForSome, current: tasks.current?.count) else { return }
+                AccessibilityNotification.Announcement(AssistantText.allOfYourTasks).post()
+            }
         }
+        .onChange(of: assistant?.isAway) { _, away in if away != true { askedForSome = false } }
         .onDisappear { askedForSome = false }
         .task { if parcels.blocks.value == nil { await parcels.load() } }
         .task { if tasks.state.value == nil { await tasks.load() } }
@@ -190,13 +212,6 @@ private struct MechanisatorHome: View {
     private var list: some View {
         List {
             Group {
-                if askedForSome {
-                    Text(AssistantText.allOfYourTasks)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .listRowSeparator(.hidden)
-                }
                 taskRows
                 parcelRows
                 markerRows
@@ -207,7 +222,6 @@ private struct MechanisatorHome: View {
         .listStyle(.plain)
         .pageBackground()
         .refreshable {
-            askedForSome = false
             await PullToRefresh.bounded {
                 await tasks.load()
                 await parcels.load()
