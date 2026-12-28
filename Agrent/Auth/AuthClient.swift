@@ -172,8 +172,8 @@ final class AuthClient: NSObject {
         guard await AppleCredential.isRevoked(user), SessionEpoch.isCurrent(epoch),
               AppleCredential.asked(TokenStore.load(), state: state, deleting: requestingDeletion) == user else { return }
         signOut()
-        signInNotice = AppleCredential.ended
-        Log.auth.info("apple link ended by the person; signed out")
+        signInNotice = AppleCredential.notice(codeSent: appleCodeSentIn == epoch)
+        Log.auth.info("apple link ended; signed out")
     }
 
     /// The server refused this session's refresh (`APIClient`): it expired —
@@ -791,6 +791,10 @@ final class AuthClient: NSObject {
     /// A deletion request on its way — on the client, not the page, so going
     /// Back and opening «Изтрий профила» again cannot send a second one.
     private(set) var requestingDeletion = false
+    /// The session (`SessionEpoch`) whose deletion went out with Apple's code
+    /// and may have been recorded, although no answer came. The server may have
+    /// ended the link then, so a «revoked» afterwards is probably ours.
+    private var appleCodeSentIn: Int?
 
     /// Ask the server to delete this account (`DeleteAccountView`'s one
     /// call). Throws what the page should say when it fails.
@@ -817,12 +821,17 @@ final class AuthClient: NSObject {
     /// a few seconds. A closed sheet, a refusal or no answer sends the
     /// deletion without a code. The session is checked again after each wait:
     /// one that ended under the sheet has nothing to delete.
+    ///
+    /// After a code whose answer was lost, what the page knew is not used: the
+    /// deletion may be recorded and the link gone, and Apple's sheet would then
+    /// make the link anew for a session that can no longer send the code. The
+    /// server is asked first, and a revoked session has no answer.
     func requestAccountDeletion(appleLink known: AccountDeletionAPI.AppleLink? = nil) async throws {
         guard !requestingDeletion else { return }
         requestingDeletion = true
         defer { requestingDeletion = false }
         let epoch = SessionEpoch.current
-        var link = known
+        var link = appleCodeSentIn == epoch ? nil : known
         if link == nil { link = await AccountDeletionAPI.appleLink(within: .seconds(5)) }
         guard SessionEpoch.isCurrent(epoch) else { return }
         var appleCode: String?
@@ -831,6 +840,7 @@ final class AuthClient: NSObject {
         let grace = AssistantKeepAlive()
         grace.begin()
         defer { grace.end() }
+        appleCodeSentIn = appleCode == nil ? nil : epoch
         do {
             let requested = try await AccountDeletionAPI.request(appleCode: appleCode)
             guard SessionEpoch.isCurrent(epoch) else { return }
@@ -839,6 +849,10 @@ final class AuthClient: NSObject {
             guard SessionEpoch.isCurrent(epoch) else { return }
             endSessionLocally(notice: AccountDeletionText.sessionEnded)
             Log.auth.info("account deletion: session already revoked; signed out")
+        } catch {
+            // A plain no: nothing was recorded, so nothing of ours ended the link.
+            if !ChatPolicy.outcomeUnknown(error) { appleCodeSentIn = nil }
+            throw error
         }
     }
 

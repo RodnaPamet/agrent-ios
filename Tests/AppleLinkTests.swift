@@ -102,6 +102,23 @@ final class AppleLinkTests: XCTestCase {
             .contains("MainActor.assumeIsolated { self?.end() }"), "positive control: the grace ends by itself")
     }
 
+    /// A code went out and its answer was lost: the server may have recorded the
+    /// deletion and ended the link. Apple's sheet is not shown again on what the
+    /// page knew before — it would make the link anew for a revoked session — and
+    /// a «revoked» then is not blamed on the person.
+    func testALostAnswerIsNotTakenForNothingHappened() throws {
+        XCTAssertEqual(AppleCredential.notice(codeSent: true), AccountDeletionText.sessionEnded)
+        XCTAssertEqual(AppleCredential.notice(codeSent: false), AppleCredential.ended)
+        let ask = try function("func requestAccountDeletion(", in: source("Agrent/Auth/AuthClient.swift"))
+        let link = try XCTUnwrap(ask.range(of: "var link = appleCodeSentIn == epoch ? nil : known"))
+        let marked = try XCTUnwrap(ask.range(of: "appleCodeSentIn = appleCode == nil ? nil : epoch"))
+        let sent = try XCTUnwrap(ask.range(of: "AccountDeletionAPI.request(appleCode: appleCode)"))
+        XCTAssertLessThan(link.lowerBound, marked.lowerBound)
+        XCTAssertLessThan(marked.lowerBound, sent.lowerBound)
+        XCTAssertTrue(ask[sent.upperBound...].contains(
+            "if !ChatPolicy.outcomeUnknown(error) { appleCodeSentIn = nil }"), "a refusal is taken for a lost answer")
+    }
+
     // MARK: - What became of the link
 
     func testTheAnswerSaysWhatBecameOfTheLink() throws {
@@ -202,7 +219,8 @@ final class AppleLinkTests: XCTestCase {
         XCTAssertTrue(check[asked.upperBound..<out.lowerBound].contains("SessionEpoch.isCurrent(epoch)"))
         XCTAssertTrue(check[asked.upperBound..<out.lowerBound].contains("== user else { return }"),
                       "another session, or a deletion begun meanwhile, is signed out")
-        XCTAssertTrue(check.contains("signInNotice = AppleCredential.ended"), "signed out with no word why")
+        XCTAssertTrue(check.contains("signInNotice = AppleCredential.notice(codeSent: appleCodeSentIn == epoch)"),
+                      "signed out with no word why")
         XCTAssertTrue(try source("Agrent/Auth/AppleCredential.swift").contains("returning: state == .revoked"))
         XCTAssertTrue(try source("Agrent/AgrentApp.swift").contains(".modifier(AppleCredentialWatch(auth: auth))"))
         XCTAssertTrue(AppleCredential.ended.hasSuffix("Влезте отново."))

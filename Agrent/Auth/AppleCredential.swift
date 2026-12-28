@@ -77,7 +77,14 @@ enum AppleCredential {
         }
     }
 
-    /// On the sign-in screen: why the phone signed out.
+    /// On the sign-in screen: why the phone signed out. `codeSent` is a
+    /// deletion of this session that went out with Apple's code and had no
+    /// answer: then the server probably ended the link with it, and saying that
+    /// the person did would hide that the account is on its way out.
+    static func notice(codeSent: Bool) -> String {
+        codeSent ? AccountDeletionText.sessionEnded : ended
+    }
+
     static let ended = "Излязохте от профила си, защото «Вход с Apple» за Agrent е спрян във Вашия Apple акаунт. "
         + "Влезте отново."
 }
