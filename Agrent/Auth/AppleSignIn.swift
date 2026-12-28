@@ -134,6 +134,8 @@ enum AppleSignIn {
         let ticket: String
         let verifier: String
         let deadline: Date
+        /// Whose Apple sign-in waits (`Tokens.appleUser`).
+        var appleUser: String? = nil
     }
 
     /// What the code screen does with a refusal: the CODE was refused, so it

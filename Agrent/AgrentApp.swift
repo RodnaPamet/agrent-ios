@@ -122,6 +122,9 @@ struct AgrentApp: App {
             .onChange(of: auth.state == .signedIn ? me.user?.deletion : nil, initial: true) { _, deletion in
                 if let deletion { auth.deletionPendingSeen(deletion) }
             }
+            // A link ended in the person's Apple account ends the session
+            // that was made with it (agri-saas #3881).
+            .modifier(AppleCredentialWatch(auth: auth))
             // Ochre, not the system blue and emphatically not green: green on
             // the parcel map is DATA — it encodes whether a parcel is sown —
             // so an accent in that family would read as one more state.

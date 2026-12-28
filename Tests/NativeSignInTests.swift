@@ -83,7 +83,7 @@ final class AppleSignInTests: XCTestCase {
         XCTAssertTrue(code.contains("func completeAppleSignIn("), "positive control: AuthClient moved")
         XCTAssertTrue(code.contains("let raw = appleNonces.removeValue(forKey: key)"),
                       "the exchange no longer takes its request's kept nonce")
-        XCTAssertTrue(code.contains("exchangeApple(identityToken: token, nonce: raw)"),
+        XCTAssertTrue(code.contains("exchangeApple(identityToken: token, nonce: raw, user: credential.user)"),
                       "the exchange sends something other than the raw nonce")
     }
 

@@ -11,10 +11,11 @@ import SwiftUI
 /// (GDPR Art 17(3)(b)), and a page that promised more would be the one place
 /// the app and the notice disagreed. The whole notice is one link away.
 ///
-/// The last one is not the notice's but the web delete screen's, word for
-/// word: how to remove Agrent from one's Apple account. The server keeps no
-/// Apple token, so it cannot do that itself, and Apple (TN3194) then asks the
-/// app to say how. Said to everyone, as nothing here knows who uses Apple.
+/// The last one is not the notice's: what happens to «Вход с Apple»
+/// (agri-saas #3881). When the server can end the link, it says that Apple
+/// will ask once more. Otherwise, and until the server has answered, it is the
+/// web delete screen's own sentence on removing Agrent from one's Apple
+/// account by hand, which Apple (TN3194) asks for.
 ///
 /// ── No number of days before the request ──
 ///
@@ -53,13 +54,16 @@ struct DeleteAccountView: View {
     @State private var handover = FarmHandoverStore()
     @State private var outbox = OutboxStore.shared
     @State private var messages = WaitingMessages.shared
+    /// Whether Apple will be asked to end its link. Nil until the server says,
+    /// and for a server that does not; nothing here waits for it.
+    @State private var appleLink: AccountDeletionAPI.AppleLink?
 
     private typealias Words = AccountDeletionText
 
     var body: some View {
         List {
             Section {
-                ForEach(Words.explanation, id: \.self) { paragraph in
+                ForEach(Words.explanation(appleAsks: appleLink?.asksApple == true), id: \.self) { paragraph in
                     Text(paragraph).fixedSize(horizontal: false, vertical: true)
                 }
                 Link(Words.privacyLink, destination: Config.baseURL.appending(path: "/privacy"))
@@ -150,6 +154,7 @@ struct DeleteAccountView: View {
         .task { await handover.load() }
         // Read again from the disk: outside a farm nothing else has.
         .task { await outbox.refresh() }
+        .task { appleLink = try? await AccountDeletionAPI.appleLink() }
         .onChange(of: failure) { _, failure in
             guard let failure else { return }
             var line = AttributedString(failure)
@@ -172,7 +177,7 @@ struct DeleteAccountView: View {
         failure = nil
         unknown = false
         do {
-            try await auth.requestAccountDeletion()
+            try await auth.requestAccountDeletion(appleLink: appleLink)
         } catch {
             // No answer, or a 5xx, which can come after the write committed
             // (agri-saas #3792): not «not recorded». A 401 never reaches
@@ -190,9 +195,13 @@ enum AccountDeletionText {
     static let deleting = "Изтриване"
     static let privacyLink = "Политика за поверителност"
 
-    /// The privacy notice's paragraphs, in a phone's length, then the web
-    /// delete screen's on Sign in with Apple, word for word.
-    static let explanation = [
+    /// The privacy notice's paragraphs, in a phone's length, then the one on
+    /// «Вход с Apple»: Apple's own question, or how to end the link by hand.
+    static func explanation(appleAsks: Bool) -> [String] {
+        notice + [appleAsks ? appleWillAsk : appleByHand]
+    }
+
+    static let notice = [
         "Ще бъдете отписани от всички устройства, а профилът Ви ще престане да се вижда "
             + "от други стопанства веднага.",
         "Нищо не се премахва веднага. Ако промените решението си, влезте отново и изберете "
@@ -204,9 +213,34 @@ enum AccountDeletionText {
             + "принадлежат и на другата страна.",
         "Не можем да изтрием всичко: сигнал за съдържание, който сте подали, остава свързан "
             + "с Вас, защото законът ни задължава да пазим запис за него.",
-        "Ако влизате с Apple, премахнете и връзката с Agrent от своя Apple акаунт: «Настройки» → "
-            + "Вашето име → «Вход с Apple» → Agrent. Това можете да направите само Вие.",
     ]
+
+    // ── «Вход с Apple» (agri-saas #3881) ──
+
+    private static let applePath = "«Настройки» → Вашето име → «Вход с Apple» → Agrent."
+    /// The web delete screen's sentence, word for word.
+    static let appleByHand = "Ако влизате с Apple, премахнете и връзката с Agrent от своя Apple акаунт: "
+        + applePath + " Това можете да направите само Вие."
+    /// Before the question, so Apple's sheet after it is no surprise.
+    static let appleWillAsk = "Профилът Ви е свързан с Apple. След като потвърдите изтриването, Apple ще Ви попита още веднъж, за да "
+        + "премахнем и връзката с Agrent от Вашия Apple акаунт. Ако откажете, изтриването продължава, а връзката "
+        + "премахвате сами: " + applePath
+    static let appleEnded = "Връзката с Agrent е премахната и от Вашия Apple акаунт."
+    static let appleRetrying = "Apple не отговори, затова връзката с Agrent ще бъде премахната от Вашия Apple акаунт в "
+        + "следващите дни. Ако след седмица Agrent още е в списъка, премахнете го сами: " + applePath
+
+    /// What the sign-in screen adds once the deletion is recorded, or nil for
+    /// nothing. A server that says nothing about the link has not ended it, so
+    /// a person known to have one is told how.
+    static func apple(_ outcome: AccountDeletionAPI.AppleOutcome?, connected: Bool) -> String? {
+        switch outcome {
+        case .ended: appleEnded
+        case .retrying: appleRetrying
+        case .byHand: appleByHand
+        case .notConnected: nil
+        case nil: connected ? appleByHand : nil
+        }
+    }
 
     static let confirmTitle = "Изтриване на профила?"
     static let confirmMessage = "Ще бъдете отписани от всички устройства. Докато срокът тече, "
@@ -231,6 +265,12 @@ enum AccountDeletionText {
     /// for word: the web says it on its own pending page.
     static let pendingPublicPage = "Ако публичната страница на Ваше стопанство е била свалена, отмяната не я връща "
         + "сама. Публикувайте я отново от редактора на публичния профил."
+
+    /// To a person who signed in with Apple to get here: the link is there again
+    /// whatever the deletion did to it. The web's `pendingApple`, with this
+    /// screen's own way back in it.
+    static let pendingApple = "Влязохте с Apple, затова връзката с Agrent във Вашия Apple акаунт е активна. "
+        + "Ако не възстановите профила, премахнете я сами: " + applePath
 
     /// The server's date, and what restoring does — including what it does
     /// not: the sessions the request ended stay ended.

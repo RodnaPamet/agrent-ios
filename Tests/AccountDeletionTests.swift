@@ -59,7 +59,8 @@ final class AccountDeletionTests: XCTestCase {
         XCTAssertTrue(days.contains("ще бъде изтрит след 30 дни."), days)
         for text in [dated, undated, days, AccountDeletionText.confirmMessage, AccountDeletionText.sessionEnded,
                      AccountDeletionText.requestUnknown]
-            + AccountDeletionText.explanation {
+            + AccountDeletionText.explanation(appleAsks: false) + AccountDeletionText.explanation(appleAsks: true)
+            + [AccountDeletionText.appleEnded, AccountDeletionText.appleRetrying] {
             XCTAssertTrue(text.hasSuffix("."), text)
         }
     }
@@ -67,22 +68,32 @@ final class AccountDeletionTests: XCTestCase {
     /// The grace period is the server's (`DELETION_GRACE_DAYS`), so no
     /// number of days is written into the page before the request.
     func testThePageWritesNoNumberOfDays() {
-        for paragraph in AccountDeletionText.explanation + [AccountDeletionText.confirmMessage] {
+        for paragraph in AccountDeletionText.explanation(appleAsks: false) + AccountDeletionText.explanation(appleAsks: true)
+            + [AccountDeletionText.confirmMessage] {
             XCTAssertFalse(paragraph.contains { $0.isNumber }, paragraph)
         }
     }
 
-    /// The server keeps no Apple token, so the page tells the person how to
-    /// remove Agrent from their Apple account: the web's sentence, word for word.
+    /// Unless the server can end the link itself, the page tells the person how
+    /// to remove Agrent from their Apple account: the web's sentence, word for
+    /// word. When it can, the page says that Apple asks once more, and how to
+    /// do it by hand after a no (agri-saas #3881).
     func testThePageSaysHowToLeaveSignInWithApple() throws {
-        XCTAssertEqual(AccountDeletionText.explanation.last,
+        let byHand = AccountDeletionText.explanation(appleAsks: false)
+        XCTAssertEqual(byHand.last,
                        "Ако влизате с Apple, премахнете и връзката с Agrent от своя Apple акаунт: "
                        + "«Настройки» → Вашето име → «Вход с Apple» → Agrent. Това можете да направите само Вие.")
-        XCTAssertEqual(AccountDeletionText.explanation.count, 5, "the notice's paragraphs stay")
+        let asked = AccountDeletionText.explanation(appleAsks: true)
+        XCTAssertEqual(byHand.count, 5, "the notice's paragraphs stay")
+        XCTAssertEqual(asked.dropLast(), byHand.dropLast(), "the notice's paragraphs stay")
+        XCTAssertTrue(asked.last?.contains("Apple ще Ви попита още веднъж") == true)
+        XCTAssertTrue(asked.last?.contains("изтриването продължава") == true, "a no is not said to be safe")
+        XCTAssertTrue(asked.last?.contains("«Настройки» → Вашето име → «Вход с Apple» → Agrent.") == true)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let view = try String(contentsOf: root.appendingPathComponent("Agrent/Account/DeleteAccountView.swift"),
                               encoding: .utf8)
-        XCTAssertTrue(SignOutHygieneTests.code(view).contains("ForEach(Words.explanation, id: \\.self)"),
+        XCTAssertTrue(SignOutHygieneTests.code(view).contains(
+            "ForEach(Words.explanation(appleAsks: appleLink?.asksApple == true), id: \\.self)"),
                       "every paragraph is drawn")
     }
 
@@ -187,8 +198,8 @@ final class AccountDeletionTests: XCTestCase {
             let text = try String(contentsOf: root.appendingPathComponent("Agrent").appendingPathComponent(path),
                                   encoding: .utf8)
             let code = SignOutHygieneTests.code(text)
-            if code.contains("AccountDeletionAPI.request()") { senders.append(path) }
-            if code.contains("auth.requestAccountDeletion()") { askers.append(path) }
+            if code.contains("AccountDeletionAPI.request(") { senders.append(path) }
+            if code.contains("auth.requestAccountDeletion(") { askers.append(path) }
             if code.contains("AccountDeletionAPI.cancel()") { cancellers.append(path) }
         }
         XCTAssertEqual(senders, ["Auth/AuthClient.swift"])
