@@ -309,6 +309,12 @@ final class ChatEngine<Transport: ChatTransport> {
         }
     }
 
+    /// A change the server has accepted, shown where the message sits. For a
+    /// surface's own writes, inside `act`.
+    func update(_ messageID: String, _ change: (Message) -> Message) {
+        conversation?.update(messageID, change)
+    }
+
     /// A write that is not a send — a retract, or one of the surface's own
     /// (Борса's close and block) — one at a time, its failure said as what
     /// failed and why, and the newest page read after it.

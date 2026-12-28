@@ -9,7 +9,7 @@ import Foundation
 ///
 /// Owner, 2026-11-13: the conversations sit in «Съобщения» beside Борса's,
 /// newest first, one list; the first version was text, mark read, and accept
-/// or decline a request. Photos since agri-saas #3859. Retract is still not
+/// or decline a request. Photos and reactions since agri-saas #3859. Retract is still not
 /// offered.
 ///
 /// ── NOT FIRED ──
@@ -39,6 +39,7 @@ enum DirectMessagesAPI {
     static func messagePath(_ messageID: String) -> String { "/api/social/messages/\(URLEscape.segment(messageID))" }
     /// Where a photo is sent, and where a message's photo is read.
     static func photosPath(_ id: String) -> String { "\(openPath)/\(URLEscape.segment(id))/photos" }
+    static func reactionsPath(_ messageID: String) -> String { "\(messagePath(messageID))/reactions" }
     static func photoPath(_ messageID: String) -> String { "\(messagePath(messageID))/photo" }
 
     // MARK: Reads
@@ -105,6 +106,18 @@ enum DirectMessagesAPI {
         if let caption, !caption.isEmpty { fields["body"] = caption }
         if let farmSlug, !farmSlug.isEmpty { fields["tenantSlug"] = farmSlug }
         return fields
+    }
+
+    /// My reaction, put on or taken off. Putting on one that is there is no
+    /// error on the server; taking off one that is not is a 404, which means
+    /// what was wanted — see `DirectConversationStore.react`.
+    static func react(_ messageID: String, emoji: String, on: Bool) async throws {
+        let body = ["emoji": emoji]
+        if on {
+            _ = try await APIClient.shared.postReturningData(reactionsPath(messageID), body: body, idempotencyKey: nil)
+        } else {
+            _ = try await APIClient.shared.deleteReturningData(reactionsPath(messageID), body: body)
+        }
     }
 
     /// A message's photo. Straight from the network, never `ResponseCache`.
@@ -294,7 +307,20 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
 
             struct Attachment: Decodable, Sendable {}
 
-            private enum CodingKeys: String, CodingKey { case id, senderUserId, body, createdAt, deletedAt, attachment, sender }
+            let reactions: [Reaction]
+
+            struct Reaction: Decodable, Sendable {
+                let userId: String
+                let emoji: String
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case id, senderUserId, body, createdAt, deletedAt, attachment, sender, reactions
+            }
+
+            func extras(me: String?) -> ChatExtras {
+                ChatExtras(hasPhoto: attachment != nil, reactions: Wire.grouped(reactions, me: me))
+            }
 
             init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -305,6 +331,22 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                 deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
                 attachment = try c.decodeIfPresent(Attachment.self, forKey: .attachment)
                 sender = (try? c.decodeIfPresent(DmPersonIdentity.self, forKey: .sender)) ?? nil
+                // A shape this build cannot read costs that reaction, never the message.
+                let given = try? c.decode([Lossy<Reaction>].self, forKey: .reactions)
+                reactions = (given ?? []).compactMap(\.value)
+            }
+        }
+
+        /// One entry an emoji, in the order they came.
+        static func grouped(_ reactions: [Message.Reaction], me: String?) -> [ChatReaction] {
+            reactions.reduce(into: []) { grouped, reaction in
+                let mine = me != nil && reaction.userId == me
+                if let index = grouped.firstIndex(where: { $0.emoji == reaction.emoji }) {
+                    grouped[index].count += 1
+                    if mine { grouped[index].mine = true }
+                } else {
+                    grouped.append(ChatReaction(emoji: reaction.emoji, count: 1, mine: mine))
+                }
             }
         }
 
@@ -316,7 +358,7 @@ struct DirectConversation: ChatPage, Equatable, Sendable {
                                   body: $0.deletedAt == nil ? DirectMessage.words($0.body) : nil,
                                   createdAt: $0.createdAt, deleted: $0.deletedAt != nil,
                                   sender: $0.sender,
-                                  extras: $0.deletedAt == nil ? ChatExtras(hasPhoto: $0.attachment != nil) : ChatExtras())
+                                  extras: $0.deletedAt == nil ? $0.extras(me: me) : ChatExtras())
                 },
                 olderCursor: olderCursor,
                 counterpartUserID: counterpart(me: me),
@@ -358,7 +400,7 @@ struct DirectMessage: ChatMessage {
     /// older server, and then the caption says «the other side» as before.
     let sender: DmPersonIdentity?
     /// The photo and what else it carries; none on a removed message.
-    let extras: ChatExtras
+    var extras: ChatExtras
 
     init(id: String, mine: Bool, body: String?, createdAt: Date, deleted: Bool = false,
          sender: DmPersonIdentity? = nil, extras: ChatExtras = ChatExtras()) {

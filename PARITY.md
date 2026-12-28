@@ -2189,6 +2189,7 @@ scrolls to a new message with an animation — the app's first — and reads
 - **Photos.** One per message, with or without words, only once the conversation is accepted (the server's rule). Chosen from the library or taken with the camera, turned upright, shrunk to 2000 px and sent as JPEG from the pixels alone, so no place or time leaves the phone with it. A received photo is drawn in its bubble and opens whole on a tap. Pictures are held in memory while the conversation is open and never written to disk; that is why the viewer is not Quick Look.
   - The server's photo route takes no idempotency key, so a photo whose answer was lost is never called safe to resend: the conversation is read again and the person is asked to look first.
   - Борса's messages have no photos on the server and are unchanged.
+- **Reactions.** 👍 ❤️ 😂 😮 😢 🙏, by a long press on the message or its «⋯» button, which VoiceOver and Voice Control reach. They show under the message; a tap on one puts mine on or takes it off. The server takes any emoji and the web offers no set, so these six are the phone's own choice; another one still shows. Only in an accepted conversation.
 
 ## News strip and parcel owners (agri-saas #3473, #3474, owner 2026-12-09)
 

@@ -30,6 +30,9 @@ struct MessageBubble: View {
     /// surface with no photos.
     var photos: ChatPhotos? = nil
     var onOpenPhoto: (() -> Void)? = nil
+    /// Puts my reaction on, or takes it off. Nil where the server has none,
+    /// or the conversation takes none.
+    var onReact: ((_ emoji: String) -> Void)? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -37,21 +40,38 @@ struct MessageBubble: View {
     private var time: String { BgDate.messageTime(message.createdAt) }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            if speaker.isOurSide { Spacer(minLength: 48) }
-            VStack(alignment: speaker.isOurSide ? .trailing : .leading, spacing: 4) {
-                // The sender's name when the server has one (#1399), else
-                // what they are to me; «Вие» for my own words. Aligned to its
-                // own side when it wraps — a long name does even at the
-                // default size — or a caption over my bubble would start at
-                // the other side's edge and read as theirs.
-                Text("\(speaker.caption(name: message.displayName)), \(time)")
-                    .font(.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .multilineTextAlignment(speaker.isOurSide ? .trailing : .leading)
-                bubble
+        VStack(alignment: speaker.isOurSide ? .trailing : .leading, spacing: 4) {
+            HStack(alignment: .bottom, spacing: 0) {
+                if speaker.isOurSide {
+                    Spacer(minLength: hasMenuButton ? 4 : 48)
+                    if hasMenuButton { menuButton }
+                }
+                said
+                if !speaker.isOurSide {
+                    if hasMenuButton { menuButton }
+                    Spacer(minLength: hasMenuButton ? 4 : 48)
+                }
             }
-            if !speaker.isOurSide { Spacer(minLength: 48) }
+            if !message.isTombstone, !message.extras.reactions.isEmpty {
+                ReactionChips(reactions: message.extras.reactions, onReact: onReact)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: speaker.isOurSide ? .trailing : .leading)
+    }
+
+    /// The caption and the bubble under it: what was said.
+    private var said: some View {
+        VStack(alignment: speaker.isOurSide ? .trailing : .leading, spacing: 4) {
+            // The sender's name when the server has one (#1399), else
+            // what they are to me; «Вие» for my own words. Aligned to its
+            // own side when it wraps — a long name does even at the
+            // default size — or a caption over my bubble would start at
+            // the other side's edge and read as theirs.
+            Text("\(speaker.caption(name: message.displayName)), \(time)")
+                .font(.caption)
+                .foregroundStyle(Palette.secondaryText)
+                .multilineTextAlignment(speaker.isOurSide ? .trailing : .leading)
+            bubble
         }
         // ONE element, spoken from the values — who, what, when. The speaker
         // first, so a colleague's words are never heard as the reader's own.
@@ -69,23 +89,68 @@ struct MessageBubble: View {
                 Button(SafetyText.report, action: onReport)
             }
         }
-        // Long-press on the bubble. Only on MY OWN still-present messages
-        // (never a colleague's: the server checks the person since #1323);
-        // an empty menu is no menu.
-        .contextMenu {
-            if mayRetract {
-                Button(role: .destructive, action: onRetract) {
-                    Label("Премахни", systemImage: "trash")
+        // Long-press on the bubble; an empty menu is no menu.
+        .contextMenu { menuItems }
+    }
+
+    /// Everything that can be done with this message, in one list for both
+    /// the long press and `menuButton`.
+    @ViewBuilder
+    private var menuItems: some View {
+        if let onReact, !message.isTombstone {
+            Section {
+                ForEach(ChatReaction.offered, id: \.emoji) { offered in
+                    let mine = message.extras.reactions.contains { $0.emoji == offered.emoji && $0.mine }
+                    Button { onReact(offered.emoji) } label: {
+                        if mine {
+                            Label(ChatReaction.title(offered.emoji), systemImage: "checkmark")
+                        } else {
+                            Text(verbatim: ChatReaction.title(offered.emoji))
+                        }
+                    }
+                    .accessibilityInputLabels([offered.name, offered.emoji])
                 }
-                .accessibilityInputLabels(A11y.Spoken.retract)
-            }
-            if let onReport {
-                Button(action: onReport) {
-                    Label(SafetyText.report, systemImage: "flag")
-                }
-                .accessibilityInputLabels(A11y.Spoken.report)
             }
         }
+        if showsPhoto, let onOpenPhoto {
+            Button(action: onOpenPhoto) {
+                Label(ChatWords.openPhoto, systemImage: "photo")
+            }
+            .accessibilityInputLabels(A11y.Spoken.openPhoto)
+        }
+        // «Премахни» only on MY OWN still-present messages (never a
+        // colleague's: the server checks the person since #1323).
+        if mayRetract {
+            Button(role: .destructive, action: onRetract) {
+                Label("Премахни", systemImage: "trash")
+            }
+            .accessibilityInputLabels(A11y.Spoken.retract)
+        }
+        if let onReport {
+            Button(action: onReport) {
+                Label(SafetyText.report, systemImage: "flag")
+            }
+            .accessibilityInputLabels(A11y.Spoken.report)
+        }
+    }
+
+    /// Only where a message has more to it than «Премахни» and
+    /// «Сигнализирай», which is a direct message: Борса's bubbles stay as
+    /// they were.
+    private var hasMenuButton: Bool { onReact != nil && !message.isTombstone }
+
+    /// The long press, for whoever cannot make one: Voice Control has no
+    /// word for a long press, and nothing on screen says there is one.
+    private var menuButton: some View {
+        Menu { menuItems } label: {
+            Label(ChatWords.messageActions, systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .foregroundStyle(Palette.secondaryText)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(ChatWords.messageActions)
+        .accessibilityInputLabels(A11y.Spoken.messageActions)
     }
 
     private var bodyText: String { MessageBubble.spokenBody(message) }
@@ -182,5 +247,52 @@ struct MessageBubble: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+    }
+}
+
+/// The reactions under a bubble, each a button that puts mine on or takes it
+/// off. Outside the bubble's one element, so each can be reached by itself.
+private struct ReactionChips: View {
+    let reactions: [ChatReaction]
+    /// Nil shows them without the tap: a conversation nobody can write in.
+    let onReact: ((String) -> Void)?
+
+    /// Four a row fits the narrowest phone; the server allows ten a person.
+    private var rows: [[ChatReaction]] {
+        stride(from: 0, to: reactions.count, by: 4).map { Array(reactions[$0..<min($0 + 4, reactions.count)]) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows, id: \.first?.emoji) { row in
+                HStack(spacing: 4) {
+                    ForEach(row) { chip($0) }
+                }
+            }
+        }
+        // Past this the emoji is large enough to see, and a row would not fit.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func chip(_ reaction: ChatReaction) -> some View {
+        Button { onReact?(reaction.emoji) } label: {
+            Text(verbatim: reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
+                .font(.footnote)
+                .foregroundStyle(reaction.mine ? Palette.Chip.inputText : Palette.Chip.neutralText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(reaction.mine ? Palette.Chip.inputFill : Palette.Chip.neutralFill, in: Capsule())
+                .overlay {
+                    // Mine is told apart by an edge, not by the tint alone.
+                    if reaction.mine { Capsule().strokeBorder(Palette.accentDeep, lineWidth: 1) }
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onReact == nil)
+        .accessibilityLabel(reaction.spoken)
+        .accessibilityAddTraits(reaction.mine ? .isSelected : [])
+        .accessibilityInputLabels([ChatReaction.name(reaction.emoji)])
     }
 }

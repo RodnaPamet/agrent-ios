@@ -132,7 +132,9 @@ struct DirectConversationView: View {
                             onOpenPhoto: {
                                 openPhoto = ChatPhotoSubject(
                                     id: message.id, from: message.speaker.caption(name: message.displayName))
-                            })
+                            },
+                            onReact: store.mayReact
+                                ? { emoji in Task { await store.react(to: message, with: emoji) } } : nil)
                             .id(message.id)
                     }
                     notice

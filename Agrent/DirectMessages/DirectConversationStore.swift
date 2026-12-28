@@ -109,6 +109,29 @@ final class DirectConversationStore {
         }
     }
 
+    /// Reactions need an accepted conversation too (`DM_REQUEST_NOT_ACCEPTED`).
+    var mayReact: Bool { state == .accepted }
+
+    /// Puts my `emoji` on this message, or takes it off if it is there.
+    ///
+    /// NOT FIRED against production: the other person sees it.
+    func react(to message: DirectMessage, with emoji: String) async {
+        let on = !message.extras.reactions.contains { $0.emoji == emoji && $0.mine }
+        await chat.act(on ? "Реакцията не е добавена." : "Реакцията не е премахната.") {
+            do {
+                try await DirectMessagesAPI.react(message.id, emoji: emoji, on: on)
+            } catch APIClient.APIError.http(let status, _, _, _, _) where !on && status == 404 {
+                // Not there: taken off on another device, or the message is
+                // gone. Either way it is off, and the page read next says which.
+            }
+            self.chat.update(message.id) {
+                var changed = $0
+                changed.extras = changed.extras.reacting(emoji, on: on)
+                return changed
+            }
+        }
+    }
+
     func attach(_ photo: ChatPhotoDraft) {
         photoFailure = nil
         self.photo = photo

@@ -601,7 +601,8 @@ final class RouteContractTests: XCTestCase {
                 DirectMessagesAPI.conversationPath("{conversationId}"),
                 DirectMessagesAPI.messagesPath("{conversationId}"), DirectMessagesAPI.readPath("{conversationId}"),
                 DirectMessagesAPI.respondPath("{conversationId}"), DirectMessagesAPI.messagePath("{messageId}"),
-                // agri-saas #3859: a message's photo.
+                // agri-saas #3859: a message's photo and its reactions.
+                DirectMessagesAPI.reactionsPath("{messageId}"),
                 DirectMessagesAPI.photosPath("{conversationId}"), DirectMessagesAPI.photoPath("{messageId}"),
             ]),
             // #562: the same reading over a period (agri-saas #2837).

@@ -128,6 +128,12 @@ struct ChatConversation<Message: ChatMessage>: Equatable, Sendable {
         messages = messages.map { $0.id == messageID ? $0.tombstoned() : $0 }
     }
 
+    /// Any other change THIS phone made to one message — a reaction, an edit —
+    /// applied where it sits, for the reason `tombstone` is.
+    mutating func update(_ messageID: String, _ change: (Message) -> Message) {
+        messages = messages.map { $0.id == messageID ? change($0) : $0 }
+    }
+
     private mutating func merge(_ incoming: [Message]) {
         var byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         for message in incoming { byID[message.id] = message }
