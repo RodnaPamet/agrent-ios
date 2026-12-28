@@ -48,16 +48,26 @@ struct MessageBubble: View {
 
     var body: some View {
         VStack(alignment: speaker.isOurSide ? .trailing : .leading, spacing: 4) {
-            HStack(alignment: .bottom, spacing: 0) {
-                if speaker.isOurSide {
-                    Spacer(minLength: hasMenuButton ? 4 : 48)
-                    if hasMenuButton { menuButton }
+            if hasMenuButton {
+                // The button is an element of its own, beside the message's.
+                HStack(alignment: .bottom, spacing: 0) {
+                    if speaker.isOurSide {
+                        Spacer(minLength: 4)
+                        menuButton
+                    }
+                    oneElement(said)
+                    if !speaker.isOurSide {
+                        menuButton
+                        Spacer(minLength: 4)
+                    }
                 }
-                said
-                if !speaker.isOurSide {
-                    if hasMenuButton { menuButton }
-                    Spacer(minLength: hasMenuButton ? 4 : 48)
-                }
+            } else {
+                // The whole row, empty side included: the larger target.
+                oneElement(HStack(alignment: .bottom, spacing: 0) {
+                    if speaker.isOurSide { Spacer(minLength: 48) }
+                    said
+                    if !speaker.isOurSide { Spacer(minLength: 48) }
+                })
             }
             if !message.isTombstone, !message.extras.reactions.isEmpty {
                 ReactionChips(reactions: message.extras.reactions, onReact: onReact)
@@ -80,6 +90,10 @@ struct MessageBubble: View {
                 .multilineTextAlignment(speaker.isOurSide ? .trailing : .leading)
             bubble
         }
+    }
+
+    private func oneElement(_ row: some View) -> some View {
+        row
         // ONE element, spoken from the values — who, what, when. The speaker
         // first, so a colleague's words are never heard as the reader's own.
         .accessibilityElement(children: .ignore)

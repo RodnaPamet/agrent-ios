@@ -356,7 +356,10 @@ final class ChatEngine<Transport: ChatTransport> {
     /// A write that is not a send — a retract, or one of the surface's own
     /// (Борса's close and block) — one at a time, its failure said as what
     /// failed and why, and the newest page read after it.
-    func act(_ what: String, _ write: () async throws -> Void) async {
+    ///
+    /// `rereads` false leaves the reading to the caller, for a write the
+    /// person may follow with another at once.
+    func act(_ what: String, rereads: Bool = true, _ write: () async throws -> Void) async {
         guard !acting else { return }
         acting = true
         actionFailure = nil
@@ -368,6 +371,6 @@ final class ChatEngine<Transport: ChatTransport> {
             actionFailure = ChatPolicy.failure(what, error)
             return
         }
-        await refresh()
+        if rereads { await refresh() }
     }
 }

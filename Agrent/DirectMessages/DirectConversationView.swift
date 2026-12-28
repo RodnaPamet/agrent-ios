@@ -60,6 +60,7 @@ struct DirectConversationView: View {
             ChatEditSheet(original: message.body ?? "") { await store.edit(message, to: $0) }
         }
         .writeFeedback(store.sendFeedback)
+        .onAppear { if prepared != nil { store.keepsWithoutSignal = false } }
         .onAppear { if let text = prepared?.take(over: store.draft) { store.draft = text } }
         .onChange(of: store.sendFeedback) { _, feedback in prepared?.heard(feedback) }
         .onAppear { UsageEvents.shared.screen(.directConversation) }
@@ -269,7 +270,8 @@ struct DirectConversationView: View {
                 ChatComposer(draft: $store.draft, sending: store.sending, canSend: store.canSend,
                              sendFailure: store.sendFailure) {
                     if store.isAccepted {
-                        ChatPhotoButton(disabled: store.sending, take: { store.attach($0) },
+                        ChatPhotoButton(disabled: store.sending, preparing: $store.preparingPhoto,
+                                        take: { store.attach($0) },
                                         refuse: { store.photoFailure = $0 })
                     }
                 } send: {

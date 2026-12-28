@@ -16,7 +16,7 @@ struct WaitingMessageView: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
-            if entry.state != .sending {
+            if entry.mayDelete {
                 HStack(spacing: 20) {
                     if failed {
                         Button(ChatWords.resend, action: retry)
@@ -41,7 +41,7 @@ struct WaitingMessageView: View {
 
     private var status: String {
         switch entry.state {
-        case .waiting: ChatWords.waiting
+        case .waiting: entry.mayHaveArrived ? "Проверява се дали е изпратено…" : ChatWords.waiting
         case .sending: "Изпраща се…"
         case .failed(let why): why
         }

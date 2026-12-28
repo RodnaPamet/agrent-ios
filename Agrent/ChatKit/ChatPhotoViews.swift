@@ -17,7 +17,8 @@ struct ChatPhotoThumbnail: View {
     /// Raised by a tap on a failed one: `.task` runs again.
     @State private var attempt = 0
 
-    static let size = CGSize(width: 240, height: 180)
+    /// With its 4-point edge and the ⋯ beside it, what a 320-point phone has.
+    static let size = CGSize(width: 232, height: 174)
 
     var body: some View {
         Button {
@@ -166,6 +167,8 @@ private struct ZoomableImage: UIViewRepresentable {
 /// one photo.
 struct ChatPhotoButton: View {
     let disabled: Bool
+    /// Told to the composer, which does not send meanwhile.
+    @Binding var preparing: Bool
     let take: (ChatPhotoDraft) -> Void
     let refuse: (String) -> Void
 
@@ -176,7 +179,7 @@ struct ChatPhotoButton: View {
     @State private var captured: UIImage?
     /// The latest choice being made ready. A second one replaces it, so an
     /// older photo that decodes slower cannot take its place.
-    @State private var preparing: UUID?
+    @State private var latest: UUID?
 
     var body: some View {
         Menu {
@@ -186,7 +189,7 @@ struct ChatPhotoButton: View {
             Button("Избери от снимките", systemImage: "photo.on.rectangle") { choosing = true }
         } label: {
             Group {
-                if preparing != nil {
+                if preparing {
                     ProgressView()
                 } else {
                     Label(ChatWords.addPhoto, systemImage: "camera")
@@ -228,11 +231,12 @@ struct ChatPhotoButton: View {
 
     private func prepare(_ make: @escaping @MainActor () async -> ChatPhotoDraft?) {
         let mine = UUID()
-        preparing = mine
+        latest = mine
+        preparing = true
         Task {
             let draft = await make()
-            guard preparing == mine else { return }
-            preparing = nil
+            guard latest == mine else { return }
+            preparing = false
             if let draft { take(draft) } else { refuse(ChatWords.photoUnreadable) }
         }
     }

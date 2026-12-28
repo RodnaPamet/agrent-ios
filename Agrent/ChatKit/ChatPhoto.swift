@@ -109,7 +109,7 @@ final class ChatPhotos {
         case unreadable
     }
 
-    /// Enough pixels for the bubble's 240 points on a 3× screen.
+    /// Enough pixels for the bubble's 232 points on a 3× screen.
     nonisolated static let bubblePixels = 800
 
     private let fetch: Fetch

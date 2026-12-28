@@ -52,6 +52,10 @@ final class WaitingMessages {
         var tries = 0
         /// Those of them that may have reached the server.
         var unknown = 0
+        /// Any attempt ever may have. Then «Чака сигнал» would be untrue, and
+        /// «Изтрий» would look like taking back what the other person may
+        /// already be reading.
+        var mayHaveArrived = false
 
         var id: String { key.value }
 
@@ -67,7 +71,7 @@ final class WaitingMessages {
 
     /// Attempts that may have landed before the person is asked. No limit on
     /// those that never left: a field may have no signal all day.
-    static let maxUnknown = 5
+    nonisolated static let maxUnknown = 5
 
     typealias Send = @Sendable (Entry) async throws -> Void
     /// Returns once another attempt is worth making; `tries` have failed.
@@ -112,9 +116,9 @@ final class WaitingMessages {
         start()
     }
 
-    /// The person's «Изтрий». Not one on its way: it may already be read.
+    /// The person's «Изтрий» — see `Entry.mayDelete`.
     func remove(_ id: String) {
-        entries.removeAll { $0.id == id && $0.state != .sending }
+        entries.removeAll { $0.id == id && $0.mayDelete }
     }
 
     /// The conversation is no longer this person's to write in.
@@ -136,13 +140,18 @@ final class WaitingMessages {
         sending = Task { [weak self] in await self?.drain() }
     }
 
-    /// One at a time, oldest first.
+    /// One at a time, oldest first, and none into a closed budget: the farm's
+    /// messages may be paused by a 429, and posting the rest of the list into
+    /// it would have every one refused.
     ///
     /// A cancelled one touches nothing after its `await`: `reset` has emptied
     /// the list, and `sending` may already be the next person's.
     private func drain() async {
         while let next = entries.first(where: { $0.state == .waiting }) {
             await signal(next.tries)
+            while let left = RateLimitPause.messages.remaining, !Task.isCancelled {
+                try? await Task.sleep(for: left)
+            }
             if Task.isCancelled { return }
             // Deleted while it waited.
             guard entries.contains(where: { $0.id == next.id }) else { continue }
@@ -153,9 +162,13 @@ final class WaitingMessages {
                 entries.removeAll { $0.id == next.id }
             } catch {
                 if Task.isCancelled { return }
-                update(next.id) { $0.failed(with: error) }
-                // The budget is the farm's: the composer says when it reopens.
-                RateLimitPause.messages.absorb(error)
+                if RateLimitPause.messages.absorb(error) {
+                    // Not stored, and not refused: it goes when the budget
+                    // reopens, which the composer says.
+                    update(next.id) { $0.state = .waiting }
+                } else {
+                    update(next.id) { $0.failed(with: error) }
+                }
             }
         }
         if !Task.isCancelled { sending = nil }
@@ -182,6 +195,16 @@ final class WaitingMessages {
 }
 
 extension WaitingMessages.Entry {
+    /// Not on its way, and not while the app is still finding out whether it
+    /// arrived. Once handed back, yes: its line says that it is not known.
+    var mayDelete: Bool {
+        switch state {
+        case .waiting: !mayHaveArrived
+        case .sending: false
+        case .failed: true
+        }
+    }
+
     /// What a failed attempt makes of it: waiting again when there was no
     /// signal or no clear answer, the person's to decide otherwise.
     mutating func failed(with error: Error) {
@@ -190,6 +213,7 @@ extension WaitingMessages.Entry {
             state = .waiting
         } else if error is URLError || ChatPolicy.outcomeUnknown(error) {
             unknown += 1
+            mayHaveArrived = true
             state = unknown < WaitingMessages.maxUnknown ? .waiting : .failed(ChatPolicy.waitingUnknown)
         } else {
             state = .failed(ChatPolicy.sendFailure(for: error))

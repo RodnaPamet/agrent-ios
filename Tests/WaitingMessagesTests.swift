@@ -88,14 +88,46 @@ final class WaitingMessagesTests: XCTestCase {
         XCTAssertEqual(queue.entries.first?.state, .failed(ChatPolicy.waitingUnknown))
     }
 
-    /// The farm's budget: the person sends it again, not the app.
-    func testTooManyMessagesPausesTheComposerAndIsHandedBack() async {
-        let server = Server([APIClient.APIError.http(status: 429, code: nil, message: nil, params: nil, retryAfterSeconds: 60)])
+    /// One 429 closes the farm's budget: the rest wait for it rather than be
+    /// refused one by one, and the order is kept.
+    func testAClosedBudgetHoldsTheWholeList() async {
+        let server = Server([APIClient.APIError.http(status: 429, code: nil, message: nil, params: nil, retryAfterSeconds: 1)])
         let queue = WaitingMessages(send: { try await server.take($0) }, signal: { _ in })
-        queue.add(entry("здравейте"))
+        queue.add(entry("първо"))
+        queue.add(entry("второ"))
         await queue.sending?.value
-        XCTAssertTrue(RateLimitPause.messages.isPaused)
-        guard case .failed? = queue.entries.first?.state else { return XCTFail("a 429 was retried by the app") }
+        let got = await server.got.map(\.text)
+        XCTAssertEqual(got, ["първо", "първо", "второ"])
+        XCTAssertEqual(queue.entries, [])
+    }
+
+    /// The other person may be reading it already, so it neither says «Чака
+    /// сигнал» nor offers to be deleted, until the app gives up finding out.
+    func testOneThatMayHaveArrivedIsNotDeletable() {
+        var waiting = entry("здравейте")
+        XCTAssertTrue(waiting.mayDelete)
+        waiting.failed(with: noSignal)
+        XCTAssertTrue(waiting.mayDelete, "it never left")
+        waiting.failed(with: URLError(.timedOut))
+        XCTAssertEqual(waiting.state, .waiting)
+        XCTAssertTrue(waiting.mayHaveArrived)
+        XCTAssertFalse(waiting.mayDelete)
+        for _ in 1..<WaitingMessages.maxUnknown { waiting.failed(with: URLError(.timedOut)) }
+        XCTAssertEqual(waiting.state, .failed(ChatPolicy.waitingUnknown))
+        XCTAssertTrue(waiting.mayDelete)
+    }
+
+    /// The assistant's card says «Изпратено» for what has gone.
+    func testAPreparedMessageDoesNotWait() {
+        let queue = WaitingMessages(send: { _ in }, signal: { _ in try? await Task.sleep(for: .seconds(3600)) })
+        let store = DirectConversationStore(conversationID: "c1", me: "me", queue: queue)
+        store.keepsWithoutSignal = false
+        XCTAssertFalse(store.chat.hooks.keep("здравейте", nil, MessageSendKey()))
+        XCTAssertEqual(store.waiting, [])
+        store.keepsWithoutSignal = true
+        XCTAssertTrue(store.chat.hooks.keep("здравейте", nil, MessageSendKey()), "positive control")
+        XCTAssertEqual(store.waiting.map(\.text), ["здравейте"])
+        queue.reset()
     }
 
     /// One person's messages are never sent as the next one.

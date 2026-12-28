@@ -22,6 +22,14 @@ final class DirectConversationStore {
     var photo: ChatPhotoDraft?
     /// The library or the camera handed over something that is not a picture.
     var photoFailure: String?
+    /// A chosen photo is being made ready. Send waits for it: the words typed
+    /// meanwhile are its caption, and would go alone.
+    var preparingPhoto = false
+
+    /// Whether a text with no signal waits here. Not for a message the
+    /// assistant prepared: its card says «Изпратено» for what has gone, and
+    /// one kept in memory has not. There it stays in the field.
+    @ObservationIgnored var keepsWithoutSignal = true
 
     /// The state as last answered — the newest page, or a decision the
     /// moment its 200 lands, before the refetch.
@@ -42,7 +50,8 @@ final class DirectConversationStore {
         chat.hooks = .init(
             newestPage: { [weak self] page in self?.answered = page.state },
             holding: { queue.isHolding(conversationID) },
-            keep: { text, replyTo, key in
+            keep: { [weak self] text, replyTo, key in
+                guard self?.keepsWithoutSignal == true else { return false }
                 queue.add(.init(conversationID: conversationID, text: text, replyTo: replyTo,
                                 farmSlug: transport.farmSlug, key: key, writtenAt: Date()))
                 return true
@@ -97,6 +106,7 @@ final class DirectConversationStore {
     }
 
     var canSend: Bool {
+        if preparingPhoto { return false }
         // A photo needs no words, and has its own budget on the server.
         if photo != nil {
             if case .tooLong = MessageBody.validate(draft) { return false }
@@ -166,9 +176,15 @@ final class DirectConversationStore {
     /// Puts my `emoji` on this message, or takes it off if it is there.
     ///
     /// NOT FIRED against production: the other person sees it.
+    ///
+    /// A second tap waits for the first rather than being dropped, as `act`
+    /// drops it: two emoji in a row is an ordinary thing to do. Whether it
+    /// goes on or off is read after that wait, from the message as it is then.
     func react(to message: DirectMessage, with emoji: String) async {
-        let on = !message.extras.reactions.contains { $0.emoji == emoji && $0.mine }
-        await chat.act(on ? "Реакцията не е добавена." : "Реакцията не е премахната.") {
+        while chat.acting { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let now = messages.first(where: { $0.id == message.id }) else { return }
+        let on = !now.extras.reactions.contains { $0.emoji == emoji && $0.mine }
+        await chat.act(on ? "Реакцията не е добавена." : "Реакцията не е премахната.", rereads: false) {
             do {
                 try await DirectMessagesAPI.react(message.id, emoji: emoji, on: on)
             } catch APIClient.APIError.http(let status, _, _, _, _) where !on && status == 404 {
@@ -181,6 +197,7 @@ final class DirectConversationStore {
                 return changed
             }
         }
+        await chat.refresh()
     }
 
     func attach(_ photo: ChatPhotoDraft) {
