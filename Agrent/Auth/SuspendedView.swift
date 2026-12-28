@@ -14,15 +14,24 @@ import SwiftUI
 /// ── The same words as the web's `/suspended` ──
 ///
 /// Title and body are the web page's (agri-saas #1665), so the two clients
-/// never say different things about the same account. What both leave out,
-/// on purpose:
-///   · the reason — usually there is none to show: a suspension creates no
-///     statement of reasons by itself, and one that is queued may not have
-///     been delivered (agri-saas #1667);
-///   · a pointer to an email, for the same reason: «we sent you» cannot be
-///     true at the moment this screen appears;
-///   · an appeal — there is no appeal surface, and a control that does
-///     nothing is worse than none here;
+/// never say different things about the same account.
+///
+/// ── Where the reason went, and how to object (agri-saas #3863) ──
+///
+/// Every suspension now queues a statement of reasons, emailed within minutes
+/// (`suspendAccount`, `actOnNotice`). The screen says so in the present tense,
+/// «изпращаме»: at the moment it appears the email may not have left yet. That
+/// email can also be lost, or go to an old address, and then this screen is all
+/// the person has, so it also says whom to write to.
+///
+/// The address itself is not written here: it is the server's setting, and no
+/// answer the phone reads carries it today. «Контакт» opens the public page
+/// that shows it (`/dsa-contact`), reachable while suspended and signed out.
+///
+/// What both leave out, on purpose:
+///   · the reason itself — the email is its one official copy;
+///   · an appeal button — objecting is writing to a person, and there is no
+///     form behind a button;
 ///   · a redirect onward — the session is valid, so it would only land here
 ///     again.
 ///
@@ -75,6 +84,9 @@ struct SuspendedView: View {
                 Text(Words.body)
                     .foregroundStyle(Palette.secondaryText)
                     .multilineTextAlignment(.center)
+                Text(Words.objection)
+                    .foregroundStyle(Palette.secondaryText)
+                    .multilineTextAlignment(.center)
 
                 if let erasesAt, canCancel {
                     Text(Words.deletionPending(erasesAt: erasesAt))
@@ -115,6 +127,14 @@ struct SuspendedView: View {
                         .disabled(auth.cancellingDeletion)
                         .accessibilityInputLabels(A11y.Spoken.cancelDeletion)
                     }
+
+                    // Never disabled: writing to somebody waits for nothing.
+                    Link(destination: PolicyPage.contact.url) {
+                        Label(PolicyPage.contact.title, systemImage: PolicyPage.contact.icon)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityInputLabels(PolicyPage.contact.spokenNames)
 
                     // The one question any Изход asks (`SignOutConfirmation`).
                     Button(role: .destructive) {
@@ -183,6 +203,11 @@ enum AccountSuspensionText {
     static let title = "Достъпът до профила Ви е спрян"
     static let body = "Докато спирането е в сила, не можете да отваряте стопанството си. "
         + "Всичко вече записано се запазва."
+    /// Where the reason goes, and whom to write to (agri-saas #3863). Never
+    /// «отговорете на имейла»: the person reading this may not have it.
+    static let objection = "Изпращаме причината на имейла, с който сте регистрирани. "
+        + "Ако смятате, че решението е грешно, пишете ни на адреса от „\(PolicyPage.contact.title)“ "
+        + "и човек ще го прегледа отново."
     static let cancel = "Отмени изтриването"
     static let cancelling = "Отменяне на изтриването"
     static let deletionCancelled = "Изтриването е отменено. Достъпът до профила остава спрян."

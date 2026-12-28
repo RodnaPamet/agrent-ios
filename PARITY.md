@@ -2553,6 +2553,16 @@ be read outdoors fails before any parity gap matters.
 - The website hides the button without a signal. The phone doesn't check for one
   first: it tries, and says that not everything was sent.
 
+### Built — how to object, on the suspended screen (2026-12-28, agri-saas #3863)
+
+- The suspended screen says that the reason goes to the registered email, and to
+  write to us if the decision looks wrong. «Контакт» opens the website's public
+  contact page (`/dsa-contact`), which works while suspended.
+- The phone doesn't name the address: no answer it reads carries one today. The
+  website's own page is getting the same sentences and does name it. When `/me`'s
+  `403 ACCOUNT_SUSPENDED` carries the address, the phone can show it too.
+- The reason itself is not on the screen, on either.
+
 ### Built — consent v3 and the logo (owner ruling 2026-12-22; agri-saas #3802, live 2026-12-23)
 
 - **Consent v3** names the logo among what becomes public (logo only, no photographs). The server publishes images only under an agreement to v3 or later. If the phone had stayed on v2, publishing again after a withdrawal would have recorded v2 and dropped the logo. Text and version were copied together, and the hash test moved with them.
