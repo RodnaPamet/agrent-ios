@@ -2755,7 +2755,7 @@ be read outdoors fails before any parity gap matters.
 - **Hidden without it:** «Дневник (PDF)» over the journal; «Изтегли PDF» and «Дневник на стопанството» on an entry; the same button, and the note that promises it, after recording; «Файлове за СЕУ и GPS» on «Карта» and on a block's map; the whole ФБ selection, since it leads only to «Изтегли за СЕУ»; and the ДНЕВНИК the assistant offers. Holding a ФБ then adds a marker, or does nothing for a person who may not add one. A screen left with no action has no button in the bar.
 - **Not hidden:** documents and photos somebody uploaded, reading an invoice, a public page's share kit and its printed card. The server does not gate them by this right.
 - **Custom roles:** the server sends the custom role's own export right as `canExport`, on `/me` and in the farm list. A server older than 2026-12-24 answered from the base role alone; there a hidden or a refused button could be wrong, and the refusal is a sentence that can be read.
-- **«Изтриване на профила»** ends with how to remove Agrent from one's Apple account, in the web delete screen's words. The server keeps no Apple token, so it cannot do it. Everyone sees it, as the page does not know who uses Apple.
+- **«Изтриване на профила»** ends with how to remove Agrent from one's Apple account, in the web delete screen's words. Since 2026-12-28 only where the server cannot end the link itself (agri-saas #3881, at the end of this file).
 - **Unverified:** written without Xcode, so not compiled or run by its author: CI is the first build. No role without the right has been signed in on a phone.
 
 ### Matched — a create pressed twice makes one record (2026-12-24, agri-saas #3896)
@@ -3147,3 +3147,13 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - A name from the register goes away with its number, and with a change to «физическо лице». A name the person typed or changed stays. One over 120 characters is only shown.
 - The server does not say that a company is closed, so neither does the phone.
 - **Unverified:** the server has not sent a name to a phone yet.
+
+### Matched — deleting the account ends the «Вход с Apple» link (2026-12-28, agri-saas #3881)
+
+- **On «Изтриване на профила»** the page asks the server whether the account has Apple and whether the link can be ended from a phone. Then it says that Apple will ask once more. After the person's own confirmation comes Apple's sheet, with no scopes, and its one-use code goes with the deletion.
+- **Nothing about Apple holds the deletion back.** No answer from the server (five seconds at most), an older server, a closed sheet or a failed one: it is sent without a code. The sign-in screen then adds the instructions for removing Agrent by hand, or that the link is gone, or that the server will try again for days.
+- **A link ended in the Apple account signs the phone out**, with a sentence saying why. The phone asks iOS when Apple's notification comes and each time the app opens or comes back. Only for a session «Вход с Apple» made on this phone: Apple's id for the person is kept with that session's tokens, is never sent anywhere, and no other sign-in has one. Only on «revoked»: «not found» and an error change nothing.
+- **A session from an older version** has no such id, so it is left alone until the next «Вход с Apple».
+- **Left by hand:** a person who signs in with Apple during the 30 days makes the link anew. If they then leave the deletion standing, the recovery screen neither ends it nor says how.
+- **Phone only:** the website sends the person to Apple's page instead of a sheet.
+- **Unverified:** written without Xcode, so CI is the first build. The rules were run on Linux with stand-ins for Apple's frameworks. Apple's second sheet, the revocation and the notification have not been seen on a phone. **NOT FIRED**: no deletion was sent.

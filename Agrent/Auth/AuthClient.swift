@@ -77,6 +77,7 @@ final class AuthClient: NSObject {
     private var ageObserver: NSObjectProtocol?
     private var suspendedObserver: NSObjectProtocol?
     private var refusedObserver: NSObjectProtocol?
+    private var appleObserver: NSObjectProtocol?
     /// Opened on the Keychain's word alone — a launch on a suspended pair —
     /// so the suspended screen asks `/me` once as it appears. A sign-in has
     /// just asked, and does not need to again.
@@ -143,6 +144,36 @@ final class AuthClient: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.sessionRefused() }
         }
+        // And Apple's word that somebody ended their link: a reason to ask
+        // (`AppleCredential`).
+        appleObserver = NotificationCenter.default.addObserver(
+            forName: ASAuthorizationAppleIDProvider.credentialRevokedNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.appleLinkChanged() }
+        }
+    }
+
+    private func appleLinkChanged() {
+        Task { await checkAppleCredential() }
+    }
+
+    /// Sign out if this session was made with Apple on this phone and Apple
+    /// says the person ended that link (`AppleCredential`). A whole sign-out:
+    /// the server's session is live, and is ended too.
+    ///
+    /// Applied only to the session that asked, as every late answer is.
+    func checkAppleCredential() async {
+        #if DEBUG
+        // Under the seam the Keychain is the owner's, not ours.
+        if UITestSeam.isActive { return }
+        #endif
+        guard let user = AppleCredential.asked(TokenStore.load(), state: state, deleting: requestingDeletion) else { return }
+        let epoch = SessionEpoch.current
+        guard await AppleCredential.isRevoked(user), SessionEpoch.isCurrent(epoch),
+              AppleCredential.asked(TokenStore.load(), state: state, deleting: requestingDeletion) == user else { return }
+        signOut()
+        signInNotice = AppleCredential.ended
+        Log.auth.info("apple link ended by the person; signed out")
     }
 
     /// The server refused this session's refresh (`APIClient`): it expired —
@@ -371,7 +402,7 @@ final class AuthClient: NSObject {
                 signingInVia = .apple
             defer { signingInVia = nil }
             do {
-                switch try await exchangeApple(identityToken: token, nonce: raw) {
+                switch try await exchangeApple(identityToken: token, nonce: raw, user: credential.user) {
                 case .granted:
                     await finishTokenSignIn()
                 case .codeRequired(let pending):
@@ -422,7 +453,7 @@ final class AuthClient: NSObject {
                 body: PasskeyAPI.SignIn(challengeId: options.challengeId, response: .assertion(
                     credentialID: assertion.credentialID, clientDataJSON: assertion.rawClientDataJSON,
                     authenticatorData: authenticatorData, signature: signature, userID: assertion.userID)))
-            saveApplePair(granted)
+            saveTokenPair(granted, appleUser: nil)
             await finishTokenSignIn()
         } catch PasskeyCeremony.Failure.cancelled {
             state = .signedOut
@@ -775,17 +806,32 @@ final class AuthClient: NSObject {
     /// `notSignedIn`. That is not a failure to show on a page whose tokens are
     /// gone; it is the session already ended, so it is ended here too, and the
     /// sign-in screen says only what is known.
-    func requestAccountDeletion() async throws {
+    ///
+    /// ── Apple first, and never in the way (agri-saas #3881) ──
+    ///
+    /// An account with «Вход с Apple» shows Apple's sheet once more, after the
+    /// person's own confirmation, for the code the server ends the link with.
+    /// `appleLink` is what the page learned as it opened; nil asks again, for
+    /// a few seconds. A closed sheet, a refusal or no answer sends the
+    /// deletion without a code. The session is checked again after each wait:
+    /// one that ended under the sheet has nothing to delete.
+    func requestAccountDeletion(appleLink known: AccountDeletionAPI.AppleLink? = nil) async throws {
         guard !requestingDeletion else { return }
         requestingDeletion = true
         defer { requestingDeletion = false }
         let epoch = SessionEpoch.current
+        var link = known
+        if link == nil { link = await AccountDeletionAPI.appleLink(within: .seconds(5)) }
+        guard SessionEpoch.isCurrent(epoch) else { return }
+        var appleCode: String?
+        if link?.asksApple == true { appleCode = await AppleCredential.deletionCode() }
+        guard SessionEpoch.isCurrent(epoch) else { return }
         let background = UIApplication.shared.beginBackgroundTask(withName: "account-deletion")
         defer { UIApplication.shared.endBackgroundTask(background) }
         do {
-            let requested = try await AccountDeletionAPI.request()
+            let requested = try await AccountDeletionAPI.request(appleCode: appleCode)
             guard SessionEpoch.isCurrent(epoch) else { return }
-            accountDeletionRequested(requested)
+            accountDeletionRequested(requested, appleConnected: link?.connected == true)
         } catch APIClient.APIError.notSignedIn {
             guard SessionEpoch.isCurrent(epoch) else { return }
             endSessionLocally(notice: AccountDeletionText.sessionEnded)
@@ -802,9 +848,10 @@ final class AuthClient: NSObject {
     /// revoke — there is nothing left for that to revoke. The date goes to
     /// the sign-in screen instead of an alert, which that refused refresh
     /// could tear down before it is read.
-    private func accountDeletionRequested(_ requested: AccountDeletionAPI.Requested) {
-        endSessionLocally(notice: AccountDeletionText.requested(erasesAt: requested.erasesAt,
-                                                                       graceDays: requested.graceDays))
+    private func accountDeletionRequested(_ requested: AccountDeletionAPI.Requested, appleConnected: Bool) {
+        let recorded = AccountDeletionText.requested(erasesAt: requested.erasesAt, graceDays: requested.graceDays)
+        let apple = AccountDeletionText.apple(requested.appleLink, connected: appleConnected)
+        endSessionLocally(notice: [recorded, apple].compactMap { $0 }.joined(separator: " "))
         Log.auth.info("account deletion requested; signed out")
     }
 
@@ -898,7 +945,7 @@ final class AuthClient: NSObject {
             if status == 200 {
                 let granted = try JSONDecoder().decode(AppleSignIn.Granted.self, from: data)
                 pendingCode = nil
-                saveApplePair(granted)
+                saveTokenPair(granted, appleUser: pending.appleUser)
                 await finishTokenSignIn()
                 return
             }
@@ -941,7 +988,7 @@ final class AuthClient: NSObject {
         state = .failed(text)
     }
 
-    /// The holds come from the pair `saveApplePair` just stored — by Apple's
+    /// The holds come from the pair `saveTokenPair` just stored — by Apple's
     /// sign-in, its code step, or a passkey.
     private func finishTokenSignIn() async {
         signInNotice = nil
@@ -963,7 +1010,7 @@ final class AuthClient: NSObject {
         case codeRequired(AppleSignIn.PendingCode)
     }
 
-    private func exchangeApple(identityToken: String, nonce: String) async throws -> AppleStep {
+    private func exchangeApple(identityToken: String, nonce: String, user: String) async throws -> AppleStep {
         // Fresh per attempt, like the nonce. Its challenge declares that this
         // build can collect a second factor; its verifier is kept only if a
         // ticket comes back.
@@ -982,19 +1029,22 @@ final class AuthClient: NSObject {
         Log.auth.info("apple exchange → \(status, privacy: .public)")
         switch try AppleSignIn.answer(status: status, data: data) {
         case .granted(let granted):
-            saveApplePair(granted)
+            saveTokenPair(granted, appleUser: user)
             return .granted
         case .codeRequired(let required):
             return .codeRequired(AppleSignIn.PendingCode(
                 ticket: required.ticket, verifier: pkce.verifier,
-                deadline: Date().addingTimeInterval(required.expiresIn)))
+                deadline: Date().addingTimeInterval(required.expiresIn), appleUser: user))
         case nil:
             let env = APIClient.envelope(from: data)
             throw AuthError.server(status: status, code: env?.code, message: env?.message)
         }
     }
 
-    private func saveApplePair(_ granted: AppleSignIn.Granted) {
+    /// The pair of a sign-in that answers in Apple's shape. `appleUser` is
+    /// Apple's id for a sign-in with Apple, and nil for a passkey, which
+    /// answers in the same shape and must not be taken for one.
+    private func saveTokenPair(_ granted: AppleSignIn.Granted, appleUser: String?) {
         // From nothing, as every sign-in starts — see `exchange`.
         SessionReset.beginFreshSession()
         TokenStore.save(Tokens(
@@ -1006,7 +1056,8 @@ final class AuthClient: NSObject {
             agePending: granted.agePending ? true : nil,
             sessionID: UUID().uuidString,
             mintedAt: Date(),
-            newRelayAccount: granted.newRelayAccount ? true : nil
+            newRelayAccount: granted.newRelayAccount ? true : nil,
+            appleUser: appleUser
         ))
     }
 

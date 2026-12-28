@@ -76,6 +76,11 @@ struct Tokens: Codable, Equatable, Sendable {
     /// when the terms change), and its screen would otherwise tell somebody
     /// with a real farm that this is an empty account.
     var newRelayAccount: Bool? = nil
+    /// Apple's own id for the person, when «Вход с Apple» on this phone made
+    /// the session; nil for every other sign-in. Kept only to ask iOS whether
+    /// that person ended the link (`AppleCredential`): never sent or logged.
+    /// Carried by every refresh, gone with the pair.
+    var appleUser: String? = nil
 
     /// The person created or joined a farm.
     mutating func gainedFarm() {
