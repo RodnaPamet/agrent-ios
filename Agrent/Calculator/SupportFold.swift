@@ -67,8 +67,14 @@ struct SupportFold: View {
 
 enum SupportWords {
     static let title = "Субсидии"
-    /// ДФЗ decides what is eligible, and the sum is in none of the figures.
-    static let estimate = "Ориентировъчно, по площта от очертанията. Не влиза в стойността и маржа."
+    /// ДФЗ decides what is eligible. Counted as income (owner, 2026-12-29).
+    static let estimate = "Ориентировъчно, по площта от очертанията. Влиза в прихода и още не е изплатено."
+    /// Under an income with no harvest in it.
+    static let alone = "Само субсидиите. Реколтата се добавя, щом въведете очакван добив."
+    static let noMargin = "Маржът се изчислява, щом въведете очакван добив."
+    static func inTotal(_ amount: String) -> String {
+        "В това число очаквани субсидии: \(amount). Още не са изплатени."
+    }
     static let sharedByArea = "Първите 300 дка са за цялото стопанство и се делят между културите по площ."
 
     /// «444,78 дка по 10,23 EUR на дка, по МЗХ (2025). За всяка …»

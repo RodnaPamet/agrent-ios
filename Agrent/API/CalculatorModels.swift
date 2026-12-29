@@ -257,6 +257,10 @@ struct PerArea: Decodable, Equatable, Sendable {
     /// #1606, which divided the cost by `areaDca` too.
     let costAreaDca: Double?
     let standingValuePerDca: Double?
+    /// The harvest and the expected subsidies of one decare; with no expected
+    /// yield the subsidies alone (owner, 2026-12-29, agri-saas #4088). nil from
+    /// a server before it: see `shownIncome`.
+    var incomePerDca: Double? = nil
     let attributableCostPerDca: Double?
     let marginPerDca: Double?
     let uncertainty: Uncertainty
@@ -290,6 +294,10 @@ extension PerArea {
         guard let costAreaDca, areaDca > 0, abs(areaDca - costAreaDca) >= 0.005 else { return nil }
         return areaDca
     }
+
+    var shownIncome: Double? { incomePerDca ?? standingValuePerDca }
+    /// No harvest in it yet.
+    var incomeIsSupportAlone: Bool { incomePerDca != nil && standingValuePerDca == nil }
 
     var hasNoForecast: Bool { refusalCode == "NO_STANDING_CROP_AREA" }
 
@@ -496,6 +504,8 @@ struct FarmTotal: Decodable, Equatable, Sendable, Identifiable {
     let currency: String
     let netWorth: Double
     let refusedCommodities: [String]
+    /// Of `netWorth`, what is expected subsidies (agri-saas #4088).
+    var supportValue: Double? = nil
 
     var id: String { currency }
 }
