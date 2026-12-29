@@ -193,7 +193,8 @@ final class CalculatorPayloadTests: XCTestCase {
     }
 
     func testExactRowCarriesFigures() async throws {
-        let row = try await decoded().rows[0]
+        let payload = try await decoded()
+        let row = payload.rows[0]
         XCTAssertEqual(row.netWorth, 29306.31)
         XCTAssertEqual(payload.farm.totals.first?.supportValue, 2752.31)
         XCTAssertEqual(row.costBreakdown.count, 3)
