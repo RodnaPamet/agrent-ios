@@ -10,7 +10,9 @@ import Foundation
 /// money over the area it was divided by, summed, and divided by the summed
 /// area: value and margin over the yield-covered area (`areaDca`, what the
 /// server divides them by), cost over the land the crop occupies
-/// (`landDca`, agri-saas #1606).
+/// (`landDca`, agri-saas #1606). The income has a part of each: the harvest
+/// over the first, the subsidies over the second (agri-saas #4088), so a crop
+/// with no yield entered is in it with its subsidies and its land.
 ///
 /// ── Never two currencies in one figure ──
 ///
@@ -54,8 +56,15 @@ struct FarmFigures: Equatable, Sendable {
 
     init(rows: [CalculatorRow]) {
         areaDca = rows.reduce(0) { $0 + $1.perArea.landDca }
-        value = Self.figure(rows, rate: \.perArea.standingValuePerDca,
-                            area: \.perArea.areaDca, currency: \.priceCurrency)
+        value = Self.figure(rows, currency: \.priceCurrency) { row in
+            let area = row.perArea
+            guard let income = area.incomePerDca else {
+                // A server before the subsidies counted.
+                return area.standingValuePerDca.map { ($0 * area.areaDca, area.areaDca) }
+            }
+            let harvest = area.standingValuePerDca ?? 0
+            return (harvest * area.areaDca + (income - harvest) * area.landDca, area.landDca)
+        }
         cost = Self.figure(rows, rate: \.perArea.attributableCostPerDca,
                            area: \.perArea.landDca, currency: \.perArea.costCurrency)
         // Not a crop whose cost cannot be subtracted (agri-saas #2259): a
@@ -80,17 +89,25 @@ struct FarmFigures: Equatable, Sendable {
                                rate: KeyPath<CalculatorRow, Double?>,
                                area: KeyPath<CalculatorRow, Double>,
                                currency: KeyPath<CalculatorRow, String?>) -> Figure {
+        figure(rows, currency: currency) { row in
+            row[keyPath: rate].map { ($0 * row[keyPath: area], row[keyPath: area]) }
+        }
+    }
+
+    /// `part`: a crop's money and the land it is for; nil when it has none.
+    private static func figure(_ rows: [CalculatorRow], currency: KeyPath<CalculatorRow, String?>,
+                               part: (CalculatorRow) -> (amount: Double, area: Double)?) -> Figure {
         var money: [String?: (amount: Double, area: Double, atMost: Bool)] = [:]
         var without: [String] = []
         for row in rows {
-            guard let perDca = row[keyPath: rate], row[keyPath: area] > 0 else {
+            guard let part = part(row), part.area > 0 else {
                 without.append(row.commodity)
                 continue
             }
             let key = row[keyPath: currency]
             var sum = money[key] ?? (amount: 0, area: 0, atMost: false)
-            sum.amount += perDca * row[keyPath: area]
-            sum.area += row[keyPath: area]
+            sum.amount += part.amount
+            sum.area += part.area
             sum.atMost = sum.atMost || row.perArea.uncertainty == .atMost
             money[key] = sum
         }

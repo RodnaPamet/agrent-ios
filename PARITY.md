@@ -125,6 +125,13 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Matched — expected subsidies are income (agri-saas #4088)
+
+They are in the net worth, the income and the margin per decare, of a crop and
+of the farm, and the farm's total says how much they are and that they are not
+paid yet. With no yield entered the income is the subsidies alone, and says so;
+the margin waits for the yield.
+
 ### Differs — the calculator's words for a decare (agri-saas #4082)
 
 «Очакван приход / дка» (was «Стойност / дка») and «Марж / дка» carry their

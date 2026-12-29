@@ -22,7 +22,7 @@ final class CalculatorScopeTests: XCTestCase {
 
     /// The fixture's first row with the figures that matter here replaced.
     private func row(_ commodity: String, area: Double, land: Double? = nil, value: Double?,
-                     cost: Double?, margin: Double?, currency: String? = "EUR",
+                     cost: Double?, margin: Double?, income: Double? = nil, currency: String? = "EUR",
                      costCurrency: String? = nil, uncertainty: String = "exact") throws -> [String: Any] {
         var base = try XCTUnwrap((try fixture()["rows"] as? [[String: Any]])?.first)
         base["commodity"] = commodity
@@ -31,6 +31,7 @@ final class CalculatorScopeTests: XCTestCase {
         perArea["areaDca"] = area
         perArea["costAreaDca"] = land ?? area
         perArea["standingValuePerDca"] = value ?? NSNull()
+        perArea["incomePerDca"] = income ?? NSNull()
         perArea["attributableCostPerDca"] = cost ?? NSNull()
         perArea["marginPerDca"] = margin ?? NSNull()
         perArea["costCurrency"] = costCurrency ?? NSNull()
@@ -46,7 +47,7 @@ final class CalculatorScopeTests: XCTestCase {
     func testTheFixtureFarm() async throws {
         let figures = FarmFigures(rows: try await payload().rows)
         XCTAssertEqual(figures.areaDca, 168.4, accuracy: 0.0001)
-        XCTAssertEqual(figures.value.rates.map(\.perDca), [210])
+        XCTAssertEqual(try XCTUnwrap(figures.value.rates.first).perDca, 232.3, accuracy: 0.0001, "the harvest and the subsidies")
         XCTAssertEqual(figures.value.rates.first?.currency, "EUR")
         XCTAssertEqual(figures.value.without, ["SUNFLOWER"])
         XCTAssertEqual(figures.cost.rates.first?.perDca ?? 0, 10.13, accuracy: 0.0001)
@@ -65,6 +66,35 @@ final class CalculatorScopeTests: XCTestCase {
         spent["netWorth"] = -500
         let rows = try await payload([bare, spent]).rows
         XCTAssertEqual(rows.map(\.nothingToValue), [true, false], "a cost is still shown")
+    }
+
+    /// A crop with no yield is in the farm's income with its subsidies and its
+    /// land, as the server's own fold counts it (agri-saas #4088).
+    func testTheFarmsIncomeCountsACropWithNoYield() async throws {
+        let rows = try await payload([
+            row("WHEAT", area: 300, value: 103.4, cost: 0, margin: 115.4, income: 115.4),
+            row("MAIZE", area: 0, land: 700, value: nil, cost: 0, margin: nil, income: 12),
+            row("BARLEY", area: 50, land: 100, value: 80, cost: 0, margin: 90, income: 90),
+        ]).rows
+        let figures = FarmFigures(rows: rows)
+        XCTAssertEqual(try XCTUnwrap(figures.value.rates.first).perDca,
+                       (300 * 115.4 + 700 * 12 + 50 * 80 + 100 * 10) / 1100, accuracy: 0.0001)
+        XCTAssertEqual(figures.value.without, [])
+        XCTAssertEqual(figures.margin.without, ["MAIZE"], "the margin waits for a yield")
+    }
+
+    func testAnIncomeOfSubsidiesAloneSaysSo() async throws {
+        let rows = try await payload([
+            row("WHEAT", area: 0, land: 324.78, value: nil, cost: 0, margin: nil, income: 12.84),
+            row("MAIZE", area: 100, value: 50, cost: 20, margin: 30),
+        ]).rows
+        XCTAssertEqual(rows[0].perArea.shownIncome, 12.84)
+        XCTAssertTrue(rows[0].perArea.incomeIsSupportAlone)
+        XCTAssertEqual(rows[1].perArea.shownIncome, 50, "a server before it")
+        XCTAssertFalse(rows[1].perArea.incomeIsSupportAlone)
+        for sentence in [SupportWords.alone, SupportWords.noMargin, SupportWords.estimate, SupportWords.inTotal("4171,29 EUR")] {
+            XCTAssertTrue(UserMessage.isBulgarianSentence(sentence), sentence)
+        }
     }
 
     /// Weighted, never a plain average: 400 дка at 200 and 100 дка at 100 is

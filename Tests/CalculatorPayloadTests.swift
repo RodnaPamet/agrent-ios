@@ -194,7 +194,8 @@ final class CalculatorPayloadTests: XCTestCase {
 
     func testExactRowCarriesFigures() async throws {
         let row = try await decoded().rows[0]
-        XCTAssertEqual(row.netWorth, 26554)
+        XCTAssertEqual(row.netWorth, 29306.31)
+        XCTAssertEqual(payload.farm.totals.first?.supportValue, 2752.31)
         XCTAssertEqual(row.costBreakdown.count, 3)
         XCTAssertEqual(row.costCurrencyCodes, ["EUR"])
         XCTAssertEqual(row.expectedTonnes, 61.7, accuracy: 0.001)

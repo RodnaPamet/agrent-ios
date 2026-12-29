@@ -544,8 +544,12 @@ struct CalculatorView: View {
             Group {
                 ForEach(payload.farm.totals) { total in
                     ValueRow(currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност") {
-                        Text(Money.text(total.netWorth, total.currency))
+                        // Nothing entered anywhere: not known, and no «0,00».
+                        Text(payload.rows.allSatisfy(\.nothingToValue) ? "—" : Money.text(total.netWorth, total.currency))
                             .font(.headline)
+                    }
+                    if let support = total.supportValue, support > 0 {
+                        footnote(SupportWords.inTotal(Money.text(support, total.currency)))
                     }
                     if common == nil, !total.refusedCommodities.isEmpty {
                         // Naming what is NOT in the total matters more than the
@@ -699,7 +703,7 @@ struct CalculatorView: View {
             }
             // Why value and margin per decare are missing, when they are.
             // The cost per decare stands without them (agri-saas #1606).
-            if let refusal = row.perArea.refusalText {
+            if let refusal = row.perArea.refusalText, !row.perArea.incomeIsSupportAlone {
                 RefusalNote(text: refusal)
             }
             if store.state.value?.harvestYear != nil { expectedYield(row) }
@@ -719,8 +723,9 @@ struct CalculatorView: View {
                 SupportFold(crop: crop, currency: support.currency, landDca: row.perArea.landDca)
             }
 
-            if let value = row.perArea.standingValuePerDca {
-                ValueRow(CalculatorWords.incomePerDca) { Text(Money.text(value, row.priceCurrency)) }
+            if let income = row.perArea.shownIncome {
+                ValueRow(CalculatorWords.incomePerDca) { Text(Money.text(income, row.priceCurrency)) }
+                if row.perArea.incomeIsSupportAlone { footnote(SupportWords.alone) }
             }
             if let observed = row.priceObservedAt {
                 // Kept as a string in the model; a day this cannot read is
@@ -751,6 +756,7 @@ struct CalculatorView: View {
             } else if let refusal = row.perArea.marginRefusalText(priceCurrency: row.priceCurrency) {
                 RefusalNote(text: refusal)
             }
+            if row.perArea.incomeIsSupportAlone { RefusalNote(text: SupportWords.noMargin) }
             if let partial = row.perArea.partialNote {
                 Text(partial)
                     .font(.footnote)
@@ -770,6 +776,13 @@ struct CalculatorView: View {
                 }
             }
         }
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The country's average yield for the crop (#638), under the yield the

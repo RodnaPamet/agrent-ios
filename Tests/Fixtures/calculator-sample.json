@@ -16,8 +16,9 @@
       "perArea": {
         "areaDca": 123.4,
         "standingValuePerDca": 210,
+        "incomePerDca": 232.3,
         "attributableCostPerDca": 10.13,
-        "marginPerDca": 199.87,
+        "marginPerDca": 222.17,
         "uncertainty": "allocated",
         "refusalCode": null,
         "costAreaDca": 123.4
@@ -33,13 +34,14 @@
       },
       "grainOnHandTonnes": 4.5,
       "grainOnHandValue": 1890,
+      "supportValue": 2752.31,
       "rentCostProduceKg": 0,
       "rentCostProduceValue": null,
       "payrollAllocated": true,
       "cashCostTotal": 1250,
       "unvaluedNoUnitCost": 0,
       "unvaluedUnitMismatch": 0,
-      "netWorth": 26554,
+      "netWorth": 29306.31,
       "netWorthUnavailableReason": null,
       "netWorthUnavailableCode": null,
       "netWorthUnavailableParams": null,
@@ -148,7 +150,8 @@
     "totals": [
       {
         "currency": "EUR",
-        "netWorth": 26554,
+        "netWorth": 29306.31,
+        "supportValue": 2752.31,
         "refusedCommodities": [
           "SUNFLOWER"
         ]
