@@ -77,8 +77,10 @@ final class CalculatorScopeTests: XCTestCase {
             row("BARLEY", area: 50, land: 100, value: 80, cost: 0, margin: 90, income: 90),
         ]).rows
         let figures = FarmFigures(rows: rows)
-        XCTAssertEqual(try XCTUnwrap(figures.value.rates.first).perDca,
-                       (300 * 115.4 + 700 * 12 + 50 * 80 + 100 * 10) / 1100, accuracy: 0.0001)
+        let harvests: Double = 300 * 103.4 + 50 * 80
+        let subsidies: Double = 300 * 12 + 700 * 12 + 100 * 10
+        let income = try XCTUnwrap(figures.value.rates.first).perDca
+        XCTAssertEqual(income, (harvests + subsidies) / 1100, accuracy: 0.0001)
         XCTAssertEqual(figures.value.without, [])
         XCTAssertEqual(figures.margin.without, ["MAIZE"], "the margin waits for a yield")
     }
