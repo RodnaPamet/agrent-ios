@@ -109,8 +109,9 @@ final class A11yShotsTests: XCTestCase {
     /// nothing to its defaults either way: the next manual launch sees the
     /// simulator's own choice.
     private static let homeBlocks = [
-        "-dashboard.blocks", "(news, weather, grainPrice, costs, mzhDocuments, campaign, tasks)",
+        "-dashboard.blocks", "(news, notices, weather, grainPrice, costs, mzhDocuments, campaign, tasks)",
         "-dashboard.nachaloSet2026", "YES",
+        "-dashboard.notices2026", "YES",
     ]
 
     /// A failed step leaves the app on an unknown screen, and the screenshots

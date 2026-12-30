@@ -78,6 +78,10 @@ final class DashboardStore {
     /// «Ново от МЗХ»: МЗХ's newly published documents.
     private(set) var mzh: LoadState<MzhDocumentsResponse> = .loading
 
+    /// «Известия»: that page's own store, which the badge counts from too, so
+    /// a notification read in one place is read in all three.
+    let notifications: NotificationsStore
+
     /// P10.4's two blocks, one read (`HomeBlocksAPI`). In memory only: «Чакат
     /// отговор» carries another person's words, which never touch disk.
     private(set) var home: LoadState<HomeBlocks> = .loading
@@ -123,10 +127,12 @@ final class DashboardStore {
     /// this reason. It failed the warnings gate rather than the tests, which is
     /// the gate earning its keep: three source warnings against two known.
     ///
-    /// `permitted` is nil-defaulted for the same reason: `BottomTabsStore
-    /// .shared` is the main actor's.
+    /// `permitted` and `notifications` are nil-defaulted for the same reason:
+    /// `BottomTabsStore.shared` and `NotificationsStore.shared` are the main
+    /// actor's.
     init(preferences: DashboardPreferences? = nil,
          permitted: (@MainActor () -> Set<AppSurface>)? = nil,
+         notifications: NotificationsStore? = nil,
          locate: @escaping @MainActor ([Location]) -> WeatherPlace.Point? = { WeatherPlace.current(blocks: $0) },
          expectsPhone: @escaping @MainActor () -> Bool = { WeatherPlace.expectsPhone },
          patience: Duration = .seconds(2),
@@ -136,6 +142,7 @@ final class DashboardStore {
         self.patience = patience
         self.forecasts = forecasts
         self.preferences = preferences ?? .shared
+        self.notifications = notifications ?? .shared
         self.permitted = permitted ?? { BottomTabsStore.shared.permitted }
     }
 
@@ -196,9 +203,18 @@ final class DashboardStore {
         async let costsTask: Void = loadCosts(if: wanted, showCachedFirst: showCachedFirst)
         async let mzhTask: Void = loadMzh(if: wanted, showCachedFirst: showCachedFirst)
         async let homeTask: Void = loadHome(if: wanted)
+        async let noticesTask: Void = loadNotices(if: wanted)
 
         _ = await (agTask, trendTask, briefingTask, campaignTask, weatherTask, tilesTask,
-                   newsTask, costsTask, mzhTask, homeTask)
+                   newsTask, costsTask, mzhTask, homeTask, noticesTask)
+    }
+
+    /// The store's own read, with its rules: never written to disk, never
+    /// asked for a MECHANISATOR, and a failure keeps what is on screen.
+    /// `internal` for the tests: `load` itself goes to the network.
+    func loadNotices(if wanted: Set<DashboardBlock>) async {
+        guard wanted.contains(.notices) else { return }
+        await notifications.refresh()
     }
 
     /// P10.4's blocks, when either of the two is on. NOT through

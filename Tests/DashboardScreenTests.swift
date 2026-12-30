@@ -12,9 +12,9 @@ final class DashboardScreenTests: XCTestCase {
     /// order and the one-time reset are `HomeScreenBlocksTests`'.
     func testTheDefaultBlocksAreHomesSet() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
+                       [.news, .awaitingAnswer, .notices, .weather, .grainPrice, .topThreads,
                         .costs, .mzhDocuments, .campaign, .tasks])
-        XCTAssertEqual(DashboardBlock.allCases.count, 17)
+        XCTAssertEqual(DashboardBlock.allCases.count, 18)
     }
 
     /// Turning a block on puts it at the END, where somebody expects a new

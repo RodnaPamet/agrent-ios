@@ -54,6 +54,8 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// read, `/dashboard/home` (`HomeBlocks`). Each says its own state.
     case awaitingAnswer
     case topThreads
+    /// «Известия»: the newest notification alone (owner, 2026-12-30).
+    case notices
 
     var id: String { rawValue }
 
@@ -76,6 +78,8 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .achievements: "Постижения"
         case .awaitingAnswer: HomeBlockWords.awaitingTitle
         case .topThreads: HomeBlockWords.threadsTitle
+        // The page's own name and icon: the title opens it.
+        case .notices: AppSurface.notifications.label
         }
     }
 
@@ -98,6 +102,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .achievements: "rosette"
         case .awaitingAnswer: "bubble.left.and.exclamationmark.bubble.right"
         case .topThreads: "text.bubble"
+        case .notices: AppSurface.notifications.icon
         }
     }
 
@@ -123,7 +128,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .costs: .calculator
         case .news: .news
         case .weather, .windByHour, .rainByHour, .rainByDay, .briefing, .grainPrice, .mzhDocuments, .campaign,
-             .journal, .taskTrend, .tasks, .lowStock, .achievements: nil
+             .journal, .taskTrend, .tasks, .lowStock, .achievements, .notices: nil
         // «Борса», where the inbox and the channels live. The server says a
         // flag is off through each block's `state`, but it refuses
         // `/dashboard/home` outright to a MECHANISATOR (`isOperatorAllowedPath`
@@ -186,7 +191,7 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
         case .lowStock: "INVENTORY"
         case .costs: "GRAIN"
         case .news, .weather, .windByHour, .rainByHour, .rainByDay, .briefing, .grainPrice, .mzhDocuments, .campaign,
-             .taskTrend, .tasks, .achievements: nil
+             .taskTrend, .tasks, .achievements, .notices: nil
         // Their gating is in the server's `state`, which says it better.
         case .awaitingAnswer, .topThreads: nil
         }
@@ -217,9 +222,12 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// P10.4's two joined it on 2026-12-21 (owner ruling): what waits for
     /// the person's answer right under the news, the channels' busiest
     /// threads after the prices. Added once to an arrangement already saved
-    /// (`DashboardPreferences.withHomeBlocks`).
+    /// (`DashboardPreferences.adding`).
+    ///
+    /// «Известия» joined it on 2026-12-30 (owner), under what waits for an
+    /// answer, and was added once to saved arrangements the same way.
     static let defaultOrder: [DashboardBlock] = [
-        .news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
+        .news, .awaitingAnswer, .notices, .weather, .grainPrice, .topThreads,
         .costs, .mzhDocuments, .campaign, .tasks,
     ]
 
@@ -268,6 +276,14 @@ final class DashboardPreferences {
     private static let weatherPlaceKey = "dashboard.weatherPlace"
     /// P10.4's two added to a saved arrangement, once.
     static let homeBlocksKey = "dashboard.homeBlocks2026"
+    /// «Известия» added to a saved arrangement, once.
+    static let noticesKey = "dashboard.notices2026"
+    /// What joined the set after #715, oldest first, each with the flag that
+    /// makes its insertion happen once per phone.
+    private static let additions: [(flag: String, blocks: Set<DashboardBlock>)] = [
+        (homeBlocksKey, DashboardBlock.homeBlocks),
+        (noticesKey, [.notices]),
+    ]
 
     private(set) var blocks: [DashboardBlock]
     private(set) var priceCommodity: ChartableCommodity
@@ -313,15 +329,16 @@ final class DashboardPreferences {
             }
             defaults.set(true, forKey: Self.homeSetKey)
         }
-        // P10.4'S TWO (owner ruling 2026-12-21), once on a saved arrangement:
+        // WHAT JOINED THE SET SINCE — P10.4's two (owner ruling 2026-12-21),
+        // «Известия» (owner, 2026-12-30) — once on a saved arrangement:
         // otherwise only a phone with nothing saved would ever see them, and
         // after #715 every phone has something saved. Each goes where the
         // default puts it relative to the blocks the person kept; the rest of
         // their order is untouched, and the flag keeps a later removal.
-        if !defaults.bool(forKey: Self.homeBlocksKey) {
-            arranged = Self.withHomeBlocks(arranged)
+        for step in Self.additions where !defaults.bool(forKey: step.flag) {
+            arranged = Self.adding(step.blocks, to: arranged)
             if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
-            defaults.set(true, forKey: Self.homeBlocksKey)
+            defaults.set(true, forKey: step.flag)
         }
         blocks = arranged
 
@@ -346,12 +363,12 @@ final class DashboardPreferences {
         priceCommodity = .wheat
     }
 
-    /// P10.4's two put into `order` where the default has them: each right
+    /// `added` put into `order` where the default has them: each right
     /// after the nearest block before it in `defaultOrder` that `order`
     /// holds, or first when it holds none. Ones already there stay put.
-    static func withHomeBlocks(_ order: [DashboardBlock]) -> [DashboardBlock] {
+    static func adding(_ added: Set<DashboardBlock>, to order: [DashboardBlock]) -> [DashboardBlock] {
         var result = order
-        for block in DashboardBlock.defaultOrder where DashboardBlock.homeBlocks.contains(block) {
+        for block in DashboardBlock.defaultOrder where added.contains(block) {
             guard !result.contains(block), let at = DashboardBlock.defaultOrder.firstIndex(of: block) else { continue }
             let anchor = DashboardBlock.defaultOrder[..<at].last { result.contains($0) }
             let index = anchor.flatMap { result.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
