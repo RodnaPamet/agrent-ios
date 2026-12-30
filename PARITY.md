@@ -1913,6 +1913,13 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 - **Links:** a waiting conversation opens the DM, the waiting block's title «Съобщения», a thread its post in the channel.
 - **Not built:** followed farms (dropped by the ruling).
 
+### Divergence — the newest notification on «Дом» (owner, 2026-12-30)
+
+- **«Известия»** shows the newest notification alone, read or not, drawn and opened by the list's own row (`NotificationButton`): a tap marks it read and follows its link. The title opens «Известия». «Няма известия.» when there are none; the reason when the read fails.
+- **One store** (`NotificationsStore`) for the block, the page and the badge. «Дом» asks it to read again; nothing is kept on disk.
+- **Where:** in the default set, right after «Чакат отговор». Added once to every saved arrangement (`dashboard.notices2026`), as P10.4's two were; a later removal is kept.
+- **Unverified:** written without Xcode, and not seen on a phone.
+
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)
 
 - **The set.** «Начало» opens on, in this order: the news strip, «Времето», «Валежи», «Цени на моите култури», «Разходи», «Ново от МЗХ», «В страната», «Моите задачи». «Сателитно обобщение», «Последни записи», the task chart, «Ниски наличности» and «Постижения» are off and offered in the picker.

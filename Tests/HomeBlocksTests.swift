@@ -183,7 +183,7 @@ final class HomeBlocksTests: XCTestCase {
     func testTheHomeBlocksAreAddedOnceToASavedArrangement() throws {
         let saved = ["tasks", "news", "weather", "grainPrice", "rainfall", "costs"]
         let defaults = try phone(saved: saved,
-                                 flags: [DashboardPreferences.homeSetKey])
+                                 flags: [DashboardPreferences.homeSetKey, DashboardPreferences.noticesKey])
         let first = DashboardPreferences(defaults: defaults)
         let expected: [DashboardBlock] = [.tasks, .news, .awaitingAnswer, .weather, .grainPrice,
                                           .topThreads, .costs]
@@ -196,8 +196,11 @@ final class HomeBlocksTests: XCTestCase {
     }
 
     func testTheHomeBlocksGoFirstWithNoAnchorAndAreNeverDoubled() {
-        XCTAssertEqual(DashboardPreferences.withHomeBlocks([.journal]), [.awaitingAnswer, .topThreads, .journal])
-        XCTAssertEqual(DashboardPreferences.withHomeBlocks([.topThreads, .news]), [.topThreads, .news, .awaitingAnswer])
-        XCTAssertEqual(DashboardPreferences.withHomeBlocks(DashboardBlock.defaultOrder), DashboardBlock.defaultOrder)
+        XCTAssertEqual(DashboardPreferences.adding(DashboardBlock.homeBlocks, to: [.journal]),
+                       [.awaitingAnswer, .topThreads, .journal])
+        XCTAssertEqual(DashboardPreferences.adding(DashboardBlock.homeBlocks, to: [.topThreads, .news]),
+                       [.topThreads, .news, .awaitingAnswer])
+        XCTAssertEqual(DashboardPreferences.adding(DashboardBlock.homeBlocks, to: DashboardBlock.defaultOrder),
+                       DashboardBlock.defaultOrder)
     }
 }

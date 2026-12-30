@@ -29,6 +29,8 @@ struct DashboardView: View {
     @State private var newsTopicsOpen = false
     /// «Ново от МЗХ»'s own page, from its title (#734).
     @State private var mzhOpen = false
+    /// The page outside the app «Известия»'s row opened, while it is open.
+    @State private var noticePage: InAppPage?
     /// The field briefing is the AI provider's (#852): asked from its block.
     @State private var aiConsent = AIConsent.shared
     @State private var askingAIConsent = false
@@ -131,6 +133,7 @@ struct DashboardView: View {
             .sheet(isPresented: $mzhOpen) {
                 MzhDocumentsView()
             }
+            .sheet(item: $noticePage) { InAppBrowser(url: $0.url).ignoresSafeArea() }
             .asksAIConsent(isPresented: $askingAIConsent) {
                 Task { await store.loadBriefingAfterConsent() }
             }
@@ -271,6 +274,8 @@ struct DashboardView: View {
         // Always says something once read: the documents, that there are
         // none, or that they did not load.
         case .mzhDocuments: store.mzh.value != nil || store.mzh.isFailed
+        // The same: the newest, that there are none, or why they did not load.
+        case .notices: store.notifications.newest != .loading
         case .briefing: aiConsent.needsConsent || Self.asksBriefingFarmData(aiConsent)
             || store.briefing.value != nil || store.briefing.isFailed
         // From the moment it is asked for, so choosing a place does not
@@ -322,6 +327,7 @@ struct DashboardView: View {
         case .news: EmptyView()
         case .costs: costsSection
         case .mzhDocuments: mzhSection
+        case .notices: noticesSection
         case .briefing: briefingSection
         case .weather: weatherSection
         case .windByHour, .rainByHour: hourlySection(block)
@@ -410,6 +416,45 @@ struct DashboardView: View {
                     .pageRow()
             }
         }
+    }
+
+    // MARK: - «Известия» (owner, 2026-12-30)
+
+    /// The newest notification, read or not, as «Известия» draws it and
+    /// opened as a tap there opens it; the title opens that page. That there
+    /// are none, or that they did not load, in a sentence.
+    @ViewBuilder
+    private var noticesSection: some View {
+        switch store.notifications.newest {
+        case .loading:
+            EmptyView()
+        case .loaded(let newest, _):
+            blockSection(DashboardBlock.notices.label, opens: opening(.notifications)) {
+                if let newest {
+                    // Three lines of its text: the whole of it is a tap away.
+                    NotificationButton(item: newest, store: store.notifications, messageLines: 3) {
+                        noticePage = InAppPage(url: $0)
+                    }
+                    .leadsBlock()
+                    .pageRow()
+                } else {
+                    noticesNote("\(NotificationWords.none).")
+                }
+            }
+        case .failed(let message):
+            blockSection(DashboardBlock.notices.label, opens: opening(.notifications)) {
+                noticesNote(message)
+            }
+        }
+    }
+
+    private func noticesNote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .leadsBlock()
+            .pageRow()
     }
 
     // MARK: - Сателитно обобщение

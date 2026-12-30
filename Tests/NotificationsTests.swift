@@ -97,6 +97,95 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(store.unreadCount, 0)
     }
 
+    // MARK: - The newest one on «Дом» (owner, 2026-12-30)
+
+    private func row(_ id: String, read: Bool) -> AppNotification {
+        AppNotification(id: id, type: nil, title: "Синтетично известие", message: nil, linkUrl: nil,
+                        read: read, createdAt: nil)
+    }
+
+    /// The newest alone, read or not, and the badge's count beside it from
+    /// the same list; «Дом» asks for it only while the block is on.
+    @MainActor
+    func testHomeShowsTheNewestAndAsksForIt() async {
+        let rows = [row("newest", read: true), row("older", read: false)]
+        @MainActor final class Calls { var reads = 0 }
+        let calls = Calls()
+        let store = NotificationsStore(read: { await MainActor.run { calls.reads += 1 }; return rows },
+                                       markRead: { _ in }, openFarm: { "agrent" })
+        XCTAssertEqual(store.newest, .loading)
+
+        let home = DashboardStore(preferences: .ephemeral(blocks: []), permitted: { [] }, notifications: store)
+        await home.loadNotices(if: [.news, .weather])
+        XCTAssertEqual(calls.reads, 0, "read for a block that is off")
+        await home.loadNotices(if: [.notices])
+        XCTAssertEqual(calls.reads, 1)
+        XCTAssertEqual(store.newest, .loaded(rows[0], .fresh), "the first of the list, though an older one is unread")
+        XCTAssertEqual(store.unreadCount, 1)
+    }
+
+    /// None, a failure, and a list read for a farm that is no longer open.
+    @MainActor
+    func testHomeSaysThereAreNoneOrThatTheyDidNotLoad() async {
+        let empty = NotificationsStore(read: { [] }, markRead: { _ in }, openFarm: { "agrent" })
+        await empty.refresh()
+        XCTAssertEqual(empty.newest, .loaded(nil, .fresh))
+        XCTAssertEqual(NotificationWords.none, "Няма известия")
+
+        let failing = NotificationsStore(read: { throw URLError(.notConnectedToInternet) },
+                                         markRead: { _ in }, openFarm: { "agrent" })
+        await failing.refresh()
+        XCTAssertEqual(failing.newest, .failed(UserMessage.text(for: URLError(.notConnectedToInternet))))
+
+        @MainActor final class Open { var farm = "agrent" }
+        let open = Open(), rows = [row("n", read: false)]
+        let store = NotificationsStore(read: { rows }, markRead: { _ in }, openFarm: { open.farm })
+        await store.refresh()
+        XCTAssertEqual(store.newest, .loaded(rows[0], .fresh), "positive control")
+        open.farm = "another"
+        XCTAssertEqual(store.newest, .loading, "another farm's notification on «Дом»")
+    }
+
+    /// Read from the source, as a tap has no hook outside a host app: «Дом»
+    /// draws the list's own row, and its title opens the page.
+    func testHomeUsesTheListsRowAndItsTitleOpensThePage() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let home = try String(contentsOf: root.appendingPathComponent("Agrent/Dashboard/DashboardView.swift"), encoding: .utf8)
+        let list = try String(contentsOf: root.appendingPathComponent("Agrent/Notifications/NotificationsView.swift"), encoding: .utf8)
+        let start = try XCTUnwrap(home.range(of: "private var noticesSection: some View {"), "positive control")
+        let section = home[start.upperBound...].prefix(1_600)
+        XCTAssertTrue(section.contains("NotificationButton(item: newest, store: store.notifications"))
+        XCTAssertTrue(section.contains("blockSection(DashboardBlock.notices.label, opens: opening(.notifications))"))
+        XCTAssertTrue(list.contains("NotificationButton(item: item, store: store)"), "the list has a row of its own")
+        XCTAssertEqual(DashboardBlock.notices.label, "Известия")
+        let loader = try String(contentsOf: root.appendingPathComponent("Agrent/Dashboard/DashboardStore.swift"), encoding: .utf8)
+        XCTAssertTrue(loader.contains("= loadNotices(if: wanted)"), "«Дом» does not ask for the list")
+    }
+
+    /// Added once to an arrangement already saved, under «Чакат отговор» or
+    /// what the person kept before it; their order stays, and so does a
+    /// later removal.
+    @MainActor
+    func testTheBlockIsAddedOnceToASavedArrangement() throws {
+        let suite = "notices-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["tasks", "awaitingAnswer", "costs", "news"], forKey: "dashboard.blocks")
+        defaults.set(true, forKey: DashboardPreferences.homeSetKey)
+        defaults.set(true, forKey: DashboardPreferences.homeBlocksKey)
+
+        let first = DashboardPreferences(defaults: defaults)
+        let expected: [DashboardBlock] = [.tasks, .awaitingAnswer, .notices, .costs, .news]
+        XCTAssertEqual(first.blocks, expected, "added, with «Активни теми», taken off earlier, left off")
+        XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), expected.map(\.rawValue), "written, not only shown")
+        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, expected, "added twice")
+        first.toggle(.notices)
+        XCTAssertFalse(DashboardPreferences(defaults: defaults).isOn(.notices), "added back at the next launch")
+
+        XCTAssertEqual(DashboardPreferences.adding([.notices], to: [.weather, .news]), [.weather, .news, .notices])
+        XCTAssertEqual(DashboardPreferences.adding([.notices], to: [.tasks]), [.notices, .tasks])
+    }
+
     func testItIsASurfaceInTheMenuNotTheOperators() {
         XCTAssertEqual(AppSurface.notifications.rawValue, "/notifications")
         XCTAssertEqual(AppSurface.notifications.label, "Известия")

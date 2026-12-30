@@ -37,6 +37,19 @@ final class NotificationsStore {
         return state.value?.filter { !$0.read }.count ?? 0
     }
 
+    /// The newest one, for «Дом» (owner, 2026-12-30): the first of the list
+    /// «Известия» shows, so the two and the badge are one answer. Loaded with
+    /// nil when the list is empty; still loading while what is held was read
+    /// for another farm.
+    var newest: LoadState<AppNotification?> {
+        guard farm != nil, farm == openFarm() else { return .loading }
+        switch state {
+        case .loading: return .loading
+        case .loaded(let items, let freshness): return .loaded(items.first, freshness)
+        case .failed(let message): return .failed(message)
+        }
+    }
+
     /// A read of the list. Not for a MECHANISATOR, whose role the server's
     /// operator lockdown keeps off this route: a 403 for a badge helps nobody.
     /// A failure keeps what is on screen.
