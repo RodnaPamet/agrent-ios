@@ -12,8 +12,8 @@ final class DashboardScreenTests: XCTestCase {
     /// order and the one-time reset are `HomeScreenBlocksTests`'.
     func testTheDefaultBlocksAreHomesSet() {
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .awaitingAnswer, .notices, .weather, .grainPrice, .topThreads,
-                        .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
+                        .costs, .notices, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(DashboardBlock.allCases.count, 18)
     }
 

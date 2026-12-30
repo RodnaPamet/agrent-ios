@@ -162,8 +162,8 @@ final class NotificationsTests: XCTestCase {
         XCTAssertTrue(loader.contains("= loadNotices(if: wanted)"), "«Дом» does not ask for the list")
     }
 
-    /// Added once to an arrangement already saved, under «Чакат отговор» or
-    /// what the person kept before it; their order stays, and so does a
+    /// Added once to an arrangement already saved, under «Разходи» or what
+    /// the person kept before it; their order stays, and so does a
     /// later removal.
     @MainActor
     func testTheBlockIsAddedOnceToASavedArrangement() throws {
@@ -175,15 +175,42 @@ final class NotificationsTests: XCTestCase {
         defaults.set(true, forKey: DashboardPreferences.homeBlocksKey)
 
         let first = DashboardPreferences(defaults: defaults)
-        let expected: [DashboardBlock] = [.tasks, .awaitingAnswer, .notices, .costs, .news]
+        let expected: [DashboardBlock] = [.tasks, .awaitingAnswer, .costs, .notices, .news]
         XCTAssertEqual(first.blocks, expected, "added, with «Активни теми», taken off earlier, left off")
         XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), expected.map(\.rawValue), "written, not only shown")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, expected, "added twice")
         first.toggle(.notices)
         XCTAssertFalse(DashboardPreferences(defaults: defaults).isOn(.notices), "added back at the next launch")
 
-        XCTAssertEqual(DashboardPreferences.adding([.notices], to: [.weather, .news]), [.weather, .news, .notices])
+        XCTAssertEqual(DashboardPreferences.adding([.notices], to: [.weather, .news]), [.weather, .notices, .news])
         XCTAssertEqual(DashboardPreferences.adding([.notices], to: [.tasks]), [.notices, .tasks])
+    }
+
+    /// Builds 389 and 390 put it near the top of a saved arrangement: it goes
+    /// under «Разходи» once (owner, 2026-12-30). One taken off stays off, and
+    /// one the person moves afterwards stays where they put it.
+    @MainActor
+    func testTheBlockMovesUnderTheCostsOnceInASavedArrangement() throws {
+        func phone(_ saved: [String]) throws -> UserDefaults {
+            let suite = "notices-place-\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+            defaults.set(saved, forKey: "dashboard.blocks")
+            for flag in [DashboardPreferences.homeSetKey, DashboardPreferences.homeBlocksKey,
+                         DashboardPreferences.noticesKey] { defaults.set(true, forKey: flag) }
+            return defaults
+        }
+        let defaults = try phone(["news", "awaitingAnswer", "notices", "weather", "costs", "tasks"])
+        let first = DashboardPreferences(defaults: defaults)
+        let expected: [DashboardBlock] = [.news, .awaitingAnswer, .weather, .costs, .notices, .tasks]
+        XCTAssertEqual(first.blocks, expected)
+        XCTAssertEqual(defaults.stringArray(forKey: "dashboard.blocks"), expected.map(\.rawValue), "written, not only shown")
+        first.move(from: [4], to: 0)
+        XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks,
+                       [.notices, .news, .awaitingAnswer, .weather, .costs, .tasks], "moved again at the next launch")
+
+        XCTAssertEqual(DashboardPreferences(defaults: try phone(["news", "costs", "tasks"])).blocks,
+                       [.news, .costs, .tasks], "added back after the person took it off")
     }
 
     func testItIsASurfaceInTheMenuNotTheOperators() {
