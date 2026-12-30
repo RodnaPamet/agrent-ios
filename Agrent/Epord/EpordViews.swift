@@ -41,6 +41,10 @@ enum EpordWords {
     static func outside(_ names: [String]) -> String {
         "Не са във физически блок: \(names.joined(separator: ", ")). Проверете ги на картата в ЕПОРД."
     }
+    /// What the law bans if these are in flower that day. Never blocks saving.
+    static func flowering(_ crops: [String]) -> String {
+        "Ако цъфти в този ден (\(crops.joined(separator: ", "))), пръскането е забранено, с какъвто и да е препарат (чл. 33, ал. 1 от Закона за пчеларството). Окосете и цъфтящата растителност между редовете."
+    }
     static let retry = "Опитай пак"
     static func unplaced(_ names: [String]) -> String { "Без очертание, не са в блок: \(names.joined(separator: ", "))." }
     static let fillHint = "Влезте в ЕПОРД, натиснете «Добави мероприятие» и изберете блока на картата. После «Попълни»."
@@ -337,6 +341,11 @@ struct EpordPreviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 windowNote
+                let flowering = BeeCrops.visited(among: preview.blocks.flatMap(\.crops))
+                if !flowering.isEmpty {
+                    Text(EpordWords.flowering(flowering))
+                        .font(.footnote).foregroundStyle(Palette.warning)
+                }
                 FormSections {
                     ForEach(preview.blocks) { block in
                         EpordBlockFacts(block: block, startAt: input.startAt, endAt: input.endAt, products: preview.products)

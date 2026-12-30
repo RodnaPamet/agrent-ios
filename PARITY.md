@@ -3183,3 +3183,9 @@ The owner asked the assistant «Можеш ли да добавиш в нали�
 - **Left by hand:** a person who signs in with Apple during the 30 days makes the link anew. The recovery screen says so to a session made with Apple, and how to end it, as the website does; it does not end it itself.
 - **Phone only:** the website sends the person to Apple's page instead of a sheet.
 - **Unverified:** written without Xcode, so CI is the first build. The rules were run on Linux with stand-ins for Apple's frameworks. Apple's second sheet, the revocation and the notification have not been seen on a phone. **NOT FIRED**: no deletion was sent.
+
+### Matched — the note about a crop in flower (2026-12-30, agri-saas #4110)
+
+- **On the ЕПОРД preview**, for a crop bees go to, the page says what the law bans if it is in flower that day. It never claims to know that it is, and it blocks nothing.
+- **The list of crops is the website's**, copied into `BeeCrops.swift`: change the two together.
+- **Phone gap:** the website also says it beside the spraying form on the map.

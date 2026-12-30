@@ -36,4 +36,15 @@ final class EpordTests: XCTestCase {
         XCTAssertEqual(outside.outsideBlocks?.map(\.name), ["SYNTH-2"])
         XCTAssertTrue(outside.canSave)
     }
+
+    /// The note about a crop in flower (agri-saas #4110) is for the crops bees
+    /// go to, each named once, and for no other.
+    func testTheFloweringNoteIsForCropsBeesGoTo() {
+        for crop in ["Рапица", "Слънчоглед", "sunflower", "Череши", "Люцерна", "Кориандър", "Бадеми", "Дюли"] {
+            XCTAssertEqual(BeeCrops.visited(among: [crop]), [crop])
+        }
+        XCTAssertEqual(BeeCrops.visited(among: ["Пшеница", "Wheat", "Царевица", "Орехи", "Градина", "Нещо друго", ""]), [])
+        XCTAssertEqual(BeeCrops.visited(among: ["Рапица", "Пшеница", "Рапица", "Соя"]), ["Рапица", "Соя"])
+        XCTAssertTrue(EpordWords.flowering(["Рапица", "Соя"]).hasPrefix("Ако цъфти в този ден (Рапица, Соя), пръскането е забранено"))
+    }
 }
