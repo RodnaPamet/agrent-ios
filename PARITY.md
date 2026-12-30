@@ -1917,7 +1917,7 @@ The two-layout trial behind `nav.hub-trial` is over and its phone mirror is gone
 
 - **«Известия»** shows the newest notification alone, read or not, drawn and opened by the list's own row (`NotificationButton`): a tap marks it read and follows its link. The title opens «Известия». «Няма известия.» when there are none; the reason when the read fails.
 - **One store** (`NotificationsStore`) for the block, the page and the badge. «Дом» asks it to read again; nothing is kept on disk.
-- **Where:** in the default set, right after «Чакат отговор». Added once to every saved arrangement (`dashboard.notices2026`), as P10.4's two were; a later removal is kept.
+- **Where:** in the default set, right after «Разходи» (owner, later the same day; builds 389 and 390 had it after «Чакат отговор»). Added once to every saved arrangement (`dashboard.notices2026`), as P10.4's two were, and moved once in the ones that had it higher (`dashboard.noticesUnderCosts2026`); a later removal or move is kept. The web's «Табло» has no «Разходи», so it is under the prices there.
 - **Unverified:** written without Xcode, and not seen on a phone.
 
 ### Divergence — blocks the web's «Табло» does not have (owner, 2026-12-03)

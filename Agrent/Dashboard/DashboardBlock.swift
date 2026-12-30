@@ -224,11 +224,11 @@ enum DashboardBlock: String, CaseIterable, Identifiable, Sendable {
     /// threads after the prices. Added once to an arrangement already saved
     /// (`DashboardPreferences.adding`).
     ///
-    /// «Известия» joined it on 2026-12-30 (owner), under what waits for an
-    /// answer, and was added once to saved arrangements the same way.
+    /// «Известия» joined it on 2026-12-30 (owner), added once to saved
+    /// arrangements the same way, and moved under «Разходи» the same day.
     static let defaultOrder: [DashboardBlock] = [
-        .news, .awaitingAnswer, .notices, .weather, .grainPrice, .topThreads,
-        .costs, .mzhDocuments, .campaign, .tasks,
+        .news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
+        .costs, .notices, .mzhDocuments, .campaign, .tasks,
     ]
 
     /// The blocks of one forecast, for one place.
@@ -278,6 +278,8 @@ final class DashboardPreferences {
     static let homeBlocksKey = "dashboard.homeBlocks2026"
     /// «Известия» added to a saved arrangement, once.
     static let noticesKey = "dashboard.notices2026"
+    /// «Известия» moved under «Разходи» in a saved arrangement, once.
+    static let noticesPlaceKey = "dashboard.noticesUnderCosts2026"
     /// What joined the set after #715, oldest first, each with the flag that
     /// makes its insertion happen once per phone.
     private static let additions: [(flag: String, blocks: Set<DashboardBlock>)] = [
@@ -339,6 +341,17 @@ final class DashboardPreferences {
             arranged = Self.adding(step.blocks, to: arranged)
             if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
             defaults.set(true, forKey: step.flag)
+        }
+        // «ИЗВЕСТИЯ» UNDER «РАЗХОДИ» (owner, 2026-12-30): builds 389 and 390
+        // had put it near the top of every saved arrangement. Taken out and
+        // put back where the default has it now, once, and only where it is
+        // still on: one taken off stays off, and one moved later stays put.
+        if !defaults.bool(forKey: Self.noticesPlaceKey) {
+            if arranged.contains(.notices) {
+                arranged = Self.adding([.notices], to: arranged.filter { $0 != .notices })
+                if restored != nil { defaults.set(arranged.map(\.rawValue), forKey: Self.blocksKey) }
+            }
+            defaults.set(true, forKey: Self.noticesPlaceKey)
         }
         blocks = arranged
 

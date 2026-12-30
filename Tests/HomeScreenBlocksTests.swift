@@ -12,8 +12,8 @@ final class HomeScreenBlocksTests: XCTestCase {
     func testTheDefaultSetIsTheOwnersEightInHisOrder() {
         // P10.4's two joined the eight on 2026-12-21, «Известия» on 2026-12-30.
         XCTAssertEqual(DashboardBlock.defaultOrder,
-                       [.news, .awaitingAnswer, .notices, .weather, .grainPrice, .topThreads,
-                        .costs, .mzhDocuments, .campaign, .tasks])
+                       [.news, .awaitingAnswer, .weather, .grainPrice, .topThreads,
+                        .costs, .notices, .mzhDocuments, .campaign, .tasks])
         XCTAssertEqual(Set(DashboardBlock.defaultOrder).count, DashboardBlock.defaultOrder.count, "a block twice")
         // The rest are off, and still offered in the picker.
         XCTAssertEqual(Set(DashboardBlock.allCases).subtracting(DashboardBlock.defaultOrder),
@@ -46,8 +46,8 @@ final class HomeScreenBlocksTests: XCTestCase {
         // From now on the arrangement is the person's: off, moved, kept.
         first.toggle(.mzhDocuments)
         first.move(from: [0], to: 3)
-        let theirs: [DashboardBlock] = [.awaitingAnswer, .notices, .news, .weather, .grainPrice, .topThreads,
-                                        .costs, .campaign, .tasks]
+        let theirs: [DashboardBlock] = [.awaitingAnswer, .weather, .news, .grainPrice, .topThreads,
+                                        .costs, .notices, .campaign, .tasks]
         XCTAssertEqual(first.blocks, theirs)
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs, "reset again at the next launch")
         XCTAssertEqual(DashboardPreferences(defaults: defaults).blocks, theirs)
@@ -157,7 +157,7 @@ final class HomeScreenBlocksTests: XCTestCase {
         let prefs = DashboardPreferences.ephemeral(blocks: DashboardBlock.defaultOrder)
         XCTAssertEqual(prefs.shown(in: Set(AppSurface.allCases)), DashboardBlock.defaultOrder)
         XCTAssertEqual(prefs.shown(in: mechanisator),
-                       [.notices, .weather, .grainPrice, .mzhDocuments, .campaign, .tasks])
+                       [.weather, .grainPrice, .notices, .mzhDocuments, .campaign, .tasks])
         XCTAssertTrue(prefs.isOn(.costs))
     }
 
