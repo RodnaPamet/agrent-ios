@@ -2604,12 +2604,12 @@ final class A11yShotsTests: XCTestCase {
         let stage = app.buttons["Фенофаза"]
         XCTAssertTrue(stage.waitForExistence(timeout: 5), "no «Фенофаза»")
         stage.tap()
-        let tillering = app.buttons["Братене (BBCH 21–29)"]
+        let tillering = app.buttons["Братене (BBCH\u{00A0}21–29)"]
         XCTAssertTrue(tillering.waitForExistence(timeout: 5), "no «Братене» in the list\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("20d-growth-stage-list", app: app)
         tillering.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Фенофаза", "Братене (BBCH 21–29)"))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Фенофаза", "Братене (BBCH\u{00A0}21–29)"))
             .firstMatch.waitForExistence(timeout: 5), "the stage was not taken")
         Thread.sleep(forTimeInterval: 1)
         capture("20e-growth-stage", app: app)

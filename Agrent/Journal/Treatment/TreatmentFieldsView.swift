@@ -59,7 +59,7 @@ struct TreatmentFieldsView: View {
                     }
                 }
             } footer: {
-                if hasStage { SectionFooter(Self.phenophaseOptional) }
+                SectionFooter { if hasStage { Text(Self.phenophaseOptional) } }
             }
 
             // A treatment's own fields; other work has none of them (#439).

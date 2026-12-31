@@ -30,6 +30,7 @@ final class GrowthStageTests: XCTestCase {
     func testAStageIsPickedOrWritten() {
         typealias Choice = GrowthStageRows.Choice
         XCTAssertEqual(Choice("", in: wheat), .none)
+        XCTAssertEqual(Choice(wheat[0], in: wheat).label, "Братене (BBCH\u{00A0}21–29)", "its numbers stay beside it")
         XCTAssertEqual(Choice(wheat[0], in: wheat), .stage(wheat[0]))
         XCTAssertEqual(Choice("Братене (BBCH 25)", in: wheat), .own)
         XCTAssertEqual(GrowthStageRows.text(after: .stage(wheat[1]), from: wheat[0], in: wheat), wheat[1])

@@ -25,14 +25,14 @@ struct GrowthStageRows: View {
         var label: String {
             switch self {
             case .none: "—"
-            case .stage(let stage): stage
+            case .stage(let stage): GrowthStageRows.shown(stage)
             case .own: GrowthStageRows.own
             }
         }
     }
 
     static let title = "Фенофаза"
-    static let own = "Друга…"
+    nonisolated static let own = "Друга…"
     static let cropFirst = "Първо изберете култура"
 
     var body: some View {
@@ -42,7 +42,7 @@ struct GrowthStageRows: View {
             MenuPicker(Self.title, english: "Growth stage", selection: $choice,
                        value: waitsForCrop ? Self.cropFirst : choice.label) {
                 Text("—").tag(Choice.none)
-                ForEach(stages, id: \.self) { Text($0).tag(Choice.stage($0)) }
+                ForEach(stages, id: \.self) { Text(Self.shown($0)).tag(Choice.stage($0)) }
                 Text(Self.own).tag(Choice.own)
             }
             .disabled(waitsForCrop)
@@ -51,6 +51,12 @@ struct GrowthStageRows: View {
             .onChange(of: stages) { _, _ in follow() }
             if choice == .own, !waitsForCrop { field("Друга фенофаза") }
         }
+    }
+
+    /// «BBCH 21–29» on one line of a narrow menu. Shown only: what is stored
+    /// keeps its plain space.
+    nonisolated static func shown(_ stage: String) -> String {
+        stage.replacingOccurrences(of: "BBCH ", with: "BBCH\u{00A0}")
     }
 
     private func field(_ name: String) -> some View {
