@@ -432,9 +432,9 @@ struct DashboardView: View {
             blockSection(DashboardBlock.notices.label, opens: opening(.notifications)) {
                 if let newest {
                     // Three lines of its text: the whole of it is a tap away.
-                    NotificationButton(item: newest, store: store.notifications, messageLines: 3) {
-                        noticePage = InAppPage(url: $0)
-                    }
+                    NotificationButton(item: newest, store: store.notifications, messageLines: 3,
+                                       openPage: { noticePage = InAppPage(url: $0) },
+                                       otherwise: opening(.notifications))
                     .leadsBlock()
                     .pageRow()
                 } else {

@@ -75,12 +75,15 @@ struct NotificationButton: View {
     /// Shows a page outside the app. The screen's, not the row's: a row can
     /// go while the page is open, and would take its sheet with it.
     let openPage: (URL) -> Void
+    /// Where a tap goes when the notification leads nowhere: «Дом» opens
+    /// «Известия», which has the whole of its text (owner, 2026-12-31).
+    var otherwise: (() -> Void)? = nil
 
     @Environment(\.pushRoute) private var pushRoute
 
     var body: some View {
         Button { Task { await open() } } label: {
-            NotificationRow(item: item, leads: NotificationRow.Lead(item, inFarm: store.farm),
+            NotificationRow(item: item, leads: NotificationRow.Lead(item, inFarm: store.farm) ?? (otherwise == nil ? nil : .screen),
                             messageLines: messageLines)
         }
         .buttonStyle(.plain)
@@ -97,6 +100,8 @@ struct NotificationButton: View {
             pushRoute(AppRoute(link))
         } else if let url = item.webPage(inFarm: store.farm) {
             openPage(url)
+        } else {
+            otherwise?()
         }
     }
 }

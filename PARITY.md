@@ -125,6 +125,12 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Phone only — the price curve slides back (#1017)
+
+«Тенденции» rests on the chosen period and slides back over four more. Before
+the first price of the source that leads stand the older sources' prices, paler
+and named; the website draws the one source.
+
 ### Phone only — the weather's curves slide back a week (#1015)
 
 The hourly temperature, rain, wind and pressure slide a week into the past and

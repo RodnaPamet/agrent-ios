@@ -59,4 +59,14 @@ final class SupportFoldTests: XCTestCase {
         let page = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/CalculatorView.swift"), encoding: .utf8)
         XCTAssertTrue(page.contains("SupportFold(crop: crop"))
     }
+
+    /// The farm's own line about them is behind «ⓘ» (owner, 2026-12-31).
+    func testTheFarmsSubsidiesAreBehindTheMark() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let page = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/CalculatorView.swift"), encoding: .utf8)
+        XCTAssertTrue(page.contains("NetWorthRow(title:"))
+        XCTAssertFalse(page.contains("SupportWords.inTotal("), "the sentence stands open on the page")
+        let row = try String(contentsOf: root.appendingPathComponent("Agrent/Calculator/SupportFold.swift"), encoding: .utf8)
+        XCTAssertTrue(row.contains("if open, let support { Explanation(lines: [SupportWords.inTotal(support)]) }"))
+    }
 }

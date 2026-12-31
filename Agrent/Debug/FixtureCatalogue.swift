@@ -136,6 +136,9 @@ enum FixtureCatalogue {
         // screenshot is of the screen's shape — one price, one line, one row
         // — not of a year's numbers.
         (TrendsAPI.pricesPath(.wheat, range: .year1), "trends-prices"),
+        // What the curve slides back over: five years, the older part from
+        // another source.
+        (TrendsAPI.pricesPath(.wheat, range: .all), "trends-prices-all"),
         (TrendsAPI.newsPath(.all), "trends-news"),
         // agrent-ios#231: the feed for the fixture person's topics, exactly
         // as `NewsStore` asks for it — sorted, no search, first page.

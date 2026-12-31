@@ -3482,6 +3482,21 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertEqual(source, 1, "one info row under the chart, not a legend\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("07a-trends-one-price", app: app)
+
+        // Slid back over the older prices, and home again by itself (#1017).
+        let chart = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Графика на цената'")).firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 10), "no curve\n\(app.debugDescription)")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'По-стари цени'")).firstMatch.exists,
+                      "nothing to slide back over\n\(app.debugDescription)")
+        let home = chart.frame.minX, y = chart.frame.midY
+        XCTAssertLessThan(abs(home), 60, "it does not rest at the last price")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: 60, dy: y)).press(forDuration: 0.02, thenDragTo: origin.withOffset(CGVector(dx: 330, dy: y)))
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("07b-trends-slid", app: app)
+        XCTAssertGreaterThan(chart.frame.minX - home, 100, "it did not slide")
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertEqual(chart.frame.minX, home, accuracy: 2, "it did not come back")
     }
 
     // MARK: - «Нова задача» → «Парцели» (agrent-ios#388)
