@@ -67,4 +67,17 @@ final class GrowthStageTests: XCTestCase {
         let frames = WrappingRow.frames(of: sizes, width: 100, spacing: 8)
         XCTAssertEqual(frames.map(\.origin), [CGPoint(x: 0, y: 0), CGPoint(x: 68, y: 0), CGPoint(x: 0, y: 52), CGPoint(x: 0, y: 120)])
     }
+
+    /// «Нов препарат — ДНЕВНИКЪТ изисква…» is for a name typed by hand (owner, 2026-12-31).
+    func testAProductFromTheRegisterNeedsNoExplaining() throws {
+        let listed = try JSONDecoder().decode([RegisterProduct].self, from: Data(#"[{"name":"СИНТЕТИК","number":"90001-ПРЗ-1"}]"#.utf8))
+        var draft = TreatmentDraft()
+        draft.productText = "СИНТЕТИК"
+        XCTAssertFalse(draft.isFromRegister(listed), "typed, and its number is still to come")
+        draft.registrationText = "90001-ПРЗ-1"
+        XCTAssertTrue(draft.isFromRegister(listed))
+        draft.registrationText = "7"
+        XCTAssertFalse(draft.isFromRegister(listed), "another number is another product")
+        XCTAssertFalse(draft.isFromRegister([]))
+    }
 }

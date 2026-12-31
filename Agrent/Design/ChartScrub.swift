@@ -100,7 +100,7 @@ private struct ChartScrubModifier: ViewModifier {
     let onTap: (() -> Void)?
     let reading: (Date) -> ChartReading?
 
-    @Environment(\.chartSlides) private var slides
+    @Environment(\.chartHold) private var hold
 
     @State private var held: Date?
     @State private var cardWidth: CGFloat = 0
@@ -124,6 +124,7 @@ private struct ChartScrubModifier: ViewModifier {
             }
             // New data is a new chart: whatever was held is gone.
             .onChange(of: dates) { held = nil }
+            .onDisappear { hold?.isHeld = false }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(held.flatMap(reading)?.spoken ?? value ?? "")
@@ -136,6 +137,7 @@ private struct ChartScrubModifier: ViewModifier {
 
     /// The finger, held: the point under it, or nothing once it lifts.
     private func hold(at point: CGPoint?, proxy: ChartProxy, geometry: GeometryProxy) {
+        hold?.isHeld = point != nil
         guard let point else {
             held = nil
             return
@@ -150,7 +152,7 @@ private struct ChartScrubModifier: ViewModifier {
     /// The part of the plot on screen: all of it, or what a `SlidingChart`
     /// has slid into view.
     private func showing(_ plot: CGRect, in geometry: GeometryProxy) -> ClosedRange<CGFloat> {
-        guard slides, let window = geometry.bounds(of: .scrollView(axis: .horizontal)) else { return plot.minX...plot.maxX }
+        guard hold != nil, let window = geometry.bounds(of: .scrollView(axis: .horizontal)) else { return plot.minX...plot.maxX }
         return ChartScrub.showing(plot: plot.minX...plot.maxX, window: window.minX...window.maxX)
     }
 

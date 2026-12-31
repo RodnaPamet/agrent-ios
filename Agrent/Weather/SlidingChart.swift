@@ -54,28 +54,59 @@ struct ChartScale: Equatable, Sendable {
 /// The scale is drawn here and not by the chart, or it would slide away. It
 /// takes its place from the chart's real plot (`reportsPlot`), so a number
 /// stands on its own line whatever the axis under the chart measures.
-struct SlidingChart<Content: View>: View {
-    let width: CGFloat
+///
+/// THE PAST IS A CHART OF ITS OWN, joined to the forecast on its left: the week
+/// that was and the ten days to come in one would be wider than a layer may be
+/// on some phones, and a person using VoiceOver gets each by its own name. Now
+/// is where they meet, marked with a line, and where the chart rests
+/// (`SlideHome`).
+struct SlidingChart<Past: View, Content: View>: View {
+    /// How many hours or days the chart has from now on, and before now.
+    let units: Double
+    let pastUnits: Double
+    /// A unit's width; wider when what is ahead would not fill the screen.
+    let unitWidth: CGFloat
     let scale: ChartScale
-    var opensAt: UnitPoint = .leading
+    /// Rests at the far end and not at now: the rain by the day.
+    var restsAtEnd = false
     /// Given what to call with the chart's plot; the chart does it with
     /// `reportsPlot`.
     @ViewBuilder let chart: (@escaping (CGRect) -> Void) -> Content
+    @ViewBuilder let past: () -> Past
 
     @State private var viewport: CGFloat = 0
     @State private var plot: CGRect = .zero
+    @State private var hold = ChartHold()
+
+    private var unit: CGFloat { max(unitWidth, units > 0 ? viewport / units : 0) }
+    private var pastWidth: CGFloat { unit * pastUnits }
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
-                chart { plot = $0 }
-                    .frame(width: max(width, viewport))
-                    .environment(\.chartSlides, true)
+                HStack(alignment: .top, spacing: 0) {
+                    if pastUnits > 0 {
+                        past()
+                            .frame(width: pastWidth)
+                            .overlay(alignment: .topTrailing) { nowLine }
+                    }
+                    chart { plot = $0 }
+                        .frame(width: unit * units)
+                }
+                .environment(\.chartHold, hold)
+                .background { SlideHome(home: restsAtEnd ? nil : pastWidth, hold: hold).accessibilityHidden(true) }
             }
-            .defaultScrollAnchor(opensAt)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewport = $0 }
             numbers
         }
+    }
+
+    private var nowLine: some View {
+        Rectangle()
+            .fill(Palette.Gold.text.opacity(0.7))
+            .frame(width: 1, height: plot.height)
+            .offset(y: plot.minY)
+            .accessibilityHidden(true)
     }
 
     private var numbers: some View {
@@ -95,6 +126,15 @@ struct SlidingChart<Content: View>: View {
     }
 }
 
+extension SlidingChart where Past == EmptyView {
+    /// A chart that holds its own past.
+    init(units: Double, unitWidth: CGFloat, scale: ChartScale, restsAtEnd: Bool = false,
+         @ViewBuilder chart: @escaping (@escaping (CGRect) -> Void) -> Content) {
+        self.init(units: units, pastUnits: 0, unitWidth: unitWidth, scale: scale, restsAtEnd: restsAtEnd,
+                  chart: chart, past: { EmptyView() })
+    }
+}
+
 extension View {
     /// Says where the chart's plot is inside it, now and when it changes.
     func reportsPlot(_ report: @escaping (CGRect) -> Void) -> some View {
@@ -108,7 +148,8 @@ extension View {
 }
 
 extension EnvironmentValues {
-    /// Whether the chart is inside a `SlidingChart`, where the card a held
-    /// finger reads must stay in the part that shows (`ChartScrub`).
-    @Entry var chartSlides = false
+    /// Set when the chart is inside a `SlidingChart`: the card a held finger
+    /// reads must stay in the part that shows, and the chart must not slide
+    /// away while it is read (`ChartScrub`).
+    @Entry var chartHold: ChartHold? = nil
 }

@@ -32,12 +32,18 @@ struct AppleWeatherSource: WeatherSource {
     /// All the hours WeatherKit forecasts, ten days (owner, 2026-12-26). The
     /// same one request as the 48 before them.
     static let forecastHours = 240
+    /// And the week before now, for the curves to be slid back over (owner,
+    /// 2026-12-31). A request of its own, so a week that does not come costs
+    /// nobody the forecast.
+    static let pastHours = 168
 
     func report(latitude: Double, longitude: Double) async throws -> WeatherReport {
         let service = WeatherService()
         let place = CLLocation(latitude: latitude, longitude: longitude)
         let start = Date()
         let end = start.addingTimeInterval(Double(Self.forecastHours) * 3600)
+        async let week = try? await service.weather(
+            for: place, including: .hourly(startDate: start.addingTimeInterval(-Double(Self.pastHours) * 3600), endDate: start))
         let (current, hourly, daily, alerts) = try await service.weather(
             for: place,
             including: .current, .hourly(startDate: start, endDate: end), .daily, .alerts)
@@ -53,12 +59,8 @@ struct AppleWeatherSource: WeatherSource {
                 humidity: current.humidity,
                 symbolName: current.symbolName,
                 isDaylight: current.isDaylight),
-            hours: hourly.forecast.map {
-                Self.hour(date: $0.date, temperature: $0.temperature,
-                          wind: $0.wind.speed, gust: $0.wind.gust, windFrom: $0.wind.direction,
-                          pressure: $0.pressure, precipitationChance: $0.precipitationChance,
-                          precipitation: $0.precipitationAmount)
-            },
+            hours: hourly.forecast.map(Self.hour),
+            past: Self.before(hourly.forecast.first?.date ?? start, in: (await week)?.forecast.map(Self.hour) ?? []),
             days: daily.forecast.map {
                 .init(date: $0.date,
                       highC: $0.highTemperature.converted(to: .celsius).value,
@@ -76,6 +78,18 @@ struct AppleWeatherSource: WeatherSource {
                 .init(markLightURL: $0.combinedMarkLightURL, markDarkURL: $0.combinedMarkDarkURL,
                       legalPageURL: $0.legalPageURL, serviceName: $0.serviceName)
             })
+    }
+
+    /// The two requests overlap in the hour that runs now: it is the forecast's.
+    static func before(_ first: Date, in past: [WeatherReport.Hour]) -> [WeatherReport.Hour] {
+        past.filter { $0.date < first }
+    }
+
+    private static func hour(_ hour: HourWeather) -> WeatherReport.Hour {
+        Self.hour(date: hour.date, temperature: hour.temperature,
+                  wind: hour.wind.speed, gust: hour.wind.gust, windFrom: hour.wind.direction,
+                  pressure: hour.pressure, precipitationChance: hour.precipitationChance,
+                  precipitation: hour.precipitationAmount)
     }
 
     /// One hour of the forecast in the app's units: °C, m/s, degrees, hPa, mm.
@@ -153,6 +167,15 @@ struct FixtureWeatherSource: WeatherSource {
                                pressureHPa: pressure, precipitationChance: rain,
                                precipitationMM: millimetres))
         }
+        // The week that was: days of 5–11°, a shower on the third day back.
+        let past: [WeatherReport.Hour] = (1...AppleWeatherSource.pastHours).reversed().map { back in
+            let t = Double(back)
+            let swing: Double = cos(2 * .pi * t / 24)
+            return .init(date: start.addingTimeInterval(-t * 3600), temperatureC: 8 + 3 * swing,
+                         windMS: 3 + swing, gustMS: 6 + 2 * swing, windFromDegrees: 200,
+                         pressureHPa: 1016 + 4 * sin(t / 27), precipitationChance: 0,
+                         precipitationMM: (60..<66).contains(back) ? 0.8 : 0)
+        }
         var days: [WeatherReport.Day] = []
         for i in 0..<10 {
             let date = start.addingTimeInterval(Double(i) * 86_400)
@@ -181,7 +204,7 @@ struct FixtureWeatherSource: WeatherSource {
         return WeatherReport(
             now: .init(temperatureC: 12, windMS: 3, gustMS: 6, windFromDegrees: 200,
                        pressureHPa: 1016, pressureTrend: .falling, humidity: 0.72, symbolName: "cloud.rain", isDaylight: true),
-            hours: hours, days: days,
+            hours: hours, past: past, days: days,
             alerts: [.init(summary: "Силен вятър", severity: "Умерено", source: "Синтетичен източник",
                            detailsURL: nil)],
             attribution: nil)

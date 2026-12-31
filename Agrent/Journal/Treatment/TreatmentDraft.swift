@@ -198,6 +198,11 @@ struct TreatmentDraft: Equatable, Sendable {
         return TypedProduct.classify(productText, use: kind.use, catalogue: catalogue)
     }
 
+    /// Whether the product is one of the register's, under its own number.
+    func isFromRegister(_ products: [RegisterProduct]) -> Bool {
+        products.contains { $0.name == productText && $0.number == registrationText }
+    }
+
     var dose: Decimal? { Self.decimal(doseText) }
 
     /// The harvest typed, over zero.
