@@ -45,7 +45,17 @@ struct WindChart: View {
                 }
             }
         }
-        .hourAxes(hours, upTo: end, scale: scale, past: end != nil)
+        .hourScales(hours, upTo: end, scale: scale)
+        .chartXAxis {
+            AxisMarks(values: WeatherWords.axisHours(hours)) { value in
+                AxisGridLine()
+                if let date = value.as(Date.self) {
+                    AxisValueLabel {
+                        Text(BgDate.hourAxis(date, past: end != nil)).font(.caption2).axisLabelScaling()
+                    }
+                }
+            }
+        }
         .frame(height: height)
         .chartScrub(dates: hours.map(\.date), label: label, startsAtFirst: end == nil) { date in
             guard let hour = hours.first(where: { $0.date == date }) else { return nil }

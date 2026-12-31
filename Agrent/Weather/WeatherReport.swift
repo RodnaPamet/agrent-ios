@@ -210,13 +210,6 @@ enum WeatherWords {
         hours.map(\.date).filter { calendar.component(.hour, from: $0) % 6 == 0 }
     }
 
-    /// A mark under an hourly chart. Midnight says the day it begins: by its
-    /// name ahead, by its date in the week that was, which had a Thursday too.
-    static func mark(_ date: Date, past: Bool) -> String {
-        guard startsDay(date) else { return BgDate.hourMark(date) }
-        return past ? BgDate.dayMonthShort(date) : BgDate.weekdayShort(date)
-    }
-
     /// The held hour: «чт, 14 ч» ahead, «24 декември, 14 ч» behind.
     static func hour(_ date: Date, past: Bool) -> String {
         past ? "\(BgDate.dayMonth(date)), \(BgDate.hourMark(date))" : BgDate.weekdayHour(date)

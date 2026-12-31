@@ -106,6 +106,13 @@ enum BgDate {
         "\(Calendar.current.component(.hour, from: date)) ч"
     }
 
+    /// A mark under an hourly chart. Midnight says the day it begins: by its
+    /// name ahead, by its date in the week that was, which had a Thursday too.
+    static func hourAxis(_ date: Date, past: Bool) -> String {
+        guard Calendar.current.component(.hour, from: date) == 0 else { return hourMark(date) }
+        return past ? dayMonthShort(date) : weekdayShort(date)
+    }
+
     /// «чт, 14 ч» — the held hour on a 48-hour chart: two days of hours, so
     /// the hour alone would not say which day.
     static func weekdayHour(_ date: Date) -> String {

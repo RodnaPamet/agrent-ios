@@ -175,8 +175,8 @@ final class WeatherPageTests: XCTestCase {
         let midnight = calendar.startOfDay(for: day)
         XCTAssertEqual(WeatherWords.hour(day, past: true), "24 декември, 14 ч")
         XCTAssertEqual(WeatherWords.hour(day, past: false), BgDate.weekdayHour(day))
-        XCTAssertEqual(WeatherWords.mark(midnight, past: true), BgDate.dayMonthShort(midnight))
-        XCTAssertEqual(WeatherWords.mark(midnight, past: false), BgDate.weekdayShort(midnight))
+        XCTAssertEqual(BgDate.hourAxis(midnight, past: true), BgDate.dayMonthShort(midnight))
+        XCTAssertEqual(BgDate.hourAxis(midnight, past: false), BgDate.weekdayShort(midnight))
         XCTAssertEqual(WeatherWords.pastSummary("Вятър", [1, 9], WeatherWords.speed), "Вятър през изминалите 7 дни: от 1 м/с до 9 м/с.")
     }
 
