@@ -170,6 +170,11 @@ struct TreatmentEntryFlow: View {
         }
     }
 
+    /// The growth stages of what a parcel grows.
+    static func stages(for parcel: Parcel?, in crops: [TreatmentPlace.Crop]) -> [String] {
+        crop(holding: parcel?.cropType, in: crops)?.stages ?? []
+    }
+
     private func stages(of key: String?) -> [String] { place.state.value?.first { $0.key == key }?.stages ?? [] }
 
     /// A stage picked for the crop that was goes, unless this crop has it too.

@@ -24,8 +24,8 @@ struct TreatmentCorrectionForm: View {
     @State private var place = TreatmentPlaceStore()
     private var stages: [String] {
         let ids = Set(draft.chosenParcels.map(\.id))
-        let grown = blocks.blocks.flatMap(\.parcels).first { ids.contains($0.id) }?.cropType
-        return TreatmentEntryFlow.crop(holding: grown, in: place.state.value ?? [])?.stages ?? []
+        let parcel = blocks.blocks.flatMap(\.parcels).first { ids.contains($0.id) }
+        return TreatmentEntryFlow.stages(for: parcel, in: place.state.value ?? [])
     }
 
     private var suggestions: [InputItem] {
@@ -165,6 +165,7 @@ struct TreatmentCorrectionForm: View {
         .onChange(of: reference.items) { _, now in draft.resolve(in: now.value) }
         .onChange(of: reference.units) { _, now in draft.name(units: now.value ?? []) }
         .task { await reference.load() }
+        .task { await place.load() }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Отказ", action: onCancel)
