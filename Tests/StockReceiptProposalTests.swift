@@ -54,7 +54,7 @@ final class StockReceiptProposalTests: XCTestCase {
     /// The server's names for its own pages' forms (#910).
     private static let webForms = PreparedWebForm.Form.allCases.map { "page_form.\($0.rawValue)" }.joined(separator: ", ")
 
-    private static let promised = "several, files, treatment, activity, cost, stock_receipt, task, field_note, weeds, "
+    private static let promised = "several, files, replies, treatment, activity, cost, stock_receipt, task, field_note, weeds, "
         + "crop_season, task_close, task_comment, listing, insurance, offer_request, message, message.listing, message.thread, "
         + "message.conversation, message.channel, change.task, change.expense, change.product, change.listing, "
         + "change.stock_count, change.diary_record, page_form, " + webForms

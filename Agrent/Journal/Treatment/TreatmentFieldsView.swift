@@ -12,6 +12,10 @@ import SwiftUI
 /// way wherever it is recorded.
 struct TreatmentFieldsView: View {
     @Binding var draft: TreatmentDraft
+    /// The farm's crops, and the one chosen: here since agri-saas #4123, with
+    /// its growth stage under it. Its parcels are the next step's.
+    @Binding var cropKey: String?
+    let crops: LoadState<[TreatmentPlace.Crop]>
     let reference: OperationReferenceStore
     let onNext: () -> Void
     @State private var register = RegisterProductsStore()
@@ -19,7 +23,14 @@ struct TreatmentFieldsView: View {
     private var catalogue: [InputItem]? { reference.items.value }
     private var units: [Unit] { reference.units.value ?? [] }
     private var typed: TypedProduct { draft.typed(in: catalogue) }
-    private var problems: [TreatmentDraft.Problem] { draft.problems(catalogue: catalogue) }
+    private var crop: TreatmentPlace.Crop? { crops.value?.first { $0.key == cropKey } }
+    /// A list that did not load, or is empty, is said on the next step, where
+    /// it can be read again: it does not hold the person here.
+    private var problems: [TreatmentDraft.Problem] {
+        let asksCrop = crop == nil && crops.value?.isEmpty == false
+        return (asksCrop ? [.cropMissing] : []) + draft.problems(catalogue: catalogue)
+    }
+    private var hasStage: Bool { draft.activity == nil && draft.kind != .seed }
 
     private var suggestions: [InputItem] {
         TypedProduct.suggestions(for: draft.productText, use: draft.kind.use,
@@ -37,6 +48,18 @@ struct TreatmentFieldsView: View {
                 }
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     .tint(Palette.DatePill.tint)
+                if crops.value?.isEmpty != true {
+                    MenuPicker("Култура", english: "Crop", selection: $cropKey, value: crop?.label ?? cropPrompt) {
+                        Text("—").tag(String?.none)
+                        ForEach(crops.value ?? []) { Text("\($0.label) (\($0.parcelCount))").tag(String?.some($0.key)) }
+                    }
+                    .disabled(crops.value == nil)
+                    if hasStage {
+                        GrowthStageRows(text: $draft.phenophaseText, stages: crop?.stages ?? [], waitsForCrop: crop == nil)
+                    }
+                }
+            } footer: {
+                if hasStage { SectionFooter(Self.phenophaseOptional) }
             }
 
             // A treatment's own fields; other work has none of them (#439).
@@ -60,19 +83,6 @@ struct TreatmentFieldsView: View {
                     MenuPicker("Мерна единица", selection: $draft.doseUnit, value: draft.doseUnit?.symbol ?? "—") {
                         Text("—").tag(Unit?.none)
                         ForEach(units) { Text($0.symbol).tag(Unit?.some($0)) }
-                    }
-                }
-
-                // PRZ's place for it: after the dose, before the period (#363).
-                if draft.kind == .spray {
-                    Section {
-                        TextField("Фенофаза/BBCH", text: $draft.phenophaseText,
-                                  prompt: .fieldPrompt(Self.phenophaseExample))
-                            .accessibilityInputLabels(A11y.spokenNames("Фенофаза", "BBCH", "Growth stage"))
-                    } header: {
-                        InfoHeader("Фенофаза/BBCH", explains: Self.phenophaseNote)
-                    } footer: {
-                        SectionFooter(Self.phenophaseOptional)
                     }
                 }
 
@@ -143,6 +153,14 @@ struct TreatmentFieldsView: View {
         }
         .task { await reference.load() }
         .task { await register.load() }
+    }
+
+    private var cropPrompt: String {
+        switch crops {
+        case .loading: "Зарежда се…"
+        case .failed: "На следващата стъпка"
+        case .loaded: "Изберете"
+        }
     }
 
     /// The register's names for what is typed so far (agri-saas #4037). None once
@@ -219,7 +237,7 @@ struct TreatmentFieldsView: View {
     /// 31 is the start of «вретенене», a different stage.
     static let phenophaseExample = "напр. BBCH 25 или братене"
     /// In sight: nothing else on the form says a field may stay empty.
-    static let phenophaseOptional = "По избор."
+    static let phenophaseOptional = "Фенофазата е по избор."
     /// Where it goes, as the farmer will see it on the printed sheet
     /// (agri-saas #2089): not in the chemical table, which has no such
     /// column, but in the scouting table's «Фенофаза/BBCH», on a row marked

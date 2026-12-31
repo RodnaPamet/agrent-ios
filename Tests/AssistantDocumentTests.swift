@@ -12,7 +12,7 @@ final class AssistantDocumentTests: XCTestCase {
     }
 
     private func document(of event: AssistantEvent) -> AssistantDocument? {
-        if case .answer(_, _, _, _, let documents, _, _, _) = event { return documents.first }
+        if case .answer(_, _, _, _, let documents, _, _, _, _) = event { return documents.first }
         return nil
     }
 
@@ -44,7 +44,7 @@ final class AssistantDocumentTests: XCTestCase {
             #"{"kind":"treatment","label":"Х","treatmentGroupId":""}"#,
         ] {
             let event = try answer(#"{"type":"answer","text":"Да.","document":"# + broken + "}")
-            guard case .answer(let text, _, _, _, let document, _, _, _) = event else { return XCTFail(broken) }
+            guard case .answer(let text, _, _, _, let document, _, _, _, _) = event else { return XCTFail(broken) }
             XCTAssertEqual(text, "Да.", broken)
             XCTAssertTrue(document.isEmpty, broken)
         }
@@ -96,7 +96,7 @@ final class AssistantDocumentTests: XCTestCase {
           {"kind":"file","label":"Нагоре","method":"GET","path":"/../other/documents","fileType":"pdf"},
           {"kind":"hologram","label":"Ново"}]}
         """#)
-        guard case .answer(_, _, _, _, let documents, _, _, _) = event else { return XCTFail("no answer") }
+        guard case .answer(_, _, _, _, let documents, _, _, _, _) = event else { return XCTFail("no answer") }
         XCTAssertEqual(documents.map(\.label), ["Дневник 2025–2026", "Дневник 2026–2027", "Файлове за СЕУ", "Годината"])
         XCTAssertEqual(documents[2].target, .file(path: "/agro/exports/seu", posts: false, type: "zip"))
         XCTAssertEqual(documents[3].target, .file(path: "/reports/year-on-farm", posts: true, type: "pdf"))

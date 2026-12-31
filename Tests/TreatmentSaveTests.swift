@@ -108,7 +108,9 @@ final class TreatmentSaveTests: XCTestCase {
     func testFertilisingGoesByTheFertiliserNameAndCarriesNoChemicalColumn() throws {
         var draft = spray("Амониева селитра")
         draft.kind = .fertilize
+        draft.phenophaseText = "Братене (BBCH 21–29)"
         let body = try json(TreatmentAPI.Body(record(draft)))
+        XCTAssertEqual(body["phenophase"] as? String, "Братене (BBCH 21–29)", "a fertilising has a stage too")
         XCTAssertEqual(body["kind"] as? String, "FERTILIZE")
         XCTAssertEqual(body["fertilizerName"] as? String, "Амониева селитра")
         for absent in ["productName", "pppRegistrationNo", "quarantinePeriodDays", "targetNote",

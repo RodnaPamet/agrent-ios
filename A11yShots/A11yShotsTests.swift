@@ -81,6 +81,7 @@ final class A11yShotsTests: XCTestCase {
     /// the assistant opens a page, or offers a few (#909).
     private static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
     private static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
+    private static let assistantRepliesArgument = "AGRENT_UITEST_ASSISTANT_REPLIES"
     /// `UITestSeam.assistantFormsArgument`: three prepared forms (#907).
     private static let assistantFormsArgument = "AGRENT_UITEST_ASSISTANT_FORMS"
     /// `UITestSeam.deliveryLostArgument`: its answer never comes.
@@ -2585,6 +2586,42 @@ final class A11yShotsTests: XCTestCase {
         let retry = offline.buttons["Опитай пак"]
         if retry.waitForExistence(timeout: 5) { retry.tap() }
         walkToCheck(offline, named: "20b-treatment-check-offline")
+    }
+
+    /// The crop and its growth stage at the top of «Ново мероприятие»
+    /// (agri-saas #4123): the farm's one crop is chosen by itself, a stage is
+    /// picked from its list, and one's own opens a field.
+    func testNewEntryCropAndGrowthStage() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        openJournal(app)
+        let open = app.buttons["Нов запис"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "no «Нов запис»")
+        open.tap()
+        let crop = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Култура", "Пшеница")).firstMatch
+        XCTAssertTrue(crop.waitForExistence(timeout: 15), "the farm's one crop is not chosen\n\(app.debugDescription)")
+        let stage = app.buttons["Фенофаза"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 5), "no «Фенофаза»")
+        stage.tap()
+        let tillering = app.buttons["Братене (BBCH 21–29)"]
+        XCTAssertTrue(tillering.waitForExistence(timeout: 5), "no «Братене» in the list\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("20d-growth-stage-list", app: app)
+        tillering.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Фенофаза", "Братене (BBCH 21–29)"))
+            .firstMatch.waitForExistence(timeout: 5), "the stage was not taken")
+        Thread.sleep(forTimeInterval: 1)
+        capture("20e-growth-stage", app: app)
+    }
+
+    /// The assistant's question with its answers to tap (agri-saas #4123).
+    func testAssistantOffersAnswers() {
+        let app = XCUIApplication()
+        ask("Пръсках Север с Децис", in: app, answeredBy: Self.assistantRepliesArgument)
+        XCTAssertTrue(app.buttons["Братене (BBCH 21–29)"].waitForExistence(timeout: 20), "no answers to tap\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        capture("52e-assistant-replies", app: app)
     }
 
     /// A product the farm has: «Проверка» says what it takes from «Склад» and

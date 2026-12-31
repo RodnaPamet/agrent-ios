@@ -20,6 +20,13 @@ struct TreatmentCorrectionForm: View {
 
     private var problems: [TreatmentCorrection.Draft.Problem] { draft.problems() }
     private var units: [Unit] { reference.units.value ?? [] }
+    /// The farm's crops, for the growth stages of this treatment's own.
+    @State private var place = TreatmentPlaceStore()
+    private var stages: [String] {
+        let ids = Set(draft.chosenParcels.map(\.id))
+        let grown = blocks.blocks.flatMap(\.parcels).first { ids.contains($0.id) }?.cropType
+        return TreatmentEntryFlow.crop(holding: grown, in: place.state.value ?? [])?.stages ?? []
+    }
 
     private var suggestions: [InputItem] {
         TypedProduct.suggestions(for: draft.productText, use: draft.kind.use,
@@ -73,9 +80,7 @@ struct TreatmentCorrectionForm: View {
 
             if draft.spraying {
                 Section {
-                    TextField("Фенофаза/BBCH", text: $draft.phenophaseText,
-                              prompt: .fieldPrompt(TreatmentFieldsView.phenophaseExample))
-                        .accessibilityInputLabels(A11y.spokenNames("Фенофаза", "BBCH", "Growth stage"))
+                    GrowthStageRows(text: $draft.phenophaseText, stages: stages)
                 } header: {
                     InfoHeader("Фенофаза/BBCH", explains: TreatmentFieldsView.phenophaseNote)
                 } footer: {

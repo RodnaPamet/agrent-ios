@@ -140,6 +140,9 @@ enum UITestSeam {
     static let assistantPageArgument = "AGRENT_UITEST_ASSISTANT_PAGE"
     static let assistantChoicesArgument = "AGRENT_UITEST_ASSISTANT_CHOICES"
 
+    /// Or asks a question with its answers to tap (agri-saas #4123).
+    static let assistantRepliesArgument = "AGRENT_UITEST_ASSISTANT_REPLIES"
+
     /// And with three forms in one answer, one a correction (#907).
     static let assistantFormsArgument = "AGRENT_UITEST_ASSISTANT_FORMS"
     /// A photo on the conversation's paperclip (#911): the pickers belong to
@@ -153,6 +156,7 @@ enum UITestSeam {
         if isDelivery { return "assistant-stream-delivery" }
         if arguments.contains(assistantPageArgument) { return "assistant-stream-page" }
         if arguments.contains(assistantChoicesArgument) { return "assistant-stream-choices" }
+        if arguments.contains(assistantRepliesArgument) { return "assistant-stream-replies" }
         if arguments.contains(assistantFormsArgument) { return "assistant-stream-forms" }
         return "assistant-stream-answer"
     }()

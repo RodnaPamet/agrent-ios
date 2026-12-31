@@ -3,8 +3,9 @@ import SwiftUI
 /// «Ново мероприятие»: the owner's two-step treatment record, the same on the
 /// phone and the web (agrent-ios#293; agri-saas #1740).
 ///
-///   1. What was done — every field the ДНЕВНИК prints (`TreatmentFieldsView`).
-///   2. «Напред»: the crop at the top right, its parcels on a map and in a
+///   1. What was done — the crop and its growth stage, and every field the
+///      ДНЕВНИК prints (`TreatmentFieldsView`).
+///   2. «Напред»: the crop again at the top right, its parcels on a map and in a
 ///      list, the treated ones ticked (`TreatmentPlaceView`).
 ///   3. «Продължи»: the whole treatment read back, with the amount of
 ///      product and the end of the quarantine period (`TreatmentCheckView`,
@@ -87,7 +88,7 @@ struct TreatmentEntryFlow: View {
                     TreatmentSavedView(saved: saved, recorder: recorder,
                                        onShowMap: { path.append(.map(saved.fields, TreatmentMapView.title(for: saved.record))) }) { dismiss() }
                 } else {
-                    TreatmentFieldsView(draft: $draft, reference: reference) {
+                    TreatmentFieldsView(draft: $draft, cropKey: $cropKey, crops: place.state, reference: reference) {
                         path.append(.place)
                     }
                     .toolbar {
@@ -138,7 +139,13 @@ struct TreatmentEntryFlow: View {
         // A refusal is about what was chosen when it came; a new choice
         // clears it rather than leaving it over a different entry.
         .onChange(of: chosen) { _, _ in failure = nil }
-        .onChange(of: cropKey) { _, _ in failure = nil }
+        .onChange(of: cropKey) { before, now in
+            failure = nil
+            // The parcels of the crop that was, are not this crop's. On step
+            // two its own page clears them, and ticks what it was given.
+            if path.isEmpty { chosen = [] }
+            draft.phenophaseText = Self.stage(draft.phenophaseText, from: stages(of: before), to: stages(of: now))
+        }
     }
 
     /// The farm's crops — and, when it grows one, that crop chosen for the
@@ -161,6 +168,14 @@ struct TreatmentEntryFlow: View {
         return crops.first { crop in
             crop.values.contains { $0.compare(value, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         }
+    }
+
+    private func stages(of key: String?) -> [String] { place.state.value?.first { $0.key == key }?.stages ?? [] }
+
+    /// A stage picked for the crop that was goes, unless this crop has it too.
+    /// The person's own words stay.
+    static func stage(_ text: String, from before: [String], to now: [String]) -> String {
+        before.contains(text) && !now.contains(text) ? "" : text
     }
 
     private var cropLabel: String? { place.state.value?.first { $0.key == cropKey }?.label }
