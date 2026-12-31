@@ -402,9 +402,9 @@ final class TreatmentEntryTests: XCTestCase {
     }
 
     /// On a spraying it goes out with every line; left out when not given,
-    /// which the server stores as "not captured"; never on fertilising,
-    /// which the owner did not ask for.
-    func testThePhenophaseGoesOutWithASprayingOnly() throws {
+    /// which the server stores as "not captured". On fertilising too since the
+    /// owner put it at the top of the entry (2026-12-31); never on a sowing.
+    func testThePhenophaseGoesOutWithASprayingAndAFertilising() throws {
         let fields = [field(parcel("p1", "1", crop: "Wheat", ha: 1))]
         func body(_ draft: TreatmentDraft) throws -> [String: Any] {
             let record = try XCTUnwrap(TreatmentRecord.make(draft, catalogue: [], fields: fields, now: today))
@@ -416,8 +416,11 @@ final class TreatmentEntryTests: XCTestCase {
 
         var fertilising = spraying(phenophase: "BBCH 31")
         fertilising.kind = .fertilize
-        XCTAssertNil(try body(fertilising)["phenophase"])
-        XCTAssertEqual(fertilising.problems(catalogue: [], now: today).contains(.phenophaseTooLong), false)
+        XCTAssertEqual(try body(fertilising)["phenophase"] as? String, "BBCH 31")
+        var sowing = spraying(phenophase: String(repeating: "я", count: 65))
+        sowing.kind = .seed
+        XCTAssertNil(try body(sowing)["phenophase"])
+        XCTAssertFalse(sowing.problems(catalogue: [], now: today).contains(.phenophaseTooLong), "it is not asked there")
     }
 
     // MARK: - Treated area per parcel (#363, agri-saas #2086)

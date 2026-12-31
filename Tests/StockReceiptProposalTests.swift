@@ -68,12 +68,13 @@ final class StockReceiptProposalTests: XCTestCase {
         let header = try XCTUnwrap(AssistantProposal.requestHeader["X-Agrent-Proposals"])
         XCTAssertEqual(header, Self.promised)
         // `several` is no kind: it promises every form of an answer is shown.
-        // `files` promises every download is: `AssistantDocumentTests`.
+        // `files` promises every download is: `AssistantDocumentTests`; `replies`
+        // the answers to tap: `GrowthStageTests`.
         // `change.…` names a record, not a kind: `PreparedChangeTests`. A web
         // form without its page is no form: `FarmWebTests`. Nor is a message
         // without its text or its reader: `PreparedMarketTests`, nor a comment
         // without its text: `OneTapTests`.
-        for kind in header.components(separatedBy: ", ") where !["several", "files"].contains(kind) && !["page_form", "message", "task_comment"].contains(kind) && !kind.contains(".") {
+        for kind in header.components(separatedBy: ", ") where !["several", "files", "replies"].contains(kind) && !["page_form", "message", "task_comment"].contains(kind) && !kind.contains(".") {
             let read = try proposal(#"{"kind":"\#(kind)","draft":{}}"#)
             XCTAssertNotNil(read.draft, "\(kind) is promised and not opened")
         }
