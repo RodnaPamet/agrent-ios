@@ -8,5 +8,6 @@
   ],
   "unplaced": [],
   "blocksUnavailable": false,
+  "insecticideHours": { "sunset": "18:58" },
   "products": [ { "productName": "Синтетичен препарат 100 ЕК", "pppRegistrationNo": null, "dosePerDka": 7.5, "doseUnit": "мл" } ]
 }
