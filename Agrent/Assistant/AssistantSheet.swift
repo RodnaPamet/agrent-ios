@@ -111,7 +111,7 @@ struct AssistantSheet: View {
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
-                                              reply: turn.id == store.turns.last?.id && !store.asking ? reply : nil,
+                                              reply: replying(to: turn),
                                               onSaved: { store.markSaved($0) }, onForm: { coverTalk() })
                                 .padding(.top, 12)
                                 .id(turn.id)
@@ -399,6 +399,12 @@ struct AssistantSheet: View {
         store.send(context: context)
         spokenTurn = spoken ? store.turns.last?.id : nil
         keyboardAway += 1
+    }
+
+    /// Only the last question still waits for an answer.
+    private func replying(to turn: AssistantStore.Turn) -> ((String) -> Void)? {
+        guard !store.asking, turn.id == store.turns.last?.id else { return nil }
+        return { reply($0) }
     }
 
     /// A tapped answer is asked as it is written; what was begun by hand stays.
