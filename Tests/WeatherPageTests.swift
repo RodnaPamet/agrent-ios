@@ -125,6 +125,7 @@ final class WeatherPageTests: XCTestCase {
     /// drawn at all.
     func testTheWideChartFitsInALayer() {
         XCTAssertLessThan(Double(AppleWeatherSource.forecastHours) * Double(TemperatureChart.hourWidth) * 3, 8192)
+        XCTAssertLessThan(Double(AppleWeatherSource.pastHours) * Double(TemperatureChart.hourWidth) * 3, 8192, "the week that was, a chart of its own")
         XCTAssertLessThan(Double(RainfallAPI.measuredDays + RainfallAPI.forecastDays + 1)
                           * Double(RainfallChart.dayWidth) * 3, 8192)
         // And wider than a phone, or there is nothing to slide.
@@ -147,12 +148,51 @@ final class WeatherPageTests: XCTestCase {
         XCTAssertEqual(ChartScrub.showing(plot: 0...2400, window: 3000...3390), 0...2400)
     }
 
+    // MARK: - The week that was, and back to now (owner, 2026-12-31)
+
+    func testTheChartRestsAtNow() {
+        XCTAssertEqual(SlideHome.rest, 5)
+        XCTAssertEqual(SlideHome.offset(home: 1680, content: 4080, viewport: 330), 1680)
+        XCTAssertEqual(SlideHome.offset(home: nil, content: 700, viewport: 330), 370, "the rain by the day, at its end")
+        XCTAssertEqual(SlideHome.offset(home: 1176, content: 1512, viewport: 360), 1152, "never past the end")
+        XCTAssertEqual(SlideHome.offset(home: 0, content: 200, viewport: 330), 0, "nothing to slide")
+    }
+
+    func testThePastMeetsTheForecast() async throws {
+        let report = try await FixtureWeatherSource().report(latitude: 42.5, longitude: 25.1)
+        XCTAssertEqual(report.past.count, 168)
+        let now = try XCTUnwrap(report.hours.first?.date)
+        XCTAssertEqual(report.past.units(until: now), 168, "as wide as its hours, so an hour is an hour on both sides")
+        XCTAssertEqual(WeatherWords.hourSpan(report.past, upTo: now).upperBound, now)
+        XCTAssertEqual([WeatherReport.Hour]().units(until: now), 0, "a week that did not come takes no room")
+        // The hour that runs now comes with both requests, and is drawn once.
+        XCTAssertEqual(AppleWeatherSource.before(now, in: report.past + report.hours).count, 168)
+    }
+
+    func testThePastIsSaidByItsDate() throws {
+        let calendar = Calendar.current
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 14)))
+        let midnight = calendar.startOfDay(for: day)
+        XCTAssertEqual(WeatherWords.hour(day, past: true), "24 декември, 14 ч")
+        XCTAssertEqual(WeatherWords.hour(day, past: false), BgDate.weekdayHour(day))
+        XCTAssertEqual(WeatherWords.mark(midnight, past: true), BgDate.dayMonthShort(midnight))
+        XCTAssertEqual(WeatherWords.mark(midnight, past: false), BgDate.weekdayShort(midnight))
+        XCTAssertEqual(WeatherWords.pastSummary("Вятър", [1, 9], WeatherWords.speed), "Вятър през изминалите 7 дни: от 1 м/с до 9 м/с.")
+    }
+
+    func testTheWindsScaleTakesTheGustsIn() async throws {
+        let report = try await FixtureWeatherSource().report(latitude: 42.5, longitude: 25.1)
+        let gust = try XCTUnwrap(report.hours.compactMap(\.gustMS).max())
+        XCTAssertGreaterThan(WindChart.domain(report.hours).upperBound, gust)
+        XCTAssertEqual(WindChart.domain([]), 0...1)
+    }
+
     /// Our own scroll view: Swift Charts' is covered by the view that reads
     /// a held finger, so a chart that used it would not move.
     func testTheChartsSlideInAScrollViewOfOurOwn() throws {
-        for path in ["TemperatureChart", "RainChart", "RainfallChart"] {
+        for path in ["TemperatureChart", "RainChart", "RainfallChart", "WindChart", "PressureChart"] {
             let text = try source("Agrent/Weather/\(path).swift")
-            XCTAssertTrue(text.contains("SlidingChart(width:"), path)
+            XCTAssertTrue(text.contains("SlidingChart(units:"), path)
             XCTAssertFalse(text.contains("chartScrollableAxes"), path)
         }
         XCTAssertTrue(try source("Agrent/Weather/SlidingChart.swift").contains("ScrollView(.horizontal"))

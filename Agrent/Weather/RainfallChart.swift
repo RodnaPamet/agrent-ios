@@ -17,8 +17,8 @@ struct RainfallChart: View {
             Text(RainfallWords.total(rainfall))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
-            SlidingChart(width: CGFloat(rainfall.days.count) * Self.dayWidth, scale: scale,
-                         opensAt: .trailing) { report in
+            SlidingChart(units: Double(rainfall.days.count), unitWidth: Self.dayWidth, scale: scale,
+                         restsAtEnd: true) { report in
                 Chart(rainfall.days) { day in
                     BarMark(x: .value("Ден", day.date, unit: .day), y: .value("мм", day.millimetres))
                         .foregroundStyle(day.isForecast ? Palette.accent.opacity(0.45) : Palette.accent)

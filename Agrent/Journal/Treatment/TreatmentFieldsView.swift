@@ -197,8 +197,12 @@ struct TreatmentFieldsView: View {
             case .existing:
                 note("Продуктът е в каталога на стопанството.")
             case .new where draft.kind == .spray:
-                note("Нов препарат — ДНЕВНИКЪТ изисква регистрационния му номер. "
-                     + "Номерът се въвежда само веднъж и се пази към препарата.")
+                // Not for a name taken from the list, which brings its number
+                // (owner, 2026-12-31).
+                if !draft.isFromRegister(register.products) {
+                    note("Нов препарат — ДНЕВНИКЪТ изисква регистрационния му номер. "
+                         + "Номерът се въвежда само веднъж и се пази към препарата.")
+                }
                 FieldRow("Рег. № по ЗЗР", spoken: "Регистрационен номер по ЗЗР") {
                     TextField("Номер", text: $draft.registrationText, prompt: .fieldPrompt("Номер"))
                         .autocorrectionDisabled()

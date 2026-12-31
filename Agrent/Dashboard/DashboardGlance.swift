@@ -54,7 +54,7 @@ struct WeatherCard: View {
             // The weather sheet's own chart (`TemperatureChart`), shorter:
             // the same hours, read with a finger the same way.
             if !report.hours.isEmpty {
-                TemperatureChart(hours: report.hours, height: 110, onTap: onTap)
+                TemperatureChart(hours: report.hours, past: report.past, height: 110, onTap: onTap)
             }
 
             // EVERY DAY THE FORECAST HAS, SCROLLED SIDEWAYS (owner, 2026-12-06,

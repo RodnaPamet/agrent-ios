@@ -2504,6 +2504,43 @@ final class A11yShotsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Админ"].waitForExistence(timeout: 10), "the menu did not open: the app is hung")
     }
 
+    /// «Дом»'s curve slid back over the week that was, and forward, and home
+    /// again five seconds after it is let go (owner, 2026-12-31). Measured by
+    /// where the forecast's own chart stands.
+    func testTheCurveSlidesBackAWeekAndReturns() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        func chart(_ start: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        }
+        let ahead = chart("Температура през следващите 10 дни")
+        XCTAssertTrue(ahead.waitForExistence(timeout: 20), "no temperature chart on «Дом»\n\(app.debugDescription)")
+        XCTAssertTrue(chart("Температура през изминалите 7 дни").exists, "no week that was\n\(app.debugDescription)")
+        Thread.sleep(forTimeInterval: 1)
+        let home = ahead.frame.minX
+        XCTAssertGreaterThanOrEqual(home, 0, "it does not open at now")
+        XCTAssertLessThan(home, 60, "it does not open at now")
+        capture("53a-curve-now", app: app)
+        let y = ahead.frame.midY
+        func drag(from: CGFloat, to: CGFloat) {
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: from, dy: y))
+                .press(forDuration: 0.02, thenDragTo: origin.withOffset(CGVector(dx: to, dy: y)))
+        }
+        for (from, to, name) in [(60.0, 330.0, "53b-curve-past"), (330.0, 60.0, "53c-curve-ahead")] {
+            drag(from: from, to: to)
+            Thread.sleep(forTimeInterval: 1.5)
+            let slid = ahead.frame.minX - home
+            capture(name, app: app)
+            XCTAssertGreaterThan(abs(slid), 100, "\(name): it did not slide")
+            XCTAssertEqual(slid > 0, to > from, "\(name): the wrong way")
+            Thread.sleep(forTimeInterval: 6)
+            XCTAssertEqual(ahead.frame.minX, home, accuracy: 2, "\(name): it did not come back")
+        }
+    }
+
     private func assertSeamActive(_ app: XCUIApplication) {
         // A short wait ON PURPOSE: the thing being ruled out.
         if app.buttons["Вход с Google"].waitForExistence(timeout: 3) {

@@ -641,9 +641,9 @@ struct DashboardView: View {
                 blockSection(block.label, opens: openWeather, places: places(for: block)) {
                     VStack(alignment: .leading, spacing: 10) {
                         if block == .windByHour {
-                            WindChart(hours: Array(report.hours.prefix(WindChart.hours)))
+                            WindChart(hours: Array(report.hours.prefix(WindChart.hours)), past: report.past)
                         } else {
-                            RainChart(hours: report.hours)
+                            RainChart(hours: report.hours, past: report.past)
                         }
                         // Apple asks for its mark beside its data, and «Времето»
                         // may be off or a screen away.

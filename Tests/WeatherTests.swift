@@ -121,7 +121,7 @@ final class WeatherTests: XCTestCase {
     func testTheTemperatureChartLeadsTheSheetsCharts() throws {
         let sheet = try source("Agrent/Weather/WeatherSheet.swift")
         XCTAssertTrue(sheet.contains("struct WeatherSheet: View"), "positive control: the sheet is read")
-        let temperature = try XCTUnwrap(sheet.range(of: "temperatureChart(report.hours)"),
+        let temperature = try XCTUnwrap(sheet.range(of: "temperatureChart(report.hours, past: report.past)"),
                                         "the sheet draws no temperature chart")
         let wind = try XCTUnwrap(sheet.range(of: "windChart(Array(report.hours"))
         let pressure = try XCTUnwrap(sheet.range(of: "pressureChart(Array(report.hours"))
@@ -135,7 +135,7 @@ final class WeatherTests: XCTestCase {
         let chart = sheet[start.upperBound..<end.lowerBound]
         XCTAssertTrue(chart.contains("SectionTitle(\"Температура по часове\")"),
                       "positive control: this is the temperature chart's body")
-        XCTAssertTrue(chart.contains("TemperatureChart(hours: hours)"),
+        XCTAssertTrue(chart.contains("TemperatureChart(hours: hours, past: past)"),
                       "the sheet no longer draws the shared temperature chart")
 
         // The shared chart (`TemperatureChart`, 2026-12-03), which «Дом»
@@ -156,7 +156,7 @@ final class WeatherTests: XCTestCase {
         let end = try XCTUnwrap(card.range(of: "struct CropPriceTiles: View", range: start.upperBound..<card.endIndex))
         let body = card[start.upperBound..<end.lowerBound]
         let now = try XCTUnwrap(body.range(of: ".accessibilityLabel(nowSpoken)"))
-        let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours"),
+        let curve = try XCTUnwrap(body.range(of: "TemperatureChart(hours: report.hours, past: report.past"),
                                   "«Дом»'s weather card draws no temperature curve")
         let days = try XCTUnwrap(body.range(of: "ForEach(report.days)"))
         XCTAssertLessThan(now.lowerBound, curve.lowerBound, "the curve is above «Сега»")

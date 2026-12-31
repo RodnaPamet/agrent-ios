@@ -91,9 +91,20 @@ struct WeatherReport: Equatable, Sendable {
 
     let now: Now
     let hours: [Hour]
+    /// The week before `hours`, up to its first (owner, 2026-12-31). Empty
+    /// when it did not come: the forecast stands without it.
+    var past: [Hour] = []
     let days: [Day]
     let alerts: [Alert]
     let attribution: Attribution?
+}
+
+extension [WeatherReport.Hour] {
+    /// The hours from the first of these to `date`: how wide the past is.
+    func units(until date: Date?) -> Double {
+        guard let first = first?.date, let date else { return 0 }
+        return Swift.max(date.timeIntervalSince(first) / 3600, 0)
+    }
 }
 
 /// The sheet's words and numbers, in Bulgarian, pure, so tests pin them.
@@ -199,6 +210,24 @@ enum WeatherWords {
         hours.map(\.date).filter { calendar.component(.hour, from: $0) % 6 == 0 }
     }
 
+    /// A mark under an hourly chart. Midnight says the day it begins: by its
+    /// name ahead, by its date in the week that was, which had a Thursday too.
+    static func mark(_ date: Date, past: Bool) -> String {
+        guard startsDay(date) else { return BgDate.hourMark(date) }
+        return past ? BgDate.dayMonthShort(date) : BgDate.weekdayShort(date)
+    }
+
+    /// The held hour: «чт, 14 ч» ahead, «24 декември, 14 ч» behind.
+    static func hour(_ date: Date, past: Bool) -> String {
+        past ? "\(BgDate.dayMonth(date)), \(BgDate.hourMark(date))" : BgDate.weekdayHour(date)
+    }
+
+    /// «Вятър през изминалите 7 дни: от 1 до 9 м/с.» A past chart, said.
+    static func pastSummary(_ what: String, _ values: [Double], _ words: (Double) -> String) -> String {
+        guard let low = values.min(), let high = values.max() else { return what }
+        return A11y.sentence(["\(what) през изминалите 7 дни: от \(words(low)) до \(words(high))"])
+    }
+
     /// Whether a day begins at this mark.
     static func startsDay(_ date: Date, calendar: Calendar = .current) -> Bool {
         calendar.component(.hour, from: date) == 0
@@ -206,9 +235,10 @@ enum WeatherWords {
 
     /// First hour to the end of the last: one scale for the temperature and
     /// the rain, so the same hour stands at the same place on both.
-    static func hourSpan(_ hours: [WeatherReport.Hour]) -> ClosedRange<Date> {
+    /// The past ends at `end`, where the forecast begins.
+    static func hourSpan(_ hours: [WeatherReport.Hour], upTo end: Date? = nil) -> ClosedRange<Date> {
         guard let first = hours.first?.date, let last = hours.last?.date else { return .distantPast ... .distantFuture }
-        return first...last.addingTimeInterval(3600)
+        return first...max(end ?? last.addingTimeInterval(3600), first)
     }
 
     /// «Температура през следващите 10 дни: от 12° до 3°, най-ниско −2°.»
@@ -230,7 +260,7 @@ enum WeatherWords {
     /// even. `degrees` alone rounds a half away from zero, so a 48-hour low
     /// of exactly −0,5° was «0°» in «10 дни» and «−1°» in this sentence: one
     /// above freezing and one below, at the line this chart is for.
-    private static func spokenDegrees(_ c: Double) -> String {
+    static func spokenDegrees(_ c: Double) -> String {
         DailyWeatherWords.degrees(c.rounded(.toNearestOrEven))
     }
 
@@ -266,6 +296,12 @@ enum WeatherWords {
             "Валежи през следващите \(span(hours)): общо \(rain(total))",
             "най-много \(rain(wettest.precipitationMM)) в \(BgDate.weekdayHour(wettest.date))",
         ])
+    }
+
+    /// «Валежи през изминалите 7 дни: общо 4,8 мм.»
+    static func pastRain(_ hours: [WeatherReport.Hour]) -> String {
+        let total = hours.reduce(0) { $0 + $1.precipitationMM }
+        return A11y.sentence([isWet(hours) ? "Валежи през изминалите 7 дни: общо \(rain(total))" : "Без валежи през изминалите 7 дни"])
     }
 
     /// An alert's own words when they are Bulgarian, the owner's rule for

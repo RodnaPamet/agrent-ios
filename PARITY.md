@@ -125,6 +125,12 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Phone only — the weather's curves slide back a week (#1015)
+
+The hourly temperature, rain, wind and pressure slide a week into the past and
+ten days (wind and pressure 48 hours) ahead, and return to now five seconds after
+they are let go. The website's weather is by the day.
+
 ### Matched — crop and growth stage first (agri-saas #4123)
 
 «Култура», and under it «Фенофаза» with the crop's own stages («Братене (BBCH

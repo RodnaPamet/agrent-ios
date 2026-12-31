@@ -46,8 +46,8 @@ final class RainChartTests: XCTestCase {
                 .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(path), encoding: .utf8)
         }
         let page = try source("Agrent/Weather/WeatherSheet.swift")
-        let above = try XCTUnwrap(page.range(of: "temperatureChart(report.hours)"), "positive control")
-        let below = try XCTUnwrap(page.range(of: "rainChart(report.hours)"), "no rain by the hour")
+        let above = try XCTUnwrap(page.range(of: "temperatureChart(report.hours, past: report.past)"), "positive control")
+        let below = try XCTUnwrap(page.range(of: "rainChart(report.hours, past: report.past)"), "no rain by the hour")
         let days = try XCTUnwrap(page.range(of: "card { rainfallChart }"), "no rain by the day")
         XCTAssertLessThan(above.lowerBound, below.lowerBound)
         XCTAssertLessThan(below.lowerBound, days.lowerBound)

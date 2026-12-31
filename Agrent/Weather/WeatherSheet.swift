@@ -152,13 +152,13 @@ struct WeatherSheet: View {
                     card { nowSection(report) }
                     if !report.alerts.isEmpty { card { alertsSection(report.alerts) } }
                     if !report.hours.isEmpty {
-                        card { temperatureChart(report.hours) }
-                        card { rainChart(report.hours) }
+                        card { temperatureChart(report.hours, past: report.past) }
+                        card { rainChart(report.hours, past: report.past) }
                     }
                     card { rainfallChart }
                     if !report.hours.isEmpty {
-                        card { windChart(Array(report.hours.prefix(Self.shortHours))) }
-                        card { pressureChart(Array(report.hours.prefix(Self.shortHours))) }
+                        card { windChart(Array(report.hours.prefix(Self.shortHours)), past: report.past) }
+                        card { pressureChart(Array(report.hours.prefix(Self.shortHours)), past: report.past) }
                     }
                     if !report.days.isEmpty { card { daysSection(report.days) } }
                     card { WeatherAttribution(attribution: report.attribution) }
@@ -294,15 +294,15 @@ struct WeatherSheet: View {
 
     /// The shared chart (`TemperatureChart`), which «Дом» draws too.
     @ViewBuilder
-    private func temperatureChart(_ hours: [WeatherReport.Hour]) -> some View {
+    private func temperatureChart(_ hours: [WeatherReport.Hour], past: [WeatherReport.Hour]) -> some View {
         SectionTitle("Температура по часове")
-        TemperatureChart(hours: hours)
+        TemperatureChart(hours: hours, past: past)
     }
 
     @ViewBuilder
-    private func rainChart(_ hours: [WeatherReport.Hour]) -> some View {
+    private func rainChart(_ hours: [WeatherReport.Hour], past: [WeatherReport.Hour]) -> some View {
         SectionTitle("Валежи по часове, мм")
-        RainChart(hours: hours)
+        RainChart(hours: hours, past: past)
     }
 
     @ViewBuilder
@@ -325,51 +325,15 @@ struct WeatherSheet: View {
 
     /// The shared chart (`WindChart`), which «Дом» draws too.
     @ViewBuilder
-    private func windChart(_ hours: [WeatherReport.Hour]) -> some View {
+    private func windChart(_ hours: [WeatherReport.Hour], past: [WeatherReport.Hour]) -> some View {
         SectionTitle("Вятър, 48 часа")
-        WindChart(hours: hours)
+        WindChart(hours: hours, past: past)
     }
 
     @ViewBuilder
-    private func pressureChart(_ hours: [WeatherReport.Hour]) -> some View {
+    private func pressureChart(_ hours: [WeatherReport.Hour], past: [WeatherReport.Hour]) -> some View {
         SectionTitle("Налягане, 48 часа")
-        let values = hours.map(\.pressureHPa)
-        Chart {
-            ForEach(hours) { hour in
-                LineMark(x: .value("Дата", hour.date), y: .value("hPa", hour.pressureHPa))
-                    .foregroundStyle(Palette.Gold.text)
-                    .interpolationMethod(.monotone)
-            }
-        }
-        // Fitted, not from zero: a low is a few hPa, invisible on 0…1030.
-        .chartYScale(domain: ((values.min() ?? 1000) - 2)...((values.max() ?? 1030) + 2))
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 12)) { value in
-                AxisGridLine()
-                if let date = value.as(Date.self) {
-                    AxisValueLabel {
-                        Text(BgDate.hourMark(date)).font(.caption2).axisLabelScaling()
-                    }
-                }
-            }
-        }
-        .chartYAxis { WeatherAxis.numbers }
-        .frame(height: 160)
-        .chartScrub(dates: hours.map(\.date), label: pressureSummary(hours), startsAtFirst: true) { date in
-            guard let hour = hours.first(where: { $0.date == date }) else { return nil }
-            return ChartReading(date: date, title: BgDate.weekdayHour(date),
-                                values: [.init(text: WeatherWords.pressure(hour.pressureHPa), y: hour.pressureHPa)])
-        }
-    }
-
-    /// «Налягане през следващите 48 часа: от 1016 до 1005 hPa, най-ниско 1005».
-    private func pressureSummary(_ hours: [WeatherReport.Hour]) -> String {
-        let values = hours.map(\.pressureHPa)
-        guard let first = values.first, let last = values.last else { return "Налягане" }
-        return A11y.sentence([
-            "Налягане през следващите 48 часа: от \(WeatherWords.pressure(first)) до \(WeatherWords.pressure(last))",
-            values.min().map { "най-ниско \(WeatherWords.pressure($0))" },
-        ])
+        PressureChart(hours: hours, past: past)
     }
 
     // MARK: - Ten days
