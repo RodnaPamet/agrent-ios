@@ -31,6 +31,9 @@ enum ParcelsByCropAPI {
         let parcelCount: Int
         /// Hectares; nil when none of the parcels has a measured area.
         let areaHaTotal: Double?
+        /// The crop's growth stages as the ДНЕВНИК stores them (agri-saas
+        /// #4123): «Братене (BBCH 21–29)». nil from a server before it.
+        var growthStages: [String]? = nil
     }
 
     struct CropParcels: Decodable, Equatable, Sendable {

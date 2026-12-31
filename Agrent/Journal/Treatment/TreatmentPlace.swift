@@ -28,6 +28,8 @@ enum TreatmentPlace {
         /// Every stored value with this name — what the parcels are asked by.
         let values: [String]
         let parcelCount: Int
+        /// The growth stages to choose from, in order. Empty when not known.
+        var stages: [String] = []
         var id: String { key }
     }
 
@@ -42,19 +44,22 @@ enum TreatmentPlace {
     /// holding part of the crop — and a spray of the wheat is a spray of all
     /// of it. A blank value is not a crop.
     static func crops(_ totals: [ParcelsByCropAPI.CropTotal]) -> [Crop] {
-        var byKey: [String: (label: String, values: [String], count: Int)] = [:]
+        var byKey: [String: (label: String, values: [String], count: Int, stages: [String])] = [:]
         for total in totals {
             let raw = total.cropType.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !raw.isEmpty else { continue }
             let label = CommodityName.freeText(raw) ?? raw
             let key = label.lowercased()
-            var entry = byKey[key, default: (label, [], 0)]
+            var entry = byKey[key, default: (label, [], 0, [])]
             if !entry.values.contains(raw) { entry.values.append(raw) }
             entry.count += total.parcelCount
+            if entry.stages.isEmpty { entry.stages = total.growthStages ?? [] }
             byKey[key] = entry
         }
         return byKey
-            .map { key, value in Crop(key: key, label: value.label, values: value.values, parcelCount: value.count) }
+            .map { key, value in
+                Crop(key: key, label: value.label, values: value.values, parcelCount: value.count, stages: value.stages)
+            }
             .sorted { $0.label.compare($1.label, locale: Locale(identifier: "bg_BG")) == .orderedAscending }
     }
 

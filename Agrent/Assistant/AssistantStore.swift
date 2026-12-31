@@ -16,6 +16,8 @@ final class AssistantStore {
         /// phase, and the page was still asked for.
         var open: AssistantScreenTarget?
         var choices: [AssistantScreenTarget] = []
+        /// What this question may be answered with, to tap.
+        var replies: [String] = []
         /// The forms this answer filled that this phone can open (#907), in
         /// the order they were asked for. Beside the phase for the same
         /// reason, and each with its own id: one can be saved while the next
@@ -308,7 +310,7 @@ final class AssistantStore {
                         turns[index].phase = .streaming(shown)
                     }
                 case .answer(let text, let links, let proposal, let promotions, let documents, let open, let choices,
-                             let proposals):
+                             let proposals, let replies):
                     answer = text
                     answerLinks = links
                     answerProposal = proposal
@@ -317,6 +319,7 @@ final class AssistantStore {
                     turns[index].phase = .answered(text, links: links, note: nil, proposal: proposal,
                                                    promotions: promotions, documents: documents)
                     turns[index].choices = choices
+                    turns[index].replies = replies
                     turns[index].prepared = Self.prepared(proposals, or: proposal, turn: turns[index].id)
                     turns[index].open = open
                 case .refusal(let reason, let message):
@@ -325,6 +328,7 @@ final class AssistantStore {
                     turns[index].phase = .unanswered(AssistantText.said(message, else: AssistantText.refusal(reason)))
                     turns[index].open = nil
                     turns[index].choices = []
+                    turns[index].replies = []
                     turns[index].prepared = []
                     return
                 case .halt(let outcome, let message):

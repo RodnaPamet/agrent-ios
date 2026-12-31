@@ -27,7 +27,7 @@ struct TreatmentRecord: Hashable, Sendable {
     let doseUnitID: String
     /// The slug, never the label: it prints raw onto the ДНЕВНИК.
     let technique: ApplicationTechnique?
-    /// «Фенофаза/BBCH» (#363), on a spraying only. nil when not given.
+    /// «Фенофаза/BBCH» (#363), on a spraying and a fertilising. nil when not given.
     let phenophase: String?
     let parcelIDs: [String]
     /// HECTARES, for the parcels only partly treated (#363, agri-saas
@@ -88,7 +88,7 @@ struct TreatmentRecord: Hashable, Sendable {
             dose: dose,
             doseUnitID: unit.id,
             technique: spraying ? draft.technique : nil,
-            phenophase: spraying ? draft.phenophase : nil,
+            phenophase: draft.kind == .seed ? nil : draft.phenophase,
             parcelIDs: fields.map(\.id),
             treatedAreas: treated,
             parcelAreas: own,

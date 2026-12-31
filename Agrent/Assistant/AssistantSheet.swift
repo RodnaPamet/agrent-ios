@@ -111,6 +111,7 @@ struct AssistantSheet: View {
                         ForEach(store.turns) { turn in
                             AssistantTurnView(turn: turn, store: store, follow: follow, open: open,
                                               openPage: { openPage($0, from: turn.id) }, held: held == turn.id,
+                                              reply: replying(to: turn),
                                               onSaved: { store.markSaved($0) }, onForm: { coverTalk() })
                                 .padding(.top, 12)
                                 .id(turn.id)
@@ -383,9 +384,9 @@ struct AssistantSheet: View {
         }
     }
 
-    /// The last turn, when its answer offers pages to choose from.
+    /// The last turn, when its answer offers pages or answers to choose from.
     private var choosing: UUID? {
-        store.turns.last.flatMap { $0.choices.isEmpty ? nil : $0.id }
+        store.turns.last.flatMap { $0.choices.isEmpty && $0.replies.isEmpty ? nil : $0.id }
     }
 
     /// The first form of the last turn, when its answer came with any.
@@ -397,6 +398,19 @@ struct AssistantSheet: View {
         let spoken = dictation.takeDictated()
         store.send(context: context)
         spokenTurn = spoken ? store.turns.last?.id : nil
+        keyboardAway += 1
+    }
+
+    /// Only the last question still waits for an answer.
+    private func replying(to turn: AssistantStore.Turn) -> ((String) -> Void)? {
+        guard !store.asking, turn.id == store.turns.last?.id else { return nil }
+        return { reply($0) }
+    }
+
+    /// A tapped answer is asked as it is written; what was begun by hand stays.
+    private func reply(_ words: String) {
+        AnswerSpeaker.shared.stop()
+        store.send(spoken: words, context: context)
         keyboardAway += 1
     }
 
@@ -492,6 +506,8 @@ private struct AssistantTurnView: View {
     let openPage: (AssistantScreenTarget) -> Void
     /// Its page waits for a form the person has open.
     let held: Bool
+    /// Asks with one of the answers offered. nil once the talk went on.
+    let reply: ((String) -> Void)?
     /// The form that was saved, by its own id: an answer can hold several.
     let onSaved: (UUID) -> Void
     /// A form or a document went up over the conversation.
@@ -558,6 +574,7 @@ private struct AssistantTurnView: View {
                 // The page it opened, to go back to, or the few it asks
                 // about (#909).
                 ForEach((turn.open.map { [$0] } ?? []) + turn.choices, id: \.self, content: page)
+                if let reply, !turn.replies.isEmpty { AssistantReplies(replies: turn.replies, onPick: reply) }
                 if held {
                     Label(AssistantText.waitsForAForm, systemImage: "hourglass")
                         .font(.footnote)

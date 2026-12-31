@@ -20,6 +20,13 @@ struct TreatmentCorrectionForm: View {
 
     private var problems: [TreatmentCorrection.Draft.Problem] { draft.problems() }
     private var units: [Unit] { reference.units.value ?? [] }
+    /// The farm's crops, for the growth stages of this treatment's own.
+    @State private var place = TreatmentPlaceStore()
+    private var stages: [String] {
+        let ids = Set(draft.chosenParcels.map(\.id))
+        let parcel = blocks.blocks.flatMap(\.parcels).first { ids.contains($0.id) }
+        return TreatmentEntryFlow.stages(for: parcel, in: place.state.value ?? [])
+    }
 
     private var suggestions: [InputItem] {
         TypedProduct.suggestions(for: draft.productText, use: draft.kind.use,
@@ -73,9 +80,7 @@ struct TreatmentCorrectionForm: View {
 
             if draft.spraying {
                 Section {
-                    TextField("Фенофаза/BBCH", text: $draft.phenophaseText,
-                              prompt: .fieldPrompt(TreatmentFieldsView.phenophaseExample))
-                        .accessibilityInputLabels(A11y.spokenNames("Фенофаза", "BBCH", "Growth stage"))
+                    GrowthStageRows(text: $draft.phenophaseText, stages: stages)
                 } header: {
                     InfoHeader("Фенофаза/BBCH", explains: TreatmentFieldsView.phenophaseNote)
                 } footer: {
@@ -160,6 +165,7 @@ struct TreatmentCorrectionForm: View {
         .onChange(of: reference.items) { _, now in draft.resolve(in: now.value) }
         .onChange(of: reference.units) { _, now in draft.name(units: now.value ?? []) }
         .task { await reference.load() }
+        .task { await place.load() }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Отказ", action: onCancel)

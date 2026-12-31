@@ -109,7 +109,7 @@ struct TreatmentDraft: Equatable, Sendable {
     var doseText = ""
     var doseUnit: Unit?
     /// «Фенофаза/BBCH» (#363): the crop's growth stage on the day, optional
-    /// on a spraying (owner, 2026-10-20). Free text, because the register's
+    /// (owner, 2026-10-20), and none for a sowing. Free text, because the register's
     /// column takes a BBCH code or a stage name, as PRZ's field does.
     var phenophaseText = ""
     /// The treated area typed for a chosen parcel, in decares, by parcel id
@@ -158,6 +158,7 @@ struct TreatmentDraft: Equatable, Sendable {
     /// One thing still missing or wrong, in the order the form asks for it.
     enum Problem: Equatable, Sendable {
         case futureDate
+        case cropMissing
         case productMissing
         case product(String)
         case registrationMissing
@@ -172,6 +173,7 @@ struct TreatmentDraft: Equatable, Sendable {
         var text: String {
             switch self {
             case .futureDate: "Датата не може да е в бъдещето — записват се извършени мероприятия."
+            case .cropMissing: "Изберете културата."
             case .productMissing: "Въведете препарат или тор."
             case .product(let sentence): sentence
             case .registrationMissing: "За нов препарат въведете рег. № по ЗЗР."
@@ -306,7 +308,7 @@ struct TreatmentDraft: Equatable, Sendable {
         }
         if doseUnit == nil { found.append(.unitMissing) }
         if kind == .spray, quarantineDays == nil { found.append(.quarantineMissing) }
-        if kind == .spray, let stage = phenophase, stage.count > Self.phenophaseMaxLength {
+        if kind != .seed, let stage = phenophase, stage.count > Self.phenophaseMaxLength {
             found.append(.phenophaseTooLong)
         }
         return found

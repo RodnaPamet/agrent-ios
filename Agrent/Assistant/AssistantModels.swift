@@ -79,13 +79,15 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
     /// `open` (#909, agri-saas #3897): the page the person asked for.
     /// `choices`: up to five, when what they said fits more than one record.
     /// A page this build does not have is left out.
+    /// `replies` (agri-saas #4123): what the question may be answered with,
+    /// the farm's crops or a crop's growth stages.
     /// `proposals` (#907, agri-saas #3890): every form of the answer, in the
     /// order they were said. `proposal` stays the last of them, for the
     /// builds from before; a server that sends no list has only that one.
     case answer(text: String, links: [AssistantLink], proposal: AssistantProposal?,
                 promotions: [AssistantPromotion] = [], documents: [AssistantDocument] = [],
                 open: AssistantScreenTarget? = nil, choices: [AssistantScreenTarget] = [],
-                proposals: [PreparedForm] = [])
+                proposals: [PreparedForm] = [], replies: [String] = [])
     /// No answer, and not a fault: the reason is a CODE, and `message` the
     /// server's sentence for it in the person's language, when it sends one.
     case refusal(reason: String, message: String?)
@@ -103,7 +105,7 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
         case type, name, ok, truncated, text, links, proposal, code, reason, outcome, truncatedAny, partialAny, message
         case promotions
         case document, documents
-        case open, choices
+        case open, choices, replies
         case proposals
         case conversationId
         case seq, restarted
@@ -161,7 +163,8 @@ enum AssistantEvent: Decodable, Equatable, Sendable {
                            choices: ((try? c.decodeIfPresent([AssistantScreenTarget.Lossy].self, forKey: .choices))
                                ?? nil)?.compactMap(\.value) ?? [],
                            proposals: ((try? c.decodeIfPresent([PreparedForm.Lossy].self, forKey: .proposals))
-                               ?? nil)?.compactMap(\.value) ?? [])
+                               ?? nil)?.compactMap(\.value) ?? [],
+                           replies: ((try? c.decodeIfPresent([String].self, forKey: .replies)) ?? nil) ?? [])
         case "refusal":
             // `code` (agri-saas #2595); `reason` was the draft's name for it.
             let code = (try? c.decode(String.self, forKey: .code)) ?? (try? c.decode(String.self, forKey: .reason))

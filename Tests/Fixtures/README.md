@@ -603,3 +603,6 @@ only under `UITestSeam.deliveryArgument`.
 `assistant-stream-page.txt` and `assistant-stream-choices.txt` are the
 assistant opening «Задачи» by itself, and offering three pages: one that
 opens, one with a filter the phone lacks, one switched off for this farm (#909).
+
+`assistant-stream-replies.txt` is a question with the growth stages of wheat to
+tap (agri-saas #4123), under `UITestSeam.assistantRepliesArgument`.

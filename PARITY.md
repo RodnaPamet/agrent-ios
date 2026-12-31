@@ -125,6 +125,14 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Matched — crop and growth stage first (agri-saas #4123)
+
+«Култура», and under it «Фенофаза» with the crop's own stages («Братене (BBCH
+21–29)») or one's own words, at the top of a new entry on both. The list comes
+with the farm's crops. The web chooses the crop there only; the phone keeps the
+crop on the map step too, where a list that did not load is read again. The
+assistant asks for both, with answers to tap.
+
 ### Matched — the hours for insecticides in a ЕПОРД notice (agri-saas #4120)
 
 Said in the preview when part of the time is between 10:00 and sunset. The
