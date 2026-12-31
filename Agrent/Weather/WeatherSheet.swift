@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// «Времето» for a block (#551, owner 2026-11-06): "show the winds and the
