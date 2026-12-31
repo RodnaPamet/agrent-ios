@@ -125,6 +125,12 @@ The farm figures per дка are the phone's own arithmetic over the payload's
 rows. The server doesn't publish them, so the web has nothing to compare
 them against.
 
+### Matched — the hours for insecticides in a ЕПОРД notice (agri-saas #4120)
+
+Said in the preview when part of the time is between 10:00 and sunset. The
+spraying hours themselves, and the question what the farm's sprayer does, are on
+the website only: the app has no spraying hours.
+
 ### Matched — expected subsidies are income (agri-saas #4088)
 
 They are in the net worth, the income and the margin per decare, of a crop and

@@ -35,6 +35,15 @@ final class EpordTests: XCTestCase {
         let outside = try await preview(unavailable: false, extra: #""outsideBlocks":[{"id":"p2","name":"SYNTH-2"}],"#)
         XCTAssertEqual(outside.outsideBlocks?.map(\.name), ["SYNTH-2"])
         XCTAssertTrue(outside.canSave)
+        // The hours for insecticides (agri-saas #4120): said, and nothing blocked.
+        XCTAssertNil(whole.insecticideHours, "a server from before the field")
+        let noon = try await preview(unavailable: false, extra: #""insecticideHours":{"sunset":"16:52"},"#)
+        XCTAssertTrue(noon.canSave)
+        let said = EpordWords.insecticides(sunset: try XCTUnwrap(noon.insecticideHours).sunset)
+        XCTAssertTrue(said.contains("между 10:00 и залез (16:52)"), said)
+        XCTAssertTrue(UserMessage.isBulgarianSentence(said), said)
+        let evening = try await preview(unavailable: false, extra: #""insecticideHours":null,"#)
+        XCTAssertNil(evening.insecticideHours)
     }
 
     /// The note about a crop in flower (agri-saas #4110) is for the crops bees

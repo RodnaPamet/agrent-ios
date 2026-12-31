@@ -50,6 +50,11 @@ enum EpordAPI {
         var id: String { blockId }
     }
 
+    struct InsecticideHours: Decodable, Equatable, Sendable, Hashable {
+        /// «16:58», the farm's clock.
+        let sunset: String
+    }
+
     struct Preview: Decodable, Equatable, Sendable, Hashable {
         let window: Window
         /// `notWholeHours`, `endNotAfterStart` or `tooLong`, or nil.
@@ -62,6 +67,9 @@ enum EpordAPI {
         /// МЗХ did not answer for every field: `blocks` are not all of them.
         let blocksUnavailable: Bool
         let products: [Product]
+        /// Part of the time is outside the hours for insecticides (agri-saas
+        /// #4120). nil when none is, and from a server before it.
+        var insecticideHours: InsecticideHours? = nil
 
         /// The server refuses the same (agri-saas #4021): a notice short of a
         /// ФБ reads as «1 от 1» while a field was never announced.
