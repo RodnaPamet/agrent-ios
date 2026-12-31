@@ -3417,6 +3417,16 @@ final class A11yShotsTests: XCTestCase {
                       "«Всички» has no farm block\n\(app.debugDescription)")
         Thread.sleep(forTimeInterval: 1)
         capture("09c-calculator-all", app: app)
+        // How much of it is subsidies, behind «ⓘ» (#1017).
+        let info = app.buttons["Пояснение: Нетна стойност"]
+        XCTAssertTrue(info.exists, "no «ⓘ» at the net worth\n\(app.debugDescription)")
+        let inside = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'В това число очаквани субсидии'")).firstMatch
+        XCTAssertFalse(inside.exists, "the subsidies stand open")
+        info.tap()
+        XCTAssertTrue(inside.waitForExistence(timeout: 5), "«ⓘ» opened nothing")
+        Thread.sleep(forTimeInterval: 1)
+        capture("09c1-calculator-subsidies", app: app)
+        info.tap()
 
         // Each crop folded under «Всички» (owner, 2026-11-06): one line, a
         // tap opens its figures.

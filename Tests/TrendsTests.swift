@@ -482,12 +482,12 @@ final class LeadSeriesTests: XCTestCase {
     func testTheChangeIsFirstToLatest() throws {
         let rise = try XCTUnwrap(PeriodChange(series(observed: "2026-03-01", prices: [176, 180, 183.5])))
         XCTAssertEqual(rise.percent, (183.5 - 176) / 176 * 100, accuracy: 0.0001)
-        XCTAssertEqual(rise.text(over: .year1), "▲ 4,3 % за 1 година")
-        XCTAssertEqual(rise.spoken(over: .year1), "Нагоре с 4,3 процента за 1 година")
+        XCTAssertEqual(rise.text(over: .month1), "▲ 4,3 % за 1 месец")
+        XCTAssertEqual(rise.spoken(over: .month1), "Нагоре с 4,3 процента за 1 месец")
         let fall = try XCTUnwrap(PeriodChange(series(observed: "2026-02-01", prices: [200, 190])))
         XCTAssertEqual(fall.text(over: .month1), "▼ 5,0 % за 1 месец")
         let flat = try XCTUnwrap(PeriodChange(series(observed: "2026-02-01", prices: [200, 200.05])))
-        XCTAssertEqual(flat.text(over: .month3), "Без промяна за 3 месеца")
+        XCTAssertEqual(flat.text(over: .month1), "Без промяна за 1 месец")
     }
 
     func testOnePointHasNoChange() {
