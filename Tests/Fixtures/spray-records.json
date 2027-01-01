@@ -1,0 +1,8 @@
+{
+  "year": 2026,
+  "records": 6,
+  "incomplete": [
+    { "day": "2026-04-10", "productName": "Синтетичен препарат", "field": "Блок 1 / SYNTH-2", "missing": ["registrationNo", "place"] },
+    { "day": "2026-05-18", "productName": "Синтетичен препарат 2", "field": "Блок 1 / SYNTH-1", "missing": ["crop"] }
+  ]
+}

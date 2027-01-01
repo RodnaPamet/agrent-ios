@@ -261,6 +261,7 @@
 /api/t/{tenantSlug}/reports/campaign-diary
 /api/t/{tenantSlug}/reports/field-briefing
 /api/t/{tenantSlug}/reports/fields-by-district
+/api/t/{tenantSlug}/reports/spray-records
 /api/t/{tenantSlug}/security/mfa/challenge/verify
 /api/t/{tenantSlug}/tables/read
 /api/t/{tenantSlug}/tables/save

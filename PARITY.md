@@ -928,6 +928,11 @@ register for a block:
 - **Storage:** it is written under complete file protection to a temporary
   folder of its own, which is removed when the sheet closes and on sign-out.
 
+**Beside it, «Пръскания (Excel)»** (agri-saas #4141, owner 2027-01-01): the year's
+sprayings as Regulation (EU) 2023/564 asks for them. A year, how many records, what is
+missing from which, and the file through the share sheet. The web has the same on its
+diary page.
+
 **The web** still offers the per-location БАБХ download described above. The owner's replacement is for both products; the web's half is backend's.
 
 **And on a treatment's own entry (#320, owner 2026-10-14).** A folded
