@@ -47,8 +47,12 @@ enum EpordWords {
     }
     /// The law's hours for insecticides, with the exception. Agrent knows neither
     /// the apiaries nor whether a product is one, so it is said and blocks nothing.
-    static func insecticides(sunset: String) -> String {
-        "Ако препаратът е инсектицид: между 10:00 и залез (\(sunset)) се пръска само когато в радиус 3 км няма регистрирани пчелини и площи с обществен достъп (чл. 4 от Наредба № 13/2016)."
+    static func insecticides(_ hours: EpordAPI.InsecticideHours) -> String {
+        let sunset = hours.sunset
+        if hours.unverified == true {
+            return "Ако препаратът е инсектицид: между 10:00 и залез се пръска само когато в радиус 3 км няма регистрирани пчелини и площи с обществен достъп (чл. 4 от Наредба № 13/2016). За парцелите без очертание часът на залез не е проверен; в страната той е най-късно в \(sunset)."
+        }
+        return "Ако препаратът е инсектицид: между 10:00 и залез (\(sunset)) се пръска само когато в радиус 3 км няма регистрирани пчелини и площи с обществен достъп (чл. 4 от Наредба № 13/2016)."
     }
     static let retry = "Опитай пак"
     static func unplaced(_ names: [String]) -> String { "Без очертание, не са в блок: \(names.joined(separator: ", "))." }
@@ -352,7 +356,7 @@ struct EpordPreviewView: View {
                         .font(.footnote).foregroundStyle(Palette.warning)
                 }
                 if let hours = preview.insecticideHours {
-                    Text(EpordWords.insecticides(sunset: hours.sunset))
+                    Text(EpordWords.insecticides(hours))
                         .font(.footnote).foregroundStyle(Palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }

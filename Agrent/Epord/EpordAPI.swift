@@ -51,8 +51,11 @@ enum EpordAPI {
     }
 
     struct InsecticideHours: Decodable, Equatable, Sendable, Hashable {
-        /// «16:58», the farm's clock.
+        /// «16:58», the farm's clock: the latest among the fields.
         let sunset: String
+        /// A field has no outline, so its own sunset is not known and this is
+        /// the country's latest (agri-saas #4136). nil from a server before it.
+        var unverified: Bool? = nil
     }
 
     struct Preview: Decodable, Equatable, Sendable, Hashable {
