@@ -157,6 +157,9 @@ final class NotificationsTests: XCTestCase {
         XCTAssertTrue(section.contains("NotificationButton(item: newest, store: store.notifications"))
         XCTAssertTrue(section.contains("blockSection(DashboardBlock.notices.label, opens: opening(.notifications))"))
         XCTAssertTrue(list.contains("NotificationButton(item: item, store: store)"), "the list has a row of its own")
+        // One that leads nowhere opens the page with the whole of its text.
+        XCTAssertTrue(section.contains("otherwise: opening(.notifications))"))
+        XCTAssertTrue(list.contains("} else {\n            otherwise?()"))
         XCTAssertEqual(DashboardBlock.notices.label, "Известия")
         let loader = try String(contentsOf: root.appendingPathComponent("Agrent/Dashboard/DashboardStore.swift"), encoding: .utf8)
         XCTAssertTrue(loader.contains("= loadNotices(if: wanted)"), "«Дом» does not ask for the list")

@@ -250,30 +250,42 @@ extension Array where Element == PriceSeries {
 /// it is endpoints, never a rate.
 struct PeriodChange: Equatable, Sendable {
     let percent: Double
+    /// The first day it is measured from, and how many days that is.
+    let since: Date
+    let days: Int
 
     init?(_ series: PriceSeries) {
         let dated = series.points.compactMap { point in point.day.map { ($0, point.price) } }
             .sorted { $0.0 < $1.0 }
-        guard dated.count >= 2, let first = dated.first?.1, let last = dated.last?.1, first != 0 else { return nil }
-        percent = (last - first) / first * 100
+        guard dated.count >= 2, let first = dated.first, let last = dated.last, first.1 != 0 else { return nil }
+        percent = (last.1 - first.1) / first.1 * 100
+        since = first.0
+        days = Int((last.0.timeIntervalSince(first.0) / 86_400).rounded())
     }
 
     /// Under a twentieth of a per cent reads «0,0 %» either way, so it is
     /// said as no change rather than as a rise of nothing.
     var isFlat: Bool { abs(percent) < 0.05 }
 
+    /// «за 1 година», or «от 4 ноември» for a source that has not published
+    /// for most of it: four weeks of МЗХ's prices are not a year's change.
+    private func span(_ range: PriceRange) -> String {
+        guard let whole = range.days, days * 4 < whole * 3 else { return range.span }
+        return "от \(BgDate.rowDay(since))"
+    }
+
     /// «▲ 4,2 % за 1 година», «▼ 1,3 % за 3 месеца», «Без промяна за 1 месец».
     /// An arrow and a word, never a colour alone: a rise is good news for a
     /// crop and bad news for diesel, so the screen does not say which.
     func text(over range: PriceRange) -> String {
-        if isFlat { return "Без промяна \(range.span)" }
-        return "\(percent > 0 ? "▲" : "▼") \(Self.number(abs(percent))) % \(range.span)"
+        if isFlat { return "Без промяна \(span(range))" }
+        return "\(percent > 0 ? "▲" : "▼") \(Self.number(abs(percent))) % \(span(range))"
     }
 
     /// The same for VoiceOver, which reads «▲» as "black up-pointing triangle".
     func spoken(over range: PriceRange) -> String {
-        if isFlat { return "Без промяна \(range.span)" }
-        return "\(percent > 0 ? "Нагоре" : "Надолу") с \(Self.number(abs(percent))) процента \(range.span)"
+        if isFlat { return "Без промяна \(span(range))" }
+        return "\(percent > 0 ? "Нагоре" : "Надолу") с \(Self.number(abs(percent))) процента \(span(range))"
     }
 
     private static func number(_ value: Double) -> String {

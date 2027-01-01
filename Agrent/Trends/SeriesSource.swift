@@ -54,6 +54,25 @@ enum SeriesSource {
         return [region]
     }
 
+    /// Whose prices they are, in a word or two: beside a held price, and under
+    /// a curve that more than one source draws.
+    static func publisher(of series: PriceSeries) -> String {
+        if series.isPlatformPrice { return "Agrent" }
+        if series.isZarnoBorsa { return "ZarnoBorsa.com" }
+        if series.isMZH { return "МЗХ / САПИ" }
+        if series.source == ecSource { return "Европейска комисия" }
+        return name(of: series)
+    }
+
+    /// «Преди 4 ноември: Европейска комисия.» nil when one source draws it all.
+    static func olderNote(_ curve: PriceCurve) -> String? {
+        let parts = zip(curve.lines, curve.lines.dropFirst()).compactMap { newer, older -> String? in
+            guard let first = newer.points.first?.day, let last = older.points.last?.day, last >= curve.earliest else { return nil }
+            return "Преди \(BgDate.rowDay(first)): \(publisher(of: older.series))"
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ". ") + "."
+    }
+
     /// The country-wide figure EC publishes beside its delivery points: the
     /// answer to "what is wheat worth in Bulgaria", and the one the chart
     /// draws when it exists.

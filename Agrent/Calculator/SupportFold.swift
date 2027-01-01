@@ -65,6 +65,33 @@ struct SupportFold: View {
     }
 }
 
+/// The farm's net worth with «ⓘ» at its name, for how much of it is subsidies
+/// not yet paid (owner, 2026-12-31: «folded within a 'I' button»).
+struct NetWorthRow: View {
+    let title: String
+    let value: String
+    /// nil with no subsidies in it, and then no «ⓘ».
+    let support: String?
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ValueRow {
+                Text(value).font(.headline)
+            } label: {
+                HStack(spacing: 0) {
+                    Text(title)
+                    if support != nil {
+                        // The 44 points are for the finger, not for a taller row.
+                        InfoToggle(about: title, open: $open).padding(.vertical, -12)
+                    }
+                }
+            }
+            if open, let support { Explanation(lines: [SupportWords.inTotal(support)]) }
+        }
+    }
+}
+
 enum SupportWords {
     static let title = "Субсидии"
     /// ДФЗ decides what is eligible. Counted as income (owner, 2026-12-29).

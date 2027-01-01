@@ -184,6 +184,8 @@ final class FixtureSeamTests: XCTestCase {
             (MzhDocumentsAPI.path, "mzh-documents"),
             (TrendsAPI.pricesPath(.wheat, range: .month3), "trends-prices"),
             (TrendsAPI.pricesPath(.wheat, range: .year1), "trends-prices"),
+            // #1017: what the curve slides back over.
+            (TrendsAPI.pricesPath(.wheat, range: .all), "trends-prices-all"),
             (ExchangeAPI.listingsPath(ExchangeQuery(regions: ["BG-15"])), "exchange-listings-pleven"),
             (TrendsAPI.newsPath(.all), "trends-news"),
             // #231: the topics' feed, the catalogue and the choices.
@@ -273,7 +275,7 @@ final class FixtureSeamTests: XCTestCase {
             TrendsAPI.pricesPath(.maize, range: .month3),
             // 1 год. is answered since #409 (Тенденции opens on it); «Всички»
             // is still a different request with no payload.
-            TrendsAPI.pricesPath(.wheat, range: .all),
+            TrendsAPI.pricesPath(.maize, range: .all),
             TrendsAPI.newsPath(.policy),
             // #138: only the ONE field operation has lines; and a line's
             // MARK path is a write, which no fixture may ever answer — the
@@ -672,6 +674,7 @@ final class FixtureSeamTests: XCTestCase {
         // `TrendsStore` call `APIClient.shared.decode(_:as:)` inline, so that
         // is what runs here.
         ("trends-prices", { _ = try await APIClient.shared.decode($0, as: PricesResponse.self) }),
+        ("trends-prices-all", { _ = try await APIClient.shared.decode($0, as: PricesResponse.self) }),
         ("trends-news", { _ = try await APIClient.shared.decode($0, as: NewsResponse.self) }),
         ("trends-news-mine", { _ = try await APIClient.shared.decode($0, as: NewsResponse.self) }),
         ("trends-news-tags", { _ = try await APIClient.shared.decode($0, as: NewsTagCatalogue.self) }),

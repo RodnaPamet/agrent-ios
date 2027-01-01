@@ -37,8 +37,7 @@ enum PriceChoice {
     /// A Bulgarian price per tonne from a feed. МЗХ's unit may be a bare `t`.
     /// Never ZarnoBorsa's FOB: that is what a buyer pays at Varna.
     private static func isFarmersPrice(_ series: PriceSeries) -> Bool {
-        let unit = series.unit.trimmingCharacters(in: .whitespaces).lowercased()
-        return rank(series) != nil && series.region == "BG" && unit.split(separator: "/").last == "t"
+        return rank(series) != nil && series.region == "BG" && perTonne(series)
             && (!series.isZarnoBorsa || series.stage == "EXW")
     }
 
@@ -49,6 +48,26 @@ enum PriceChoice {
         let feed = bestFeed(withPoints.filter(isFarmersPrice), asOf: now)
         if let feed, feed.isZarnoBorsa, isCurrent(feed, asOf: now) { return feed }
         return withPoints.first(where: \.isPlatformPrice) ?? feed
+    }
+
+    /// The Bulgarian sources a crop's curve goes on with before the one that
+    /// leads it has any price: one of each other source, in the order above.
+    /// None for diesel, urea, or a price from elsewhere.
+    static func older(than lead: PriceSeries, in series: [PriceSeries]) -> [PriceSeries] {
+        guard lead.region == "BG", perTonne(lead) else { return [] }
+        return feeds.map(\.source).filter { $0 != lead.source }.compactMap { source in
+            series.filter { $0.source == source && $0.currency == lead.currency && !$0.points.isEmpty && isFarmersPrice($0) }
+                .min { left, right in
+                    let ln = standsForTheCountry(left), rn = standsForTheCountry(right)
+                    if ln != rn { return ln }
+                    if left.points.count != right.points.count { return left.points.count > right.points.count }
+                    return left.id < right.id
+                }
+        }
+    }
+
+    private static func perTonne(_ series: PriceSeries) -> Bool {
+        series.unit.trimmingCharacters(in: .whitespaces).lowercased().split(separator: "/").last == "t"
     }
 
     /// The best within each source, then the best of those: as one comparison

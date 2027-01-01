@@ -543,14 +543,10 @@ struct CalculatorView: View {
             SectionTitle(CalculatorWords.farmTotal)
             Group {
                 ForEach(payload.farm.totals) { total in
-                    ValueRow(currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност") {
-                        // Nothing entered anywhere: not known, and no «0,00».
-                        Text(payload.rows.allSatisfy(\.nothingToValue) ? "—" : Money.text(total.netWorth, total.currency))
-                            .font(.headline)
-                    }
-                    if let support = total.supportValue, support > 0 {
-                        footnote(SupportWords.inTotal(Money.text(support, total.currency)))
-                    }
+                    // Nothing entered anywhere: not known, and no «0,00».
+                    NetWorthRow(title: currencies > 1 ? "Нетна стойност (\(total.currency))" : "Нетна стойност",
+                                value: payload.rows.allSatisfy(\.nothingToValue) ? "—" : Money.text(total.netWorth, total.currency),
+                                support: total.supportValue.flatMap { $0 > 0 ? Money.text($0, total.currency) : nil })
                     if common == nil, !total.refusedCommodities.isEmpty {
                         // Naming what is NOT in the total matters more than the
                         // total: a number that silently omits a crop reads as

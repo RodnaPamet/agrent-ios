@@ -113,6 +113,19 @@ enum BgDate {
         return past ? dayMonthShort(date) : weekdayShort(date)
     }
 
+    /// A mark under a price curve, by how many days it shows: «9 ное» in a
+    /// month or a season, «апр» in a year with its January as «2026», and the
+    /// year alone over more.
+    static func priceAxis(_ date: Date, days: Double) -> String {
+        if days <= 120 { return dayMonthShort(date) }
+        let calendar = Calendar(identifier: .gregorian)
+        if days > 500 || calendar.component(.month, from: date) == 1 { return String(calendar.component(.year, from: date)) }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateFormat = "LLL"
+        return formatter.string(from: date)
+    }
+
     /// «чт, 14 ч» — the held hour on a 48-hour chart: two days of hours, so
     /// the hour alone would not say which day.
     static func weekdayHour(_ date: Date) -> String {

@@ -482,12 +482,12 @@ final class LeadSeriesTests: XCTestCase {
     func testTheChangeIsFirstToLatest() throws {
         let rise = try XCTUnwrap(PeriodChange(series(observed: "2026-03-01", prices: [176, 180, 183.5])))
         XCTAssertEqual(rise.percent, (183.5 - 176) / 176 * 100, accuracy: 0.0001)
-        XCTAssertEqual(rise.text(over: .year1), "▲ 4,3 % за 1 година")
-        XCTAssertEqual(rise.spoken(over: .year1), "Нагоре с 4,3 процента за 1 година")
+        XCTAssertEqual(rise.text(over: .month1), "▲ 4,3 % за 1 месец")
+        XCTAssertEqual(rise.spoken(over: .month1), "Нагоре с 4,3 процента за 1 месец")
         let fall = try XCTUnwrap(PeriodChange(series(observed: "2026-02-01", prices: [200, 190])))
         XCTAssertEqual(fall.text(over: .month1), "▼ 5,0 % за 1 месец")
         let flat = try XCTUnwrap(PeriodChange(series(observed: "2026-02-01", prices: [200, 200.05])))
-        XCTAssertEqual(flat.text(over: .month3), "Без промяна за 3 месеца")
+        XCTAssertEqual(flat.text(over: .month1), "Без промяна за 1 месец")
     }
 
     func testOnePointHasNoChange() {
@@ -517,27 +517,106 @@ final class LeadSeriesTests: XCTestCase {
     }
 }
 
-/// A sparse range still draws (owner's screenshot, 2026-11-15: «1 мес.» for
-/// wheat was bare gridlines, the weekly EC price having one point in it).
-@MainActor
-final class SparseTrendsChartTests: XCTestCase {
-    func testOnePointGetsADotAndAnAxisAroundIt() {
-        let day = Date(timeIntervalSince1970: 1_760_832_000)
-        XCTAssertTrue(TrendsView.showsDots(1))
-        let domain = TrendsView.xDomain([day])
-        XCTAssertLessThan(domain.lowerBound, day)
-        XCTAssertGreaterThan(domain.upperBound, day)
-        XCTAssertEqual(domain.upperBound.timeIntervalSince(domain.lowerBound), 14 * 86_400, accuracy: 1)
+/// The curve, its periods to slide back over, and the sources before the one
+/// that leads (owner, 2026-12-31).
+final class PriceCurveTests: XCTestCase {
+    private func series(_ source: String, stage: String? = nil, region: String = "BG", currency: String = "EUR",
+                        from first: String, weeks: Int, price: Double = 200) -> PriceSeries {
+        let start = BgDate.parseISODay(first)!
+        let points = (0..<weeks).map { week -> PricePoint in
+            let day = Calendar.current.date(byAdding: .day, value: 7 * week, to: start)!
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            return PricePoint(date: String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!), price: price + Double(week), count: nil)
+        }
+        return PriceSeries(source: source, region: region, stage: stage, unit: "EUR/t", currency: currency, label: nil,
+                           lastObservedAt: points.last?.date, points: points)
+    }
+    private let average = "National Average - Not Specified"
+    private func day(_ text: String) -> Date { BgDate.parseISODay(text)! }
+
+    /// The owner's own screen: five weeks of МЗХ, and the EC's years before it.
+    func testTheOlderSourceGoesOnBeforeTheOneThatLeads() throws {
+        let mzh = series("mzh", stage: "PURCHASE", from: "2026-11-04", weeks: 5)
+        let ec = series("ec-agrifood", stage: average, from: "2020-01-06", weeks: 343)
+        let port = series("ec-agrifood", stage: "Varna - DEPPROD", from: "2020-01-06", weeks: 360)
+        let curve = try XCTUnwrap(PriceCurve(lead: mzh, among: [port, ec, mzh], range: .year1))
+        XCTAssertEqual(curve.lines.map(\.id), [mzh.id, ec.id], "the country's average, not a delivery point")
+        XCTAssertEqual(curve.lines.map(\.leads), [true, false])
+        XCTAssertLessThan(try XCTUnwrap(curve.lines[1].points.last?.day), day("2026-11-04"), "never a day both have")
+        XCTAssertEqual(curve.start, day("2026-12-02").addingTimeInterval(-365 * 86_400))
+        XCTAssertGreaterThan(curve.end, day("2026-12-02"), "room for the last dot")
+        XCTAssertEqual(curve.pastDays, 4 * 365, accuracy: 0.1, "four years to slide back over, not six")
+        XCTAssertEqual(SeriesSource.olderNote(curve), "Преди \(BgDate.rowDay(day("2026-11-04"))): Европейска комисия.")
     }
 
-    func testAFullRangeIsLeftAlone() {
-        let days = (0..<12).map { Date(timeIntervalSince1970: 1_760_000_000 + Double($0) * 604_800) }
-        XCTAssertFalse(TrendsView.showsDots(12), "a year of weeks reads as a line")
-        XCTAssertTrue(TrendsView.showsDots(4))
-        XCTAssertFalse(TrendsView.showsDots(0))
-        let domain = TrendsView.xDomain(days)
-        XCTAssertEqual(domain.lowerBound, days.first)
-        XCTAssertEqual(domain.upperBound, days.last)
+    func testWithNothingBeforeItThePeriodIsFittedAndDoesNotSlide() throws {
+        let mzh = series("mzh", from: "2026-11-04", weeks: 5)
+        let curve = try XCTUnwrap(PriceCurve(lead: mzh, among: [], range: .year1))
+        XCTAssertEqual(curve.pastDays, 0)
+        XCTAssertLessThan(curve.days, 31, "five weeks across the whole width, as before")
+        XCTAssertNil(SeriesSource.olderNote(curve))
+        // One price has room for its date on both sides.
+        let one = try XCTUnwrap(PriceCurve(lead: series("mzh", from: "2026-11-04", weeks: 1), among: [], range: .month1))
+        XCTAssertEqual(one.days, 14, accuracy: 0.1)
+        XCTAssertNil(PriceCurve(lead: series("mzh", from: "2026-11-04", weeks: 0), among: [], range: .month1))
+    }
+
+    func testOtherMoneyAndOtherCountriesAreNotItsPast() {
+        let mzh = series("mzh", from: "2026-11-04", weeks: 5)
+        XCTAssertEqual(PriceChoice.older(than: mzh, in: [
+            series("ec-agrifood", stage: average, currency: "BGN", from: "2020-01-06", weeks: 9),
+            series("ec-agrifood", stage: average, region: "RO", from: "2020-01-06", weeks: 9),
+        ]), [])
+        XCTAssertEqual(PriceChoice.older(than: series("oil-bulletin", region: "EU", from: "2026-11-04", weeks: 5), in: [mzh]), [])
+    }
+
+    /// «Всички» shows it all, so it has nowhere to slide.
+    func testAllOfItIsOneView() throws {
+        let ec = series("ec-agrifood", stage: average, from: "2020-01-06", weeks: 343)
+        let curve = try XCTUnwrap(PriceCurve(lead: ec, among: [ec], range: .all))
+        XCTAssertEqual(curve.pastDays, 0)
+        XCTAssertGreaterThan(curve.days, 342 * 7)
+    }
+
+    /// The period's own prices are newer than a long answer kept on the phone.
+    func testTheNewestPriceIsNeverLost() throws {
+        let kept = series("mzh", from: "2026-01-07", weeks: 40)
+        let now = series("mzh", from: "2026-11-04", weeks: 5)
+        let curve = try XCTUnwrap(PriceCurve(lead: now, among: [kept], range: .month3))
+        XCTAssertEqual(curve.lines[0].points.last?.day, day("2026-12-02"))
+        XCTAssertEqual(curve.lines[0].points.first?.day, day("2026-01-07"))
+    }
+
+    func testALineRunsOnPastTheEdge() {
+        let points = (0..<10).map { PriceCurve.Point(day: Date(timeIntervalSince1970: Double($0) * 86_400), price: 1) }
+        let cut = PriceCurve.around(points, from: points[3].day, to: points[6].day)
+        XCTAssertEqual(cut.map(\.day), Array(points[2...6]).map(\.day))
+        XCTAssertEqual(PriceCurve.around(points, from: points[0].day, to: points[2].day).first, points[0])
+        XCTAssertEqual(PriceCurve.around([], from: .distantPast, to: .distantFuture), [])
+    }
+
+    func testTheMarksAreTheSameDaysOnBothSides() {
+        let from = day("2026-01-01"), to = day("2027-01-01")
+        XCTAssertEqual(PriceCurve.marks(from: from, to: to, days: 365).map { BgDate.priceAxis($0, days: 365) },
+                       ["2026", "апр", "юли", "окт"])
+        XCTAssertEqual(PriceCurve.marks(from: day("2026-11-01"), to: day("2026-12-01"), days: 30).map { Calendar.current.component(.weekday, from: $0) },
+                       [2, 2, 2, 2, 2])
+        XCTAssertEqual(BgDate.priceAxis(day("2026-11-09"), days: 30), BgDate.dayMonthShort(day("2026-11-09")))
+    }
+
+    func testAHandfulGetsDots() {
+        XCTAssertTrue(PriceCurve.showsDots(1))
+        XCTAssertTrue(PriceCurve.showsDots(4))
+        XCTAssertFalse(PriceCurve.showsDots(12), "a year of weeks reads as a line")
+        XCTAssertFalse(PriceCurve.showsDots(0))
+    }
+
+    /// Four weeks are not a year (the owner's maize, «▼ 1,0 % за 1 година»).
+    func testAChangeSaysWhatItIsMeasuredOver() throws {
+        let short = try XCTUnwrap(PeriodChange(series("mzh", from: "2026-11-04", weeks: 5)))
+        XCTAssertEqual(short.text(over: .year1), "▲ 2,0 % от \(BgDate.rowDay(day("2026-11-04")))")
+        XCTAssertEqual(short.text(over: .month1), "▲ 2,0 % за 1 месец")
+        XCTAssertEqual(short.text(over: .all), "▲ 2,0 % за целия период")
     }
 }
 

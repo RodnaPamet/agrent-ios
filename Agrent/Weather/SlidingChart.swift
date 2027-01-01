@@ -69,6 +69,8 @@ struct SlidingChart<Past: View, Content: View>: View {
     let scale: ChartScale
     /// Rests at the far end and not at now: the rain by the day.
     var restsAtEnd = false
+    /// Whether the two meet at now. A price's period begins there instead.
+    var marksNow = true
     /// Given what to call with the chart's plot; the chart does it with
     /// `reportsPlot`.
     @ViewBuilder let chart: (@escaping (CGRect) -> Void) -> Content
@@ -88,7 +90,7 @@ struct SlidingChart<Past: View, Content: View>: View {
                     if pastUnits > 0 {
                         past()
                             .frame(width: pastWidth)
-                            .overlay(alignment: .topTrailing) { nowLine }
+                            .overlay(alignment: .topTrailing) { if marksNow { nowLine } }
                     }
                     chart { plot = $0 }
                         .frame(width: unit * units)

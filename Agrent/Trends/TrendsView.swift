@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// One commodity's price: the number, how it moved, its line, and where it
@@ -140,8 +139,16 @@ struct TrendsView: View {
     private func priceCard(_ lead: PriceSeries, latest: PricePoint) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             headline(lead, latest: latest)
-            chart(lead)
+            if let curve = store.curve {
+                PriceChart(curve: curve, label: chartSummary(store.leadPoints))
+            }
             infoRow(lead, latest: latest)
+            if let older = store.curve.flatMap(SeriesSource.olderNote) {
+                Text(older)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             fobRow
             attribution(lead)
         }
@@ -179,108 +186,10 @@ struct TrendsView: View {
         ]))
     }
 
-    private func chart(_ lead: PriceSeries) -> some View {
-        let points = store.leadPoints
-        return Chart {
-            ForEach(points.indices, id: \.self) { index in
-                LineMark(
-                    x: .value("Дата", points[index].day),
-                    y: .value("Цена", points[index].price)
-                )
-                .foregroundStyle(Palette.Gold.text)
-                .interpolationMethod(.monotone)
-                // A line through one point draws nothing: the owner's
-                // screenshot (2026-11-15) showed «1 мес.» for wheat as bare
-                // gridlines, the weekly EC price having one point in it. A
-                // sparse range shows its points as dots.
-                if Self.showsDots(points.count) {
-                    PointMark(
-                        x: .value("Дата", points[index].day),
-                        y: .value("Цена", points[index].price)
-                    )
-                    .foregroundStyle(Palette.Gold.text)
-                }
-            }
-        }
-        .chartXScale(domain: Self.xDomain(points.map(\.day)))
-        // Fitted to the data, not anchored at zero.
-        //
-        // Swift Charts includes zero by default, which for wheat at
-        // 157–229 spent two thirds of the chart on empty space and
-        // flattened a year of movement into a nearly straight line.
-        // These are prices: the question is how they moved, and the
-        // axis labels carry the absolute values for anyone who needs
-        // them.
-        .chartYScale(domain: yDomain(points.map(\.price)))
-        .chartXAxis {
-            // Three marks, not "as many as fit". `.automatic` counts
-            // them against the axis width without knowing how wide a
-            // Bulgarian month name gets — «септември» is nine
-            // characters where «May» is three.
-            AxisMarks(values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine()
-                // Через BgDate, not a `.dateTime` format — the device
-                // reports en_BG and would print English month names.
-                // The CI guard rejects the other spelling outright.
-                if let date = value.as(Date.self) {
-                    AxisValueLabel {
-                        Text(BgDate.dayMonth(date))
-                            .font(.caption2)
-                            .axisLabelScaling()
-                    }
-                }
-            }
-        }
-        .chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine()
-                if let number = value.as(Double.self) {
-                    AxisValueLabel {
-                        Text(Num.text(number))
-                            .font(.caption2)
-                            .axisLabelScaling()
-                    }
-                }
-            }
-        }
-        .frame(height: 220)
-        // Hold, then slide (owner, 2026-11-19), now every chart's
-        // (`chartScrub`): the held day's price and date in a card beside the
-        // line, and VoiceOver steps through the days. The headline above
-        // says the price and its change in words.
-        .chartScrub(dates: points.map(\.day), label: chartSummary(points)) { day in
-            guard let point = points.first(where: { $0.day == day }) else { return nil }
-            return ChartReading(date: day, title: BgDate.rowDay(day),
-                                values: [.init(text: Num.text(point.price), y: point.price)])
-        }
-    }
-
     /// «Графика на цената за 1 година, от 176 до 184,29».
     private func chartSummary(_ points: [(day: Date, price: Double)]) -> String {
         guard let first = points.first, let last = points.last else { return "Графика на цената" }
         return "Графика на цената \(store.range.span), от \(Num.text(first.price)) до \(Num.text(last.price))"
-    }
-
-    /// The visible data's range with a margin, so the line is not drawn on
-    /// the frame.
-    /// Dots where a line alone would say little: one to a handful of points.
-    static func showsDots(_ count: Int) -> Bool { count > 0 && count <= 6 }
-
-    /// The dates the axis spans: the points', widened around a single day so
-    /// the axis has room for its date rather than collapsing to one instant.
-    static func xDomain(_ days: [Date]) -> ClosedRange<Date> {
-        guard let first = days.min(), let last = days.max() else { return Date()...Date() }
-        guard first < last else {
-            return first.addingTimeInterval(-7 * 86_400)...first.addingTimeInterval(7 * 86_400)
-        }
-        return first...last
-    }
-
-    private func yDomain(_ prices: [Double]) -> ClosedRange<Double> {
-        guard let low = prices.min(), let high = prices.max() else { return 0...1 }
-        guard high > low else { return (low - 1)...(high + 1) }
-        let margin = (high - low) * 0.12
-        return (low - margin)...(high + margin)
     }
 
     // MARK: - The one row under the chart
