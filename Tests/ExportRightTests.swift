@@ -33,6 +33,8 @@ final class ExportRightTests: XCTestCase {
         XCTAssertEqual(count("BarAction(\"Дневник (PDF)\"", in: view), 1, "positive control")
         XCTAssertEqual(count("offersExport ? BarAction(\"Дневник (PDF)\"", in: view), 1)
         XCTAssertEqual(count("exportingRecord = true", in: view), 1, "one way in")
+        XCTAssertEqual(count("offersExport ? BarAction(SprayRecordsWords.title", in: view), 1)
+        XCTAssertEqual(count("exportingSprayings = true", in: view), 1, "one way in")
     }
 
     /// «Изтегли PDF» and «Дневник на стопанството» on one entry.
@@ -95,7 +97,7 @@ final class ExportRightTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let paths = try FileManager.default.subpathsOfDirectory(atPath: root.appendingPathComponent("Agrent").path)
             .filter { $0.hasSuffix(".swift") }
-        let openers = ["FarmRecordSheet()", "ExportsSheet(locationID:", "SeuBlocksSheet(blocks:",
+        let openers = ["FarmRecordSheet()", "SprayRecordsSheet()", "ExportsSheet(locationID:", "SeuBlocksSheet(blocks:",
                        "AssistantDocumentButton(document:", "TreatmentDocument()", "TreatmentDocumentButton(document:",
                        "recorder.document(forTreatment: saved"]
         var found: Set<String> = []

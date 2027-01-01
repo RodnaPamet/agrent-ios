@@ -3705,6 +3705,22 @@ final class A11yShotsTests: XCTestCase {
         capture("44-epord-preview", app: app)
     }
 
+    /// «Пръскания (Excel)» from the journal's ⋯: how many, and what is missing
+    /// from which. The file itself is not fetched.
+    func testSprayRecordsSayWhatIsMissing() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        let open = barAction("Пръскания (Excel)", app: app).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "no «Пръскания (Excel)» on Дневник")
+        open.tap()
+        XCTAssertTrue(app.staticTexts["6 записа"].firstMatch.waitForExistence(timeout: 10), "no count\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["Изтегли"].firstMatch.isEnabled, "what is missing stops the file")
+        capture("45-spray-records", app: app)
+    }
+
     /// A manual entry's «Изтрий» (owner, 2026-11-02: "add a swipe to delete
     /// for manual entries after all"): the same question and five seconds
     /// as a treatment. Nothing is sent: «Отмени» inside the window, and

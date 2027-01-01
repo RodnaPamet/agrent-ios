@@ -5,6 +5,7 @@ struct JournalListView: View {
     @State private var composing = false
     /// «Дневник (PDF)» is up (#246).
     @State private var exportingRecord = false
+    @State private var exportingSprayings = false
     /// ЕПОРД open in Safari's view (owner, 2026-12-19).
     @State private var epordOpen = false
     /// «Филтри» is up (#252).
@@ -121,6 +122,10 @@ struct JournalListView: View {
                         ? BarAction("Дневник (PDF)", systemImage: "doc.richtext",
                                     spoken: A11y.Spoken.farmRecord) { exportingRecord = true }
                         : nil,
+                    offersExport
+                        ? BarAction(SprayRecordsWords.title, systemImage: "tablecells",
+                                    spoken: A11y.Spoken.sprayRecords) { exportingSprayings = true }
+                        : nil,
                 ])
                 // «Нов запис», the rightmost (owner, 2026-11-06; `ScreenAction`).
                 // It was a wide bar at the bottom.
@@ -152,6 +157,7 @@ struct JournalListView: View {
             .sheet(isPresented: $exportingRecord, onDismiss: FarmRecordAPI.removeGenerated) {
                 FarmRecordSheet()
             }
+            .sheet(isPresented: $exportingSprayings, onDismiss: ExportsAPI.removeKept) { SprayRecordsSheet() }
             .sheet(isPresented: $hinting) { PhotoHintView() }
             .alert(TreatmentRemoval.confirmTitle, isPresented: $confirming, presenting: confirmingRemoval) { entry in
                 Button(TreatmentRemoval.actionTitle, role: .destructive) { remove(entry) }

@@ -441,6 +441,7 @@ final class RouteContractTests: XCTestCase {
             // The farm's diary for a campaign (#436), which replaced the
             // per-block БАБХ period download.
             ("FarmRecordAPI.swift", [FarmRecordAPI.campaignPath(.init(startYear: 2024))]),
+            ("SprayRecordsAPI.swift", [SprayRecordsAPI.path(2026), SprayRecordsAPI.filePath(2026)]),
             ("AdminPricesAPI.swift", [AdminPricesAPI.path, AdminPricesAPI.clearPath("{commodity}")]),
             ("AccountDeletionAPI.swift", [AccountDeletionAPI.path]),
             // A sole owner's farms before deletion (owner, 2026-12-22), and a
