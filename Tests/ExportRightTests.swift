@@ -42,6 +42,8 @@ final class ExportRightTests: XCTestCase {
         let view = try code("Journal/JournalDetailView.swift")
         XCTAssertTrue(view.contains(right))
         XCTAssertEqual(count("pdf.download(", in: view), 1, "positive control")
+        XCTAssertEqual(count("excel.download(", in: view), 1, "positive control")
+        XCTAssertEqual(count("guard treatment.treatmentKind == .spray, offersExport else { return nil }", in: view), 1)
         XCTAssertEqual(count("guard kind != nil, offersExport else { return nil } let title = pdf.generating", in: view), 1)
     }
 
@@ -98,7 +100,7 @@ final class ExportRightTests: XCTestCase {
         let paths = try FileManager.default.subpathsOfDirectory(atPath: root.appendingPathComponent("Agrent").path)
             .filter { $0.hasSuffix(".swift") }
         let openers = ["FarmRecordSheet()", "SprayRecordsSheet()", "ExportsSheet(locationID:", "SeuBlocksSheet(blocks:",
-                       "AssistantDocumentButton(document:", "TreatmentDocument()", "TreatmentDocumentButton(document:",
+                       "AssistantDocumentButton(document:", "TreatmentDocument()", "TreatmentSpreadsheet()", "TreatmentDocumentButton(document:",
                        "recorder.document(forTreatment: saved"]
         var found: Set<String> = []
         for path in paths {

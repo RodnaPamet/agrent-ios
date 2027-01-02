@@ -46,6 +46,8 @@ struct TreatmentRecord: Hashable, Sendable {
     let activity: ActivityKind?
     /// A harvest's quantity in kg, one total.
     let harvestKg: Decimal?
+    /// When a spraying began, «07:30» (agri-saas #4146). Nil when not given.
+    var startTime: String? = nil
 
     /// nil while the draft has a problem or no parcel is chosen.
     static func make(_ draft: TreatmentDraft, catalogue: [InputItem]?,
@@ -93,7 +95,8 @@ struct TreatmentRecord: Hashable, Sendable {
             treatedAreas: treated,
             parcelAreas: own,
             activity: nil,
-            harvestKg: nil
+            harvestKg: nil,
+            startTime: spraying ? draft.startTime : nil
         )
     }
 }

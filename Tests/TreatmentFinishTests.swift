@@ -14,7 +14,8 @@ final class TreatmentFinishTests: XCTestCase {
             doseUnitSymbol: "л/дка", waterRateValue: nil, waterRateUnitSymbol: nil,
             quarantinePeriodDays: 14, phenophase: "BBCH 31",
             lines: [.init(parcelId: "p1", parcelName: "Парцел 1", locationId: "b1", treatedAreaHa: 2.4),
-                    .init(parcelId: "p2", parcelName: "Парцел 2", locationId: "b2", treatedAreaHa: nil)])
+                    .init(parcelId: "p2", parcelName: "Парцел 2", locationId: "b2", treatedAreaHa: nil)],
+            startTime: "07:30")
     }
 
     private func json(_ body: TreatmentAPI.Body) throws -> [String: Any] {
@@ -25,7 +26,7 @@ final class TreatmentFinishTests: XCTestCase {
     private let specKeys: Set<String> = [
         "kind", "occurredOn", "parcelIds", "productItemId", "productName", "fertilizerItemId",
         "fertilizerName", "pppRegistrationNo", "quarantinePeriodDays", "newProductCategory",
-        "targetNote", "doseValue", "doseUnitId", "applicationTechnique", "title", "phenophase", "parcels",
+        "targetNote", "doseValue", "doseUnitId", "applicationTechnique", "title", "phenophase", "parcels", "startTime",
     ]
 
     // MARK: - The body that finishes it
@@ -43,6 +44,7 @@ final class TreatmentFinishTests: XCTestCase {
         XCTAssertEqual(body["title"] as? String, "Препарат А")
         XCTAssertEqual(body["quarantinePeriodDays"] as? Int, 14)
         XCTAssertEqual(body["phenophase"] as? String, "BBCH 31")
+        XCTAssertEqual(body["startTime"] as? String, "07:30")
         let parcels = try XCTUnwrap(body["parcels"] as? [[String: Any]])
         XCTAssertEqual(parcels.map { $0["parcelId"] as? String }, ["p1"], "only the areas it has")
     }

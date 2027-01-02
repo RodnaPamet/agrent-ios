@@ -269,7 +269,7 @@ enum A11y {
         /// The Дневник page's «Дневник (PDF)» (#246) — the БАБХ register,
         /// not the journal itself, so not «Дневник» alone: that is a tab.
         static let farmRecord = spokenNames("Дневник (PDF)", "Farm record")
-        static let sprayRecords = spokenNames("Пръскания", "Excel", "Sprayings")
+        static let sprayRecords = spokenNames("Дневник (Excel)", "Excel", "Excel diary")
         static let epord = spokenNames("Пчелари", "ЕПОРД", "Beekeepers")
         /// The Дневник page's «Подсказка по снимка» (agri-saas P10.8).
         static let photoHint = spokenNames("Подсказка по снимка", "Снимка", "Photo hint")

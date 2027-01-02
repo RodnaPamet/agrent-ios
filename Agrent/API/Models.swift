@@ -199,6 +199,8 @@ struct JournalTreatment: Codable, Equatable, Sendable {
     /// product fallback, unlike the period: nil means not captured, and
     /// nothing else can supply it.
     var phenophase: String?
+    /// «07:30», when a spraying began (agri-saas #4146). Nil when not given.
+    var startTime: String?
     /// Whether THIS person may remove the treatment (agri-saas #2184),
     /// computed by the server from the predicate its route asserts with.
     /// Not a creator id: the rule is creator-or-administrator AND a single
@@ -262,6 +264,7 @@ struct JournalTreatment: Codable, Equatable, Sendable {
         applicationTechnique = (try? c?.decodeIfPresent(String.self, forKey: .applicationTechnique)) ?? nil
         quarantinePeriodDays = (try? c?.decodeIfPresent(Int.self, forKey: .quarantinePeriodDays)) ?? nil
         phenophase = (try? c?.decodeIfPresent(String.self, forKey: .phenophase)) ?? nil
+        startTime = (try? c?.decodeIfPresent(String.self, forKey: .startTime)) ?? nil
         mayDelete = (try? c?.decodeIfPresent(Bool.self, forKey: .mayDelete)) ?? nil
         mayCorrect = (try? c?.decodeIfPresent(Bool.self, forKey: .mayCorrect)) ?? nil
         pendingCount = (try? c?.decodeIfPresent(Int.self, forKey: .pendingCount)) ?? 0

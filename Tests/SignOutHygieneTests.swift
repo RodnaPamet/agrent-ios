@@ -240,7 +240,7 @@ final class SignOutHygieneTests: XCTestCase {
         let presenters = appSources().map { Self.code($0.text) }.reduce(0) {
             $0 + $1.components(separatedBy: "onDismiss: ExportsAPI.removeKept").count - 1
         }
-        XCTAssertEqual(presenters, 4, "every presenter of an export sheet removes the pack when it closes")
+        XCTAssertEqual(presenters, 5, "every presenter of an export sheet removes the pack when it closes")
         XCTAssertTrue(Self.code(read("Agrent/API/ExportsAPI.swift")).contains("[.atomic, .completeFileProtection]"))
     }
 

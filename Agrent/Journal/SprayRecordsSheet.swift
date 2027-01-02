@@ -110,9 +110,9 @@ struct SprayRecordsSheet: View {
 }
 
 enum SprayRecordsWords {
-    static let title = "Пръскания (Excel)"
-    static let explains = "Записите в електронен вид, както ги иска Регламент (ЕС) 2023/564: по един ред за всеки препарат и парцел. Дневникът в PDF остава."
-    static let startTime = "Началният час не се записва в Agrent. Допълнете го във файла, когато етикетът ограничава времето за пръскане."
+    static let title = "Дневник (Excel)"
+    static let explains = "Пръсканията за годината в електронен вид, както ги иска Регламент (ЕС) 2023/564: по един ред за всеки препарат и парцел."
+    static let startTime = "Началният час е попълнен само при пръсканията, записани с него. Допълнете го във файла, когато етикетът ограничава времето за пръскане."
     static let counting = "Брои се…"
     static let incompleteTitle = "Липсва нещо"
     static let notAFile = "Сървърът не върна файла. Опитайте отново."
@@ -132,7 +132,7 @@ enum SprayRecordsWords {
     }
 
     static let names = [
-        "registrationNo": "разрешение №", "dose": "доза", "area": "площ",
+        "registrationNo": "разрешение №", "dose": "доза", "dosePerHa": "доза на хектар", "area": "площ",
         "place": "кадастрален № или очертание", "crop": "култура", "cropCode": "код на културата",
     ]
 }

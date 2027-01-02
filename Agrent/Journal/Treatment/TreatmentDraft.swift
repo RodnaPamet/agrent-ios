@@ -112,6 +112,8 @@ struct TreatmentDraft: Equatable, Sendable {
     /// (owner, 2026-10-20), and none for a sowing. Free text, because the register's
     /// column takes a BBCH code or a stage name, as PRZ's field does.
     var phenophaseText = ""
+    /// «Начален час» of a spraying, «07:30» (agri-saas #4146). Nil is not given.
+    var startTime: String?
     /// The treated area typed for a chosen parcel, in decares, by parcel id
     /// (#363, agri-saas #2086). Empty means the whole parcel. Here, in the
     /// draft, so a changed area is a changed entry and mints a new save key

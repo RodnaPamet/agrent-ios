@@ -79,6 +79,7 @@ struct TreatmentCheckView: View {
             Section {
                 ValueRow("Вид") { Text(record.activity?.label ?? record.kind.label) }
                 ValueRow("Дата") { Text(BgDate.full(record.date)) }
+                if let time = record.startTime { ValueRow("Начален час") { Text(time) } }
                 if record.activity == nil {
                     ValueRow(record.kind.inputLabel) { Text(record.productName) }
                     if let pest = record.pest { ValueRow("Вредител") { Text(pest) } }

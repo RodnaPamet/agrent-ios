@@ -1,6 +1,6 @@
 import Foundation
 
-/// «Пръскания (Excel)»: the year's sprayings as Regulation (EU) 2023/564 asks
+/// «Дневник (Excel)»: the year's sprayings as Regulation (EU) 2023/564 asks
 /// for them, electronic and readable by a computer (agri-saas #4141, owner
 /// 2027-01-01). The server counts them, says what is missing from which, and
 /// makes the file: one row for each product and field. The diary's PDF stays.
@@ -40,7 +40,17 @@ enum SprayRecordsAPI {
     /// The file, for the share sheet. Removed with the packs (`ExportsAPI.removeKept`).
     static func download(_ year: Int) async throws -> URL {
         let (data, served) = try await APIClient.shared.getForDocument(filePath(year))
-        return try ExportsAPI.keepFile(checked(data), named: served ?? "prz-\(year).csv")
+        return try ExportsAPI.keepFile(checked(data), named: served ?? "dnevnik-\(year).csv")
+    }
+
+    /// One spraying's rows of that file (agri-saas #4146), from its entry.
+    static func treatmentPath(_ handle: String) -> String {
+        "\(FarmPath.root)/journal/treatments/\(URLEscape.segment(handle))/spray-record"
+    }
+
+    static func download(treatment handle: String) async throws -> URL {
+        let (data, served) = try await APIClient.shared.getForDocument(treatmentPath(handle))
+        return try ExportsAPI.keepFile(checked(data), named: served ?? "dnevnik.csv")
     }
 
     /// The mark every file of the server's begins with, which tells Excel the

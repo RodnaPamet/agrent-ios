@@ -40,6 +40,9 @@ struct TreatmentCorrectionForm: View {
                 ValueRow("Вид") { Text(draft.kind.label) }
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     .tint(Palette.DatePill.tint)
+                if draft.spraying { StartTimeRows(time: $draft.startTime) }
+            } footer: {
+                SectionFooter { if draft.spraying { Text(StartTimeRows.note) } }
             }
 
             Section {

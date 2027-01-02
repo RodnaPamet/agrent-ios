@@ -69,6 +69,22 @@ final class TreatmentCorrectionTests: XCTestCase {
         XCTAssertTrue(sent["phenophase"] is NSNull, "\(sent)")
     }
 
+    /// «Начален час» (agri-saas #4146): added, changed and taken away.
+    func testTheStartTimeIsCorrectedAlone() throws {
+        var form = draft()
+        form.startTime = "07:30"
+        XCTAssertEqual(try json(form.body) as? [String: String], ["startTime": "07:30"])
+
+        var recorded = definition()
+        recorded.startTime = "07:30"
+        var cleared = draft(recorded)
+        XCTAssertEqual(cleared.changed, [], "positive control: as recorded")
+        cleared.startTime = nil
+        let sent = try json(cleared.body)
+        XCTAssertEqual(sent.keys.sorted(), ["startTime"])
+        XCTAssertTrue(sent["startTime"] is NSNull, "\(sent)")
+    }
+
     func testTheDateGoesOutAsTheFarmDay() throws {
         var form = draft()
         form.date = BgDate.parseISODay("2026-09-17")!

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Agrent
 
-/// «Пръскания (Excel)» (agri-saas #4141). Nothing here asks the server for one.
+/// «Дневник (Excel)» (agri-saas #4141). Nothing here asks the server for one.
 final class SprayRecordsTests: XCTestCase {
     func testInJanuaryTheYearThatEndedComesFirst() {
         func years(_ instant: String) -> (offered: [Int], first: Int) {
@@ -29,11 +29,29 @@ final class SprayRecordsTests: XCTestCase {
         let record = SprayRecordsAPI.Incomplete(day: "2026-12-11", productName: "Препарат", field: "Блок / 1",
                                                 missing: ["registrationNo", "crop", "later"])
         XCTAssertEqual(SprayRecordsWords.missing(record), "Липсва: разрешение №, култура")
+        let percent = SprayRecordsAPI.Incomplete(day: "2026-12-11", productName: "Препарат", field: nil, missing: ["dosePerHa"])
+        XCTAssertEqual(SprayRecordsWords.missing(percent), "Липсва: доза на хектар")
         XCTAssertTrue(SprayRecordsWords.which(record).hasSuffix(", Препарат, Блок / 1"))
         XCTAssertFalse(SprayRecordsWords.which(record).contains("2026-12-11"), "the day is written in Bulgarian")
         let unknown = SprayRecordsAPI.Incomplete(day: "2026-12-11", productName: "Препарат", field: nil, missing: ["later"])
         XCTAssertEqual(SprayRecordsWords.missing(unknown), "Проверете записа.")
         XCTAssertEqual(SprayRecordsWords.count(0), "Няма записани пръскания за тази година.")
         XCTAssertEqual(SprayRecordsWords.count(1), "1 запис")
+    }
+
+    /// «Изтегли Excel» of one spraying: the file to share, or why there is none.
+    @MainActor
+    func testOneSprayingsFileIsSharedOrItsFailureSaid() async {
+        XCTAssertTrue(SprayRecordsAPI.treatmentPath("tg 1").hasSuffix("/journal/treatments/tg%201/spray-record"))
+        let url = URL(fileURLWithPath: "/tmp/dnevnik-2026-12-11.csv")
+        let good = TreatmentSpreadsheet { _ in url }
+        await good.download("tg")
+        XCTAssertEqual(good.shared?.url, url)
+        XCTAssertNil(good.failure)
+        let bad = TreatmentSpreadsheet { _ in throw SprayRecordsAPI.Failure.notAFile }
+        await bad.download("tg")
+        XCTAssertNil(bad.shared)
+        XCTAssertEqual(bad.failure, SprayRecordsWords.notAFile)
+        XCTAssertFalse(bad.downloading)
     }
 }

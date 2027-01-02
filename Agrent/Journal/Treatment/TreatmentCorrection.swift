@@ -71,7 +71,7 @@ enum TreatmentCorrection {
     struct Body: Encodable, Equatable, Sendable {
         enum Field: String, CodingKey, CaseIterable, Sendable {
             case occurredOn, productItemId, targetNote, doseValue, doseUnitId
-            case phenophase, quarantinePeriodDays, applicationTechnique, parcels
+            case phenophase, quarantinePeriodDays, applicationTechnique, startTime, parcels
         }
 
         struct ParcelArea: Encodable, Equatable, Sendable {
@@ -99,6 +99,7 @@ enum TreatmentCorrection {
         let quarantinePeriodDays: Int?
         let applicationTechnique: String?
         let parcels: [ParcelArea]
+        var startTime: String? = nil
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Field.self)
@@ -112,6 +113,7 @@ enum TreatmentCorrection {
                 case .phenophase: try c.encodeOrNull(phenophase, forKey: field)
                 case .quarantinePeriodDays: try c.encodeOrNull(quarantinePeriodDays, forKey: field)
                 case .applicationTechnique: try c.encodeOrNull(applicationTechnique, forKey: field)
+                case .startTime: try c.encodeOrNull(startTime, forKey: field)
                 case .parcels: try c.encode(parcels, forKey: field)
                 }
             }
@@ -140,6 +142,7 @@ enum TreatmentCorrection {
         var doseUnit: DoseUnit
         var pestText: String
         var phenophaseText: String
+        var startTime: String?
         var quarantineText: String
         /// A slug (`ApplicationTechnique`), or a stored value outside the
         /// seven, kept as it is. Nil when none was recorded.
@@ -190,6 +193,7 @@ enum TreatmentCorrection {
             doseUnit = DoseUnit(id: definition.doseUnitId, symbol: definition.doseUnitSymbol?.recorded ?? unitSymbol)
             pestText = definition.targetNote ?? ""
             phenophaseText = definition.phenophase ?? ""
+            startTime = definition.startTime
             quarantineText = definition.quarantinePeriodDays.map(String.init) ?? ""
             technique = Self.slug(definition.applicationTechnique)
             var areas: [String: String] = [:]
@@ -394,6 +398,7 @@ enum TreatmentCorrection {
                     out.append(.quarantinePeriodDays)
                 }
                 if technique != Self.slug(original.applicationTechnique) { out.append(.applicationTechnique) }
+                if startTime != original.startTime { out.append(.startTime) }
             }
             if setChanged || original.lines.contains(where: areaChanged) { out.append(.parcels) }
             return out
@@ -404,7 +409,8 @@ enum TreatmentCorrection {
                  productItemId: product?.id ?? original.productItemId,
                  targetNote: targetNote, doseValue: dose ?? original.doseValue, doseUnitId: doseUnit.id,
                  phenophase: phenophase, quarantinePeriodDays: quarantine.days, applicationTechnique: technique,
-                 parcels: chosenParcels.map { Body.ParcelArea(parcelId: $0.id, treatedAreaHa: wireArea($0)) })
+                 parcels: chosenParcels.map { Body.ParcelArea(parcelId: $0.id, treatedAreaHa: wireArea($0)) },
+                 startTime: startTime)
         }
 
         /// What one chosen parcel's area goes out as, in hectares; nil is
@@ -564,6 +570,8 @@ enum TreatmentCorrection {
                     out.append(Change(id: "dose", label: kind.doseWord,
                                       before: doseLine(original.doseValue, originalUnitSymbol),
                                       after: doseLine(dose ?? original.doseValue, doseUnit.symbol)))
+                case .startTime:
+                    out.append(Change(id: field.rawValue, label: "Начален час", before: original.startTime, after: startTime))
                 case .phenophase:
                     out.append(Change(id: field.rawValue, label: "Фенофаза/BBCH",
                                       before: original.phenophase?.recorded, after: phenophase))
@@ -673,6 +681,7 @@ extension TreatmentCorrection {
                 out.append(named("Разход на работен разтвор"))
             }
         }
+        if changed.contains("startTime") { out.append(line("Начален час", before?.startTime)) }
         if changed.contains("phenophase") { out.append(line("Фенофаза/BBCH", before?.phenophase?.recorded)) }
         if changed.contains("quarantinePeriodDays") {
             out.append(line("Карантинен срок", before?.quarantinePeriodDays.map { Plural.bg($0, "ден", "дни") }))
@@ -730,6 +739,7 @@ extension JournalTreatment {
         }
         row.targetNote = corrected.targetNote
         row.phenophase = corrected.phenophase
+        row.startTime = corrected.startTime
         row.applicationTechnique = corrected.applicationTechnique
         row.quarantinePeriodDays = corrected.quarantinePeriodDays
         // The server's own rule (`earliestHarvestOn`): the day plus the

@@ -91,6 +91,8 @@ enum TreatmentAPI {
         /// derived from the treatment (agri-saas #2089), not in the
         /// chemical table, which has no such column.
         let phenophase: String?
+        /// «07:30», of a spraying (agri-saas #4146). Left out when not given.
+        let startTime: String?
         /// Each parcel's treated area in HECTARES (agri-saas #2086): a
         /// refinement of `parcelIds`, which still names every parcel.
         ///
@@ -131,6 +133,7 @@ enum TreatmentAPI {
             doseUnitId = record.doseUnitID
             applicationTechnique = record.technique?.rawValue
             phenophase = record.phenophase
+            startTime = record.startTime
             // In `parcelIds`' order, each once: the server refuses an id it
             // doesn't list there, or one listed twice.
             let areas = record.parcelIDs.compactMap { id in
@@ -167,6 +170,7 @@ enum TreatmentAPI {
             doseUnitId = definition.doseUnitId
             applicationTechnique = definition.applicationTechnique?.recorded
             phenophase = definition.phenophase?.recorded
+            startTime = definition.startTime
             let areas = definition.lines.compactMap { line in
                 line.treatedAreaHa.map { ParcelArea(parcelId: line.parcelId, treatedAreaHa: $0) }
             }
