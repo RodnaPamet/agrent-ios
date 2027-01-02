@@ -377,6 +377,37 @@ final class TreatmentEntryTests: XCTestCase {
         XCTAssertNil(fertilising.technique)
     }
 
+    // MARK: - Начален час (agri-saas #4146)
+
+    /// Optional, of a spraying only, and out as it was picked.
+    func testTheStartTimeGoesOutWithASprayingOnly() throws {
+        let fields = [field(parcel("p1", "1", crop: "Wheat", ha: 1))]
+        func sent(_ draft: TreatmentDraft) throws -> String? {
+            let record = try XCTUnwrap(TreatmentRecord.make(draft, catalogue: [], fields: fields, now: today))
+            let data = try JSONEncoder().encode(TreatmentAPI.Body(record))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])["startTime"] as? String
+        }
+        var draft = spraying(phenophase: "")
+        XCTAssertNil(try sent(draft), "never required")
+        draft.startTime = "07:30"
+        XCTAssertEqual(try sent(draft), "07:30")
+        draft.kind = .fertilize
+        XCTAssertNil(try sent(draft))
+    }
+
+    /// The picker's instant and the text are one time of day, in any zone.
+    func testATimeOfDayIsTheSameBothWays() throws {
+        for zone in ["Europe/Sofia", "America/New_York"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            for time in ["00:00", "07:05", "23:59"] {
+                let date = try XCTUnwrap(StartTime.date(time, on: today, calendar: calendar))
+                XCTAssertEqual(StartTime.text(date, calendar: calendar), time, zone)
+            }
+        }
+        for wrong in ["", "7", "24:00", "07:60"] { XCTAssertNil(StartTime.date(wrong), wrong) }
+    }
+
     // MARK: - Фенофаза/BBCH (#363, agri-saas #2083)
 
     private func spraying(phenophase: String) -> TreatmentDraft {

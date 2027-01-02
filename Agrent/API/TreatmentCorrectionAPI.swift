@@ -147,6 +147,9 @@ struct TreatmentDefinition: Decodable, Equatable, Sendable {
     let quarantinePeriodDays: Int?
     let phenophase: String?
     let lines: [Line]
+    /// «07:30», of a spraying. Nil when none was given, and from a server
+    /// before agri-saas #4146.
+    var startTime: String? = nil
 
     struct Line: Decodable, Equatable, Sendable {
         let parcelId: String
@@ -168,7 +171,7 @@ extension TreatmentDefinition {
         case treatmentGroupId, version, kind, occurredOn, title, applicationTechnique, targetNote
         case productItemId, productName, pppRegistrationNo, doseValue, doseUnitId, doseUnitSymbol
         case waterRateValue, waterRateUnitSymbol
-        case quarantinePeriodDays, phenophase, lines
+        case quarantinePeriodDays, phenophase, lines, startTime
     }
 
     // In an extension, so the memberwise initialiser stays for tests.
@@ -192,5 +195,6 @@ extension TreatmentDefinition {
         quarantinePeriodDays = try c.decodeIfPresent(Int.self, forKey: .quarantinePeriodDays)
         phenophase = try c.decodeIfPresent(String.self, forKey: .phenophase)
         lines = try c.decode([Line].self, forKey: .lines)
+        startTime = try c.decodeIfPresent(String.self, forKey: .startTime)
     }
 }

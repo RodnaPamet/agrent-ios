@@ -88,6 +88,8 @@ struct JournalDetailView: View {
     @State private var progress: TreatmentProgress?
     /// «Изтегли PDF»'s read, its button in the bar (owner, 2026-10-26).
     @State private var pdf = TreatmentDocument()
+    /// «Изтегли Excel»'s, for a spraying (owner, 2027-01-02).
+    @State private var excel = TreatmentSpreadsheet()
 
     private var treatment: JournalTreatment? {
         guard let row = entry.treatment, row.isTreatment else { return nil }
@@ -148,7 +150,7 @@ struct JournalDetailView: View {
                 }
                 // «Изтегли PDF» is in the bar, which has no room for why it
                 // failed: said here, where the button used to be.
-                if let failure = pdf.failure {
+                if let failure = pdf.failure ?? excel.failure {
                     Text(failure)
                         .foregroundStyle(Palette.error)
                         .fixedSize(horizontal: false, vertical: true)
@@ -197,6 +199,16 @@ struct JournalDetailView: View {
                             Task { await pdf.download(handle, activity: activity) }
                         }
                     },
+                    // The EU's file is for plant protection: a fertilising and
+                    // other work are not in it.
+                    handle.flatMap { handle in
+                        guard treatment.treatmentKind == .spray, offersExport else { return nil }
+                        return BarAction(excel.downloading ? "Изготвяне на Excel…" : "Изтегли Excel", systemImage: "tablecells",
+                                         spoken: A11y.spokenNames("Изтегли Excel", "Excel", "Download Excel"),
+                                         disabled: excel.downloading) {
+                            Task { await excel.download(handle) }
+                        }
+                    },
                 ])
             }
         }
@@ -217,6 +229,7 @@ struct JournalDetailView: View {
             }
         }
         .quickLookPreview($pdf.document)
+        .sheet(item: $excel.shared, onDismiss: ExportsAPI.removeKept) { ShareSheet(items: [$0.url]) }
         // Removed when Quick Look closes, not on `onDisappear`, which fires
         // under the full-screen preview (`FarmRecordAPI.removeGenerated`).
         .onChange(of: pdf.document) { _, now in
@@ -224,6 +237,10 @@ struct JournalDetailView: View {
         }
         // Said, not only drawn: the bar's button came back with nothing.
         .onChange(of: pdf.failure) { _, now in
+            guard let now else { return }
+            AccessibilityNotification.Announcement(now).post()
+        }
+        .onChange(of: excel.failure) { _, now in
             guard let now else { return }
             AccessibilityNotification.Announcement(now).post()
         }

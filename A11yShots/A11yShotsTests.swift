@@ -2677,6 +2677,38 @@ final class A11yShotsTests: XCTestCase {
         }
     }
 
+    /// «Изтегли Excel» beside «Изтегли PDF» on a spraying's ⋯ (agri-saas #4146).
+    func testASprayingOffersItsExcel() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Тестов хербицид")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "no treatment row on Дневник")
+        row.tap()
+        XCTAssertTrue(barAction("Изтегли PDF", app: app).waitForExistence(timeout: 10), "positive control: no «Изтегли PDF»")
+        XCTAssertTrue(app.buttons["Изтегли Excel"].firstMatch.exists, "no «Изтегли Excel»\n\(app.debugDescription)")
+        capture("47-treatment-excel", app: app)
+    }
+
+    /// «Начален час» in the entry form (agri-saas #4146): off, then on with a time.
+    func testStartTimeOnANewEntry() {
+        let app = XCUIApplication()
+        app.launchArguments.append(Self.seamArgument)
+        app.launch()
+        assertSeamActive(app)
+        openJournal(app)
+        let open = app.buttons["Нов запис"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "no «Нов запис» on Дневник")
+        open.tap()
+        let time = app.switches["Начален час"].firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 10), "no «Начален час» on a spraying")
+        time.switches.firstMatch.exists ? time.switches.firstMatch.tap() : time.tap()
+        XCTAssertTrue(app.buttons["Избиране на час"].firstMatch.waitForExistence(timeout: 5), "no time to pick\n\(app.debugDescription)")
+        capture("46-start-time", app: app)
+    }
+
     /// The БАБХ register on a spraying (agri-saas #4037): its names under the
     /// field from the third letter, one taken with its number, and what does not
     /// agree on «Проверка».
@@ -3705,7 +3737,7 @@ final class A11yShotsTests: XCTestCase {
         capture("44-epord-preview", app: app)
     }
 
-    /// «Пръскания (Excel)» from the journal's ⋯: how many, and what is missing
+    /// «Дневник (Excel)» from the journal's ⋯: how many, and what is missing
     /// from which. The file itself is not fetched.
     func testSprayRecordsSayWhatIsMissing() {
         let app = XCUIApplication()
@@ -3713,8 +3745,8 @@ final class A11yShotsTests: XCTestCase {
         app.launch()
         assertSeamActive(app)
         openJournal(app)
-        let open = barAction("Пръскания (Excel)", app: app).firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "no «Пръскания (Excel)» on Дневник")
+        let open = barAction("Дневник (Excel)", app: app).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "no «Дневник (Excel)» on Дневник")
         open.tap()
         XCTAssertTrue(app.staticTexts["6 записа"].firstMatch.waitForExistence(timeout: 10), "no count\n\(app.debugDescription)")
         XCTAssertTrue(app.buttons["Изтегли"].firstMatch.isEnabled, "what is missing stops the file")

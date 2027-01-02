@@ -358,7 +358,7 @@ enum FixtureCatalogue {
         // from `epord-preview.json` by the seam (a read: the server composes
         // the notice and stores nothing).
         (EpordAPI.listPath, "epord-notices"),
-        // «Пръскания (Excel)»: the count and what is missing. The file is not served.
+        // «Дневник (Excel)»: the count and what is missing. The file is not served.
         (SprayRecordsAPI.path(2026), "spray-records"),
         // The task library (#824): three standard tasks and one invented farm
         // template. Saving and deleting a template are writes, answered 501.

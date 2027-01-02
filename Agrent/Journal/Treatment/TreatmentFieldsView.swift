@@ -31,6 +31,7 @@ struct TreatmentFieldsView: View {
         return (asksCrop ? [.cropMissing] : []) + draft.problems(catalogue: catalogue)
     }
     private var hasStage: Bool { draft.activity == nil && draft.kind != .seed }
+    private var asksStartTime: Bool { draft.activity == nil && draft.kind == .spray }
 
     private var suggestions: [InputItem] {
         TypedProduct.suggestions(for: draft.productText, use: draft.kind.use,
@@ -48,6 +49,7 @@ struct TreatmentFieldsView: View {
                 }
                 DatePicker("Дата", selection: $draft.date, in: ...Date(), displayedComponents: .date)
                     .tint(Palette.DatePill.tint)
+                if asksStartTime { StartTimeRows(time: $draft.startTime) }
                 if crops.value?.isEmpty != true {
                     MenuPicker("Култура", english: "Crop", selection: $cropKey, value: crop?.label ?? cropPrompt) {
                         Text("—").tag(String?.none)
@@ -59,7 +61,7 @@ struct TreatmentFieldsView: View {
                     }
                 }
             } footer: {
-                SectionFooter { if hasStage { Text(Self.phenophaseOptional) } }
+                SectionFooter { if hasStage { Text(asksStartTime ? Self.bothOptional : Self.phenophaseOptional) } }
             }
 
             // A treatment's own fields; other work has none of them (#439).
@@ -242,6 +244,7 @@ struct TreatmentFieldsView: View {
     static let phenophaseExample = "напр. BBCH 25 или братене"
     /// In sight: nothing else on the form says a field may stay empty.
     static let phenophaseOptional = "Фенофазата е по избор."
+    static let bothOptional = "Фенофазата и началният час са по избор. Часът е нужен, когато етикетът ограничава времето за пръскане."
     /// Where it goes, as the farmer will see it on the printed sheet
     /// (agri-saas #2089): not in the chemical table, which has no such
     /// column, but in the scouting table's «Фенофаза/BBCH», on a row marked

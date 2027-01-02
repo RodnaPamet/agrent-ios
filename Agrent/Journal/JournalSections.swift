@@ -59,6 +59,7 @@ struct JournalSections: Equatable {
             if let technique = ApplicationTechnique.display(treatment.applicationTechnique) {
                 what.append(Fact("Техника", technique))
             }
+            if let time = treatment.startTime { when.append(Fact("Начален час", time)) }
             // The two dates a farmer must keep, under the marker.
             if let days = treatment.quarantinePeriodDays {
                 when.append(Fact("Карантинен срок", Plural.bg(days, "ден", "дни"), marked: true))

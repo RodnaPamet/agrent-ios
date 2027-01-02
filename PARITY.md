@@ -928,10 +928,13 @@ register for a block:
 - **Storage:** it is written under complete file protection to a temporary
   folder of its own, which is removed when the sheet closes and on sign-out.
 
-**Beside it, «Пръскания (Excel)»** (agri-saas #4141, owner 2027-01-01): the year's
+**Beside it, «Дневник (Excel)»** (agri-saas #4141, owner 2027-01-01): the year's
 sprayings as Regulation (EU) 2023/564 asks for them. A year, how many records, what is
 missing from which, and the file through the share sheet. The web has the same on its
-diary page.
+diary page. A spraying's «Начален час» (agri-saas #4146, owner 2027-01-02) is in the one
+entry form and in «Коригирай», optional, on both products' entry forms; it goes to this
+file, and the БАБХ diary has no column for it. One spraying's own rows are «Изтегли Excel» beside its
+«Изтегли PDF»: behind the entry's ⋯ on the phone, on the row on the web.
 
 **The web** still offers the per-location БАБХ download described above. The owner's replacement is for both products; the web's half is backend's.
 
